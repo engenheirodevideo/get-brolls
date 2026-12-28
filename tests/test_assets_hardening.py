@@ -1,4 +1,4 @@
-"""Rotas de componentes com entrada hostil: ocultos, symlinks, extensões, NFC e licença."""
+"""Component paths with hostile input: hidden files, symlinks, extensions, NFC and license."""
 
 import json
 import os
@@ -8,10 +8,10 @@ import unicodedata
 import unittest
 from pathlib import Path
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _isolation import GB_HOME
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 from _symlink import needs_symlink
 
 from getbrolls import assets
@@ -44,10 +44,10 @@ class AssetHardeningTests(unittest.TestCase):
     @needs_symlink
     def test_symlinks_inside_are_allowed_broken_are_ignored(self):
         real = self._put("assets/sfx", "original.wav")
-        (self.project / "assets/sfx/atalho.wav").symlink_to(real)
-        (self.project / "assets/sfx/quebrado.wav").symlink_to(self.project / "nao-existe.wav")
-        self.assertEqual(assets.resolve(self.project, "sfx", "atalho")["status"], "found")
-        self.assertEqual(assets.resolve(self.project, "sfx", "quebrado")["status"], "pending")
+        (self.project / "assets/sfx/shortcut.wav").symlink_to(real)
+        (self.project / "assets/sfx/broken.wav").symlink_to(self.project / "missing.wav")
+        self.assertEqual(assets.resolve(self.project, "sfx", "shortcut")["status"], "found")
+        self.assertEqual(assets.resolve(self.project, "sfx", "broken")["status"], "pending")
 
     @needs_symlink
     def test_symlink_outside_is_a_row_error_in_listing(self):
@@ -57,15 +57,15 @@ class AssetHardeningTests(unittest.TestCase):
         (self.project / "assets/sfx").mkdir(parents=True)
         (self.project / "assets/sfx/boom.wav").symlink_to(outside / "boom.wav")
         rows = assets.listing(self.project, "sfx")
-        self.assertIn("fora", rows[0]["error"])
+        self.assertIn("points outside", rows[0]["error"])
 
     def test_new_extensions(self):
         for folder, kind, name in (
             ("assets/marca", "marca", "logo.jpg"),
-            ("assets/marca", "marca", "selo.JPEG"),
-            ("assets/sfx", "sfx", "bip.aiff"),
-            ("assets/musica", "musica", "tema.ogg"),
-            ("assets/sfx", "sfx", "clique.aif"),
+            ("assets/marca", "marca", "badge.JPEG"),
+            ("assets/sfx", "sfx", "beep.aiff"),
+            ("assets/musica", "musica", "theme.ogg"),
+            ("assets/sfx", "sfx", "click.aif"),
         ):
             with self.subTest(name=name):
                 self._put(folder, name)
@@ -81,25 +81,25 @@ class AssetHardeningTests(unittest.TestCase):
 
     def test_bad_license_sidecar_is_row_level(self):
         self._put("assets/sfx", "a.wav")
-        self._put("assets/sfx", "a.licenca.json", "{quebrado")
+        self._put("assets/sfx", "a.licenca.json", "{broken")
         self._put("assets/sfx", "b.wav")
-        self._put("assets/sfx", "b.licenca.json", json.dumps({"origem": "banco", "licenca": "", "credito": "X"}))
+        self._put("assets/sfx", "b.licenca.json", json.dumps({"origem": "library", "licenca": "", "credito": "X"}))
         self._put("assets/sfx", "c.wav")
-        self._put("assets/sfx", "c.licenca.json", json.dumps({"origem": "banco", "licenca": "CC0", "credito": "X"}))
+        self._put("assets/sfx", "c.licenca.json", json.dumps({"origem": "library", "licenca": "CC0", "credito": "X"}))
         rows = {r["name"]: r for r in assets.listing(self.project)}
-        self.assertIn("JSON válido", rows["a"]["license_error"])
-        self.assertIn("preenchidos", rows["b"]["license_error"])
+        self.assertIn("not valid JSON", rows["a"]["license_error"])
+        self.assertIn("filled in", rows["b"]["license_error"])
         self.assertIsNone(rows["c"]["license_error"])
         self.assertEqual(rows["c"]["license"]["licenca"], "CC0")
         found = assets.resolve(self.project, "sfx", "b")
         self.assertEqual(found["status"], "found")
         self.assertIsNone(found["license"])
-        self.assertIn("preenchidos", " ".join(found["warnings"]))
-        self.assertNotIn("não registrada", " ".join(found["warnings"]))
+        self.assertIn("filled in", " ".join(found["warnings"]))
+        self.assertNotIn("license not recorded", " ".join(found["warnings"]))
 
     def test_license_sidecar_with_bom_is_read(self):
         self._put("assets/sfx", "d.wav")
-        data = json.dumps({"origem": "banco", "licenca": "CC0", "credito": "X"})
+        data = json.dumps({"origem": "library", "licenca": "CC0", "credito": "X"})
         (self.project / "assets/sfx/d.licenca.json").write_bytes(data.encode("utf-8-sig"))
         found = assets.resolve(self.project, "sfx", "d")
         self.assertEqual((found["license"]["licenca"], found["license_error"]), ("CC0", None))
@@ -110,89 +110,90 @@ class AssetHardeningTests(unittest.TestCase):
         return assets.resolve(self.project, "sfx", name)
 
     def test_english_keys_are_refused_with_the_portuguese_name(self):
-        found = self._sidecar("en", {"source": "banco", "license_name": "CC0", "attribution": "creator"})
+        found = self._sidecar("en", {"source": "library", "license_name": "CC0", "attribution": "creator"})
         self.assertIsNone(found["license"])
         self.assertEqual(
-            "en.licenca.json usa chaves em inglês, que saíram; troque source → origem, license_name → licenca, "
-            "attribution → credito.",
+            "en.licenca.json uses keys in English, which were removed. Replace them: "
+            "source → origem, license_name → licenca, attribution → credito.",
             found["license_error"],
         )
 
     def test_one_english_key_beside_the_portuguese_ones_is_refused_too(self):
-        data = {"origem": "banco", "licenca": "CC0", "credito": "X", "source": "banco"}
+        data = {"origem": "library", "licenca": "CC0", "credito": "X", "source": "library"}
         found = self._sidecar("mix", data)
         self.assertIsNone(found["license"])
         self.assertIn("source → origem", found["license_error"])
 
     def test_extras_survive_after_the_portuguese_fields(self):
-        found = self._sidecar("extra", {"origem": "banco", "licenca": "CC0", "credito": "X", "url": "https://x"})
+        found = self._sidecar("extra", {"origem": "library", "licenca": "CC0", "credito": "X", "url": "https://x"})
         self.assertIsNone(found["license_error"])
-        self.assertEqual({"origem": "banco", "licenca": "CC0", "credito": "X", "url": "https://x"}, found["license"])
+        self.assertEqual({"origem": "library", "licenca": "CC0", "credito": "X", "url": "https://x"}, found["license"])
 
     def test_missing_field_message_names_the_portuguese_keys(self):
-        found = self._sidecar("falta", {"origem": "banco", "credito": "X"})
+        found = self._sidecar("gap", {"origem": "library", "credito": "X"})
         self.assertEqual(
-            "falta.licenca.json precisa de origem, licenca e credito preenchidos, em texto.", found["license_error"]
+            "gap.licenca.json needs origem, licenca and credito filled in, as text.", found["license_error"]
         )
 
     def test_english_keys_win_over_a_newer_schema_version(self):
-        data = {"schema_version": 99, "source": "banco", "license_name": "CC0", "attribution": "X"}
-        found = self._sidecar("ordem", data)
-        self.assertIn("usa chaves em inglês", found["license_error"])
-        self.assertNotIn("versão mais nova", found["license_error"])
+        data = {"schema_version": 99, "source": "library", "license_name": "CC0", "attribution": "X"}
+        found = self._sidecar("order", data)
+        self.assertIn("uses keys in English", found["license_error"])
+        self.assertNotIn("newer version", found["license_error"])
 
     def test_english_keys_are_refused_in_any_letter_case(self):
-        found = self._sidecar("caixa", {"Source": "banco", "License_Name": "CC0", "ATTRIBUTION": "creator"})
+        found = self._sidecar("case", {"Source": "library", "License_Name": "CC0", "ATTRIBUTION": "creator"})
         self.assertIsNone(found["license"])
         self.assertEqual(
-            "caixa.licenca.json usa chaves em inglês, que saíram; troque Source → origem, License_Name → licenca, "
-            "ATTRIBUTION → credito.",
+            "case.licenca.json uses keys in English, which were removed. Replace them: "
+            "Source → origem, License_Name → licenca, ATTRIBUTION → credito.",
             found["license_error"],
         )
 
     def test_blank_values_count_as_missing(self):
-        found = self._sidecar("branco", {"origem": "banco", "licenca": "   ", "credito": "X"})
+        found = self._sidecar("blank", {"origem": "library", "licenca": "   ", "credito": "X"})
         self.assertIsNone(found["license"])
-        self.assertIn("preenchidos", found["license_error"])
+        self.assertIn("filled in", found["license_error"])
 
     def test_a_value_that_is_not_text_is_refused(self):
-        found = self._sidecar("numero", {"origem": 1, "licenca": "CC0", "credito": "X"})
+        found = self._sidecar("number", {"origem": 1, "licenca": "CC0", "credito": "X"})
         self.assertIsNone(found["license"])
-        self.assertIn("preenchidos", found["license_error"])
+        self.assertIn("filled in", found["license_error"])
 
     def test_a_sidecar_that_is_not_an_object_is_refused(self):
-        for name, data in (("lista", [1]), ("nulo", None), ("texto", "CC0")):
+        for name, data in (("list", [1]), ("null", None), ("text", "CC0")):
             with self.subTest(name=name):
                 found = self._sidecar(name, data)
                 self.assertIsNone(found["license"])
-                self.assertIn("preenchidos", found["license_error"])
+                self.assertIn("filled in", found["license_error"])
 
     @unittest.skipIf(
-        os.name == "nt" or (hasattr(os, "geteuid") and os.geteuid() == 0), "chmod 000 não vale no Windows nem como root"
+        os.name == "nt" or (hasattr(os, "geteuid") and os.geteuid() == 0),
+        "chmod 000 has no effect on Windows or as root",
     )
     def test_an_unreadable_sidecar_is_an_io_problem_not_invalid_json(self):
-        self._put("assets/sfx", "trancado.wav")
-        sidecar = self.project / "assets/sfx/trancado.licenca.json"
-        sidecar.write_text(json.dumps({"origem": "banco", "licenca": "CC0", "credito": "X"}), encoding="utf-8")
+        self._put("assets/sfx", "locked.wav")
+        sidecar = self.project / "assets/sfx/locked.licenca.json"
+        sidecar.write_text(json.dumps({"origem": "library", "licenca": "CC0", "credito": "X"}), encoding="utf-8")
         sidecar.chmod(0)
         self.addCleanup(sidecar.chmod, 0o644)
-        found = assets.resolve(self.project, "sfx", "trancado")
+        found = assets.resolve(self.project, "sfx", "locked")
         self.assertIsNone(found["license"])
-        self.assertEqual("trancado.licenca.json não pôde ser lido: Permission denied.", found["license_error"])
+        self.assertEqual("locked.licenca.json could not be read: Permission denied.", found["license_error"])
         self.assertNotIn("JSON", found["license_error"])
         self.assertNotIn(str(self.project), found["license_error"])
         self.assertEqual([found["license_error"]], found["warnings"])
 
     def test_schema_version_one_is_accepted_and_newer_is_refused(self):
-        base = {"origem": "banco", "licenca": "CC0", "credito": "X"}
+        base = {"origem": "library", "licenca": "CC0", "credito": "X"}
         found = self._sidecar("v1", {"schema_version": 1, **base})
         self.assertEqual((base, None), (found["license"], found["license_error"]))
         found = self._sidecar("v2", {"schema_version": 2, **base})
         self.assertIsNone(found["license"])
-        self.assertIn("versão mais nova do getbrolls", found["license_error"])
-        found = self._sidecar("vtexto", {"schema_version": "1", **base})
+        self.assertIn("newer version of getbrolls", found["license_error"])
+        found = self._sidecar("vtext", {"schema_version": "1", **base})
         self.assertIsNone(found["license"])
-        self.assertIn("incompatível", found["license_error"])
+        self.assertIn("not compatible", found["license_error"])
 
 
 if __name__ == "__main__":

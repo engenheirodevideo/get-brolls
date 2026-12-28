@@ -1,8 +1,8 @@
-"""Isolamento uniforme de código de plugin: toda porta de entrada passa pelo mesmo guarda-corpo.
+"""Uniform isolation of plugin code: every entry point goes through the same guardrail.
 
-Cobre exceção hostil (`__str__`/metaclasse/`BaseException`), capabilities mal
-tipadas ou que mudam depois do registro, e segredo de `permissions.env` que nunca
-pode chegar à mensagem, ao traceback, ao log nem ao `diagnostics.jsonl`.
+Covers a hostile exception (`__str__`/metaclass/`BaseException`), capabilities with the wrong
+type or that change after registration, and a `permissions.env` secret that must never
+reach the message, the traceback, the log or `diagnostics.jsonl`.
 """
 
 import json
@@ -14,7 +14,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
 from _fake_secrets import joined
 from _plugin_pins import pin_plugins
@@ -34,7 +34,7 @@ BASE_CODE = """
 from getbrolls.sdk import ProviderCapabilities
 
 
-class Fonte:
+class Source:
     name = "demo"
     capabilities = ProviderCapabilities(search=True, url_hosts=("demo.example",))
 
@@ -52,7 +52,7 @@ class Fonte:
 
 
 def register(api):
-    api.provider(Fonte(api))
+    api.provider(Source(api))
 """
 
 PROVIDER_MANIFEST = {
@@ -111,7 +111,7 @@ class ExitItems(dict):
 
 
 class RegisterIsolationTests(LoaderTestCase):
-    """`register()` nunca derruba o registro, nem vaza o texto da exceção."""
+    """`register()` never breaks the registry and never leaks the text of the exception."""
 
     def load(self, register_body, helpers=HOSTILE_HELPERS):
         code = helpers + "\n\ndef register(api):\n" + register_body
@@ -136,14 +136,14 @@ class RegisterIsolationTests(LoaderTestCase):
                 self.assertNotIn(SECRET, json.dumps(reg.plugins["demo"]))
 
     def test_reason_keeps_only_the_type_of_a_plugin_exception(self):
-        reg = self.load(f"    raise ValueError('config inválida: token=abc {SECRET}')\n")
+        reg = self.load(f"    raise ValueError('invalid config: token=abc {SECRET}')\n")
         reason = reg.plugins["demo"]["reason"]
         self.assertIn("ValueError", reason)
         self.assertNotIn(SECRET, reason)
         self.assertNotIn("token=abc", reason)
 
     def test_core_refusal_text_still_reaches_the_reason(self):
-        reg = self.load("    api.preset('outro', 'https://x.example', 'x')\n")
+        reg = self.load("    api.preset('other', 'https://x.example', 'x')\n")
         self.assertEqual("failed", reg.plugins["demo"]["status"])
         self.assertIn("contributes.presets", reg.plugins["demo"]["reason"])
 
@@ -175,7 +175,7 @@ class RegisterIsolationCliTests(LoaderTestCase):
                 self.assertNotIn(SECRET, json.dumps(doctor))
 
     def test_doctor_never_prints_the_register_exception_text(self):
-        code = f"def register(api):\n    raise ValueError('config inválida: token=abc {SECRET}')\n"
+        code = f"def register(api):\n    raise ValueError('invalid config: token=abc {SECRET}')\n"
         self.install(PROVIDER_MANIFEST, code=code)
         doctor = run_cli("doctor", env=self.env())
         self.assertNotIn(SECRET, json.dumps(doctor))
@@ -183,7 +183,7 @@ class RegisterIsolationCliTests(LoaderTestCase):
 
 
 class CapabilitySnapshotTests(LoaderTestCase):
-    """Capabilities são lidas uma vez, validadas por tipo, e viram snapshot."""
+    """Capabilities are read once, validated by type, and become a snapshot."""
 
     def load(self, capabilities_line):
         code = BASE_CODE.replace(
@@ -227,7 +227,7 @@ class CapabilitySnapshotTests(LoaderTestCase):
         for _ in range(3):
             self.assertTrue(providers.capabilities()["demo"]["search"])
             self.assertIn("demo", rules.searchable_providers())
-        self.assertEqual("demo:1", providers.search("demo", "mar", 1)[0]["id"])
+        self.assertEqual("demo:1", providers.search("demo", "sea", 1)[0]["id"])
 
     def test_snapshot_is_a_plain_core_copy(self):
         reg = self.load("    capabilities = ProviderCapabilities(search=True, url_hosts=['demo.example'])\n")
@@ -237,7 +237,7 @@ class CapabilitySnapshotTests(LoaderTestCase):
 
 
 class CallIsolationTests(LoaderTestCase):
-    """`search`/`resolve` nunca saem do guarda-corpo, nem com BaseException."""
+    """`search`/`resolve` never leave the guardrail, not even with BaseException."""
 
     def enable(self, code):
         self.install(PROVIDER_MANIFEST, code=HOSTILE_HELPERS + code)
@@ -268,7 +268,7 @@ class CallIsolationTests(LoaderTestCase):
                 reset_registry()
                 self.enable(_with_search(body))
                 with self.assertRaises(ProviderError) as caught:
-                    providers.search("demo", "mar", 2)
+                    providers.search("demo", "sea", 2)
                 msg = str(caught.exception)
                 self.assertTrue(msg.startswith("Plugin demo:"), msg)
                 self.assertNotIn(SECRET, msg)
@@ -279,7 +279,7 @@ class CallIsolationTests(LoaderTestCase):
         body = "        raise RuntimeError(f\"upstream rejected {self.api.env('DEMO_TOKEN')}\")\n"
         self.enable(_with_search(body))
         with self.assertRaises(ProviderError) as caught:
-            providers.search("demo", "mar", 1)
+            providers.search("demo", "sea", 1)
         rendered = "".join(traceback.format_exception(caught.exception))
         self.assertNotIn(SECRET, rendered)
         self.assertIn("RuntimeError", str(caught.exception))
@@ -295,13 +295,13 @@ class CallIsolationTests(LoaderTestCase):
         self.enable(code)
         with self.assertRaises(ProviderError):
             providers.resolve("https://demo.example/v/1")
-        item = providers.search("demo", "mar", 1)[0]
+        item = providers.search("demo", "sea", 1)[0]
         with self.assertRaises(ProviderError):
             providers.refresh(item)
 
 
 class ResolveLeakCliTests(LoaderTestCase):
-    """Ponta a ponta: o valor de api.env nunca aparece em stderr, log nem diagnostics."""
+    """End to end: the value of api.env never shows up in stderr, the log or the diagnostics."""
 
     def test_env_value_never_reaches_stderr_log_or_diagnostics(self):
         code = BASE_CODE.replace(
@@ -361,16 +361,16 @@ class PresetAndNameTypeTests(unittest.TestCase):
         reg = Registry()
         url = "https://x.example"
         with self.assertRaises(ValueError):
-            reg.add_preset("demo", url, Sneaky(f"x — verifique a página da fonte: {url}"), owner="demo")
+            reg.add_preset("demo", url, Sneaky(f"x. check the source page: {url}"), owner="demo")
         with self.assertRaises(ValueError):
-            reg.add_preset(Sneaky("demo"), url, f"x — verifique a página da fonte: {url}", owner="demo")
+            reg.add_preset(Sneaky("demo"), url, f"x. check the source page: {url}", owner="demo")
 
 
 class MessageSanitizerTests(unittest.TestCase):
     def test_trusted_message_is_one_line_redacted_and_capped(self):
         guard.remember_env("demo", ["DEMO_TOKEN"])
         with patch.dict(os.environ, {"DEMO_TOKEN": SECRET}):
-            text = guard.plugin_text("demo", ProviderError(f"linha 1\nlinha\x07 2 {SECRET} " + "x" * 400))
+            text = guard.plugin_text("demo", ProviderError(f"line 1\nline\x07 2 {SECRET} " + "x" * 400))
         assert text is not None
         self.assertNotIn("\n", text)
         self.assertNotIn("\x07", text)

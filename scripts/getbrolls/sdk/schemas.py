@@ -1,8 +1,8 @@
-"""Registro dos schemas do core: o nome, o campo de versão e a versão, tudo lido dos arquivos.
+"""Registry of the core schemas: the name, the version field and the version, all read from the files.
 
-A versão de cada família mora no próprio schema (`schemas/<nome>.schema.json`), nunca num literal do
-código: quem grava ou lê passa `version(nome)` para `versioning`. Os nomes vêm dos arquivos da pasta
-`schemas/` (sem lista à mão), e `version` é construído sobre `load`, então herda o cache dele.
+The version of each family lives in the schema itself (`schemas/<name>.schema.json`), never in a literal in
+the code: whoever writes or reads passes `version(name)` to `versioning`. The names come from the files of the
+`schemas/` folder (no list by hand), and `version` is built on `load`, so it inherits the cache of `load`.
 """
 
 import functools
@@ -14,8 +14,8 @@ from .. import _paths
 _SUFFIX = ".schema.json"
 _FAMILY = re.compile(r"getbrolls\.([a-z][a-z0-9_]*)/([1-9][0-9]*)")
 
-# Campo que carrega a versão de cada schema. Duas convenções gravadas em disco convivem na 2.6:
-# `schema_version` (inteiro) e `schema` (`getbrolls.<família>/<N>`); o resto são campos que já existiam.
+# Field that carries the version of each schema. Two conventions written to disk live side by side in 2.6:
+# `schema_version` (integer) and `schema` (`getbrolls.<family>/<N>`); the rest are fields that already existed.
 VERSION_FIELD: dict[str, str] = {
     "analysis_index": "schema",
     "brief": "version",
@@ -58,8 +58,8 @@ VERSION_FIELD: dict[str, str] = {
     "visual": "schema",
 }
 
-# Segundo campo fixado de um schema: o formato do layout do projeto e o formato do plano de cena do roteiro.
-# Mesma leitura de `version`; `plan_version` não tem teto (o exporter não recusa por ele), a versão dele é o piso.
+# Second pinned field of a schema: the format of the project layout and the format of the script's scene plan.
+# Read like `version`; `plan_version` has no maximum (no exporter refusal depends on it): its version is the minimum.
 SECONDARY_FIELDS: dict[str, tuple[str, ...]] = {
     "project": ("layout",),
     "export_plan": ("plan_version",),
@@ -67,19 +67,19 @@ SECONDARY_FIELDS: dict[str, tuple[str, ...]] = {
 
 
 def names() -> tuple[str, ...]:
-    """Os nomes dos schemas publicados, em ordem alfabética, lidos dos arquivos de `schemas/`."""
+    """The names of the published schemas, in alphabetical order, read from the files in `schemas/`."""
     try:
         entries = [entry.name for entry in (_paths.data_root() / "schemas").iterdir()]
     except OSError:
         raise _paths.DataRootError(
-            f"Falta a pasta de dados schemas do getbrolls. {_paths.data_repair_hint()}"
+            f"The schemas data folder of getbrolls is missing. {_paths.data_repair_hint()}"
         ) from None
     return tuple(sorted(entry.removesuffix(_SUFFIX) for entry in entries if entry.endswith(_SUFFIX)))
 
 
 def __getattr__(attr: str):
-    # `NAMES` continua existindo para quem o importava, mas é lido dos arquivos no acesso: importar o
-    # módulo nunca toca a pasta de dados (uma instalação quebrada ainda chega ao `doctor`).
+    # `NAMES` still exists for whoever imported it, but it is read from the files on access: importing the
+    # module never touches the data folder (a broken installation still reaches `doctor`).
     if attr == "NAMES":
         return names()
     raise AttributeError(f"module {__name__!r} has no attribute {attr!r}")
@@ -87,18 +87,18 @@ def __getattr__(attr: str):
 
 @functools.cache
 def load(name):
-    """O schema `name` (um de `names()`) como dict, lido uma vez por processo."""
+    """The schema `name` (one of `names()`) as a dict, read once per process."""
     if name not in names():
-        raise ValueError(f"Schema desconhecido: {name}")
+        raise ValueError(f"Unknown schema: {name}")
     return json.loads(_paths.data_path("schemas", f"{name}{_SUFFIX}").read_text(encoding="utf-8"))
 
 
 def version_field(name: str) -> str:
-    """O campo que declara a versão do schema `name` (`schema_version`, `schema`, `version`…)."""
+    """The field that declares the version of the schema `name` (`schema_version`, `schema`, `version`…)."""
     try:
         return VERSION_FIELD[name]
     except KeyError:
-        raise ValueError(f"Schema desconhecido: {name}") from None
+        raise ValueError(f"Unknown schema: {name}") from None
 
 
 def _whole(value) -> bool:
@@ -106,7 +106,7 @@ def _whole(value) -> bool:
 
 
 def _declared(prop: dict) -> int | None:
-    """A versão que a propriedade declara: `maximum`, senão `const`, senão o `N` de `getbrolls.<família>/N`."""
+    """The version that the property declares: `maximum`, else `const`, else the `N` of `getbrolls.<family>/N`."""
     if "maximum" in prop:
         return prop["maximum"] if _whole(prop["maximum"]) else None
     const = prop.get("const")
@@ -122,20 +122,20 @@ def _declared(prop: dict) -> int | None:
 
 
 def version(name: str, field: str | None = None) -> int:
-    """A versão corrente de `name`, lida do schema; `field` escolhe um segundo campo fixado (`SECONDARY_FIELDS`)."""
+    """The current version of `name`, read from the schema; `field` picks a second pinned field (`SECONDARY_FIELDS`)."""
     primary = version_field(name)
     secondary = SECONDARY_FIELDS.get(name, ())
     if field is None:
         field = primary
     elif field != primary and field not in secondary:
-        raise ValueError(f"{name} não tem {field} como campo de versão")
+        raise ValueError(f"{name} does not have {field} as a version field")
     prop = load(name).get("properties", {}).get(field)
     found = _declared(prop) if isinstance(prop, dict) else None
     if found is None and field in secondary and isinstance(prop, dict) and "maximum" not in prop:
-        # Sem teto nem valor único, a versão corrente é o `default` e, na falta dele, o piso
-        # (o plano de cena aceita `plan_version` do piso em diante).
+        # With no maximum and no single value, the current version is the `default` or, without it, the
+        # minimum (the scene plan accepts any `plan_version` from the minimum up).
         floor = prop.get("default") if _whole(prop.get("default")) else prop.get("minimum")
         found = floor if _whole(floor) else None
     if found is None:
-        raise ValueError(f"O schema {name} não declara uma versão legível em {field}")
+        raise ValueError(f"The schema {name} does not declare a readable version in {field}")
     return found

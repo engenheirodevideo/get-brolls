@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "getbrolls trusted profiles v1",
-  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.5/schemas/trusted_profiles.schema.json",
-  "description": "O $GB_HOME/trusted-profiles.json: o sha256 de cada getbrolls.toml em que a pessoa confiou (profile --action trust), pela chave do caminho resolvido do arquivo. Gravado de uma vez (temporário + troca, 0600) sob a trava do sistema e lido a cada comando que acha um perfil. Estrito: schema_version ausente ou diferente do suportado, ou um documento fora deste schema, deixa o arquivo corrompido (store_corrupt) e nenhum perfil vale por ele; um store de confiança nunca afrouxa. Sem a pasta de dados do getbrolls, a leitura confere só a forma e nenhum perfil vale pelo store. Objetos abertos para campos novos.",
+  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.6/schemas/trusted_profiles.schema.json",
+  "description": "The $GB_HOME/trusted-profiles.json file: the sha256 of each getbrolls.toml that the person trusted (profile --action trust), under the key of the resolved path of the file. Written in one go (temporary file + swap, 0600) under an operating system lock and read on every command that finds a profile. Strict: a schema_version that is absent or different from the supported one, or a document outside this schema, means that the file is corrupted (store_corrupt) and no profile is trusted through it; a trust store never loosens its checks. Without the getbrolls data folder, reading checks only the shape and no profile is trusted through the store. Objects open to new fields.",
   "type": "object",
   "required": [
     "schema_version",
@@ -15,7 +15,7 @@
     },
     "profiles": {
       "type": "object",
-      "description": "{chave do caminho resolvido: entrada}; a chave segue o normcase do sistema.",
+      "description": "{key of the resolved path: entry}; the key follows the system's normcase.",
       "additionalProperties": {
         "type": "object",
         "required": [
@@ -24,11 +24,11 @@
         "properties": {
           "sha256": {
             "type": "string",
-            "description": "sha256 dos bytes do getbrolls.toml confiado."
+            "description": "sha256 of the bytes of the trusted getbrolls.toml."
           },
           "trusted_at": {
             "type": "string",
-            "description": "Quando a confiança foi gravada (ISO 8601, UTC)."
+            "description": "When the trust was saved (ISO 8601, UTC)."
           }
         }
       }

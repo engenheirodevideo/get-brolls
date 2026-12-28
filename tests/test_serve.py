@@ -1,15 +1,18 @@
-"""`gb.py serve` sobe um servidor local só-leitura para brolls/review.html."""
+"""`gb.py serve` starts a local read-only server for brolls/review.html."""
 
 import json
 
-# Reimport com apelido só pra isolar o setup do teste que precisa dele
-# (mesmo motivo do redefined-outer-name em tests/pylintrc).
+# Reimport with an alias only to isolate the setup of the test that needs it
+# (same reason as redefined-outer-name in tests/pylintrc).
 import json as _json  # pylint: disable=reimported
+import os
+import shutil
+import signal
 import socket
 import subprocess
 
-# Reimport com apelido só pra isolar o setup do teste que precisa dele
-# (mesmo motivo do redefined-outer-name em tests/pylintrc).
+# Reimport with an alias only to isolate the setup of the test that needs it
+# (same reason as redefined-outer-name in tests/pylintrc).
 import subprocess as _subprocess  # pylint: disable=reimported
 import sys
 import tempfile
@@ -17,20 +20,22 @@ import threading
 import time
 import unittest
 import urllib.error
+import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from pathlib import Path
 from unittest.mock import patch
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-from _paths import (  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import side effect: defines GB_HOME)  # pylint: disable=unused-import
+from _paths import (  # noqa: F401  (import side effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
     CLI_ARGV,
     ROOT,
 )
 from _timing import best_of
 
-from getbrolls import serve
+from getbrolls import saved_decisions, serve, serve_port
 
 
 class ServeStartTests(unittest.TestCase):
@@ -75,7 +80,7 @@ class ServeStartTests(unittest.TestCase):
     def test_get_outside_served_directory_is_404(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = self._project_with_review(Path(tmp))
-            # Um arquivo fora de brolls/ nunca deve ser alcançável pelo servidor.
+            # A file outside brolls/ must never be reachable through the server.
             (root / "secret.txt").write_text("nope", encoding="utf-8")
             server, port = serve.start(root, port=0)
             with self._running(server):
@@ -98,6 +103,262 @@ class ServeStartTests(unittest.TestCase):
                     second.server_close()
             finally:
                 first.server_close()
+
+
+def _project_with_page(root, page="<html><head></head><body>storyboard</body></html>"):
+    (root / "brolls").mkdir(parents=True)
+    (root / "brolls" / "review.html").write_text(page, encoding="utf-8")
+    return root
+
+
+@contextmanager
+def _served(root, port: int | None = 0):
+    """The server of this project, in a thread."""
+    server, bound = serve.start(root, port=port)
+    # It looks for the end of the test often: each of these tests raises several servers.
+    thread = threading.Thread(target=server.serve_forever, args=(0.02,), daemon=True)
+    thread.start()
+    try:
+        yield server, bound
+    finally:
+        server.shutdown()
+        thread.join(timeout=5)
+        server.server_close()
+
+
+def _free_port():
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
+
+
+class SameAddressTests(unittest.TestCase):
+    """The browser keeps the choices that were not saved by address, so a restart goes back to the same port."""
+
+    def _open(self, port):
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/review.html", timeout=5) as response:
+            response.read()
+
+    @unittest.skipIf(sys.platform == "win32", "Windows gives the port back without the option that this test is about")
+    def test_a_restart_takes_back_the_port_that_it_has_just_left(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = _project_with_page(Path(tmp) / "p")
+            with _served(root) as (_, port):
+                # The side that closes a connection first keeps the port held for up to a minute.
+                self._open(port)
+            for _ in range(2):
+                with _served(root, port) as (_, again):
+                    self._open(again)
+                self.assertEqual(port, again)
+
+    def test_when_the_port_is_taken_the_last_port_of_the_project_comes_before_a_free_one(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            other = _project_with_page(Path(tmp) / "other")
+            root = _project_with_page(Path(tmp) / "p")
+            taken, last = _free_port(), _free_port()
+            serve_port.remember_port(root, last)
+            with _served(other, taken), _served(root, taken) as (_, port):
+                self.assertEqual(last, port)
+
+    def test_without_a_port_in_the_command_the_last_port_of_the_project_comes_first(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = _project_with_page(Path(tmp) / "p")
+            default, last = _free_port(), _free_port()
+            with patch.object(serve, "DEFAULT_PORT", default):
+                with _served(root, None) as (_, port):
+                    self.assertEqual(default, port)
+                # Whoever asks for a port gets that one, and the next start goes back to it.
+                for wanted in (last, None):
+                    with _served(root, wanted) as (_, port):
+                        self.assertEqual(last, port)
+                with _served(root, default) as (_, port):
+                    self.assertEqual(default, port)
+
+    def test_the_files_of_a_project_never_choose_its_port(self):
+        """The browser keeps data by address: a folder from somebody else would read what another page left there."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = _project_with_page(Path(tmp) / "p")
+            default, planted = _free_port(), _free_port()
+            line = _json.dumps({"port": planted, "session": "s", "urls": []})
+            for name in (serve.LOG_FILE, serve.LOG_ROTATE_FILE, serve.PID_FILE):
+                (root / "brolls" / name).write_text(line + "\n", encoding="utf-8")
+            with patch.object(serve, "DEFAULT_PORT", default):
+                with _served(root, None) as (_, port):
+                    self.assertEqual(default, port)
+                with _served(root, default) as (_, port):
+                    self.assertEqual(default, port)
+
+    def test_each_project_has_its_own_port_and_a_copy_does_not_take_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            roots = [_project_with_page(Path(tmp) / name) for name in ("one", "two")]
+            ports = [40001, 40002]
+            for root, port in zip(roots, ports, strict=True):
+                serve_port.remember_port(root, port)
+            self.assertEqual(ports, [serve_port.last_port(root) for root in roots])
+            copy = Path(tmp) / "copy"
+            shutil.copytree(roots[0], copy)
+            self.assertIsNone(serve_port.last_port(copy))
+            # The same folder, written in another way.
+            self.assertEqual(40001, serve_port.last_port(copy / ".." / "one"))
+
+    def test_a_kept_port_that_cannot_be_used_gives_a_free_one(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            other = _project_with_page(Path(tmp) / "other")
+            root = _project_with_page(Path(tmp) / "p")
+            serve_port.remember_port(root, 40001)
+            kept = serve_port._port_file(root)
+            with _served(other) as (_, taken):
+                wrongs = (b"", b"0", b"-1", b"80", b"1023", b"65536", b"8767.5", b"\xff\xfe", b"\xc2\xb2", b"9" * 5000)
+                for wrong in (*wrongs, str(taken).encode()):
+                    with self.subTest(wrong[:20]):
+                        kept.write_bytes(wrong)
+                        with _served(root, taken) as (_, port):
+                            self.assertNotIn(port, (taken, 0, 80, 1023))
+                        # The next start has a good one again.
+                        self.assertEqual(port, serve_port.last_port(root))
+
+    def test_a_personal_folder_that_takes_no_writes_never_stops_the_server(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = _project_with_page(Path(tmp) / "p")
+            blocked = Path(tmp) / "file"
+            blocked.write_text("not a folder", encoding="utf-8")
+            with patch.dict(os.environ, {"GB_HOME": str(blocked)}), _served(root) as (_, port):
+                self._open(port)
+                self.assertIsNone(serve_port.last_port(root))
+
+    @unittest.skipIf(sys.platform == "win32", "there the bind alone tells: it has no shared port")
+    def test_a_port_with_another_program_on_every_address_is_never_shared(self):
+        with tempfile.TemporaryDirectory() as tmp, socket.socket() as other:
+            root = _project_with_page(Path(tmp) / "p")
+            other.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            other.bind(("0.0.0.0", 0))  # noqa: S104 - the program that this server must not share a port with
+            other.listen()
+            taken = other.getsockname()[1]
+            with _served(root, taken) as (_, port):
+                self.assertNotEqual(taken, port)
+
+
+class LastSaveTests(unittest.TestCase):
+    """Two browsers, or two addresses: the page gets the last save, and never covers one that it did not see."""
+
+    CARDS = tuple({"id": f"local:{name}", "signature": f"s-{name}", "reviewEpoch": f"e-{name}"} for name in "abc")
+
+    def _page(self, cards=CARDS, project="p"):
+        data = _json.dumps({"project": project, "items": list(cards)}).replace("<", "\\u003c")
+        return f"<html><head></head><body><script>window.GETBROLLS_REVIEW={data};</script></body></html>"
+
+    def _body(self, *rows, project="p"):
+        kept = {row["id"]: row for row in rows}
+        items = [{**card, "state": "pending", "comment": "", **kept.get(card["id"], {})} for card in self.CARDS]
+        when = "2026-01-02T00:00:00.000Z"
+        kind = {"type": "getbrolls-review", "templateVersion": 2}
+        return {**kind, "project": project, "exportedAt": when, "items": items}
+
+    def _row(self, name, state="approved", **extra):
+        return {"id": f"local:{name}", "state": state, "updatedAt": "2026-01-01T00:00:00.000Z", **extra}
+
+    def _post(self, server, port, body, seen=None):
+        """The status and the answer of a save."""
+        query = "" if seen is None else "?seen=" + urllib.parse.quote(seen)
+        request = urllib.request.Request(
+            f"http://127.0.0.1:{port}{serve.SAVE_PATH}{query}",
+            data=_json.dumps(body).encode(),
+            headers={"Content-Type": "application/json", serve.TOKEN_HEADER: server.save_token},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=5) as response:
+                return response.status, _json.loads(response.read())
+        except urllib.error.HTTPError as error:
+            with error:
+                return error.code, _json.loads(error.read())
+
+    def _last(self, port):
+        """What the page receives as the last save."""
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/review.html", timeout=5) as response:
+            page = response.read().decode("utf-8")
+        return _json.loads(page.partition("window.GETBROLLS_SAVE=")[2].partition(";</script>")[0])["last"]
+
+    @contextmanager
+    def _serving(self, page=None):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = _project_with_page(Path(tmp) / "p", page or self._page())
+            with _served(root) as (server, port):
+                yield root / "brolls", server, port
+
+    def test_a_save_that_does_not_know_the_last_one_gets_it_back_and_writes_nothing(self):
+        with self._serving() as (brolls, server, port):
+            first = self._post(server, port, self._body(self._row("a")), seen="")[1]["name"]
+            for body in (self._body(self._row("b")), self._body(self._row("a", "rejected")), {"items": "none"}):
+                code, answer = self._post(server, port, body, seen="")
+                self.assertEqual((409, first), (code, answer["newer"]["name"]))
+                self.assertEqual("approved", answer["newer"]["items"]["local:a"]["state"])
+            self.assertEqual(1, len(list((brolls / "reviews").iterdir())))
+            # The person saw the other decision and kept this one.
+            self.assertEqual(200, self._post(server, port, self._body(self._row("a", "rejected")), seen=first)[0])
+
+    def test_a_save_with_the_same_decisions_and_more_goes_in(self):
+        with self._serving() as (_, server, port):
+            self._post(server, port, self._body(self._row("a")), seen="")
+            both = self._body(self._row("a", updatedAt="2026-01-05T00:00:00.000Z"), self._row("b"))
+            self.assertEqual(200, self._post(server, port, both, seen="")[0])
+
+    def test_a_page_of_2_6_5_saves_as_before(self):
+        with self._serving() as (_, server, port):
+            self._post(server, port, self._body(self._row("a")))
+            self.assertEqual(200, self._post(server, port, self._body(self._row("b")))[0])
+
+    def test_the_page_receives_only_what_somebody_decided_about_its_own_shots(self):
+        gone = {**self._row("a"), "signature": "of another range"}
+        with self._serving() as (brolls, server, port):
+            self.assertEqual({"name": "", "items": {}}, self._last(port))
+            untouched = {"id": "local:c", "comment": ""}
+            body = self._body(gone, self._row("b", "alternative", suggestion="https://example.com/"), untouched)
+            body["items"].append({**self._row("z"), "signature": "s", "reviewEpoch": "e"})
+            name = self._post(server, port, body)[1]["name"]
+            last = self._last(port)
+            self.assertEqual((name, ["local:b"]), (last["name"], list(last["items"])))
+            self.assertEqual("https://example.com/", last["items"]["local:b"]["suggestion"])
+            # A save of 2.6.5 may have a decision without its time.
+            self._post(server, port, self._body(self._row("a", updatedAt=None)))
+            self.assertEqual("2026-01-02T00:00:00.000Z", self._last(port)["items"]["local:a"]["updatedAt"])
+            (brolls / "review.html").write_text(self._page(project="another"), encoding="utf-8")
+            self.assertEqual({}, self._last(port)["items"])
+
+    def test_a_comment_never_ends_the_script_that_carries_it(self):
+        text = "</script><script>alert(1)</script><!-- & \u2028"
+        with self._serving() as (_, server, port):
+            self._post(server, port, self._body(self._row("a", comment=text)))
+            self.assertEqual(text, self._last(port)["items"]["local:a"]["comment"])
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/review.html", timeout=5) as response:
+                self.assertNotIn(b"alert(1)</script>", response.read())
+
+    def test_a_file_that_cannot_be_read_never_stops_the_page_or_the_save(self):
+        broken = (b"", b"{", b"\xff\xfe", b"[]", b"null", b'{"project": "p", "items": {"a": 1}}')
+        broken += (b'{"project": "p", "items": [1, null, {"id": 3}, {"id": "local:a"}]}', b"[" * 100000)
+        for content in broken:
+            with self.subTest(content[:40]), self._serving() as (brolls, server, port):
+                (brolls / "reviews").mkdir()
+                (brolls / "reviews" / "20260101-000000.json").write_bytes(content)
+                self.assertEqual({}, self._last(port)["items"])
+                self.assertEqual(200, self._post(server, port, self._body(self._row("a")), seen="")[0])
+
+    def test_two_saves_at_the_same_moment_never_drop_one_of_them(self):
+        with self._serving() as (brolls, server, port):
+            answers = []
+            threads = [
+                threading.Thread(
+                    target=lambda name: answers.append(self._post(server, port, self._body(self._row(name)), seen="")),
+                    args=(name,),
+                )
+                for name in "abc"
+            ]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join(timeout=10)
+            self.assertEqual([200, 409, 409], sorted(code for code, _ in answers))
+            self.assertEqual(1, len(list((brolls / "reviews").iterdir())))
 
 
 class ServeMissingStoryboardEnvelopeTests(unittest.TestCase):
@@ -124,7 +385,7 @@ class ServeMissingStoryboardEnvelopeTests(unittest.TestCase):
 
 
 class SaveEndpointTests(unittest.TestCase):
-    """A página salva as decisões direto no projeto, sem passar pela pasta de Downloads."""
+    """The page saves the decisions straight into the project, without going through the Downloads folder."""
 
     def _project(self, root):
         brolls = root / "brolls"
@@ -170,7 +431,8 @@ class SaveEndpointTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = self._project(Path(tmp))
             with self._serving(root) as (server, port):
-                payload = {"type": "getbrolls-review", "items": [{"id": "local:a"}]}
+                payload = {"type": "getbrolls-review", "templateVersion": 2, "project": "p"}
+                payload["items"] = [{"id": "local:a", "signature": "s", "reviewEpoch": "e", "state": "approved"}]
                 with self._post(port, payload, server.save_token) as response:
                     self.assertEqual(200, response.status)
                     answer = _json.loads(response.read().decode("utf-8"))
@@ -185,14 +447,14 @@ class SaveEndpointTests(unittest.TestCase):
             root = self._project(Path(tmp))
             with self._serving(root) as (server, port):
                 assert server.save_token is not None
-                for token in ("", "outro-token", server.save_token + "x"):
+                for token in ("", "another-token", server.save_token + "x"):
                     with self.assertRaises(urllib.error.HTTPError) as ctx:
                         self._post(port, {"items": []}, token)
                     self.assertEqual(403, ctx.exception.code)
             self.assertFalse((root / "brolls" / "reviews").exists())
 
     def _raw_post(self, port, token, body, path=serve.SAVE_PATH):
-        """POST cru: devolve `(resposta inteira, erro do socket ou None)` lendo até o servidor fechar."""
+        """Raw POST: return `(whole response, socket error or None)`, reading until the server closes."""
         head = (
             f"POST {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nContent-Type: application/json\r\n"
             f"{serve.TOKEN_HEADER}: {token}\r\nContent-Length: {len(body)}\r\n\r\n"
@@ -200,7 +462,7 @@ class SaveEndpointTests(unittest.TestCase):
         received, failure = b"", None
         with socket.create_connection(("127.0.0.1", port), timeout=5) as conn:
             conn.sendall(head + body)
-            # O cliente espera a resposta antes de fechar: um servidor que fechou sem ler o corpo já mandou o RST.
+            # The client waits for the answer before closing: a server that closed with the body unread has sent RST.
             time.sleep(0.2)
             try:
                 while chunk := conn.recv(65536):
@@ -210,15 +472,15 @@ class SaveEndpointTests(unittest.TestCase):
         return received, failure
 
     def test_a_refused_post_reads_the_body_so_the_client_gets_the_status_not_a_reset(self):
-        """Fechar com o corpo sem ler faz o sistema mandar RST: no Windows o cliente leva `ConnectionAbortedError`
-        (WinError 10053) no lugar do 403/404 que explica a recusa. Toda recusa do POST lê o corpo antes."""
+        """Closing with the body unread makes the system send RST: on Windows the client gets `ConnectionAbortedError`
+        (WinError 10053) instead of the 403/404 that explains the refusal. Every POST refusal reads the body first."""
         body = b'{"items": [' + b'{"id": "local:a"}, ' * 4000 + b'{"id": "local:b"}]}'
         with tempfile.TemporaryDirectory() as tmp:
             root = self._project(Path(tmp))
             with self._serving(root) as (server, port):
                 for token, path, status in (
-                    ("outro-token", serve.SAVE_PATH, b" 403 "),
-                    (server.save_token, "/outro", b" 404 "),
+                    ("another-token", serve.SAVE_PATH, b" 403 "),
+                    (server.save_token, "/other", b" 404 "),
                 ):
                     with self.subTest(path=path, token=token):
                         received, failure = self._raw_post(port, token, body, path)
@@ -227,13 +489,13 @@ class SaveEndpointTests(unittest.TestCase):
             self.assertFalse((root / "brolls" / "reviews").exists())
 
     def test_an_uninitialised_token_refuses_instead_of_matching_the_empty_string(self):
-        """`save_token=""` fazia `compare_digest("", "")` valer: fail-open, não fail-closed."""
+        """`save_token=""` made `compare_digest("", "")` true: fail-open, not fail-closed."""
         self.assertIsNone(serve._ExclusiveServer.save_token)
         with tempfile.TemporaryDirectory() as tmp:
             root = self._project(Path(tmp))
             with self._serving(root) as (server, port):
                 server.save_token = None
-                for token in ("", "qualquer"):
+                for token in ("", "anything"):
                     with self.assertRaises(urllib.error.HTTPError) as ctx:
                         self._post(port, {"items": []}, token)
                     self.assertEqual(403, ctx.exception.code)
@@ -268,23 +530,23 @@ class SaveEndpointTests(unittest.TestCase):
 
 
 def _serve_log(root):
-    """O log do servidor de fundo, para a falha dizer o que o filho reclamou."""
+    """The log of the background server, so that the failure says what the child complained about."""
     log = Path(root) / "brolls" / serve.LOG_FILE
     if not log.is_file():
-        return f"(sem {log})"
+        return f"(no {log})"
     return f"{log}:\n{log.read_text(encoding='utf-8', errors='replace')}"
 
 
 def _start_background(test, root):
-    """`start_background` com o log do filho anexado quando ele não sobe."""
+    """`start_background` with the log of the child attached when it does not start."""
     try:
         return serve.start_background(root, port=0)
-    except ValueError as exc:  # pragma: no cover - só quando o CI falha
+    except ValueError as exc:  # pragma: no cover - only when the CI fails
         raise test.failureException(f"{exc}\n\n{_serve_log(root)}") from exc
 
 
 class BackgroundServeTests(unittest.TestCase):
-    """`serve --background` roda igual no Windows: subprocesso solto + PID em arquivo."""
+    """`serve --background` runs the same on Windows: a detached subprocess + the PID in a file."""
 
     def _project(self, root):
         brolls = root / "brolls"
@@ -309,6 +571,43 @@ class BackgroundServeTests(unittest.TestCase):
             self.assertFalse((root / "brolls" / ".serve.pid").exists())
             self.assertFalse(serve.state(root)["running"])
 
+    def test_a_start_that_cannot_write_the_pid_file_leaves_no_server_running(self):
+        for error in (PermissionError(13, "Permission denied"), KeyboardInterrupt()):
+            with self.subTest(type(error).__name__), tempfile.TemporaryDirectory() as tmp:
+                root = self._project(Path(tmp))
+
+                def refuse(path, text, write=serve._write_private_text, error=error):
+                    if path.name == serve.PID_FILE:
+                        raise error
+                    write(path, text)
+
+                with (
+                    patch.object(serve, "_write_private_text", refuse),
+                    patch.object(serve, "_wait_for_urls", wraps=serve._wait_for_urls) as waited,
+                    self.assertRaises(type(error)),
+                ):
+                    serve.start_background(root, port=0)
+                child = waited.call_args.args[0]
+                left = child.poll() is None
+                if left:
+                    child.kill()
+                # Already gone: whoever reads the error has nothing left to stop.
+                self.assertFalse(left)
+
+    def test_two_starts_at_the_same_time_share_one_server(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._project(Path(tmp))
+            command = [*CLI_ARGV, "serve", "--background", "--port", str(_free_port()), "--project", str(root)]
+            with ThreadPoolExecutor(3) as pool:
+                starts = pool.map(lambda _: subprocess.run(command, capture_output=True, timeout=90, check=True), "abc")
+                answers = [_json.loads(start.stdout) for start in starts]
+            stopped = serve.stop(root)["pid"]
+            extra = {answer["pid"] for answer in answers} - {stopped}
+            for pid in extra:
+                os.kill(pid, signal.SIGTERM)
+            self.assertEqual(set(), extra)
+            self.assertEqual([False, True, True], sorted(answer["already_running"] for answer in answers))
+
     def test_stop_without_a_server_cleans_a_stale_pid_file(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = self._project(Path(tmp))
@@ -328,7 +627,7 @@ class BackgroundServeTests(unittest.TestCase):
 
 
 class ServerIdentityTests(unittest.TestCase):
-    """PID sozinho não prova nada — o servidor precisa se identificar."""
+    """A PID alone proves nothing: the server must identify itself."""
 
     def _project(self, root):
         brolls = root / "brolls"
@@ -340,8 +639,8 @@ class ServerIdentityTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             root = self._project(Path(tmp))
-            # Um processo vivo qualquer, que não é o nosso servidor: o PID existe,
-            # mas ninguém responde ao ping com a nossa sessão.
+            # Some live process that is not our server: the PID exists,
+            # but nobody answers the ping with our session.
             with _subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"]) as innocent:
                 try:
                     (root / "brolls" / ".serve.pid").write_text(
@@ -349,7 +648,7 @@ class ServerIdentityTests(unittest.TestCase):
                             {
                                 "pid": innocent.pid,
                                 "port": 1,
-                                "session": "sessao-que-nunca-existiu",
+                                "session": "session-that-never-existed",
                                 "urls": [],
                             }
                         ),
@@ -360,7 +659,7 @@ class ServerIdentityTests(unittest.TestCase):
                     self.assertFalse(result["stopped"])
                     self.assertEqual("stale_pid", result["reason"])
                     self.assertFalse((root / "brolls" / ".serve.pid").exists())
-                    self.assertIsNone(innocent.poll(), "o processo inocente foi morto")
+                    self.assertIsNone(innocent.poll(), "the innocent process was killed")
                 finally:
                     innocent.kill()
                     innocent.wait(timeout=5)
@@ -375,7 +674,7 @@ class ServerIdentityTests(unittest.TestCase):
                 pid_file = root / "brolls" / ".serve.pid"
                 record = _json.loads(pid_file.read_text(encoding="utf-8"))
                 self.assertTrue(record["session"])
-                pid_file.write_text(_json.dumps({**record, "session": "outra"}), encoding="utf-8")
+                pid_file.write_text(_json.dumps({**record, "session": "another"}), encoding="utf-8")
                 self.assertFalse(serve.state(root)["running"])
                 pid_file.write_text(_json.dumps(record), encoding="utf-8")
             finally:
@@ -401,7 +700,7 @@ class ServerIdentityTests(unittest.TestCase):
 
 
 class RebindingTests(unittest.TestCase):
-    """Um nome que resolve para 127.0.0.1 continua sendo outra origem."""
+    """A name that resolves to 127.0.0.1 is still another origin."""
 
     def _project(self, root):
         brolls = root / "brolls"
@@ -473,7 +772,7 @@ class RebindingTests(unittest.TestCase):
                         {
                             "Host": f"127.0.0.1:{port}",
                             "Content-Type": "application/json",
-                            serve.TOKEN_HEADER: "tökén-nao-ascii",
+                            serve.TOKEN_HEADER: "tökén-not-ascii",
                         },
                         method="POST",
                         body=_json.dumps({"items": []}).encode(),
@@ -486,10 +785,10 @@ class SaveWriteHardeningTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             brolls = root / "brolls"
-            (brolls / serve.REVIEWS_DIR).mkdir(parents=True)
-            target = root / "fora-do-projeto.json"
+            (brolls / saved_decisions.REVIEWS_DIR).mkdir(parents=True)
+            target = root / "outside-the-project.json"
             name = time.strftime("%Y%m%d-%H%M%S") + ".json"
-            (brolls / serve.REVIEWS_DIR / name).symlink_to(target)
+            (brolls / saved_decisions.REVIEWS_DIR / name).symlink_to(target)
             with self.assertRaises(ValueError):
                 serve.save_review(brolls, {"items": []})
             self.assertFalse(target.exists())
@@ -499,38 +798,38 @@ class SaveWriteHardeningTests(unittest.TestCase):
             root = Path(tmp)
             brolls = root / "brolls"
             brolls.mkdir(parents=True)
-            elsewhere = root / "outro-lugar"
+            elsewhere = root / "elsewhere"
             elsewhere.mkdir()
-            (brolls / serve.REVIEWS_DIR).symlink_to(elsewhere)
+            (brolls / saved_decisions.REVIEWS_DIR).symlink_to(elsewhere)
             with self.assertRaises(ValueError):
                 serve.save_review(brolls, {"items": []})
             self.assertEqual([], list(elsewhere.iterdir()))
 
 
 class LogRotationTests(unittest.TestCase):
-    """O log da rodada anterior não pode sumir nem crescer sem teto."""
+    """The log of the previous run cannot disappear or grow without a limit."""
 
     def test_the_previous_log_is_kept_in_serve_log_1_on_start(self):
         with tempfile.TemporaryDirectory() as tmp:
             brolls = Path(tmp) / "brolls"
             brolls.mkdir(parents=True)
             log = brolls / serve.LOG_FILE
-            log.write_text("por que o servidor caiu ontem\n", encoding="utf-8")
+            log.write_text("why the server went down yesterday\n", encoding="utf-8")
             serve._rotate_log(log)
             rotated = brolls / serve.LOG_ROTATE_FILE
-            self.assertEqual("por que o servidor caiu ontem\n", rotated.read_text(encoding="utf-8"))
+            self.assertEqual("why the server went down yesterday\n", rotated.read_text(encoding="utf-8"))
 
     def test_only_the_last_megabyte_survives_the_rotation(self):
         with tempfile.TemporaryDirectory() as tmp:
             brolls = Path(tmp) / "brolls"
             brolls.mkdir(parents=True)
             log = brolls / serve.LOG_FILE
-            log.write_bytes(b"a" * (serve.LOG_KEEP_BYTES + 5000) + b"FIM")
+            log.write_bytes(b"a" * (serve.LOG_KEEP_BYTES + 5000) + b"END")
             serve._rotate_log(log)
             kept = (brolls / serve.LOG_ROTATE_FILE).read_bytes()
             self.assertEqual(serve.LOG_KEEP_BYTES, len(kept))
-            # O fim do log é o que interessa: é onde está o erro.
-            self.assertTrue(kept.endswith(b"FIM"))
+            # The end of the log is what matters: that is where the error is.
+            self.assertTrue(kept.endswith(b"END"))
 
     def test_a_missing_or_empty_log_rotates_to_nothing(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -545,11 +844,11 @@ class LogRotationTests(unittest.TestCase):
 
 
 class SlowButAliveServerTests(unittest.TestCase):
-    """Um servidor vivo e lento não pode ser tratado como PID podre e ficar órfão.
+    """A server that is alive but slow cannot be treated as a stale PID and be left orphaned.
 
-    O teto de 0,25 s existe para o `status`, que só lê. Quem vai agir sobre o
-    processo — `stop()` e `start_background()` — paga 1,0 s: classificar como morto
-    um servidor que estava só ocupado apagaria o PID file sem nunca mandar o SIGTERM.
+    The limit of 0.25 s exists for `status`, which only reads. Whoever will act on the
+    process, `stop()` and `start_background()`, pays 1.0 s: classifying as dead a server
+    that was only busy would delete the PID file without ever sending the SIGTERM.
     """
 
     def _project(self, root):
@@ -559,12 +858,12 @@ class SlowButAliveServerTests(unittest.TestCase):
         return root
 
     def slow_ping(self, answers_after=0.5):
-        """Ping de um servidor que só responde depois de `answers_after` segundos."""
+        """Ping of a server that only answers after `answers_after` seconds."""
         real = serve._ping
 
         def ping(port, session, timeout=1.0):
             time.sleep(min(timeout, answers_after))
-            # Com o teto abaixo do tempo de resposta, o socket estoura antes: False.
+            # With the limit below the response time, the socket times out first: False.
             return real(port, session, timeout=timeout) if timeout > answers_after else False
 
         return ping
@@ -577,17 +876,17 @@ class SlowButAliveServerTests(unittest.TestCase):
             pid = json.loads((root / "brolls" / ".serve.pid").read_text(encoding="utf-8"))["pid"]
             try:
                 with patch.object(serve, "_ping", self.slow_ping()):
-                    # O `status` desiste aos 0,25 s — e não mexe em nada por isso.
+                    # `status` gives up at 0.25 s, and it changes nothing because of that.
                     self.assertFalse(serve.state(root)["running"])
                     self.assertTrue((root / "brolls" / ".serve.pid").is_file())
                     stopped = serve.stop(root)
             finally:
-                if serve._alive(pid):  # pragma: no cover - só quando o teste falha
+                if serve._alive(pid):  # pragma: no cover - only when the test fails
                     serve.stop(root)
             self.assertTrue(stopped["stopped"], stopped)
             self.assertIsNone(stopped["reason"])
             self.assertEqual(pid, stopped["pid"])
-            self.assertFalse(serve._alive(pid), "o servidor lento ficou órfão")
+            self.assertFalse(serve._alive(pid), "the slow server was left orphaned")
             self.assertFalse((root / "brolls" / ".serve.pid").exists())
             self.assertTrue(started["background"])
 
@@ -610,7 +909,7 @@ class SlowButAliveServerTests(unittest.TestCase):
 
 
 class DeadPidCostsNothingTests(unittest.TestCase):
-    """`status` é leitura barata: com o PID morto não se abre socket nenhum."""
+    """`status` is a cheap read: with a dead PID no socket is opened."""
 
     def dead_pid(self):
 
@@ -627,11 +926,11 @@ class DeadPidCostsNothingTests(unittest.TestCase):
             (brolls / ".serve.pid").write_text(
                 _json.dumps(
                     {
-                        # Porta que ninguém escuta e que, num firewall calado, seguraria
-                        # o ping até o timeout.
+                        # A port that nobody listens on and that, behind a silent firewall, would hold
+                        # the ping until the timeout.
                         "pid": self.dead_pid(),
                         "port": 9,
-                        "session": "sessao-de-um-processo-morto",
+                        "session": "session-of-a-dead-process",
                         "urls": [],
                     }
                 ),
@@ -640,7 +939,7 @@ class DeadPidCostsNothingTests(unittest.TestCase):
             elapsed, answer = best_of(lambda: serve.state(root), 0.25)
             self.assertFalse(answer["running"])
             self.assertIsNone(answer["pid"])
-            self.assertLessEqual(elapsed, 0.25, f"`state()` levou {elapsed:.3f} s com o PID morto")
+            self.assertLessEqual(elapsed, 0.25, f"`state()` took {elapsed:.3f} s with a dead PID")
 
     def test_the_ping_never_waits_longer_than_a_quarter_second_per_try(self):
         self.assertEqual(0.25, serve.PING_TIMEOUT_S)
@@ -656,7 +955,7 @@ class DeadPidCostsNothingTests(unittest.TestCase):
                 _json.dumps({"pid": self.dead_pid(), "port": 9, "session": "x", "urls": []}),
                 encoding="utf-8",
             )
-            with patch.object(serve, "_ping", side_effect=AssertionError("o ping não devia acontecer")):
+            with patch.object(serve, "_ping", side_effect=AssertionError("the ping should not happen")):
                 self.assertFalse(serve.state(root)["running"])
 
 

@@ -10,13 +10,13 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import side effect: defines GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
-from _paths import CLI_ARGV, ROOT, WHEEL_MODE
+from _paths import CLI_ARGV, ROOT
 
 from getbrolls import _paths as paths
-from getbrolls import config, env_loader, media, profile, social
+from getbrolls import bootstrap, config, env_loader, labels, media, profile, social
 from getbrolls.errors import UsageError
 from getbrolls.rules import load_rules
 
@@ -37,7 +37,7 @@ def clean_env(**values):
 
 
 def make_executable(directory, name):
-    # Caminho real: os pins resolvem symlinks, e /var é symlink no macOS.
+    # Real path: the pins resolve symlinks, and /var is a symlink on macOS.
     path = Path(directory).resolve() / name
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
@@ -93,24 +93,24 @@ class ExecutableOverrideTests(unittest.TestCase):
                 self.assertEqual(social.local_ytdlp(root), pinned)
 
     def test_missing_path_fails_naming_variable_and_path(self):
-        missing = str(Path(tempfile.gettempdir()) / "gb-inexistente-ffmpeg")
+        missing = str(Path(tempfile.gettempdir()) / "gb-missing-ffmpeg")
         with clean_env(GB_FFMPEG_PATH=missing):
-            with self.assertRaises(ValueError) as caught:
+            with self.assertRaises(config.PinError) as caught:
                 config.tool_path("ffmpeg")
             self.assertIn("GB_FFMPEG_PATH", str(caught.exception))
-            self.assertIn(missing, str(caught.exception))
+            self.assertIn(missing, caught.exception.note)
 
-    @unittest.skipIf(os.name == "nt", "No Windows a executabilidade vem da extensão.")
+    @unittest.skipIf(os.name == "nt", "On Windows, the extension decides whether a file is executable.")
     def test_non_executable_path_fails(self):
         with tempfile.TemporaryDirectory() as d:
             plain = Path(d) / "ffprobe.txt"
-            plain.write_text("nada", encoding="utf-8")
+            plain.write_text("nothing", encoding="utf-8")
             plain.chmod(0o644)
             with clean_env(GB_FFPROBE_PATH=str(plain)):
-                with self.assertRaises(ValueError) as caught:
+                with self.assertRaises(config.PinError) as caught:
                     config.tool_path("ffprobe")
                 self.assertIn("GB_FFPROBE_PATH", str(caught.exception))
-                self.assertIn(str(plain), str(caught.exception))
+                self.assertIn(str(plain), caught.exception.note)
 
     def test_empty_value_behaves_as_unset(self):
         with clean_env(GB_FFMPEG_PATH="", GB_VENV_PATH="   "):
@@ -136,8 +136,8 @@ class ExecutableOverrideTests(unittest.TestCase):
             with clean_env(GB_FFMPEG_PATH=d), self.assertRaises(ValueError) as caught:
                 config.tool_path("ffmpeg")
             msg = str(caught.exception)
-            self.assertIn("não é um arquivo executável", msg)
-            self.assertNotIn("não existe", msg)
+            self.assertIn("is not an executable file", msg)
+            self.assertNotIn("does not exist", msg)
 
 
 class VenvOverrideTests(unittest.TestCase):
@@ -161,22 +161,32 @@ class VenvOverrideTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d).resolve() / "skill"
             make_executable(root / ".venv/bin", "yt-dlp")
-            empty = Path(d).resolve() / "vazia"
+            empty = Path(d).resolve() / "empty"
             empty.mkdir()
-            with clean_env(GB_VENV_PATH=str(empty)), self.assertRaises(ValueError) as caught:
+            with clean_env(GB_VENV_PATH=str(empty)), self.assertRaises(config.PinError) as caught:
                 social.local_ytdlp(root)
-            msg = str(caught.exception)
+            msg = caught.exception.note
             self.assertIn("GB_VENV_PATH", msg)
             self.assertIn(str(empty), msg)
             self.assertIn("yt-dlp", msg)
 
     def test_missing_directory_fails(self):
-        missing = str(Path(tempfile.gettempdir()) / "gb-inexistente-venv")
+        missing = str(Path(tempfile.gettempdir()) / "gb-missing-venv")
         with clean_env(GB_VENV_PATH=missing):
-            with self.assertRaises(ValueError) as caught:
+            with self.assertRaises(config.PinError) as caught:
                 social.local_ytdlp()
             self.assertIn("GB_VENV_PATH", str(caught.exception))
-            self.assertIn(missing, str(caught.exception))
+            self.assertIn(missing, caught.exception.note)
+
+    def test_a_venv_without_ytdlp_says_what_to_do_and_hides_only_its_path(self):
+        with tempfile.TemporaryDirectory() as d, clean_env(GB_VENV_PATH=d):
+            with self.assertRaises(config.PinError) as caught:
+                social.local_ytdlp()
+            shown = labels.for_log(str(caught.exception))
+            self.assertRegex(
+                shown, "^GB_VENV_PATH: .+ does not contain yt-dlp .*Install yt-dlp in that venv or remove the"
+            )
+            self.assertNotIn(d, shown)
 
 
 class EnvFileTests(unittest.TestCase):
@@ -205,17 +215,17 @@ class EnvFileVocabularyTests(unittest.TestCase):
     def test_unknown_variable_names_itself_and_the_accepted_set(self):
         with tempfile.TemporaryDirectory() as d:
             env_file = Path(d) / ".env"
-            env_file.write_text("GB_INVENTADA=1\n", encoding="utf-8")
+            env_file.write_text("GB_MADE_UP=1\n", encoding="utf-8")
             with self.assertRaises(ValueError) as raised:
                 env_loader.load_env(env_file)
         msg = str(raised.exception)
-        self.assertIn("GB_INVENTADA", msg)
+        self.assertIn("GB_MADE_UP", msg)
         self.assertIn("GB_FONT_FILE", msg)
         self.assertIn("PEXELS_API_KEY", msg)
 
     def test_font_file_is_accepted_by_the_env_loader(self):
         with tempfile.TemporaryDirectory() as d:
-            font = Path(d) / "fonte.ttf"
+            font = Path(d) / "font.ttf"
             font.write_text("fixture", encoding="utf-8")
             env_file = Path(d) / ".env"
             env_file.write_text(f"GB_FONT_FILE={font}\n", encoding="utf-8")
@@ -228,8 +238,8 @@ class EnvFileVocabularyTests(unittest.TestCase):
 
 class DoctorReportTests(unittest.TestCase):
     def doctor(self, directory, **values):
-        """doctor com `.env` neutro: o `.env` do desenvolvedor não entra no teste."""
-        empty = Path(directory) / "vazio.env"
+        """doctor with a neutral `.env`: the developer's `.env` stays out of the test."""
+        empty = Path(directory) / "empty.env"
         empty.write_text("", encoding="utf-8")
         done = subprocess.run(
             [*CLI_ARGV, "--env-file", str(empty), "doctor"],
@@ -241,7 +251,7 @@ class DoctorReportTests(unittest.TestCase):
             check=False,
         )
         payload = json.loads(done.stdout)
-        # 4 é o `doctor` dizendo que falta algo obrigatório, com o JSON em stdout.
+        # 4 is `doctor` saying that something required is missing, with the JSON on stdout.
         self.assertEqual(4 if payload["summary"]["missing"] else 0, done.returncode, done.stderr)
         return payload
 
@@ -258,27 +268,55 @@ class DoctorReportTests(unittest.TestCase):
 
     def test_doctor_turns_an_invalid_pin_into_a_missing_entry(self):
         with tempfile.TemporaryDirectory() as d:
-            missing = str(Path(d) / "gb-inexistente-ffmpeg")
+            missing = str(Path(d) / "gb-missing-ffmpeg")
             payload = self.doctor(d, GB_FFMPEG_PATH=missing)
             entry = next(e for e in payload["summary"]["missing"] if e["item"] == "GB_FFMPEG_PATH")
             self.assertIn(missing, entry["note"])
             self.assertEqual({}, payload["tool_paths"])
 
-    def test_doctor_fix_names_the_installer_by_absolute_path(self):
-        # Só a entrada do pin inválido: ferramentas de sistema ausentes na máquina
-        # (ex.: ffmpeg num runner limpo) apontam para o gerenciador, não o instalador.
+    def test_the_fix_of_a_wrong_pin_is_the_variable_and_not_the_installer(self):
         with tempfile.TemporaryDirectory() as d:
-            payload = self.doctor(d, GB_VENV_PATH=str(Path(d) / "sem-venv"))
-            entries = [e for e in payload["summary"]["missing"] if e["item"] == "GB_VENV_PATH"]
-            self.assertTrue(entries, payload["summary"]["missing"])
-            for entry in entries:
-                if WHEEL_MODE:
-                    # O pacote instalado não tem `scripts/install.sh`: o conserto é o `setup`.
-                    self.assertIn("getbrolls setup", entry["fix"])
-                    self.assertNotIn("install.sh", entry["fix"])
-                else:
-                    self.assertIn("install.sh", entry["fix"])
-                    self.assertIn(str(ROOT / "scripts" / "install.sh"), entry["fix"])
+            for key in ("GB_VENV_PATH", "GB_FFMPEG_PATH", "GB_FFPROBE_PATH", "GB_YTDLP_PATH"):
+                with self.subTest(key=key):
+                    payload = self.doctor(d, **{key: str(Path(d) / "no such place")})
+                    [entry] = [e for e in payload["summary"]["missing"] if e["item"] == key]
+                    self.assertEqual(f"correct {key} or remove the variable", entry["fix"])
+                    self.assertIn(str(Path(d) / "no such place"), entry["note"])
+                    self.assertTrue(entry["note"].endswith("or remove the variable."), entry["note"])
+                    for other in payload["summary"]["missing"]:
+                        if other["item"] == "yt-dlp" and key in ("GB_VENV_PATH", "GB_YTDLP_PATH"):
+                            self.assertEqual(entry["fix"], other["fix"])
+
+    def test_doctor_and_setup_name_the_venv_pin_that_has_no_ytdlp(self):
+        with tempfile.TemporaryDirectory() as d:
+            payload = self.doctor(d, GB_VENV_PATH=d)
+            missing = {entry["item"]: entry for entry in payload["summary"]["missing"]}
+            self.assertIn("does not contain yt-dlp", missing["GB_VENV_PATH"]["note"])
+            for item in ("GB_VENV_PATH", "yt-dlp"):
+                self.assertEqual("correct GB_VENV_PATH or remove the variable", missing[item]["fix"])
+            with clean_env(GB_HOME=str(Path(d) / "home"), GB_VENV_PATH=d):
+                steps = {step["id"]: step for step in bootstrap.check()["steps"]}
+            self.assertEqual([], steps["ytdlp"]["commands"])
+            self.assertIn("does not contain yt-dlp", steps["ytdlp"]["note"])
+
+    def test_the_error_of_a_wrong_pin_keeps_its_sentence_and_hides_only_the_path(self):
+        with tempfile.TemporaryDirectory() as d:
+            plain = Path(d) / "a tool.txt"
+            plain.write_text("x", encoding="utf-8")
+            for key, value, reason in (
+                ("GB_FFPROBE_PATH", "/opt/no such/ffprobe", "does not exist. Point it to the right executable"),
+                ("GB_FFPROBE_PATH", '/opt/a "b": c/ffprobe', "does not exist. Point it to the right executable"),
+                ("GB_FFPROBE_PATH", d, "is not an executable file. Point it to the right executable"),
+                ("GB_FFMPEG_PATH", "ffmpegg", "does not exist. Point it to the right executable"),
+                ("GB_VENV_PATH", str(plain), "is not an existing folder. Point it to the .venv folder"),
+            ):
+                with self.subTest(key=key, value=value), patch.dict(os.environ, {key: value}):
+                    with self.assertRaises(ValueError) as caught:
+                        config.pin_override(key)
+                    shown = labels.for_log(str(caught.exception))
+                    self.assertRegex(shown, f"^{key}: .+ {reason} or remove the variable\\.$")
+                    if "/" in value or "\\" in value:
+                        self.assertNotIn(value, shown)
 
     def test_doctor_resolves_each_tool_to_an_absolute_executable(self):
         with tempfile.TemporaryDirectory() as d:
@@ -295,21 +333,21 @@ class DoctorReportTests(unittest.TestCase):
 
 class GbHomeTildeTests(unittest.TestCase):
     def test_gb_home_with_tilde_is_expanded(self):
-        # Entre aspas num `.env`, ou vindo do PowerShell, o `~` chega cru: sem expandir, a
-        # pasta pessoal virava `./~/x`, relativa à pasta atual.
+        # Quoted in a `.env`, or coming from PowerShell, the `~` arrives raw: without expanding it, the
+        # personal folder became `./~/x`, relative to the current folder.
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"HOME": tmp, "USERPROFILE": tmp}):
             os.environ["GB_HOME"] = "~/x"
             self.assertEqual(Path(tmp) / "x", paths.gb_home())
             self.assertTrue(paths.gb_home().is_absolute())
 
     def test_gb_home_with_tilde_in_a_given_environment_is_expanded(self):
-        # O `GB_HOME` lido de um ambiente que não é o do processo (o da ativação do perfil,
-        # onde mora o `trusted-profiles.json`) também vale a pasta pessoal com o `~` cru.
+        # A raw `~` is also expanded in a `GB_HOME` read from an environment that is not the process's own (the
+        # one of the profile activation): `trusted-profiles.json` lives in that personal folder.
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"HOME": tmp, "USERPROFILE": tmp}):
             self.assertEqual(Path(tmp) / "x", profile.trust_home({"GB_HOME": "~/x"}))
 
 
-# Variável de prévia → campo de `config.settings()`.
+# Preview variable → field of `config.settings()`.
 PREVIEW_SETTINGS = {
     "GB_GIF_SCOPE": "scope",
     "GB_PREVIEW_MODE": "mode",
@@ -324,8 +362,8 @@ PREVIEW_SETTINGS = {
 
 
 class EmptySettingTests(unittest.TestCase):
-    # `GB_GIF_WIDTH=` (vazio) num `.env` vale o padrão, como `GB_LOG_LEVEL=` e `GB_CACHE_DIR=`
-    # já valiam: um `int("")` derrubava todo comando.
+    # `GB_GIF_WIDTH=` (empty) in a `.env` means the default, as `GB_LOG_LEVEL=` and `GB_CACHE_DIR=`
+    # already did: an `int("")` broke every command.
 
     def test_empty_setting_means_default(self):
         unset = {k: v for k, v in os.environ.items() if k not in PREVIEW_SETTINGS}
@@ -338,18 +376,18 @@ class EmptySettingTests(unittest.TestCase):
     def test_a_blank_value_still_means_default_and_a_wrong_one_still_fails(self):
         with patch.dict(os.environ, {"GB_GIF_WIDTH": "  "}):
             self.assertEqual(360, config.settings()["width"])
-        with patch.dict(os.environ, {"GB_GIF_WIDTH": "largo"}), self.assertRaises(ValueError):
+        with patch.dict(os.environ, {"GB_GIF_WIDTH": "wide"}), self.assertRaises(ValueError):
             config.settings()
 
 
 class DeclaredKeys(unittest.TestCase):
-    """Toda `GB_*` lida pelo código precisa estar em `config.KEYS` e no `.env.example`.
+    """Every `GB_*` that the code reads must be in `config.KEYS` and in `.env.example`.
 
-    Uma variável fora de `KEYS` faz `load_env` recusar o `.env` inteiro: a pessoa põe
-    no arquivo a variável que a documentação promete e todo comando para de rodar.
+    A variable outside `KEYS` makes `load_env` refuse the whole `.env`: the person puts
+    in the file the variable that the documentation promises and every command stops running.
     """
 
-    # `_setting`/`integer` são os leitores das configurações de prévia em `config.settings`.
+    # `_setting`/`integer` are the readers of the preview settings in `config.settings`.
     READER = re.compile(r'(?:os\.environ\.get|os\.getenv|os\.environ\[|_setting|integer)\(?"(GB_[A-Z0-9_]+)"')
 
     def _read_keys(self):
@@ -376,15 +414,15 @@ class DeclaredKeys(unittest.TestCase):
     SETTING = re.compile(r"^(# )?([A-Z][A-Z0-9_]*=.*)$")
 
     def _settings(self, name):
-        """Linhas `CHAVE=valor` do exemplo, na ordem, marcando as comentadas."""
+        """`KEY=value` lines of the example, in order, marking the commented ones."""
         lines = (ROOT / name).read_text(encoding="utf-8").splitlines()
         found = [self.SETTING.match(line) for line in lines]
         return [(bool(m.group(1)), m.group(2)) for m in found if m]
 
     def test_the_portuguese_example_only_differs_in_the_comments(self):
-        """Os dois exemplos dizem a mesma coisa em línguas diferentes: mesmas chaves,
-        mesma ordem, mesmos valores e o mesmo estado (ativa ou comentada). Variável
-        nova num arquivo só é o erro que este teste existe para pegar."""
+        """The two examples say the same thing in different languages: same keys,
+        same order, same values and the same state (active or commented). A new
+        variable in only one file is the mistake that this test exists to catch."""
         english = self._settings(".env.example")
         self.assertTrue(english)
         self.assertEqual(english, self._settings(".env.example.pt-BR"))
@@ -408,7 +446,7 @@ class DeclaredKeys(unittest.TestCase):
                 env_file.write_text(f"{key}=off\n", encoding="utf-8")
                 with patch.dict(os.environ, {}, clear=False), self.assertRaises(UsageError) as caught:
                     env_loader.load_env(env_file)
-                self.assertIn("só vale no ambiente do processo", str(caught.exception))
+                self.assertIn("only works in the process environment", str(caught.exception))
 
     def test_gb_brief_file_in_a_dot_env_does_not_break_every_command(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -419,24 +457,24 @@ class DeclaredKeys(unittest.TestCase):
 
 
 class BriefAndRulesOutsideTheProjectTests(unittest.TestCase):
-    """`GB_BRIEF_FILE`/`GB_RULES_FILE` podem morar em qualquer lugar da máquina."""
+    """`GB_BRIEF_FILE`/`GB_RULES_FILE` can live anywhere on the machine."""
 
     def test_init_brief_creates_the_parent_dirs_of_an_outside_path(self):
         with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as vault:
-            # Fora do projeto e com duas pastas que ainda não existem.
-            target = (Path(vault) / "clientes" / "acme" / "reel-01.md").resolve()
+            # Outside the project and with two folders that do not exist yet.
+            target = (Path(vault) / "clients" / "acme" / "reel-01.md").resolve()
             result = run_cli("init-brief", "--project", tmp, env={"GB_BRIEF_FILE": str(target)})
             self.assertEqual(str(target), result["brief"])
             self.assertTrue(target.is_file())
-            # Nada foi criado na pasta do projeto: o arquivo que vale é o apontado.
+            # Nothing was created in the project folder: the file that counts is the one pointed to.
             self.assertFalse((Path(tmp) / "BRIEF.md").exists())
-            # E o `brief` lê exatamente esse arquivo.
+            # And `brief` reads exactly that file.
             report = run_cli("brief", "--project", tmp, env={"GB_BRIEF_FILE": str(target)})
             self.assertTrue(report["beats"])
 
     def test_init_rules_always_writes_the_project_file_not_gb_rules_file(self):
         with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as vault:
-            layer = (Path(vault) / "camada" / "RULES.md").resolve()
+            layer = (Path(vault) / "layer" / "RULES.md").resolve()
             layer.parent.mkdir(parents=True)
             layer.write_text(
                 (ROOT / "docs" / "RULES.md").read_text(encoding="utf-8"),
@@ -453,14 +491,14 @@ class BriefAndRulesOutsideTheProjectTests(unittest.TestCase):
     def test_a_missing_gb_rules_file_fails_naming_the_variable(self):
 
         with tempfile.TemporaryDirectory() as tmp:
-            missing = str(Path(tmp) / "nao" / "existe" / "RULES.md")
+            missing = str(Path(tmp) / "not" / "there" / "RULES.md")
             with patch.dict(os.environ, {"GB_RULES_FILE": missing}), self.assertRaises(ValueError) as caught:
                 load_rules(tmp)
             self.assertIn("GB_RULES_FILE", str(caught.exception))
 
     def test_a_missing_gb_brief_file_fails_naming_the_variable(self):
         with tempfile.TemporaryDirectory() as tmp:
-            missing = str(Path(tmp) / "nao" / "existe" / "BRIEF.md")
+            missing = str(Path(tmp) / "not" / "there" / "BRIEF.md")
             error = run_cli("brief", "--project", tmp, env={"GB_BRIEF_FILE": missing}, expect=1)
             self.assertIn("GB_BRIEF_FILE", error["error"])
 

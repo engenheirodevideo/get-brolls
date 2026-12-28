@@ -44,9 +44,9 @@
     "env_file": {
      "ignored": [],
      "note": null,
-     "path": "<T>/vazio.env",
+     "path": "<T>/empty.env",
      "searched": [
-      "<T>/vazio.env"
+      "<T>/empty.env"
      ],
      "source": "GB_ENV_FILE"
     },
@@ -113,7 +113,7 @@
     "runtime": {
      "explicit": true,
      "shas": {
-      "tools": "6bd0bb2557a1e853",
+      "tools": "0c98cf97bc05fe1e",
       "venv": "297cf4d1dab00b59"
      },
      "tools": {
@@ -151,7 +151,7 @@
      "download": true,
      "embed": false,
      "env_key": null,
-     "resolve_url": false,
+     "resolve_url": true,
      "search": true,
      "seek": "unsupported",
      "transport": "commons"
@@ -206,7 +206,7 @@
      "download": true,
      "embed": false,
      "env_key": null,
-     "resolve_url": false,
+     "resolve_url": true,
      "search": true,
      "seek": "unsupported",
      "transport": "nasa"
@@ -272,44 +272,44 @@
    "social": {
     "engine": "yt-dlp",
     "executable": "<PY>",
-    "instagram": "Navegador/Playwright → configs vídeo+áudio → scripts/getbrolls/instagram_pairs.py",
+    "instagram": "Browser/Playwright → video+audio configs → scripts/getbrolls/instagram_pairs.py",
     "installed": true,
     "javascript_runtime": null,
-    "scope": "Disponibilidade de executáveis; não comprova extração ao vivo nem versão/runtime EJS.",
+    "scope": "Availability of the executables; it does not prove a live extraction or the EJS version/runtime.",
     "source": "env",
     "youtube_api_key_required": false
    },
    "summary": {
     "missing": [
      {
-      "fix": "instale pelo gerenciador do sistema; veja docs/GUIDE.md#instalação",
+      "fix": "install it with the package manager of your system; see docs/GUIDE.md#installation",
       "item": "curl",
-      "note": "Download dos pares CDN do Instagram fica indisponível"
+      "note": "The download of the Instagram CDN pairs is not available without it"
      },
      {
-      "fix": "instale pelo gerenciador do sistema; veja docs/GUIDE.md#instalação",
+      "fix": "install it with the package manager of your system; see docs/GUIDE.md#installation",
       "item": "ffmpeg",
-      "note": "Prévia, corte e verificação ficam indisponíveis"
+      "note": "Preview, cut and verification are not available without it"
      },
      {
-      "fix": "instale pelo gerenciador do sistema; veja docs/GUIDE.md#instalação",
+      "fix": "install it with the package manager of your system; see docs/GUIDE.md#installation",
       "item": "ffprobe",
-      "note": "Prévia, corte e verificação ficam indisponíveis"
+      "note": "Preview, cut and verification are not available without it"
      },
      {
-      "fix": "instale pelo gerenciador do sistema; veja docs/GUIDE.md#instalação",
+      "fix": "install it with the package manager of your system; see docs/GUIDE.md#installation",
       "item": "node",
-      "note": "Playwright CLI e runtime EJS do yt-dlp ficam indisponíveis"
+      "note": "The Playwright CLI and the EJS runtime of yt-dlp are not available without it"
      },
      {
-      "fix": "instale pelo gerenciador do sistema; veja docs/GUIDE.md#instalação",
+      "fix": "install it with the package manager of your system; see docs/GUIDE.md#installation",
       "item": "npx",
-      "note": "Instalação e execução do Playwright CLI ficam indisponíveis"
+      "note": "The Playwright CLI cannot be installed or run without it"
      },
      {
-      "fix": "bash \"<CODE>/scripts/install.sh\" (ou \"<CODE>/scripts/install.ps1\" no Windows)",
+      "fix": "bash <CODE>/scripts/install.sh",
       "item": "playwright-cli",
-      "note": "Instagram indisponível sem ele"
+      "note": "Instagram is not available without it"
      }
     ],
     "ok": [
@@ -318,19 +318,19 @@
     "optional": [
      {
       "item": "bash",
-      "note": "Somente os helpers opcionais de YouTube; a CLI não depende dele"
+      "note": "Only for the optional YouTube helpers; the CLI does not depend on it"
      },
      {
       "item": "deno",
-      "note": "Alternativa ao Node apenas para o runtime EJS"
+      "note": "Alternative to Node for the EJS runtime only"
      },
      {
       "item": "PEXELS_API_KEY",
-      "note": "Busca no Pexels desativada; defina a chave no ambiente ou no .env"
+      "note": "Pexels search is off; set the key in the environment or in .env"
      },
      {
       "item": "PIXABAY_API_KEY",
-      "note": "Busca no Pixabay desativada; defina a chave no ambiente ou no .env"
+      "note": "Pixabay search is off; set the key in the environment or in .env"
      }
     ]
    },

@@ -1,4 +1,4 @@
-"""`--subdir`, recusa de ponteiro LFS e de nome fora de NFC, `content_digest` e `fetch_file`."""
+"""`--subdir`, refusal of an LFS pointer and of a name outside NFC, `content_digest` and `fetch_file`."""
 
 import json
 import shutil
@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import side effect: defines GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
 from _symlink import needs_symlink
 from test_sdk_install import HAS_GIT, InstallTestCase, _git_test_env, git, head, write_plugin
@@ -25,7 +25,7 @@ LFS_POINTER = LFS_POINTER_PREFIX + b"oid sha256:" + b"a" * 64 + b"\nsize 12345\n
 
 
 def add_blob(repo, path, content):
-    """Commita `content` em `path` direto no índice (sem passar pelo disco)."""
+    """Commit `content` at `path` straight into the index (without going through the disk)."""
     blob = (
         subprocess.run(
             ["git", "hash-object", "-w", "--stdin"],
@@ -39,8 +39,8 @@ def add_blob(repo, path, content):
         .strip()
     )
     subprocess.run(
-        # Sem `core.precomposeunicode` (padrão do git no macOS), que trocaria um nome
-        # NFD do argv pela forma NFC antes de gravar no índice.
+        # Without `core.precomposeunicode` (the git default on macOS), which would turn an NFD
+        # name from the argv into the NFC form before writing it to the index.
         ["git", "-c", "core.precomposeunicode=false", "update-index", "--add", "--cacheinfo", f"100644,{blob},{path}"],
         cwd=repo,
         check=True,
@@ -85,10 +85,10 @@ class SubdirValidationTests(unittest.TestCase):
 @unittest.skipUnless(HAS_GIT, "git required")
 class SubdirInstallTests(InstallTestCase):
     def monorepo(self):
-        """Repositório com o plugin em `plugins/demo` e outro arquivo fora dele."""
+        """Repository with the plugin in `plugins/demo` and another file outside it."""
         root = self.work / "mono"
         write_plugin(root / "plugins" / "demo")
-        (root / "README.md").write_text("raiz\n", encoding="utf-8")
+        (root / "README.md").write_text("root\n", encoding="utf-8")
         git(root, "init", "--quiet")
         git(root, "add", ".")
         git(root, "commit", "--quiet", "-m", "mono")
@@ -117,18 +117,18 @@ class SubdirInstallTests(InstallTestCase):
         git(root, "commit", "--quiet", "-m", "mono")
         with self.assertRaises(ValueError) as ctx:
             install_mod.install(str(root), confirm=False, subdir="plugins/hyperframes")
-        self.assertIn("reservado para plugin oficial do getbrolls", str(ctx.exception))
+        self.assertIn("reserved for official getbrolls plugins", str(ctx.exception))
         out = run_cli(
             "plugins", "--action", "install", "--source", root, "--subdir", "plugins/hyperframes", "--yes",
             "--expect", "0" * 64, expect=1, env=self.env(),
         )  # fmt: skip
-        self.assertIn("reservado para plugin oficial do getbrolls", out["message"])
+        self.assertIn("reserved for official getbrolls plugins", out["message"])
         self.assertFalse((self.home / "plugins" / "hyperframes").exists())
         self.assertEqual([], self.leftover_staging())
 
     def test_subdir_that_is_a_file_or_missing_is_refused(self):
         root = self.monorepo()
-        for subdir, reason in (("README.md", "não é uma pasta"), ("plugins/nada", "não existe")):
+        for subdir, reason in (("README.md", "is not a folder"), ("plugins/missing", "does not exist")):
             with self.subTest(subdir=subdir), self.assertRaises(ValueError) as ctx:
                 install_mod.install(str(root), confirm=False, subdir=subdir)
             self.assertIn(reason, str(ctx.exception))
@@ -137,18 +137,18 @@ class SubdirInstallTests(InstallTestCase):
     @needs_symlink
     def test_subdir_that_is_a_symlink_is_refused(self):
         root = self.monorepo()
-        (root / "atalho").symlink_to(root / "plugins" / "demo")
-        git(root, "add", "atalho")
+        (root / "shortcut").symlink_to(root / "plugins" / "demo")
+        git(root, "add", "shortcut")
         git(root, "commit", "--quiet", "-m", "link")
         with self.assertRaises(ValueError) as ctx:
-            install_mod.install(str(root), confirm=False, subdir="atalho")
-        self.assertIn("não é uma pasta", str(ctx.exception))
+            install_mod.install(str(root), confirm=False, subdir="shortcut")
+        self.assertIn("is not a folder", str(ctx.exception))
 
     def test_subdir_with_plain_folder_is_refused(self):
         folder = write_plugin(self.work / "plain" / "demo")
         with self.assertRaises(ValueError) as ctx:
             install_mod.install(str(folder.parent), confirm=False, subdir="demo")
-        self.assertIn("--source PASTA/SUBPASTA", str(ctx.exception))
+        self.assertIn("--source FOLDER/SUBFOLDER", str(ctx.exception))
 
     def test_lfs_pointer_blob_is_refused_in_git_and_in_folder_copy(self):
         root = self.monorepo()
@@ -175,7 +175,7 @@ class SubdirInstallTests(InstallTestCase):
         (folder / decomposed).write_text("x\n", encoding="utf-8")
         names = [p.name for p in folder.iterdir()]
         if decomposed not in names:
-            self.skipTest("o sistema de arquivos normalizou o nome")
+            self.skipTest("the file system normalized the name")
         with self.assertRaises(ValueError) as ctx:
             install_mod.install(str(folder), confirm=False)
         self.assertIn("NFC", str(ctx.exception))
@@ -231,16 +231,16 @@ class ContentDigestTests(InstallTestCase):
         repo = self.repo()
         git(repo, "config", "core.autocrlf", "true")
         (repo / ".gitattributes").write_text("* text eol=crlf\n", encoding="utf-8")
-        (repo / "notas.txt").write_bytes(b"linha 1\nlinha 2\n")
+        (repo / "notes.txt").write_bytes(b"line 1\nline 2\n")
         git(repo, "add", ".")
         git(repo, "commit", "--quiet", "-m", "crlf")
-        # Refaz o checkout: a árvore de trabalho passa a ter CRLF; o blob continua LF.
-        (repo / "notas.txt").unlink()
-        git(repo, "checkout", "--", "notas.txt")
-        self.assertIn(b"\r\n", (repo / "notas.txt").read_bytes())
+        # Check the file out again: the working tree now has CRLF; the blob stays LF.
+        (repo / "notes.txt").unlink()
+        git(repo, "checkout", "--", "notes.txt")
+        self.assertIn(b"\r\n", (repo / "notes.txt").read_bytes())
 
         raw = self.work / "raw_blobs"
-        for name in ("getbrolls-plugin.json", "plugin.py", ".gitattributes", "notas.txt"):
+        for name in ("getbrolls-plugin.json", "plugin.py", ".gitattributes", "notes.txt"):
             blob = subprocess.run(
                 ["git", "cat-file", "blob", f"HEAD:{name}"],
                 cwd=repo,
@@ -251,7 +251,7 @@ class ContentDigestTests(InstallTestCase):
             (raw / name).parent.mkdir(parents=True, exist_ok=True)
             (raw / name).write_bytes(blob)
         worktree_copy = self.work / "worktree_copy"
-        for name in ("getbrolls-plugin.json", "plugin.py", ".gitattributes", "notas.txt"):
+        for name in ("getbrolls-plugin.json", "plugin.py", ".gitattributes", "notes.txt"):
             worktree_copy.mkdir(exist_ok=True)
             (worktree_copy / name).write_bytes((repo / name).read_bytes())
 
@@ -282,14 +282,14 @@ class FetchFileTests(InstallTestCase):
 
         real_blob = materialize._git_blob
         with (
-            patch.object(materialize, "_git_blob", side_effect=AssertionError("não devia ler")),
+            patch.object(materialize, "_git_blob", side_effect=AssertionError("must not read")),
             self.assertRaises(ValueError) as ctx,
         ):
             install_mod.fetch_file(spec, "getbrolls-marketplace.json", 5)
-        self.assertIn("passa de 5 bytes", str(ctx.exception))
+        self.assertIn("is over the limit of 5 bytes", str(ctx.exception))
         self.assertIs(real_blob, materialize._git_blob)
 
-        for bad in ("nada.json", "../x", ".git/config"):
+        for bad in ("missing.json", "../x", ".git/config"):
             with self.subTest(path=bad), self.assertRaises(ValueError):
                 install_mod.fetch_file(spec, bad, 1024)
         leftovers = [p for p in temp_root.iterdir() if p.name.startswith("gb-fetch-")]

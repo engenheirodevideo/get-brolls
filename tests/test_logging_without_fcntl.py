@@ -1,6 +1,6 @@
-"""No Windows o módulo de log carrega sem `fcntl` (a rotação do log do projeto não usa `flock`).
+"""On Windows the log module loads without `fcntl` (the rotation of the project log does not use `flock`).
 
-O teste carrega uma cópia de `getbrolls.logs` com `sys.platform` trocado; o módulo em uso fica intacto.
+The test loads a copy of `getbrolls.logs` with `sys.platform` replaced; the module in use stays intact.
 """
 
 import importlib.util
@@ -9,14 +9,14 @@ import sys
 import unittest
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 from getbrolls import logs
 
 
 def _load_copy(platform):
-    """Uma cópia nova de `getbrolls.logs`, executada como se `sys.platform` fosse `platform`."""
+    """A new copy of `getbrolls.logs`, executed as if `sys.platform` were `platform`."""
     spec = importlib.util.spec_from_file_location("getbrolls._logs_platform_copy", logs.__file__)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
@@ -25,7 +25,7 @@ def _load_copy(platform):
     return module
 
 
-@unittest.skipIf(sys.platform == "win32", "no Windows o módulo em uso já carrega sem fcntl")
+@unittest.skipIf(sys.platform == "win32", "on Windows the module in use already loads without fcntl")
 class WithoutFcntlTests(unittest.TestCase):
     def setUp(self):
         root = logging.getLogger("getbrolls")
@@ -35,7 +35,7 @@ class WithoutFcntlTests(unittest.TestCase):
     def test_on_windows_the_module_loads_with_no_fcntl(self):
         copy = _load_copy("win32")
         self.assertIsNone(copy.fcntl)
-        self.assertIsNotNone(logs.fcntl, "a cópia não pode mexer no módulo em uso")
+        self.assertIsNotNone(logs.fcntl, "the copy must not touch the module in use")
 
     def test_elsewhere_the_module_keeps_fcntl(self):
         self.assertIsNotNone(_load_copy("linux").fcntl)

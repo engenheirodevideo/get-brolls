@@ -1,12 +1,11 @@
-"""Nenhuma pasta da máquina sobra num texto redigido, em nenhum contexto nem codificação.
+"""No folder of the machine is left in a redacted text, in any context or encoding.
 
-`marketplace.portable_text`, `labels.text` e `runtime.scrub_home` recebem cada grafia de uma pasta
-(como escrita, resolvida, sem o `/private` do macOS, com barra no fim) em cada contexto em que um
-caminho aparece numa mensagem ou numa linha de log (depois de `:`, entre aspas, entre parênteses,
-antes de vírgula, espaço, quebra de linha, `\\`, no fim, como `file://`, depois de `-`, `=` ou `~`) e em
-cada codificação (JSON com `\\/`, com `\\\\` e `\\uXXXX`, URL com e sem `/` codificada e, onde o disco
-ignora maiúsculas, em maiúsculas). Nenhuma
-forma da pasta pode sobrar na saída.
+`marketplace.portable_text`, `labels.text` and `runtime.scrub_home` get each spelling of a folder
+(as written, resolved, without the `/private` of macOS, with a slash at the end) in each context where a
+path shows up in a message or in a log line (after `:`, in quotes, in parentheses,
+before a comma, a space, a line break, `\\`, at the end, as `file://`, after `-`, `=` or `~`) and in
+each encoding (JSON with `\\/`, with `\\\\` and `\\uXXXX`, URL with and without an encoded `/` and, where the disk
+ignores case, in uppercase). No form of the folder may be left in the output.
 """
 
 import json
@@ -21,8 +20,8 @@ import urllib.parse
 from pathlib import Path
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 from getbrolls import labels, runtime
 from getbrolls.sdk import marketplace
@@ -52,9 +51,9 @@ def _lower_hex(text):
 
 
 def encodings(path):
-    """As formas em que `path` aparece num texto: cru e em NFD; JSON (`\\/`, `\\\\/`, `\\\\`, `\\uXXXX`,
-    `\\u002f`); URL (com e sem `/` codificada, `%2f` minúsculo, codificada duas vezes, `file://`); e, onde o
-    disco ignora maiúsculas, em maiúsculas."""
+    """The forms in which `path` shows up in a text: raw and in NFD; JSON (`\\/`, `\\\\/`, `\\\\`, `\\uXXXX`,
+    `\\u002f`); URL (with and without an encoded `/`, lowercase `%2f`, encoded twice, `file://`); and, where the
+    disk ignores case, in uppercase."""
     forms = set()
     for spelling in (unicodedata.normalize("NFC", path), unicodedata.normalize("NFD", path)):
         quoted = urllib.parse.quote(spelling, safe="")
@@ -75,7 +74,7 @@ def encodings(path):
     return forms
 
 
-@unittest.skipIf(os.name == "nt", "grafias POSIX; o Windows tem o teste de maiúsculas do scrub_home")
+@unittest.skipIf(os.name == "nt", "POSIX spellings; on Windows, the scrub_home test covers letter case")
 class RedactionContextTests(unittest.TestCase):
     maxDiff = None
 
@@ -120,8 +119,8 @@ class RedactionContextTests(unittest.TestCase):
 
 
 class WindowsHomeTests(unittest.TestCase):
-    """Uma pasta pessoal do Windows (simulada em qualquer sistema): sem diferença de maiúsculas, com `\\` e com
-    `/`, em JSON, em URL e como `file:///C:/…`."""
+    """A personal folder on Windows (simulated on any system): case-insensitive, with `\\` and with `/`,
+    in JSON, in a URL and as `file:///C:/…`."""
 
     HOME = "C:\\Users\\Revisão Única"
 
@@ -143,21 +142,21 @@ class WindowsHomeTests(unittest.TestCase):
         uri = "file:///" + urllib.parse.quote(self.HOME.replace("\\", "/"), safe="/:")
         with patch.object(runtime.Path, "home", return_value=Path(self.HOME)):
             for form in sorted(self.forms()):
-                for context in ("{p}", "erro em {p}\\x.json", '"{p}"', "{p}/x", "{p}%2Fx"):
+                for context in ("{p}", "error in {p}\\x.json", '"{p}"', "{p}/x", "{p}%2Fx"):
                     text = context.format(p=form)
                     with self.subTest(text=text):
                         out = runtime.scrub_home(text)
                         self.assertNotIn("revis", out.lower().replace("~", ""), out)
-            self.assertEqual("abra ~/x", runtime.scrub_home(f"abra {uri}/x").replace("file:///", ""))
+            self.assertEqual("open ~/x", runtime.scrub_home(f"open {uri}/x").replace("file:///", ""))
 
 
 class TokenShapeTests(unittest.TestCase):
-    """`sk-…` é sempre redigido, nome de palavras inclusive (`sk-learn-pipeline`): só cobertura."""
+    """`sk-…` is always redacted, even a name made of words (`sk-learn-pipeline`): coverage only."""
 
     def test_words_after_sk_go_too(self):
         for text, tail in (
             ("sk-learn-pipeline-tutorial-for-beginners", "tutorial-for-beginners"),
-            ("a pasta sk-reels-acme-2026-video-final-v2", "video-final-v2"),
+            ("the folder sk-reels-acme-2026-video-final-v2", "video-final-v2"),
             ("ask-me-anything-session-recording-2026", "session-recording-2026"),
         ):
             with self.subTest(text=text):
@@ -171,7 +170,7 @@ class TokenShapeTests(unittest.TestCase):
             "sk-" + "0123456789abcdef" * 2,
         ):
             with self.subTest(key=key[:16]):
-                self.assertEqual("chave [REDACTED] fim", runtime.redact(f"chave {key} fim"))
+                self.assertEqual("value [REDACTED] end", runtime.redact(f"value {key} end"))
 
 
 if __name__ == "__main__":

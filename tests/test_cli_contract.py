@@ -1,17 +1,18 @@
-"""Contrato da CLI: `prog`, `--version`, erro de uso e códigos de saída.
+"""CLI contract: `prog`, `--version`, usage error and exit codes.
 
-Erro de uso sai com código 2. O erro vai para stderr: com stderr fora de um
-terminal (agente, script, `2>` para arquivo), sai em JSON; num terminal, sai em
-texto como o do argparse, mais "Você quis dizer: …?" quando há um nome parecido.
+A usage error exits with code 2. The error goes to stderr: when stderr is not a
+terminal (agent, script, `2>` to a file), it comes out as JSON; on a terminal, it comes
+out as text like argparse's, plus "Did you mean: …?" when there is a similar name.
 
-Códigos: 0 ok, 1 operação/dados, 2 uso, 3 interno, 4 pré-requisito, 130
-interrompido. Nenhum erro mostra traceback nem repr para a pessoa: os detalhes
-ficam em `brolls/diagnostics.jsonl` (ou `$GB_HOME/diagnostics.jsonl` sem projeto).
+Codes: 0 ok, 1 operation/data, 2 usage, 3 internal, 4 prerequisite, 130
+interrupted. No error shows a traceback or a repr to the person: the details
+stay in `brolls/diagnostics.jsonl` (or `$GB_HOME/diagnostics.jsonl` without a project).
 """
 
 import argparse
 import contextlib
 import copy
+import errno
 import io
 import json
 import logging
@@ -26,7 +27,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _paths import CLI_ARGV, ROOT, WHEEL_MODE, wheel_origin
 
 from getbrolls import __version__, _paths, capabilities, cli, cli_parser, commands, logs, runtime
@@ -46,7 +47,7 @@ def run(*args):
 
 
 class _Stderr(io.StringIO):
-    """stderr em memória que diz se é terminal."""
+    """An in-memory stderr that says whether it is a terminal."""
 
     def __init__(self, tty):
         super().__init__()
@@ -57,9 +58,9 @@ class _Stderr(io.StringIO):
 
 
 def parse_in_process(argv, *, tty, stdout_tty=None):
-    """`build_parser().parse_args(argv)` com stderr (não) terminal; devolve (código, stderr).
+    """`build_parser().parse_args(argv)` with stderr on a terminal or not; returns (code, stderr).
 
-    `stdout_tty` (padrão: o contrário de `tty`) prova que só o stderr decide o formato.
+    `stdout_tty` (default: the opposite of `tty`) proves that only stderr decides the format.
     """
     stderr = _Stderr(tty)
     with (
@@ -70,7 +71,7 @@ def parse_in_process(argv, *, tty, stdout_tty=None):
             cli.build_parser().parse_args(argv)
         except SystemExit as exc:
             return exc.code, stderr.getvalue()
-    raise AssertionError(f"parse_args({argv!r}) não saiu")
+    raise AssertionError(f"parse_args({argv!r}) did not exit")
 
 
 class ProgTests(unittest.TestCase):
@@ -86,32 +87,34 @@ class VersionTests(unittest.TestCase):
         line = done.stdout.strip()
         self.assertTrue(line.startswith(f"getbrolls {__version__} (Python "), line)
         expected = "wheel" if WHEEL_MODE else "checkout"
-        self.assertIn(f"dados: {expected})", line)
+        self.assertIn(f"data: {expected})", line)
         self.assertEqual(expected, wheel_origin(line))
 
     def test_version_line_uses_this_install(self):
         with mock.patch.object(_paths, "origin", return_value="wheel"):
             self.assertEqual(
-                f"getbrolls {__version__} (Python {platform.python_version()}; dados: wheel)", cli_parser.version_line()
+                f"getbrolls {__version__} (Python {platform.python_version()}; data: wheel)", cli_parser.version_line()
             )
 
     def test_the_manual_shows_what_the_package_command_prints(self):
-        # O `getbrolls` do PATH só existe no pacote instalado, que imprime `dados: wheel`.
-        lines = (ROOT / "docs" / "MANUAL.md").read_text(encoding="utf-8").splitlines()
-        above = lines[: lines.index("getbrolls --version")]
-        sample = next(line for line in reversed(above) if "(Python " in line)
+        # The `getbrolls` on PATH only exists in the installed package, which prints `data: wheel`.
         with mock.patch.object(_paths, "origin", return_value="wheel"):
             printed = cli_parser.version_line()
         shape = re.escape(printed)
         for num in (__version__, platform.python_version()):
             shape = shape.replace(re.escape(num), r"\d+\.\d+\.\d+")
-        self.assertRegex(sample, shape)
-        self.assertNotIn("dados: checkout", sample)
+        for name in ("MANUAL.md", "MANUAL.pt-BR.md"):
+            with self.subTest(manual=name):
+                lines = (ROOT / "docs" / name).read_text(encoding="utf-8").splitlines()
+                above = lines[: lines.index("getbrolls --version")]
+                sample = next(line for line in reversed(above) if "(Python " in line)
+                self.assertRegex(sample, shape)
+                self.assertNotIn("data: checkout", sample)
 
     def test_version_line_without_data_says_they_are_missing(self):
         with mock.patch.object(_paths, "origin", return_value="unknown"):
             line = cli_parser.version_line()
-        self.assertTrue(line.endswith("; dados: ausentes)"), line)
+        self.assertTrue(line.endswith("; data: missing)"), line)
         self.assertIsNone(wheel_origin(line))
 
 
@@ -135,12 +138,12 @@ class UsageErrorJsonTests(unittest.TestCase):
         self.assertEqual("getbrolls", payload["prog"])
         self.assertTrue(payload["usage"].startswith("usage: getbrolls"), payload["usage"])
         self.assertIn("invalid choice: 'serch'", payload["error_en"])
-        self.assertIn("opção inválida: 'serch' (escolha entre ", payload["error"])
+        self.assertEqual(payload["error_en"], payload["error"])
 
     def test_unknown_flag_suggests_the_close_option(self):
         payload = self.usage_error("search", "--project", self.project, "--query", "x", "--limt", "3")
         self.assertEqual("unrecognized arguments: --limt 3", payload["error_en"])
-        self.assertEqual("argumentos não reconhecidos: --limt 3", payload["error"])
+        self.assertEqual(payload["error_en"], payload["error"])
         self.assertEqual("--limit", payload["suggestion"])
 
     def test_subcommand_choice_error_names_the_subcommand(self):
@@ -156,7 +159,7 @@ class UsageErrorJsonTests(unittest.TestCase):
     def test_misspelled_required_flag_suggests_the_flag(self):
         payload = self.usage_error("status", "--projct", self.project)
         self.assertEqual("the following arguments are required: --project", payload["error_en"])
-        self.assertEqual("faltam argumentos obrigatórios: --project", payload["error"])
+        self.assertEqual(payload["error_en"], payload["error"])
         self.assertEqual("--project", payload["suggestion"])
 
     def test_flag_of_another_command_suggests_the_missing_required_one(self):
@@ -164,15 +167,33 @@ class UsageErrorJsonTests(unittest.TestCase):
         self.assertIn("--search", payload["error"])
         self.assertEqual("--search", payload["suggestion"])
 
-    def test_common_argparse_messages_are_pt_br(self):
+    def test_argparse_messages_come_out_as_argparse_wrote_them(self):
         payload = self.usage_error("search", "--project", self.project, "--query")
-        self.assertEqual("argumento --query: falta o valor (esperava um)", payload["error"])
-        self.assertEqual("argument --query: expected one argument", payload["error_en"])
+        self.assertEqual("argument --query: expected one argument", payload["error"])
+        self.assertEqual(payload["error"], payload["error_en"])
         payload = self.usage_error("inspect", "--project", self.project)
-        self.assertTrue(payload["error"].startswith("um destes argumentos é obrigatório: "), payload)
+        self.assertRegex(payload["error"], r"^one of the arguments .+ is required$")
+        self.assertEqual(payload["error"], payload["error_en"])
         payload = self.usage_error("inspect", "--project", self.project, "--candidate", "a", "--url", "b")
-        self.assertIn("não vale junto com", payload["error"])
-        self.assertEqual("mensagem nova do argparse", cli_parser.usage_pt_br("mensagem nova do argparse"))
+        self.assertIn("not allowed with argument", payload["error"])
+        self.assertEqual(payload["error"], payload["error_en"])
+
+    def test_the_project_alternatives_of_init_use_the_argparse_wording(self):
+        for args, expected in (
+            ((), "the following arguments are required: --project (or --client and --slug)"),
+            (("--project", ""), "argument --project: must not be empty (give the project folder)"),
+            (
+                ("--project", self.project, "--slug", "x"),
+                (
+                    "argument --slug: not allowed with argument --project "
+                    "(with --project, the folder is already the project)"
+                ),
+            ),
+        ):
+            with self.subTest(args=args):
+                payload = self.usage_error("init", *args)
+                self.assertEqual(expected, payload["error"])
+                self.assertEqual(expected, payload["error_en"])
 
     def test_missing_required_option_is_a_usage_error(self):
         payload = self.usage_error("search", "--project", self.project)
@@ -185,27 +206,27 @@ class UsageErrorTerminalTests(unittest.TestCase):
         code, stderr = parse_in_process(["serch"], tty=True)
         self.assertEqual(2, code)
         self.assertIn("usage: getbrolls", stderr)
-        self.assertIn("getbrolls: erro: argumento command: opção inválida: 'serch'", stderr)
-        self.assertTrue(stderr.endswith("Você quis dizer: search?\n"), stderr)
+        self.assertIn("getbrolls: error: argument command: invalid choice: 'serch'", stderr)
+        self.assertTrue(stderr.endswith("Did you mean: search?\n"), stderr)
         with self.assertRaises(json.JSONDecodeError):
             json.loads(stderr)
 
     def test_unknown_flag_on_a_tty_suggests_the_option(self):
         code, stderr = parse_in_process(["search", "--project", "p", "--query", "x", "--limt", "3"], tty=True)
         self.assertEqual(2, code)
-        self.assertIn("argumentos não reconhecidos: --limt 3", stderr)
-        self.assertIn("Você quis dizer: --limit?", stderr)
+        self.assertIn("unrecognized arguments: --limt 3", stderr)
+        self.assertIn("Did you mean: --limit?", stderr)
 
     def test_misspelled_required_flag_on_a_tty_suggests_the_flag(self):
         code, stderr = parse_in_process(["status", "--projct", "x"], tty=True)
         self.assertEqual(2, code)
-        self.assertIn("faltam argumentos obrigatórios: --project", stderr)
-        self.assertTrue(stderr.endswith("Você quis dizer: --project?\n"), stderr)
+        self.assertIn("the following arguments are required: --project", stderr)
+        self.assertTrue(stderr.endswith("Did you mean: --project?\n"), stderr)
 
     def test_tty_without_a_close_name_prints_no_suggestion(self):
         code, stderr = parse_in_process(["zzzzzz"], tty=True)
         self.assertEqual(2, code)
-        self.assertNotIn("Você quis dizer", stderr)
+        self.assertNotIn("Did you mean", stderr)
 
     def test_off_a_tty_the_same_error_is_one_json_line(self):
         code, stderr = parse_in_process(["serch"], tty=False)
@@ -225,7 +246,7 @@ class UsageErrorTerminalTests(unittest.TestCase):
     def test_stderr_on_a_terminal_is_text_even_with_stdout_piped(self):
         code, stderr = parse_in_process(["serch"], tty=True, stdout_tty=False)
         self.assertEqual(2, code)
-        self.assertIn("Você quis dizer: search?", stderr)
+        self.assertIn("Did you mean: search?", stderr)
 
     def test_a_stale_choice_error_does_not_leak_into_the_next_error(self):
         parser = cli.build_parser()
@@ -236,7 +257,7 @@ class UsageErrorTerminalTests(unittest.TestCase):
             contextlib.redirect_stderr(stderr),
             contextlib.suppress(SystemExit),
         ):
-            parser.error("outra coisa")
+            parser.error("something else")
         self.assertIsNone(json.loads(stderr.getvalue())["suggestion"])
 
 
@@ -244,8 +265,8 @@ TRACEBACK = "Traceback (most recent call last)"
 
 
 def entry(argv, patches=()):
-    """Roda `cli.entrypoint()` com `sys.argv` = argv e os `(objeto, nome, kwargs)` de
-    `patches` aplicados; devolve (código, stdout, stderr)."""
+    """Runs `cli.entrypoint()` with `sys.argv` = argv and the `(object, name, kwargs)` of
+    `patches` applied; returns (code, stdout, stderr)."""
     out, err = io.StringIO(), io.StringIO()
     with contextlib.ExitStack() as stack:
         stack.enter_context(mock.patch.object(cli.sys, "argv", ["getbrolls", *map(str, argv)]))
@@ -282,7 +303,7 @@ class ExitCodeTableTests(unittest.TestCase):
         self.assertEqual(3, runtime.exit_code_for("INTERNAL_ERROR"))
         self.assertEqual(4, runtime.exit_code_for("PREREQUISITE_MISSING"))
         self.assertEqual(130, runtime.exit_code_for("INTERRUPTED"))
-        for other in ("INVALID_DATA", "IO_ERROR", None, "ALGO_NOVO"):
+        for other in ("INVALID_DATA", "IO_ERROR", None, "SOMETHING_NEW"):
             self.assertEqual(1, runtime.exit_code_for(other))
 
     def test_exception_classes_map_to_error_codes(self):
@@ -308,7 +329,7 @@ class OperationExitTests(unittest.TestCase):
         self.assertEqual("INVALID_DATA", payload["error_code"])
         self.assertNotIn("traceback", payload)
         self.assertNotIn("repr", payload)
-        # Sem gravação pendente nem estado gravado, a dica de recovery/review seria ruído.
+        # With no pending write and no committed state, the recovery/review hint would be noise.
         self.assertIs(False, payload["recovery_pending"])
         self.assertNotIn("hint", payload)
 
@@ -321,8 +342,8 @@ class OperationExitTests(unittest.TestCase):
         self.assertIn("repr", event)
 
     def test_serve_port_outside_1_65535_is_a_usage_error(self):
-        # 70000 dava OverflowError (saída 3) e 0 virava a porta padrão pelo `or`. Com um
-        # Storyboard de verdade, nada antes da porta recusa o comando.
+        # 70000 gave OverflowError (exit 3) and 0 became the default port through the `or`. With a
+        # real Storyboard, nothing before the port refuses the command.
         (self.project / "brolls").mkdir()
         (self.project / "brolls" / "review.html").write_text("<html></html>", encoding="utf-8")
         for port in ("70000", "0", "-5"):
@@ -342,7 +363,7 @@ class OperationExitTests(unittest.TestCase):
         self.assertEqual("int", port["type"])
 
     def test_env_file_missing_is_usage_error_exit_2(self):
-        done = run("--env-file", self.project / "nao", "providers")
+        done = run("--env-file", self.project / "missing", "providers")
         self.assertEqual(2, done.returncode, done.stderr)
         self.assertEqual("USAGE_ERROR", json.loads(done.stderr)["error_code"])
 
@@ -370,15 +391,64 @@ class OperationExitTests(unittest.TestCase):
             encoding="utf-8",
         ) as proc:
             assert proc.stdout is not None
-            proc.stdout.close()  # `| head -0`: o leitor fecha antes da primeira escrita
+            proc.stdout.close()  # `| head -0`: the reader closes before the first write
             _, stderr = proc.communicate(timeout=120)
         self.assertEqual(0, proc.returncode, stderr)
         self.assertNotIn(TRACEBACK, stderr)
         self.assertNotIn("BrokenPipeError", stderr)
 
+    def test_a_full_disk_in_the_last_flush_does_not_silence_the_stream(self):
+        """Only a closed pipe is silent: any other error stays for the interpreter to report."""
+        full, other = mock.Mock(), mock.Mock()
+        full.flush.side_effect = OSError(errno.ENOSPC, "No space left on device")
+        with (
+            mock.patch.object(cli.sys, "stdout", full),
+            mock.patch.object(cli.sys, "stderr", other),
+            mock.patch.object(cli, "_silence") as silence,
+        ):
+            cli._end_quietly()
+        silence.assert_not_called()
+        other.flush.assert_called_once_with()
+
+    @unittest.skipIf(os.name == "nt", "the shell of the test closes the streams (`>&-`)")
+    def test_closed_streams_end_quietly_with_the_exit_of_the_command(self):
+        no_ffmpeg = {"GB_FFMPEG_PATH": str(self.project / "no-ffmpeg")}
+        cases = [
+            (["providers"], ">&-", 0, {}),
+            (["providers"], "1</dev/null", 0, {}),
+            (["doctor"], ">&-", 4, no_ffmpeg),
+            (["doctor"], "<&- >&- 2>&-", 4, no_ffmpeg),
+            (["status", "--project", str(self.project / "nothing")], "2>&-", 1, {}),
+            (["status", "--project", str(self.project / "nothing")], "2</dev/null", 1, {}),
+            (["status", "--bad"], "2>&-", 2, {}),
+            (["--help"], "| true", 0, {}),
+            (["--version"], "| true", 0, {}),
+            (["status", "--bad"], "2>&1 | true", 2, {}),
+            (["status", "--project", str(self.project / "nothing")], "2>&1 | true", 1, {}),
+        ]
+        for argv, streams, expected, env in cases:
+            with self.subTest(argv=argv, streams=streams):
+                # The exit of the command itself, also in front of a pipe, goes to a file.
+                code = self.project / "exit-code"
+                script = f'code="$1"; shift; {{ "$@"; echo $? >"$code"; }} {streams}'
+                done = subprocess.run(
+                    ["/bin/sh", "-c", script, "sh", code, *CLI_ARGV, *argv],
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    env={**os.environ, **env},
+                    timeout=120,
+                    check=False,
+                )
+                self.assertEqual(expected, int(code.read_text(encoding="utf-8")), done.stderr)
+                if "2>&-" in streams:
+                    self.assertEqual("", done.stdout)  # the error does not go to the output of the result
+                self.assertNotIn("Exception ignored", done.stderr)
+                self.assertNotIn("INTERNAL_ERROR", done.stderr + done.stdout)
+
     def test_broken_pipe_keeps_the_pending_result_exit(self):
-        """`doctor` com `ready: false` num pipe fechado sai 4, não 0: o veredito não some com o pipe."""
-        env = {**os.environ, "GB_FFMPEG_PATH": str(self.project / "sem-ffmpeg")}
+        """`doctor` with `ready: false` on a closed pipe exits 4, not 0: the verdict does not go away with the pipe."""
+        env = {**os.environ, "GB_FFMPEG_PATH": str(self.project / "no-ffmpeg")}
         with subprocess.Popen(
             [*CLI_ARGV, "doctor"],
             stdout=subprocess.PIPE,
@@ -396,11 +466,11 @@ class OperationExitTests(unittest.TestCase):
 
 
 class Utf8StdioTests(unittest.TestCase):
-    """Saída em UTF-8 mesmo quando o pipe do sistema não é (cp1252 no Windows)."""
+    """UTF-8 output even when the system pipe is not UTF-8 (cp1252 on Windows)."""
 
     @staticmethod
     def _help_bytes(entry):
-        """`entry(["--help"])` com stdout/stderr num pipe cp1252, como no Windows."""
+        """`entry(["--help"])` with stdout/stderr on a cp1252 pipe, as on Windows."""
         raw = io.BytesIO()
         out = io.TextIOWrapper(raw, encoding="cp1252", errors="strict")
         err = io.TextIOWrapper(io.BytesIO(), encoding="cp1252", errors="strict")
@@ -412,21 +482,30 @@ class Utf8StdioTests(unittest.TestCase):
     def test_instagram_pairs_help_is_utf8(self):
         from getbrolls import instagram_pairs  # pylint: disable=import-outside-toplevel
 
-        text = self._help_bytes(instagram_pairs.main).decode("utf-8")
+        def entry(argv):
+            # The help is ASCII only: the arrow, which cp1252 cannot write, comes in the name of the program.
+            parser = instagram_pairs.build_parser()
+            parser.prog = "getbrolls → pairs"
+            with mock.patch.object(instagram_pairs, "build_parser", return_value=parser):
+                return instagram_pairs.main(argv)
+
+        text = self._help_bytes(entry).decode("utf-8")
         self.assertIn("usage:", text)
-        self.assertFalse(text.isascii(), "a ajuda tem acento: o teste precisa dele")
+        self.assertIn("→", text)
 
     def test_cli_help_is_utf8(self):
         def entry(argv):
-            with mock.patch("sys.argv", ["getbrolls", *argv]):
+            # The help of `template` has an arrow, which cp1252 cannot write: the root help is ASCII only.
+            with mock.patch("sys.argv", ["getbrolls", "template", *argv]):
                 return cli.entrypoint()
 
         text = self._help_bytes(entry).decode("utf-8")
-        self.assertIn("uso:", text)
+        self.assertIn("usage:", text)
+        self.assertIn("→", text)
 
 
 class ErrorHintTests(unittest.TestCase):
-    """A dica do erro só aparece quando há o que retomar ou regenerar."""
+    """The hint of the error only shows up when there is something to resume or regenerate."""
 
     def setUp(self):
         self.project = Path(tempfile.mkdtemp(prefix="gb-hint-"))
@@ -439,7 +518,7 @@ class ErrorHintTests(unittest.TestCase):
                 (self.project / "brolls" / ".pending-transaction.json").write_text("{}", encoding="utf-8")
             if commit:
                 runtime.record_commit()
-            raise ValueError("falhou")
+            raise ValueError("it failed")
 
         with self.assertRaises(OperationError) as caught:
             runtime.audited(argparse.Namespace(command=command, project=str(self.project)), execute)
@@ -451,8 +530,8 @@ class ErrorHintTests(unittest.TestCase):
     def test_pending_recovery_gets_the_recovery_hint(self):
         payload = self.failure(pending=True)
         self.assertIs(True, payload["recovery_pending"])
-        self.assertIn("retoma", payload["hint"])
-        self.assertNotIn("Se recovery_pending", payload["hint"])
+        self.assertIn("resumes", payload["hint"])
+        self.assertNotIn("If recovery_pending", payload["hint"])
 
     def test_committed_state_gets_the_review_hint(self):
         payload = self.failure(commit=True)
@@ -479,20 +558,20 @@ class InProcessExitTests(unittest.TestCase):
         self.assertEqual("PREREQUISITE_MISSING", json.loads(err)["error_code"])
 
     def test_prerequisite_error_outside_the_audit_exits_4(self):
-        code, _, err = entry(["status"], main_raising(DataRootError("Faltam os dados; reinstale.")))
+        code, _, err = entry(["status"], main_raising(DataRootError("The data is missing; reinstall.")))
         self.assertEqual(4, code)
         payload = json.loads(err)
         self.assertEqual("PREREQUISITE_MISSING", payload["error_code"])
-        self.assertIn("reinstale", payload["error"])
+        self.assertIn("reinstall", payload["error"])
         self.assertNotIn(TRACEBACK, err)
 
     def test_usage_error_outside_the_audit_exits_2(self):
-        code, _, err = entry(["status"], main_raising(UsageError("flag errada")))
+        code, _, err = entry(["status"], main_raising(UsageError("wrong flag")))
         self.assertEqual(2, code)
         self.assertEqual("USAGE_ERROR", json.loads(err)["error_code"])
 
     def test_missing_data_file_exits_4(self):
-        unknown = _paths.detect(Path(tempfile.gettempdir()) / "nada" / "getbrolls")
+        unknown = _paths.detect(Path(tempfile.gettempdir()) / "nothing" / "getbrolls")
         project = self.home / "proj"
         project.mkdir()
         with mock.patch.object(_paths, "install", return_value=unknown):
@@ -542,7 +621,7 @@ class InProcessExitTests(unittest.TestCase):
         args = argparse.Namespace(command="providers", project=None)
 
         def boom(_args):
-            raise ValueError("ruim")
+            raise ValueError("bad")
 
         with self.assertRaises(OperationError) as caught:
             runtime.audited(args, boom)
@@ -563,7 +642,7 @@ class InProcessExitTests(unittest.TestCase):
         args = argparse.Namespace(command="providers", project=None)
 
         def boom(_args):
-            raise KeyError("segredo")
+            raise KeyError("secret")
 
         with self.assertRaises(OperationError) as caught:
             runtime.audited(args, boom)
@@ -591,7 +670,7 @@ class InProcessExitTests(unittest.TestCase):
 
 
 class ReasonCodeTests(unittest.TestCase):
-    """Uma recusa de dados com motivo estável leva `reason_code` ao lado de `error_code`; as outras, não."""
+    """A data refusal with a stable reason carries `reason_code` next to `error_code`; the others do not."""
 
     def setUp(self):
         self.home = Path(tempfile.mkdtemp(prefix="gb-home-reason-"))
@@ -607,61 +686,61 @@ class ReasonCodeTests(unittest.TestCase):
         return caught.exception.payload
 
     def test_a_refusal_carries_its_reason_code_as_invalid_data(self):
-        payload = self.payload(Refusal("Revise o roteiro antes de entregar.", reason_code="TESTE_SO"))
+        payload = self.payload(Refusal("Review the script before you deliver.", reason_code="TEST_ONLY"))
         self.assertEqual(
-            ("INVALID_DATA", "TESTE_SO", "Revise o roteiro antes de entregar."),
+            ("INVALID_DATA", "TEST_ONLY", "Review the script before you deliver."),
             (payload["error_code"], payload["reason_code"], payload["message"]),
         )
         self.assertEqual(1, runtime.exit_code_for(payload["error_code"]))
         event = json.loads((self.home / "diagnostics.jsonl").read_text(encoding="utf-8").splitlines()[-1])
-        self.assertEqual("TESTE_SO", event["reason_code"])
+        self.assertEqual("TEST_ONLY", event["reason_code"])
 
     def test_a_plain_value_error_has_no_reason_code(self):
-        self.assertNotIn("reason_code", self.payload(ValueError("ruim")))
+        self.assertNotIn("reason_code", self.payload(ValueError("bad")))
 
     def test_a_refusal_is_a_value_error(self):
-        refusal = Refusal("x", reason_code="TESTE_SO")
+        refusal = Refusal("x", reason_code="TEST_ONLY")
         self.assertIsInstance(refusal, ValueError)
-        self.assertEqual(("x", "TESTE_SO"), (str(refusal), refusal.reason_code))
+        self.assertEqual(("x", "TEST_ONLY"), (str(refusal), refusal.reason_code))
 
     def test_a_refusal_survives_copy_deepcopy_and_pickle(self):
-        refusal = Refusal("Revise o roteiro antes de entregar.", reason_code="TESTE_SO")
+        refusal = Refusal("Review the script before you deliver.", reason_code="TEST_ONLY")
         for name, clone in (
             ("copy", copy.copy(refusal)),
             ("deepcopy", copy.deepcopy(refusal)),
-            ("pickle", pickle.loads(pickle.dumps(refusal))),  # noqa: S301 - ida e volta do próprio objeto
+            ("pickle", pickle.loads(pickle.dumps(refusal))),  # noqa: S301 - round trip of the object itself
         ):
             with self.subTest(how=name):
                 self.assertIsInstance(clone, Refusal)
                 self.assertEqual(
-                    ("Revise o roteiro antes de entregar.", "TESTE_SO", ("Revise o roteiro antes de entregar.",)),
+                    ("Review the script before you deliver.", "TEST_ONLY", ("Review the script before you deliver.",)),
                     (str(clone), clone.reason_code, clone.args),
                 )
 
     def test_a_refusal_inside_usage_errors_keeps_its_exit_1_and_its_reason(self):
         with self.assertRaises(Refusal) as caught, runtime.usage_errors():
-            raise Refusal("x", reason_code="TESTE_SO")
-        self.assertEqual("TESTE_SO", caught.exception.reason_code)
+            raise Refusal("x", reason_code="TEST_ONLY")
+        self.assertEqual("TEST_ONLY", caught.exception.reason_code)
         with self.assertRaises(UsageError), runtime.usage_errors():
-            raise ValueError("flag ruim")  # o resto continua sendo erro de uso
+            raise ValueError("bad flag")  # everything else is still a usage error
         args = argparse.Namespace(command="providers", project=None)
 
         def body(_args):
             with runtime.usage_errors():
-                raise Refusal("Revise o roteiro.", reason_code="TESTE_SO")
+                raise Refusal("Review the script.", reason_code="TEST_ONLY")
 
         with self.assertRaises(OperationError) as op:
             runtime.audited(args, body)
         payload = op.exception.payload
         self.assertEqual(
-            ("INVALID_DATA", "TESTE_SO"),
+            ("INVALID_DATA", "TEST_ONLY"),
             (payload["error_code"], payload["reason_code"]),
         )
         self.assertEqual(1, runtime.exit_code_for(payload["error_code"]))
 
 
 class ReasonCodeSurfaceTests(unittest.TestCase):
-    """O `reason_code` também chega ao log do app e ao JSON do `serve` em primeiro plano."""
+    """`reason_code` also reaches the app log and the JSON of `serve` in the foreground."""
 
     def setUp(self):
         self.home = Path(tempfile.mkdtemp(prefix="gb-home-reason-surface-"))
@@ -682,16 +761,16 @@ class ReasonCodeSurfaceTests(unittest.TestCase):
         return ends[0]
 
     def test_command_end_names_the_reason_code_of_a_refusal_only(self):
-        refused = self.command_end(Refusal("Revise.", reason_code="TESTE_SO"), "providers")
+        refused = self.command_end(Refusal("Review it.", reason_code="TEST_ONLY"), "providers")
         self.assertEqual(
-            ("error", "INVALID_DATA", "TESTE_SO"), tuple(refused[k] for k in ("status", "error_code", "reason"))
+            ("error", "INVALID_DATA", "TEST_ONLY"), tuple(refused[k] for k in ("status", "error_code", "reason"))
         )
-        plain = self.command_end(ValueError("ruim"), "providers")
+        plain = self.command_end(ValueError("bad"), "providers")
         self.assertEqual("INVALID_DATA", plain["error_code"])
         self.assertNotIn("reason", plain)
 
     def test_a_refusal_logs_invalid_data_where_usage_errors_lets_it_through(self):
-        refusal = Refusal("x", reason_code="TESTE_SO")
+        refusal = Refusal("x", reason_code="TEST_ONLY")
         log = logging.getLogger("getbrolls.probe")
 
         def logged(exc):
@@ -716,17 +795,17 @@ class ReasonCodeSurfaceTests(unittest.TestCase):
             contextlib.redirect_stdout(out),
             self.assertRaises(SystemExit) as caught,
         ):
-            cli.main(["serve", "--project", str(self.home / "projeto")])
+            cli.main(["serve", "--project", str(self.home / "project")])
         return caught.exception.code, json.loads(out.getvalue())
 
     def test_the_foreground_serve_error_carries_the_reason_code_of_a_refusal_only(self):
-        code, payload = self.foreground_serve(Refusal("Revise.", reason_code="TESTE_SO"))
+        code, payload = self.foreground_serve(Refusal("Review it.", reason_code="TEST_ONLY"))
         self.assertEqual(
-            (1, {"error": "Revise.", "error_code": "INVALID_DATA", "reason_code": "TESTE_SO"}),
+            (1, {"error": "Review it.", "error_code": "INVALID_DATA", "reason_code": "TEST_ONLY"}),
             (code, payload),
         )
-        code, payload = self.foreground_serve(ValueError("ruim"))
-        self.assertEqual((1, {"error": "ruim", "error_code": "INVALID_DATA"}), (code, payload))
+        code, payload = self.foreground_serve(ValueError("bad"))
+        self.assertEqual((1, {"error": "bad", "error_code": "INVALID_DATA"}), (code, payload))
 
 
 if __name__ == "__main__":

@@ -1,22 +1,22 @@
-"""Habilita plugins de teste com o pin real do conteúdo em disco.
+"""Enable test plugins with the real pin of the content on disk.
 
-`GB_PLUGINS` só filtra plugins já habilitados com pin válido: um teste que
-escreve um plugin e quer vê-lo carregado passa por aqui antes, exatamente como a
-pessoa faria com `plugins --action enable --yes` (o mesmo `loader.pin`).
+`GB_PLUGINS` only filters plugins already enabled with a valid pin: a test that
+writes a plugin and wants to see it loaded goes through here first, exactly as the
+person would with `plugins --action enable --yes` (the same `loader.pin`).
 """
 
 import os
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-import _paths  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import side effect: defines GB_HOME)  # pylint: disable=unused-import
+import _paths  # noqa: F401  (import side effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 from getbrolls.sdk import loader
 from getbrolls.sdk.manifest import read_manifest
 
 
 def pin_plugins(*plugin_ids, home=None):
-    """Pina (e habilita) cada id com o conteúdo atual de `<GB_HOME>/plugins/<id>`."""
+    """Pin (and enable) each id with the current content of `<GB_HOME>/plugins/<id>`."""
     env = {"GB_HOME": str(home)} if home is not None else {}
     with patch.dict(os.environ, env):
         for plugin_id in plugin_ids:

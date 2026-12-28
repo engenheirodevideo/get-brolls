@@ -1,16 +1,17 @@
 """Local manifest with recoverable writes and derived candidate snapshots."""
 
 # pylint: disable=missing-function-docstring,too-many-branches,missing-class-docstring
-# Legado: ocorrências pré-existentes (corpo idêntico ao código anterior à 2.6.0).
+# Legacy: occurrences that already existed (body identical to the code before 2.6.0).
 
 import hashlib
 import json
 import uuid
 from pathlib import Path
+from typing import Any
 
-from . import effects, versioning
-from ._paths import strict_exists, strict_is_file, strict_lexists
-from .models import id_stem, now
+from . import effects, json_read, versioning
+from ._paths import plain_name, strict_exists, strict_is_file, strict_lexists
+from .models import change_asked, id_stem, invalidate_approval, now, undecided
 from .sdk import jsonschema, schemas
 
 
@@ -23,52 +24,95 @@ def digest(path):
 
 
 def atomic_write(path, text, *, unique=False):
-    """Grava `text` inteiro de uma vez (temporário + troca), em UTF-8 e com o `\\n` como está.
+    """Write all of `text` in one step (temporary file + replacement), in UTF-8 and with `\\n` as it is.
 
-    É `effects.write_atomic` (uma linha `fs.write` no getbrolls.log). Sem `newline="\\n"`, o
-    Windows trocaria cada `\\n` por `\\r\\n`: o arquivo sairia diferente do macOS e do Linux. Quem
-    quer o fim de linha original (o CRLF do ROTEIRO.md revisado) o devolve no `text`. `unique=True` dá ao
-    temporário um nome só deste processo (`<nome>.<uuid>.tmp`): dois gravadores ao mesmo tempo
-    nunca escrevem no mesmo temporário."""
+    It is `effects.write_atomic` (one `fs.write` line in getbrolls.log). Without `newline="\\n"`,
+    Windows would change each `\\n` into `\\r\\n`: the file would differ from macOS and Linux. Whoever
+    wants the original line ending (the CRLF of the reviewed ROTEIRO.md) puts it back in `text`. `unique=True` gives
+    the temporary file a name that only this process has (`<name>.<uuid>.tmp`): two writers at the same time
+    never write to the same temporary file."""
     effects.write_atomic(path, text, unique=unique)
 
 
 def _published_name(name):
-    """`clips/<arquivo>` de um clipe final: uma pasta só, sem `..` e sem a marca do provisório."""
+    """`clips/<file>` of a final clip: a single folder, without `..` and without the provisional mark."""
     from .layout import CLIPS_PREFIX, STAGED_CLIP_MARK
 
-    tail = name[len(CLIPS_PREFIX) :] if isinstance(name, str) and name.startswith(CLIPS_PREFIX) else ""
-    return (
-        bool(tail)
-        and tail not in (".", "..")
-        and tail == Path(tail).name
-        and "\\" not in tail
-        and STAGED_CLIP_MARK not in tail
-    )
+    tail = name.removeprefix(CLIPS_PREFIX) if isinstance(name, str) and name.startswith(CLIPS_PREFIX) else ""
+    return plain_name(tail) and STAGED_CLIP_MARK not in tail
 
 
 _INVALID_MANIFEST = (
-    "manifest.json inválido ou incompatível. Preserve o arquivo e restaure uma cópia válida; "
-    "nenhum dado foi reiniciado."
+    "manifest.json is not valid or not compatible. Keep the file and restore a valid copy; no data was reset."
 )
 
 
 _INVALID_JOURNAL = (
-    "Journal de recuperação inválido. Preserve .pending-transaction.json e restaure o projeto antes de continuar."
+    "The recovery journal is not valid. Keep .pending-transaction.json and restore the project before you continue."
 )
+
+_INVALID_EVENTS = "events.jsonl is not valid. The history was kept; restore the log to finish the recovery."
+
+_NOT_JSON = "manifest.json is not valid JSON. Keep the file and restore a valid copy."
+
+_NOT_FINITE = (
+    "manifest.json has a value that is not a number (NaN or Infinity). Keep the file and put the real number back, "
+    "or restore a valid copy."
+)
+
+# Room for far more candidates than a project ever has: the limit is for a file that is not a manifest at all.
+_STATE_MAX_BYTES = 256 * 1024 * 1024
+
+
+def _read_state(path, refusal, non_finite=None) -> Any:
+    """JSON of a state file of the project through the single reader; a refused document is `ValueError(refusal)`.
+
+    A folder or a FIFO in place of the file is an I/O problem (IO_ERROR), as in a direct read."""
+    try:
+        return json_read.read_document(path, max_bytes=_STATE_MAX_BYTES)
+    except json_read.JsonReadError as exc:
+        raise ValueError(non_finite if non_finite and exc.reason == "non_finite" else refusal) from None
+
+
+def _check_clip_path(c):
+    """`output.path` is the name of one file of the clip folder, or nothing was collected yet."""
+    from .layout import CLIPS_PREFIX
+
+    path = c["output"]["path"]
+    if path is None or (
+        isinstance(path, str) and path.startswith(CLIPS_PREFIX) and plain_name(path.removeprefix(CLIPS_PREFIX))
+    ):
+        return
+    raise ManifestPathError(
+        f"manifest.json is not valid: in the record {c['id']!r}, `output.path` is {path!r}, and it must be "
+        "clips/<file>, one file name with no folder. Put the name of the clip back, or restore a valid copy; "
+        "no data was reset."
+    )
+
+
+class ManifestPathError(ValueError):
+    """A record that names a clip outside the clip folder. The message says which one, so that it can be corrected."""
+
+
+_MOST_SECONDS = 1e9
+
+
+def _is_seconds(value):
+    """A real, finite number: neither `true`, nor a text, nor the NaN that `json` accepts."""
+    return type(value) in (int, float) and -_MOST_SECONDS < value < _MOST_SECONDS
 
 
 def validate_manifest(data):  # noqa: C901, PLR0912 - existing size; validator with one check per manifest field
-    # Manifesto anterior ao campo carrega (ausente = 1); o de versão mais nova sai com a
-    # frase própria, e qualquer outro valor com a mensagem genérica.
+    # A manifest from before the field loads (missing = 1); one of a newer version is refused with its
+    # own message, and any other value with the generic one.
     if isinstance(data, dict):
         versioning.read_version(data, "manifest.json", schemas.version("manifest"), invalid=_INVALID_MANIFEST)
-    # Tipo errado levanta `TypeError` e valor errado, `ValueError`: o `except` abaixo
-    # trata os dois (e `KeyError`) como a mesma recusa, com a mensagem de sempre.
+    # A wrong type raises `TypeError` and a wrong value, `ValueError`: the `except` below
+    # treats both (and `KeyError`) as the same refusal, with the usual message.
     try:
         if not isinstance(data, dict) or not isinstance(data.get("items"), list):
             raise TypeError
-        # O schema do manifesto cobre só o topo; cada item segue sendo lido por este validador (2.5, edição à mão).
+        # The manifest schema covers only the top; each item is still read by this validator (2.5, hand edits).
         if jsonschema.errors(data, schemas.load("manifest")):
             raise ValueError
         seen = set()
@@ -100,9 +144,15 @@ def validate_manifest(data):  # noqa: C901, PLR0912 - existing size; validator w
             ):
                 if not isinstance(c.get(field), dict):
                     raise TypeError
+            if not isinstance(c.get("delivery"), (dict, type(None))):
+                raise TypeError
             for field in ("start_s", "end_s", "revision"):
                 if field not in c["segment"]:
                     raise ValueError
+            # They go into a suggested command, into FFmpeg and into sums: a text or a NaN there is a damaged manifest.
+            times = [c["segment"]["start_s"], c["segment"]["end_s"], c.get("local_start_s"), c.get("local_duration_s")]
+            if not all(value is None or _is_seconds(value) for value in times):
+                raise ValueError
             if type(c["segment"]["revision"]) is not int or c["segment"]["revision"] < 0:
                 raise ValueError
             if not isinstance(c["rights"].get("evidence"), list) or any(
@@ -112,7 +162,14 @@ def validate_manifest(data):  # noqa: C901, PLR0912 - existing size; validator w
             for field in ("path", "sha256", "verified"):
                 if field not in c["output"]:
                     raise ValueError
-            for value in [c["output"]["path"]] + [
+            delivery = c.get("delivery") or {}
+            if any(
+                not isinstance(value, (str, type(None)))
+                for value in (c["output"]["sha256"], delivery.get("sha256"), delivery.get("sheet_sha256"))
+            ):
+                raise TypeError
+            _check_clip_path(c)
+            for value in [
                 c["preview"].get(k)
                 for k in (
                     "poster_path",
@@ -128,14 +185,137 @@ def validate_manifest(data):  # noqa: C901, PLR0912 - existing size; validator w
                     or "\\" in value
                 ):
                     raise ValueError
+    except ManifestPathError:
+        raise
     except (ValueError, TypeError, KeyError):
         raise ValueError(_INVALID_MANIFEST) from None
     return data
 
 
+_OTHER_METADATA = (
+    "This insert already exists with different metadata. Use another --shot to record the new origin/context."
+)
+
+
+def _default_title(c):
+    """The title of `c` for comparison: the Portuguese default of a direct link (2.6.x) reads as the English one."""
+    from .providers import DIRECT_LABELS
+
+    title = c.get("title")
+    labels = DIRECT_LABELS.get(c.get("provider"))
+    if labels is None or not isinstance(title, str) or not title.startswith(f"{labels[1]} · "):
+        return title
+    return labels[0] + title.removeprefix(labels[1])
+
+
+def _same_title(old, new):
+    """The title of `new` is the one that `old` has, or one of them is only the `YouTube · ID` that `resolve` writes
+    while the page does not answer: the real one stays, and enters `old` while nothing was decided."""
+    if _default_title(old) == _default_title(new):
+        return True
+    waiting = [
+        c["provider"] in ("youtube", "tiktok", "instagram") and str(c.get("title")).endswith(f" · {c['source_id']}")
+        for c in (old, new)
+    ]
+    if waiting[0] and undecided(old):
+        old["title"] = new["title"]
+        return True
+    return waiting[1]
+
+
+# The person's files that an item points to: where each one is and the hash that says which file it is.
+_HASHED_FILES = tuple((f"{name}_path", f"{name}_sha256") for name in ("local", "context_image", "full_preview"))
+
+
+def _follow_moved_files(old, new):
+    """Give `old` the paths of `new` whose hash is the one already recorded: the same file, in another place.
+
+    The path is not part of the signature of the approval, so the decisions stay."""
+    for path, sha256 in _HASHED_FILES:
+        if new.get(path) and new.get(sha256) and new[sha256] == old.get(sha256):
+            old[path] = new[path]
+
+
+def _type_read_from_the_name(old, new):
+    """2.6.5 went by the name of the file: a photo named `.tif` or `.jfif` was a video for it, a video `.png` a photo.
+
+    The same bytes are the same insert, and the content says what it is. Any other difference of type is another
+    insert: the person chose it."""
+    sha256 = old.get("local_sha256")
+    return (
+        old["provider"] == "local"
+        and {old.get("asset_type"), new.get("asset_type")} == {"video", "image"}
+        and sha256 is not None
+        and sha256 == new.get("local_sha256")
+    )
+
+
+def _correct_type(old, new):
+    """Make `old` the photo or the video that `new` says it is, and tell the person what happens to a decision.
+
+    A photo has no range, and the preview is another one. An approval was about what the page showed: it has to be
+    asked again. So does the answer to a request of the person, whose words stay. A rejection was about the picture,
+    and nothing changes it."""
+    from .runtime import record_warning
+
+    is_photo = new["asset_type"] == "image"
+    kind, was, how = ("photo", "video", "without a range") if is_photo else ("video", "photo", "with a range")
+
+    status, asked, review = old["approval"]["status"], change_asked(old), old.get("review")
+    if status == "rejected":
+        said = "It is still rejected, as it was."
+    else:
+        invalidate_approval(old)
+        if review:
+            old["review"] = review
+        said = f"Run `preview` on it again, {how}, show it to the person and ask for a decision."
+        if status == "approved":
+            said = f"The approval that it had was about the {was}, and no longer counts. " + said
+        elif asked:
+            said = f"What the person asked for on the Storyboard was about the {was}: the comment is kept. " + said
+    old.update(asset_type=new["asset_type"], media=new["media"], preview=new["preview"])
+    old["segment"] = {**new["segment"], "revision": old["segment"]["revision"] + 1}
+    old.pop("scan", None)
+    record_warning(
+        "FILE_TYPE_CORRECTED",
+        f"{old['id']} is a {kind}, and version 2.6.5 or older recorded it as a {was}. The record was corrected. {said}",
+    )
+
+
+def _same_creator(old, new, given):
+    """`new` names the creator that `old` has; `old` then gets what it did not have. `False` for another creator.
+
+    A file of the person is compared whole. A source may leave a field out, which says nothing about the creator, and
+    versions up to 2.6.5 read less of it: only one part of the NASA name, and the number of the TikTok account as the
+    handle. `given`: the person typed the name (`--creator`), so it is never read as a better spelling of the old one.
+    """
+    was, found = old["creator"], new["creator"]
+    if was == found or old["provider"] == "local":
+        return was == found
+    name, said = was.get("name"), found.get("name")
+    if said and said != name:
+        from .providers import names_part
+
+        better = not given and old["provider"] == "nasa" and names_part(said, str(name).strip())
+        if not (better if name else undecided(old)):
+            return False
+    if str(was.get("handle") or "").isdigit():
+        was.pop("handle")
+    if any(was.get(field) and found.get(field) not in (None, was[field]) for field in ("url", "handle")):
+        return False
+    was.update({field: found[field] for field in ("url", "handle") if found.get(field)})
+    # The approval signs the name, and so does the page that is open: with a preview on show, only a missing one enters.
+    on_show = old["segment"]["start_s"] is not None or old["preview"].get("poster_path")
+    if said and undecided(old) and not (name and on_show):
+        was["name"] = said
+        if old["rights"].get("attribution") == name:
+            old["rights"]["attribution"] = new["rights"].get("attribution")
+    return True
+
+
 class Ledger:
     def __init__(self, project, recover=True):
-        """recover=False abre o manifesto sem criar pastas nem concluir pendências."""
+        """recover=False opens the manifest without creating folders or finishing pending writes."""
         self.root = Path(project).resolve() / "brolls"
         if recover:
             for directory in ("candidates", "previews"):
@@ -148,49 +328,54 @@ class Ledger:
             self._finish_transaction()
             from .runtime import record_recovered, record_warning
 
-            # A gravação concluída aqui é a de um comando anterior, não a deste.
+            # The write finished here belongs to an earlier command, not to this one.
             record_recovered()
             record_warning(
                 "RECOVERED_WRITE",
-                "Gravação interrompida recuperada; manifesto, candidatos e eventos sincronizados.",
+                "An interrupted write was recovered; the manifest, candidates and events are in sync.",
             )
-        try:
-            self.data = (
-                versioning.stamp(
-                    validate_manifest(json.loads(self.path.read_text(encoding="utf-8"))), schemas.version("manifest")
-                )
-                if strict_exists(self.path)
-                else versioning.stamp({"items": []}, schemas.version("manifest"))
-            )
-        except json.JSONDecodeError:
-            raise ValueError(
-                "manifest.json contém JSON inválido. Preserve o arquivo e restaure uma cópia válida."
-            ) from None
+        self.data = versioning.stamp(
+            validate_manifest(_read_state(self.path, _NOT_JSON, _NOT_FINITE))
+            if strict_exists(self.path)
+            else {"items": []},
+            schemas.version("manifest"),
+        )
+        self._approved = self._approvals()
+
+    def _approvals(self):
+        """The approvals in force, by id: the history keeps each one that a write takes away or replaces."""
+        return {c["id"]: dict(c["approval"]) for c in self.data["items"] if c["approval"].get("status") == "approved"}
+
+    def _replaced_approval(self, c):
+        """The approval that this write takes from `c`, for its line of the history: name, words, channel and date."""
+        was = self._approved.get(c["id"]) if c else None
+        return {"replaced_approval": was} if was and was != c["approval"] else {}
 
     def get(self, ident):
         for c in self.data["items"]:
             if c["id"] == ident:
                 return c
-        raise ValueError("Candidato não encontrado neste projeto.")
+        raise ValueError("Candidate not found in this project.")
 
-    def add(self, c):
+    def add(self, c, *, creator_given=False):
         if any(x["id"] == c["id"] for x in self.data["items"]):
             old = self.get(c["id"])
+            photo = _type_read_from_the_name(old, c)
             # An import rerun must not silently discard new provenance.
             for field in (
                 "source_url",
-                "title",
                 "asset_type",
                 "captured_at",
-                "creator",
                 "context_image_sha256",
                 "full_preview_sha256",
             ):
-                if c.get(field) != old.get(field):
-                    raise ValueError(
-                        "Este insert já existe com metadados diferentes. Use outro --shot para "
-                        "registrar a nova origem/contexto."
-                    )
+                if c.get(field) != old.get(field) and not (photo and field == "asset_type"):
+                    raise ValueError(_OTHER_METADATA)
+            if not (_same_title(old, c) and _same_creator(old, c, creator_given)):
+                raise ValueError(_OTHER_METADATA)
+            _follow_moved_files(old, c)
+            if photo:
+                _correct_type(old, c)
             return old
         self.data["items"].append(c)
         return c
@@ -199,11 +384,11 @@ class Ledger:
         self.save_many(operation, [c] if c else [], publish=publish)
 
     def save_many(self, operation, candidates, *, publish=()):
-        """Grava o journal e conclui a transação.
+        """Write the journal and finish the transaction.
 
-        `publish` são nomes de clipe (`clips/<arquivo>`) cujo corte provisório (`<nome>.staged<ext>`)
-        recebe o nome final dentro da transação, depois do journal e antes do manifesto: um SIGKILL
-        em qualquer ponto deixa a troca para quem abrir o projeto depois.
+        `publish` are clip names (`clips/<file>`) whose provisional cut (`<name>.staged<ext>`)
+        receives the final name inside the transaction, after the journal and before the manifest: a SIGKILL
+        at any point leaves the replacement to whoever opens the project next.
         """
         validate_manifest(self.data)
         ident = str(uuid.uuid4())
@@ -215,6 +400,7 @@ class Ledger:
                 "id": c["id"] if c else None,
                 "revision": c["segment"]["revision"] if c else None,
                 "state": c["state"] if c else None,
+                **self._replaced_approval(c),
             }
             for i, c in enumerate(candidates or [None])
         ]
@@ -222,54 +408,75 @@ class Ledger:
             {"data": self.data, "events": events, **({"publish": list(publish)} if publish else {})},
             schemas.version("pending_transaction"),
         )
-        atomic_write(self.pending, json.dumps(journal, ensure_ascii=False, indent=2))
+        try:
+            text = json.dumps(journal, ensure_ascii=False, indent=2, allow_nan=False)
+        except ValueError:
+            # Writing it would leave a manifest that no command can open.
+            raise ValueError(
+                "Nothing was written: a value of this candidate is not a number (NaN or Infinity). "
+                "Check the range and what the source says about the duration and the size."
+            ) from None
+        atomic_write(self.pending, text)
         from .runtime import record_commit
 
         record_commit()  # Journal is durable, even if completing snapshots fails.
+        self._approved = self._approvals()
         self._finish_transaction()
 
     def _make_clips_dir(self):
-        """Cria a pasta de clipes finais do layout (`brolls/clips/` no 0, `broll/` no 1).
+        """Create the folder of final clips of the layout (`brolls/clips/` in 0, `broll/` in 1).
 
-        Pasta de clipes que não dá para usar (link, `project.json` quebrado) não trava
-        o comando aqui: quem grava o clipe (`fetch`) é que recusa, dizendo o motivo.
+        A clips folder that cannot be used (a link, a broken `project.json`) does not stop
+        the command here: what writes the clip (`fetch`) is what refuses, saying the reason.
         """
         from . import layout, logs
 
         try:
-            with logs.handled():  # recusa aqui não para o comando: só o `fetch` recusa de fato
+            with logs.handled():  # a refusal here does not stop the command: only `fetch` really refuses
                 folder = layout.clips_dir(self.root.parent)
         except ValueError:
             return
         effects.mkdir(folder, parents=True, exist_ok=True)
 
-    def _publish_clips(self, names):
-        """Dá a cada corte provisório o nome final que o journal registrou.
+    def _publish_clips(self, names, data):
+        """Give each provisional cut the final name that the journal recorded, never over a file that is there.
 
-        Refaz sem erro o que um SIGKILL deixou pela metade: sem provisório, a troca já foi feita
-        (ou o clipe sumiu, e o `verify` derruba o item).
+        It redoes without error what a SIGKILL left halfway: without a provisional file, the new name was
+        already given (or the clip is gone, and `verify` drops the item); with both, the final file is the cut when
+        it has the digest that `data`, the manifest of the journal, records. Any other file with that name is not
+        ours to replace: it stays, with the cut and the journal, until the person moves it.
         """
         from . import layout
 
+        digests = {c["output"]["path"]: c["output"]["sha256"] for c in data["items"]}
         for name in names:
             final = layout.clip_file(self.root.parent, name, for_write=True)
             staged = layout.staged_clip(final)
             if not strict_lexists(staged):
                 continue
-            if not strict_is_file(staged, follow_symlinks=False):  # link (vivo ou quebrado) ou outra coisa
+            if not strict_is_file(staged, follow_symlinks=False):  # a link (live or broken) or something else
                 raise ValueError(
-                    "Journal de recuperação recusado: o corte provisório em clips/ não é um arquivo "
-                    "comum (é um link ou outra coisa). Preserve .pending-transaction.json, restaure "
-                    "o projeto e rode o comando de novo."
+                    "The recovery journal was refused: the provisional cut in clips/ is not a regular "
+                    "file (it is a link or something else). Keep .pending-transaction.json, restore "
+                    "the project and run the command again."
                 )
-            effects.replace(staged, final)
+            if strict_is_file(final, follow_symlinks=False) and digest(final) == digests.get(name):
+                effects.unlink(staged)
+                continue
+            try:
+                effects.move_new(staged, final, operation="fs.replace")
+            except FileExistsError:
+                shown = layout.clip_label(self.root.parent, final)
+                raise ValueError(
+                    f"An interrupted write has to give the name `{shown}` to the clip that it collected, but another "
+                    f"file has that name now. Nothing was overwritten. Move `{shown}` to another folder, or give it "
+                    f"another name, and run the command again. Leave `{staged.name}` and .pending-transaction.json "
+                    "where they are: they are the collected clip and the rest of the write."
+                ) from None
 
     def _finish_transaction(self):
-        try:
-            transaction = json.loads(self.pending.read_text(encoding="utf-8"))
-        except ValueError:
-            raise ValueError(_INVALID_JOURNAL) from None
-        # Journal de 2.5 não tem o campo (vale 1); o de versão mais nova sai com a frase própria e fica no lugar.
+        transaction = _read_state(self.pending, _INVALID_JOURNAL)
+        # A 2.5 journal does not have the field (counts as 1); a newer version gets its own message and stays in place.
         if isinstance(transaction, dict):
             versioning.read_version(
                 transaction,
@@ -278,7 +485,7 @@ class Ledger:
                 invalid=_INVALID_JOURNAL,
             )
         try:
-            # O schema já exige `events` como lista de objetos com `transaction` em texto.
+            # The schema already requires `events` to be a list of objects with `transaction` as text.
             if jsonschema.errors(transaction, schemas.load("pending_transaction")):
                 raise ValueError
             data = validate_manifest(transaction["data"])
@@ -288,24 +495,22 @@ class Ledger:
                 raise ValueError
         except (KeyError, ValueError, TypeError):
             raise ValueError(_INVALID_JOURNAL) from None
-        # O nome final do clipe vem antes do manifesto e fora do `ledger.commit`: a troca grava a
-        # própria linha `fs.replace`, e uma falha dela não entra no `count` do lote.
-        self._publish_clips(publish)
-        # Uma linha `ledger.commit` para o manifesto, os candidatos, os eventos e o fim do journal
-        # (`count` = arquivos gravados e apagados): um projeto grande regrava cada candidato.
+        # The final name of the clip comes before the manifest and outside `ledger.commit`: the new name writes
+        # its own `fs.replace` line, and a failure in it does not go into the `count` of the batch.
+        self._publish_clips(publish, data)
+        # One `ledger.commit` line for the manifest, the candidates, the events and the end of the journal
+        # (`count` = files written and deleted): a large project rewrites every candidate.
         with effects.batch("ledger.commit", self.path):
             atomic_write(self.path, json.dumps(data, ensure_ascii=False, indent=2))
             for c in data["items"]:
                 path = self.root / "candidates" / (id_stem(c["id"]) + ".json")
                 atomic_write(path, json.dumps(c, ensure_ascii=False, indent=2))
             event_path = self.root / "events.jsonl"
-            prior = event_path.read_text(encoding="utf-8") if strict_exists(event_path) else ""
             try:
-                known = {json.loads(line).get("transaction") for line in prior.splitlines() if line.strip()}
+                prior = event_path.read_text(encoding="utf-8") if strict_exists(event_path) else ""
+                known = {json.loads(line).get("transaction") for line in prior.split("\n") if line.strip()}
             except (ValueError, AttributeError):
-                raise ValueError(
-                    "events.jsonl inválido. Histórico preservado; restaure o log para concluir a recuperação."
-                ) from None
+                raise ValueError(_INVALID_EVENTS) from None
             extra = "".join(json.dumps(e, ensure_ascii=False) + "\n" for e in events if e["transaction"] not in known)
             if extra:
                 atomic_write(
@@ -316,13 +521,13 @@ class Ledger:
 
 
 def existing_project_id(project):
-    """Id do projeto: o do `project.json` quando válido, senão o `project_id` do manifesto
-    se for um uuid válido; senão `None`.
+    """Project id: the one from `project.json` when valid, otherwise the `project_id` of the manifest
+    if it is a valid uuid; otherwise `None`.
 
-    Nunca cria um `project_id` e nunca levanta: manifesto corrompido, ilegível ou sem
-    o campo devolve `None`, porque isso é usado para logar e um log nunca pode quebrar
-    o comando. Um valor que não é uuid (por exemplo, um id antigo escrito à mão) também
-    devolve `None`, para nunca colocar dado arbitrário do manifesto no log.
+    It never creates a `project_id` and never raises: a manifest that is corrupted, unreadable or without
+    the field returns `None`, because this is used for logging and a log can never break
+    the command. A value that is not a uuid (for example, an old id written by hand) also
+    returns `None`, so that arbitrary data from the manifest never goes into the log.
     """
     from . import layout
 

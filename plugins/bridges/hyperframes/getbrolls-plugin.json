@@ -1,8 +1,8 @@
 {
   "id": "hyperframes",
-  "name": "Ponte HyperFrames",
-  "description": "Ponte oficial do getbrolls para o HyperFrames: monta o pedido do pacote e lê a volta pelos arquivos. Não compõe nem renderiza.",
-  "version": "2.6.5",
+  "name": "HyperFrames bridge",
+  "description": "Official getbrolls bridge to HyperFrames: writes the request for the package and reads the project state from its files. It does not compose or render.",
+  "version": "2.6.6",
   "sdk_api": 1,
   "requires_getbrolls": ">=2.6,<2.7",
   "entry": "plugin.py",

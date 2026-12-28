@@ -3,7 +3,6 @@ on:
   push:
     branches:
       - main
-      - 'release/**'
   pull_request:
     branches:
       - main
@@ -14,7 +13,14 @@ permissions:
   contents: read
 jobs:
   analyze:
+    # One analysis per language: the CLI, the Storyboard page with the npm launcher, and the workflows themselves.
+    name: analyze (${{ matrix.language }})
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [actions, javascript-typescript, python]
     permissions:
       contents: read
       security-events: write
@@ -24,9 +30,9 @@ jobs:
           persist-credentials: false
       - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
-          languages: python
+          languages: ${{ matrix.language }}
           build-mode: none
           config-file: ./.github/codeql/codeql-config.yml
       - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
-          category: /language:python
+          category: /language:${{ matrix.language }}

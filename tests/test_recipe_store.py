@@ -1,4 +1,4 @@
-"""Receitas: `recipes.seal_project` grava uma versão imutável e final, sem fala nem licença; `show` confere tudo."""
+"""Recipes: `seal_project` writes a final, immutable version with no script line or license; `show` checks it all."""
 
 import hashlib
 import json
@@ -10,8 +10,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-from _paths import ROOT
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+from _paths import ROOT, suggested_argv
 from _schemas import close
 from _symlink import needs_symlink
 
@@ -21,6 +21,7 @@ from getbrolls.sdk import jsonschema
 
 OWNER = "cliente-exemplo"
 REF = "cliente-exemplo.reels-split@1"
+# A script in Portuguese, with accents, on purpose: other recipe tests quote its titles, lines and components.
 ROTEIRO = """---
 type: roteiro
 genero: reels
@@ -41,7 +42,7 @@ Outra fala secreta do fim.
 
 
 def tree_hash(folder):
-    """sha256 de todos os caminhos e bytes de `folder`, em ordem."""
+    """sha256 of every path and byte of `folder`, in order."""
     digest = hashlib.sha256()
     for path in sorted(folder.rglob("*")):
         digest.update(path.relative_to(folder).as_posix().encode())
@@ -55,7 +56,7 @@ def _schema(name):
 
 
 def reseal(folder):
-    """Regrava o selo com o sha256 do json atual (simula quem adultera os dois)."""
+    """Writes the seal again with the sha256 of the current json (simulates someone who tampers with both)."""
     seal = folder / recipes.SEAL_FILE
     seal.chmod(stat.S_IWUSR | stat.S_IRUSR)
     digest = hashlib.sha256((folder / recipes.RECIPE_FILE).read_bytes()).hexdigest()
@@ -63,7 +64,7 @@ def reseal(folder):
 
 
 def rewrite_components(folder, change):
-    """Edita o components.json e acerta o ponteiro e o selo (adulteração coerente de ponta a ponta)."""
+    """Edits components.json and fixes the pointer and the seal (tampering that is consistent from end to end)."""
     path = folder / recipes.COMPONENTS_FILE
     path.chmod(stat.S_IWUSR | stat.S_IRUSR)
     doc = json.loads(path.read_text(encoding="utf-8"))
@@ -79,7 +80,7 @@ def rewrite_components(folder, change):
 
 
 def thaw(root):
-    """Libera a escrita de `root` e de tudo abaixo dele: uma versão selada tem pastas somente leitura (0o555)."""
+    """Allows writing to `root` and to everything below it: a sealed version has read-only folders (0o555)."""
     if root.is_symlink() or not root.exists():
         return
     if root.is_dir():
@@ -129,7 +130,7 @@ class RecipeCase(unittest.TestCase):
 
     @staticmethod
     def writable(path):
-        """`path` gravável, e a pasta dele também (as pastas de uma versão selada são somente leitura)."""
+        """`path` made writable, and its folder too (the folders of a sealed version are read-only)."""
         if path.parent.exists():
             path.parent.chmod(stat.S_IRWXU)
         path.chmod(stat.S_IWUSR | stat.S_IRUSR)
@@ -142,7 +143,7 @@ class RecipeCase(unittest.TestCase):
         return recipes.seal_project(self.project, slug, **options)
 
     def sealed_with_warnings(self, slug="reels-split", **options):
-        """`seal_project` dentro de um evento de comando: (resultado, avisos gravados)."""
+        """`seal_project` inside a command event: (result, recorded warnings)."""
         event = {"warnings": []}
         token = runtime.ACTIVE.set(event)
         try:
@@ -163,7 +164,7 @@ class SealTests(RecipeCase):
         self.assertEqual(["1", "2"], sorted(p.name for p in self.slug_dir().iterdir()))
         self.assertEqual([".lock", "reels-split"], sorted(p.name for p in (self.client / "recipes").iterdir()))
 
-    @unittest.skipIf(os.name == "nt", "modo POSIX")
+    @unittest.skipIf(os.name == "nt", "POSIX mode")
     def test_files_are_read_only_after_the_rename(self):
         self.seal()
         files = [p for p in (self.slug_dir() / "1").rglob("*") if p.is_file()]
@@ -200,14 +201,14 @@ class SealTests(RecipeCase):
         self.assertEqual(({"width": 1080, "height": 1920}, {"num": 30, "den": 1}), (doc["canvas"], doc["fps"]))
         for secret in ("Fala secreta", "48213", "Promoção relâmpago", "Outra fala"):
             self.assertNotIn(secret, raw)
-        gancho, marca = doc["scenes"]
+        hook, brand = doc["scenes"]
         self.assertEqual(
             ("s01", "Gancho", "[A-ROLL]", None, None),
-            tuple(gancho[key] for key in ("id", "title", "layout", "role", "layout_id")),
+            tuple(hook[key] for key in ("id", "title", "layout", "role", "layout_id")),
         )
-        self.assertNotIn("base_scene", gancho)
-        self.assertEqual(['[LETTERING: "{texto}" | titulo-grande]', "[SFX: whoosh]"], gancho["layers"])
-        self.assertEqual(("[FULL: logo]", ["[MUSICA: tema]"]), (marca["layout"], marca["layers"]))
+        self.assertNotIn("base_scene", hook)
+        self.assertEqual(['[LETTERING: "{text}" | titulo-grande]', "[SFX: whoosh]"], hook["layers"])
+        self.assertEqual(("[FULL: logo]", ["[MUSICA: tema]"]), (brand["layout"], brand["layers"]))
         provenance = doc["provenance"]
         self.assertEqual({"kind": "project", "foreign": False}, provenance["from"])
         self.assertEqual(layout.project_id(self.project), provenance["project_id"])
@@ -240,10 +241,10 @@ class SealTests(RecipeCase):
         result, warnings = self.sealed_with_warnings()
         self.assertFalse(result["licences_transferred"])
         messages = [row["message"] for row in warnings if row["code"] == "RECIPE_FREEZE"]
-        self.assertIn('musica "tema" não foi achado: a receita não leva esse componente.', messages)
+        self.assertIn('musica "tema" was not found: the recipe does not carry this component.', messages)
 
     def test_interrupted_seal_leaves_no_staging_and_no_version(self):
-        with patch.object(recipes.os, "rename", side_effect=OSError("disco cheio")), self.assertRaises(OSError):
+        with patch.object(recipes.os, "rename", side_effect=OSError("disk full")), self.assertRaises(OSError):
             self.seal()
         self.assertEqual([], [p.name for p in self.slug_dir().iterdir()])
 
@@ -257,7 +258,7 @@ class SealTests(RecipeCase):
 
     def test_bad_slug_is_refused(self):
         for bad in ("Reels", "../x", "a/b", "a%2Fb", "a.b", ""):
-            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "^Referência inválida"):
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "^The reference .* is not valid"):
                 self.seal(slug=bad)
         recipes_dir = self.client / "recipes"
         self.assertFalse(recipes_dir.exists() and any(recipes_dir.iterdir()))
@@ -266,7 +267,7 @@ class SealTests(RecipeCase):
         with self.assertRaisesRegex(ValueError, "ghost"):
             self.seal(client="ghost")
         clients.remove(OWNER)
-        with self.assertRaisesRegex(ValueError, "não está registrado"):
+        with self.assertRaisesRegex(ValueError, "is not registered"):
             self.seal()
         self.assertFalse(self.slug_dir().exists())
 
@@ -284,13 +285,13 @@ class SealTests(RecipeCase):
 
     def test_ambiguous_component_is_refused(self):
         self.put(self.project / "assets" / "sfx", "whoosh.mp3", b"mp3")
-        with self.assertRaisesRegex(ValueError, "ambíguo"):
+        with self.assertRaisesRegex(ValueError, "is ambiguous"):
             self.seal()
         self.assertFalse(self.slug_dir().exists())
 
     @needs_symlink
     def test_linked_recipes_folder_is_refused(self):
-        outside = self.tmp / "fora"
+        outside = self.tmp / "outside"
         outside.mkdir()
         shutil.rmtree(self.client / "recipes", ignore_errors=True)
         (self.client / "recipes").symlink_to(outside, target_is_directory=True)
@@ -301,7 +302,7 @@ class SealTests(RecipeCase):
     @needs_symlink
     def test_linked_recipes_lock_is_never_followed(self):
         (self.client / "recipes").mkdir(exist_ok=True)
-        target = self.tmp / "fora.lock"
+        target = self.tmp / "outside.lock"
         (self.client / "recipes" / ".lock").symlink_to(target)
         with self.assertRaisesRegex(ValueError, "link"):
             self.seal()
@@ -309,12 +310,16 @@ class SealTests(RecipeCase):
 
     def test_the_summary_hint_creates_the_project_by_client_and_slug(self):
         line = self.seal()["summary"]["line"]
-        self.assertIn(f"init --client {OWNER} --recipe reels-split@1 --slug SLUG_DO_PROJETO --tema TEMA", line)
+        command = line.partition("To use it: ")[2].removesuffix(".")
+        self.assertEqual(
+            f"init --client {OWNER} --recipe reels-split@1 --slug PROJECT_SLUG --tema TOPIC".split(),
+            suggested_argv(command),
+        )
 
 
 class ShowAndListTests(RecipeCase):
     def rewrite_recipe(self, change, *, reseal_it=True):
-        """Edita o getbrolls-recipe.json; com `reseal_it`, regrava também o selo (adulteração coerente)."""
+        """Edits getbrolls-recipe.json; with `reseal_it`, writes the seal again too (consistent tampering)."""
         path = self.writable(self.slug_dir() / "1" / recipes.RECIPE_FILE)
         doc = json.loads(path.read_text(encoding="utf-8"))
         change(doc)
@@ -323,19 +328,19 @@ class ShowAndListTests(RecipeCase):
             reseal(self.slug_dir() / "1")
 
     def test_list_is_sorted_by_owner_slug_and_version(self):
-        (self.tmp / "Outros").mkdir()
-        clients.add("beta", str(self.tmp / "Outros"))
+        (self.tmp / "Others").mkdir()
+        clients.add("beta", str(self.tmp / "Others"))
         self.seal(slug="zeta")
         self.seal()
         self.seal()
-        self.seal(slug="alfa")
+        self.seal(slug="alpha")
         with self.assertRaises(ValueError):
-            self.seal(client="beta")  # o project.json é do cliente-exemplo
+            self.seal(client="beta")  # the project.json belongs to cliente-exemplo
         (self.project / "project.json").unlink()
         self.seal(client="beta")
         listed = recipes.list_recipes()["recipes"]
         self.assertEqual(
-            [("beta", "reels-split", 1), (OWNER, "alfa", 1), (OWNER, "reels-split", 1), (OWNER, "reels-split", 2),
+            [("beta", "reels-split", 1), (OWNER, "alpha", 1), (OWNER, "reels-split", 1), (OWNER, "reels-split", 2),
              (OWNER, "zeta", 1)],
             [(row["owner"], row["slug"], row["version"]) for row in listed],
         )  # fmt: skip
@@ -359,8 +364,8 @@ class ShowAndListTests(RecipeCase):
         self.assertEqual(3, len(shown["components"]))
 
     def test_a_recipe_sealed_with_the_dev_keys_still_shows_intact(self):
-        # A forma antiga selava born_in, natives, base_scene e provenance.from.environment.
-        # Saíram do schema; objeto aberto ignora chave desconhecida, então a versão continua íntegra.
+        # The old shape sealed born_in, natives, base_scene and provenance.from.environment.
+        # They left the schema; an open object ignores an unknown key, so the version stays intact.
         self.seal()
 
         def dev_shape(doc):
@@ -388,7 +393,7 @@ class ShowAndListTests(RecipeCase):
 
     def test_edited_recipe_json_is_not_intact(self):
         self.seal()
-        self.rewrite_recipe(lambda doc: doc.update(title="Trocado depois"), reseal_it=False)
+        self.rewrite_recipe(lambda doc: doc.update(title="Changed later"), reseal_it=False)
         shown = recipes.show(REF)
         self.assertFalse(shown["intact"])
         self.assertIn(recipes.SEAL_FILE, " ".join(shown["problems"]))
@@ -396,7 +401,8 @@ class ShowAndListTests(RecipeCase):
     def test_missing_or_broken_seal_is_not_intact(self):
         self.seal()
         seal = self.writable(self.slug_dir() / "1" / recipes.SEAL_FILE)
-        for text in ("não é hash\n", "0" * 63 + "  getbrolls-recipe.json\n"):
+        # The seal is read as ASCII: the accent makes it unreadable; the wrong sha256 is a mismatch.
+        for text in ("not a hash: é\n", "0" * 63 + "  getbrolls-recipe.json\n"):
             with self.subTest(text=text):
                 seal.write_text(text, encoding="utf-8")
                 self.assertFalse(recipes.show(REF)["intact"])
@@ -419,7 +425,7 @@ class ShowAndListTests(RecipeCase):
                 rewrite_components(folder, lambda doc, bad=bad, kind=kind: doc["items"][0].update(file=bad, kind=kind))
                 shown = recipes.show(REF)
                 self.assertFalse(shown["intact"])
-                self.assertTrue(any("inseguro" in p or "schema" in p for p in shown["problems"]), shown["problems"])
+                self.assertTrue(any("is not safe" in p or "schema" in p for p in shown["problems"]), shown["problems"])
         with self.assertRaises(ValueError):
             recipes.safe_relative("assets/musica/x.wav", kind="sfx")
         self.assertEqual(("assets", "sfx", "x.wav"), recipes.safe_relative("assets/sfx/x.wav", kind="sfx"))
@@ -427,7 +433,7 @@ class ShowAndListTests(RecipeCase):
 
     def test_tampered_component_is_named(self):
         self.seal()
-        self.writable(self.slug_dir() / "1" / "assets" / "sfx" / "whoosh.wav").write_bytes(b"trocado")
+        self.writable(self.slug_dir() / "1" / "assets" / "sfx" / "whoosh.wav").write_bytes(b"changed")
         shown = recipes.show(REF)
         self.assertFalse(shown["intact"])
         self.assertIn("assets/sfx/whoosh.wav", " ".join(shown["problems"]))
@@ -436,7 +442,7 @@ class ShowAndListTests(RecipeCase):
         self.seal()
         path = self.writable(self.slug_dir() / "1" / recipes.COMPONENTS_FILE)
         path.write_text(path.read_text(encoding="utf-8").replace(f'"{OWNER}"', f'"{OWNER}" '), encoding="utf-8")
-        self.assertIn("components.json mudou", " ".join(recipes.show(REF)["problems"]))
+        self.assertIn("components.json changed", " ".join(recipes.show(REF)["problems"]))
 
     def test_missing_and_extra_files_are_problems(self):
         self.seal()
@@ -446,7 +452,7 @@ class ShowAndListTests(RecipeCase):
         (folder / "assets" / "sfx" / "extra.wav").write_bytes(b"x")
         problems = " ".join(recipes.show(REF)["problems"])
         self.assertIn("assets/marca/logo.svg", problems)
-        self.assertIn("assets/sfx/extra.wav é um arquivo a mais", problems)
+        self.assertIn("assets/sfx/extra.wav is an extra file", problems)
 
     def test_traversal_in_a_component_file_is_refused_before_reading(self):
         self.seal()
@@ -457,14 +463,14 @@ class ShowAndListTests(RecipeCase):
                 rewrite_components(folder, lambda doc, bad=bad: doc["items"][1].update(file=bad))
                 shown = recipes.show(REF)
                 self.assertFalse(shown["intact"])
-                self.assertTrue(any("inseguro" in p or "schema" in p for p in shown["problems"]), shown["problems"])
+                self.assertTrue(any("is not safe" in p or "schema" in p for p in shown["problems"]), shown["problems"])
 
     def test_recipe_json_that_disagrees_with_its_folder_is_not_intact(self):
         self.seal()
         self.rewrite_recipe(lambda doc: doc.update(version=7, ref="cat:getbrolls/recipe/cliente-exemplo.reels-split@7"))
         shown = recipes.show(REF)
         self.assertFalse(shown["intact"])
-        self.assertIn("versão", " ".join(shown["problems"]))
+        self.assertIn("says version", " ".join(shown["problems"]))
 
     def test_broken_recipe_json_is_not_intact(self):
         self.seal()
@@ -484,10 +490,10 @@ class ShowAndListTests(RecipeCase):
 
     def test_unknown_or_bad_ref_is_a_clear_error(self):
         self.seal()
-        with self.assertRaisesRegex(ValueError, "não existe"):
+        with self.assertRaisesRegex(ValueError, "does not have the recipe cat:getbrolls/recipe/.*@9"):
             recipes.show("cliente-exemplo.reels-split@9")
-        with self.assertRaisesRegex(ValueError, "não tem a receita"):
-            recipes.show("cliente-exemplo.outra")
+        with self.assertRaisesRegex(ValueError, "does not have the recipe"):
+            recipes.show("cliente-exemplo.other")
         for bad in (
             "cliente-exemplo.%2E%2E@1",
             "a/b",
@@ -495,7 +501,7 @@ class ShowAndListTests(RecipeCase):
             "cat:hyperframes/recipe/x.y@1",
             "scene:c01",
         ):
-            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "^Referência inválida"):
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "^The reference .* is not valid"):
                 recipes.show(bad)
         with self.assertRaisesRegex(ValueError, "ghost"):
             recipes.show("ghost.reels-split@1")
@@ -505,9 +511,9 @@ class ShowAndListTests(RecipeCase):
         self.assertTrue(recipes.show("reels-split", owner=OWNER)["intact"])
         with self.assertRaises(UsageError):
             recipes.show("reels-split")
-        with self.assertRaisesRegex(ValueError, "é do cliente"):
-            recipes.show("cliente-exemplo.reels-split", owner="outro")
-        with self.assertRaisesRegex(ValueError, "pasta de um cliente"):
+        with self.assertRaisesRegex(ValueError, "belongs to the client"):
+            recipes.show("cliente-exemplo.reels-split", owner="other")
+        with self.assertRaisesRegex(ValueError, "folder of a registered client"):
             recipes.show("pessoal.reels-split")
 
 

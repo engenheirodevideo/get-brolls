@@ -1,6 +1,6 @@
-"""Install/pin endurecidos: VCS aninhado, ":"/"\\\\" e clone separado, varredura com
-conferência, README do scaffold, `.git` que não é pasta, lista de arquivos na prévia e
-bytecode de plugin."""
+"""Hardened install/pin: nested VCS, ":"/"\\\\" and a separate clone, a sweep that
+checks, the scaffold README, a `.git` that is not a folder, the list of files in the preview and
+plugin bytecode."""
 
 import os
 import subprocess
@@ -12,7 +12,7 @@ import uuid
 from pathlib import Path
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from test_repository import _logical_units
 from test_sdk_install import HAS_GIT, InstallTestCase, git, head, write_plugin
 from test_sdk_loader import MANIFEST, PLUGIN_CODE
@@ -55,7 +55,7 @@ class FolderInstallHardeningTests(InstallTestCase):
         self.assertFalse((installed / "desktop.ini").exists())
         self.assertFalse((installed / "Thumbs.db").exists())
 
-        other = write_plugin(self.work / "outro_src", {**MANIFEST, "id": "outro"})
+        other = write_plugin(self.work / "other_src", {**MANIFEST, "id": "other"})
         (other / "vendor" / ".hg").mkdir(parents=True)
         (other / "vendor" / ".hg" / "hgrc").write_text("[hooks]\n", encoding="utf-8")
         with self.assertRaises(ValueError) as caught:
@@ -64,16 +64,16 @@ class FolderInstallHardeningTests(InstallTestCase):
 
     def test_preview_lists_the_files(self):
         source = write_plugin(self.work / "demo_src")
-        (source / "LEIAME.md").write_text("oi\n", encoding="utf-8")
+        (source / "README.md").write_text("hi\n", encoding="utf-8")
         preview = install_mod.install(str(source), confirm=False)
         files = preview["plugin"]["files"]
         self.assertEqual(3, files["count"])
-        self.assertEqual(["LEIAME.md", "getbrolls-plugin.json", "plugin.py"], files["names"])
+        self.assertEqual(["README.md", "getbrolls-plugin.json", "plugin.py"], files["names"])
         self.assertFalse(files["truncated"])
 
     def test_unconfirmed_gitfile_is_refused(self):
         source = write_plugin(self.work / "demo_src")
-        (source / ".git").write_text("gitdir: /em/outro/lugar\n", encoding="utf-8")
+        (source / ".git").write_text("gitdir: /in/another/place\n", encoding="utf-8")
         with self.assertRaises(ValueError) as context:
             install_mod.install(str(source), confirm=False)
         self.assertIn(".git", str(context.exception))
@@ -81,11 +81,10 @@ class FolderInstallHardeningTests(InstallTestCase):
 
 
 class CountedFilesOrderTests(InstallTestCase):
-    """A ordem de `files.counted_files` (e por tabela `folder_digest`/prévia de
-    arquivos) não pode depender de `Path.__lt__` — no `WindowsPath` real essa
-    comparação é insensível a maiúsculas, então `getbrolls-plugin.json` viria antes
-    de `LEIAME.md`. Simulamos essa comparação insensível via patch para provar que
-    a ordem do código continua por ponto de código mesmo assim."""
+    """The order of `files.counted_files` (and with it `folder_digest` and the preview of
+    files) must not depend on `Path.__lt__`: in the real `WindowsPath` that comparison
+    ignores case, so `getbrolls-plugin.json` would come before `README.md`. A patch
+    simulates that comparison, to prove that the code still sorts by code point."""
 
     @staticmethod
     def _casefold_lt(path_obj, other):
@@ -94,23 +93,23 @@ class CountedFilesOrderTests(InstallTestCase):
     def test_order_is_code_point_stable_even_if_path_comparison_is_case_insensitive(self):
         folder = self.work / "mixed_case"
         folder.mkdir()
-        for name in ("getbrolls-plugin.json", "LEIAME.md", "plugin.py"):
+        for name in ("getbrolls-plugin.json", "README.md", "plugin.py"):
             (folder / name).write_text("x", encoding="utf-8")
 
         with patch.object(Path, "__lt__", self._casefold_lt):
             names = [rel.as_posix() for rel, _path in counted_files(folder)]
             digest_under_case_insensitive_cmp = loader.folder_digest(folder)
 
-        self.assertEqual(["LEIAME.md", "getbrolls-plugin.json", "plugin.py"], names)
+        self.assertEqual(["README.md", "getbrolls-plugin.json", "plugin.py"], names)
         self.assertEqual(digest_under_case_insensitive_cmp, loader.folder_digest(folder))
 
     def test_sub_directory_sorts_before_sibling_file_matching_the_previous_posix_order(self):
-        """Ordenar pela string POSIX inteira (`rel.as_posix()`)
-        inverteria esse par — `.` vem antes de `/` na comparação de string —, o
-        que mudaria o pin no POSIX também, não só no Windows. `rel.parts` (tupla
-        por componente) reproduz a MESMA ordem que `sorted(Path...)` sempre
-        deu: `sub/x.py` antes de `sub.py`, porque a tupla compara
-        `"sub"` com `"sub.py"` primeiro (e `"sub"` é prefixo, logo "menor")."""
+        """Sorting by the whole POSIX string (`rel.as_posix()`) would invert this
+        pair, because `.` comes before `/` in a string comparison. That would change
+        the pin on POSIX too, not only on Windows. `rel.parts` (a tuple per
+        component) gives the SAME order that `sorted(Path...)` always gave:
+        `sub/x.py` before `sub.py`, because the tuple compares `"sub"` with
+        `"sub.py"` first (and `"sub"` is a prefix, so it is "smaller")."""
         folder = self.work / "sub_vs_file"
         folder.mkdir()
         (folder / "sub").mkdir()
@@ -126,7 +125,7 @@ class LoaderVcsTests(InstallTestCase):
         folder = self.install()
         loader.enable("demo", confirm=True)
         (folder / "vendor" / ".svn").mkdir(parents=True)
-        (folder / "vendor" / ".svn" / "x.py").write_text("print('fora do hash')\n", encoding="utf-8")
+        (folder / "vendor" / ".svn" / "x.py").write_text("print('outside the hash')\n", encoding="utf-8")
         row = loader.inventory()[0]
         self.assertEqual("invalid", row["status"])
         self.assertIn(".svn", row["reason"])
@@ -140,7 +139,7 @@ class LoaderVcsTests(InstallTestCase):
 
 
 class SweepTests(InstallTestCase):
-    """`.old-*` só volta ao lugar se o manifesto dele lê e o id bate."""
+    """`.old-*` goes back to its place only if its manifest can be read and the id matches."""
 
     def stale_old(self, plugin_id):
         (self.home / "plugins").mkdir(parents=True, exist_ok=True)
@@ -150,20 +149,20 @@ class SweepTests(InstallTestCase):
     def test_empty_or_foreign_old_folder_is_deleted_not_restored(self):
         empty = self.stale_old("demo")
         empty.mkdir()
-        foreign = self.stale_old("alheio")
-        write_plugin(foreign, {**MANIFEST, "id": "outro"})
-        # Os dois ids ainda estão no plugins.json: quem recusa é a conferência do conteúdo
-        # (`_restorable`), não a regra do id removido.
+        foreign = self.stale_old("foreign")
+        write_plugin(foreign, {**MANIFEST, "id": "other"})
+        # Both ids are still in plugins.json: the check of the content (`_restorable`) refuses
+        # them, not the rule about the removed id.
         pin = {"sha256": "0" * 64, "version": "0.1.0"}
-        loader.write_state({"enabled": {"demo": pin}, "last_pins": {"alheio": pin}})
+        loader.write_state({"enabled": {"demo": pin}, "last_pins": {"foreign": pin}})
         staging._sweep_stale_staging()
         self.assertFalse(empty.exists())
         self.assertFalse(foreign.exists())
         self.assertFalse((self.home / "plugins" / "demo").exists())
-        self.assertFalse((self.home / "plugins" / "alheio").exists())
+        self.assertFalse((self.home / "plugins" / "foreign").exists())
 
     def test_old_folder_with_an_invalid_plugin_id_in_its_name_is_left_alone(self):
-        corrupt = self.stale_old("Nome Ruim")
+        corrupt = self.stale_old("Bad Name")
         corrupt.mkdir()
         staging._sweep_stale_staging()
         self.assertTrue(corrupt.is_dir(), "a name that is no plugin id is never used as a path")
@@ -201,21 +200,21 @@ class SweepTests(InstallTestCase):
         name = f".install-{int(time.time())}-{uuid.uuid4().hex}"
         with self.assertRaises(ValueError) as raised, staging._staging_names_hidden():
             raise PickyError("E1", f"Plugin {name}: broken")
-        self.assertEqual("E1: Plugin da origem: broken", str(raised.exception))
+        self.assertEqual("E1: Plugin from the origin: broken", str(raised.exception))
         self.assertNotIn(name, str(raised.exception))
         self.assertNotIn(".install-", str(raised.exception))
 
     def test_matching_old_folder_is_restored(self):
         retired = self.stale_old("demo")
         write_plugin(retired)
-        # Como um update interrompido deixa: o plugins.json ainda pina o plugin.
+        # As an interrupted update leaves it: plugins.json still pins the plugin.
         loader.write_state({"enabled": {"demo": {"sha256": loader.folder_digest(retired), "version": "0.1.0"}}})
         staging._sweep_stale_staging()
         self.assertTrue((self.home / "plugins" / "demo" / "plugin.py").is_file())
 
     def test_stale_old_folder_never_resurrects_a_removed_plugin(self):
-        """O update interrompido na limpeza deixa um `.old-*`; o `remove --yes` tira o
-        plugin; a varredura de horas depois não pode trazê-lo de volta."""
+        """An update interrupted during the cleanup leaves an `.old-*`; `remove --yes` takes the
+        plugin out; the sweep hours later must not bring it back."""
         source = write_plugin(self.work / "demo_src")
         sha = install_mod.install(str(source), confirm=False)["plugin"]["sha256"]
         install_mod.install(str(source), confirm=True, expect=sha)
@@ -250,23 +249,23 @@ class SweepTests(InstallTestCase):
         real_replace = os.replace
 
         def flaky(src, dst):
-            # Retirar a pasta atual (e gravar o plugins.json) passa; a troca nova (`.install-*`) e o
-            # rollback (`.old-*`) falham.
+            # Moving the current folder out (and writing plugins.json) works; the new swap (`.install-*`) and
+            # the rollback (`.old-*`) fail.
             if Path(src).name.startswith((".install-", ".old-")):
-                raise OSError("falha simulada")
+                raise OSError("simulated failure")
             return real_replace(src, dst)
 
         with patch("getbrolls.sdk.install.os.replace", side_effect=flaky), self.assertRaises(ValueError) as caught:
             install_mod.update("demo", confirm=True, expect=preview2["plugin"]["sha256"])
-        self.assertIn("desfazê-la também falhou", str(caught.exception))
+        self.assertIn("undoing it also failed", str(caught.exception))
         retired = [p for p in (self.home / "plugins").iterdir() if p.name.startswith(".old-")]
         self.assertEqual(1, len(retired))
         self.assertEqual(PLUGIN_CODE, (retired[0] / "plugin.py").read_text(encoding="utf-8"))
 
 
 class UpdatePinThenMoveTests(InstallTestCase):
-    """O `update` grava o pin antes de trocar a pasta, como o `install`: nenhuma falha deixa código novo
-    com o pin antigo (ou o contrário)."""
+    """`update` writes the pin before it swaps the folder, like `install`: no failure leaves new code
+    with the old pin (or the other way round)."""
 
     def installed_with_update(self):
         source = write_plugin(self.work / "demo_src")
@@ -299,7 +298,7 @@ class UpdatePinThenMoveTests(InstallTestCase):
 
         def swap_fails(src, dst):
             if Path(src).name.startswith(".install-"):
-                raise OSError("falha simulada")
+                raise OSError("simulated failure")
             return real_replace(src, dst)
 
         with patch("getbrolls.sdk.install.os.replace", side_effect=swap_fails), self.assertRaises(OSError):
@@ -316,13 +315,13 @@ class UpdatePinThenMoveTests(InstallTestCase):
 
 
 class ScaffoldReadmeTests(unittest.TestCase):
-    """O README gerado pelo scaffold nunca manda `--yes` sem `--expect`."""
+    """The README that the scaffold generates never says `--yes` without `--expect`."""
 
     def test_generated_readme_pairs_yes_with_expect(self):
         action_re = __import__("re").compile(r"--action\s+(install|update)\b")
         for kind in scaffold.KINDS:
             with self.subTest(kind=kind), tempfile.TemporaryDirectory() as tmp:
-                out = scaffold.new("meu_plugin", kind, tmp)
+                out = scaffold.new("my_plugin", kind, tmp)
                 text = (Path(out["created"]) / "README.md").read_text(encoding="utf-8")
                 for unit in _logical_units(text):
                     if action_re.search(unit) and "--yes" in unit:
@@ -330,21 +329,21 @@ class ScaffoldReadmeTests(unittest.TestCase):
 
 
 class BytecodeTests(InstallTestCase):
-    """Plugin com módulo irmão não pode suspender a si mesmo com `__pycache__`."""
+    """A plugin with a sibling module must not suspend itself with `__pycache__`."""
 
     def test_two_module_plugin_stays_enabled_after_use(self):
         code = (
             "import sys\nfrom pathlib import Path\n\n"
             "sys.path.insert(0, str(Path(__file__).parent))\n"
-            "import ajudante_demo_bytecode\n\n" + PLUGIN_CODE
+            "import helper_demo_bytecode\n\n" + PLUGIN_CODE
         )
         folder = self.install(code=code)
-        (folder / "ajudante_demo_bytecode.py").write_text("VALOR = 1\n", encoding="utf-8")
+        (folder / "helper_demo_bytecode.py").write_text("VALUE = 1\n", encoding="utf-8")
         loader.enable("demo", confirm=True)
         previous = sys.dont_write_bytecode
         sys.dont_write_bytecode = False
         self.addCleanup(setattr, sys, "dont_write_bytecode", previous)
-        self.addCleanup(sys.modules.pop, "ajudante_demo_bytecode", None)
+        self.addCleanup(sys.modules.pop, "helper_demo_bytecode", None)
         self.addCleanup(lambda: sys.path.remove(str(folder)) if str(folder) in sys.path else None)
         self.assertIn("demo", get_registry().provider_names())
         self.assertFalse((folder / "__pycache__").exists())
@@ -353,11 +352,11 @@ class BytecodeTests(InstallTestCase):
 
 
 class BytecodeOnlyWhenPluginLoadsTests(InstallTestCase):
-    """`disable_bytecode()` só mexe em `sys.dont_write_bytecode` quando existe uma
-    linha `enabled` para carregar — antes rodava no topo de `load_enabled` mesmo
-    sem plugin nenhum, desligando o cache de `.pyc` para os módulos do próprio
-    core que `providers`/`search`/`doctor` importam de leve (lazy) depois, numa
-    instalação sem plugin."""
+    """`disable_bytecode()` touches `sys.dont_write_bytecode` only when there is an
+    `enabled` row to load. Before, it ran at the top of `load_enabled` even with no
+    plugin at all, which turned off the `.pyc` cache, in an installation without
+    plugins, for the core's own modules that `providers`/`search`/`doctor` import
+    later (lazily)."""
 
     def test_no_enabled_plugin_leaves_the_flag_untouched(self):
         previous = sys.dont_write_bytecode
@@ -379,7 +378,7 @@ class BytecodeOnlyWhenPluginLoadsTests(InstallTestCase):
 
 @unittest.skipUnless(HAS_GIT, "git required")
 class GitTestHelperIsolationTests(InstallTestCase):
-    """O helper `git()` dos testes ignora gpgsign e hooks do config de quem roda."""
+    """The `git()` helper of the tests ignores gpgsign and hooks from the config of whoever runs them."""
 
     def test_helper_commit_survives_a_hostile_global_config(self):
         hooks = self.work / "hooks"
@@ -387,10 +386,10 @@ class GitTestHelperIsolationTests(InstallTestCase):
         hook = hooks / "pre-commit"
         hook.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
         hook.chmod(0o755)
-        cfg = self.work / "hostil.gitconfig"
+        cfg = self.work / "hostile.gitconfig"
         cfg.write_text(f"[commit]\n\tgpgsign = true\n[core]\n\thooksPath = {hooks.as_posix()}\n", encoding="utf-8")
         with patch.dict(os.environ, {"GIT_CONFIG_GLOBAL": str(cfg)}):
-            folder = write_plugin(self.work / "repo_hostil")
+            folder = write_plugin(self.work / "hostile_repo")
             git(folder, "init", "--quiet")
             git(folder, "add", ".")
             git(folder, "commit", "--quiet", "-m", "ok")
@@ -421,8 +420,8 @@ class GitHardeningTests(InstallTestCase):
     def test_hg_and_svn_from_git_history_are_refused(self):
         for index, path in enumerate(("vendor/.hg/hgrc", ".svn/entries")):
             with self.subTest(path=path):
-                # Uma pasta por subteste: um repositório que sobrou do anterior (o Git
-                # para Windows deixa objetos somente-leitura) nunca contamina o próximo.
+                # One folder per subtest: a repository left over from the previous one (Git
+                # for Windows leaves read-only objects) never contaminates the next.
                 repo = self.repo(f"demo_repo_{index}")
                 self.add_blob(repo, path, "x\n")
                 with self.assertRaises(ValueError):
@@ -447,18 +446,18 @@ class GitHardeningTests(InstallTestCase):
 
 @unittest.skipUnless(HAS_GIT, "git required")
 class WorktreeSourceTests(InstallTestCase):
-    """Uma worktree do git (`.git` é um arquivo `gitdir: …`) é repositório, conferida pelo
-    próprio git; link no lugar do `.git` e gitfile quebrado continuam fora."""
+    """A git worktree (`.git` is a `gitdir: …` file) is a repository, checked by git
+    itself; a link in place of `.git` and a broken gitfile are still refused."""
 
     def worktree(self):
-        repo = write_plugin(self.work / "principal")
+        repo = write_plugin(self.work / "main_repo")
         git(repo, "init", "--quiet")
         git(repo, "add", ".")
         git(repo, "commit", "--quiet", "-m", "plugin")
-        tree = self.work / "ramo"
-        git(repo, "worktree", "add", "--quiet", "-b", "ramo", str(tree))
+        tree = self.work / "side"
+        git(repo, "worktree", "add", "--quiet", "-b", "side", str(tree))
         write_plugin(tree, {**MANIFEST, "version": "0.2.0"})
-        git(tree, "commit", "--quiet", "-am", "ramo")
+        git(tree, "commit", "--quiet", "-am", "side")
         return repo, tree
 
     def test_worktree_folder_installs_by_commit(self):
@@ -476,18 +475,18 @@ class WorktreeSourceTests(InstallTestCase):
 
     def test_subfolder_of_a_worktree_with_a_copied_gitfile_is_refused(self):
         _repo, tree = self.worktree()
-        inner = write_plugin(tree / "dentro")
+        inner = write_plugin(tree / "inside")
         (inner / ".git").write_text((tree / ".git").read_text(encoding="utf-8"), encoding="utf-8")
         with self.assertRaises(ValueError):
             git_source.parse_source(str(inner))
 
     def test_symlinked_git_file_is_refused(self):
         _repo, tree = self.worktree()
-        linked = write_plugin(self.work / "ligado")
+        linked = write_plugin(self.work / "linked")
         try:
             (linked / ".git").symlink_to(tree / ".git")
         except (OSError, NotImplementedError):
-            self.skipTest("sem link simbólico neste sistema")
+            self.skipTest("no symbolic links on this system")
         with self.assertRaises(ValueError):
             git_source.parse_source(str(linked))
 
@@ -508,7 +507,7 @@ class WorktreeSourceTests(InstallTestCase):
             git_source.parse_source(str(tree))
 
     def test_submodule_folder_is_a_repository(self):
-        sub = write_plugin(self.work / "sub_origem")
+        sub = write_plugin(self.work / "sub_origin")
         git(sub, "init", "--quiet")
         git(sub, "add", ".")
         git(sub, "commit", "--quiet", "-m", "sub")

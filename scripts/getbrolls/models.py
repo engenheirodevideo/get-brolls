@@ -1,6 +1,6 @@
 # pylint: disable=missing-module-docstring,missing-function-docstring
-# Legado: ocorrências pré-existentes em `now`, `candidate`, `signature` e
-# `id_stem` (corpo idêntico ao código anterior à 2.6.0); módulo já não tinha docstring.
+# Legacy: occurrences that already existed in `now`, `candidate`, `signature` and
+# `id_stem` (body identical to the code before 2.6.0); the module already had no docstring.
 
 import hashlib
 import json
@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 from . import vocab
 from .sdk import schemas
 
-# Reexport: os estados do candidato moram no vocabulário compartilhado.
+# Re-export: the candidate states live in the shared vocabulary.
 CANDIDATE_STATES = vocab.CANDIDATE_STATES
 
 
@@ -18,9 +18,35 @@ def now():
     return datetime.now(UTC).isoformat()
 
 
-def pending_approval():
-    """Devolve o bloco `approval` zerado, à espera de decisão humana."""
-    return {"status": "pending", "by": None, "at": None, "revision": None}
+def pending_approval(at=None):
+    """Return the blank `approval` block, waiting for a human decision.
+
+    `at` is the moment of a change that kept the range, and so the revision: only this time tells the pages and the
+    decision files from before the change apart from the later ones, even if the change is undone."""
+    return {"status": "pending", "by": None, "at": at, "revision": None}
+
+
+def reject(c, by=None):
+    """Record the rejection in a whole new `approval` block; return its time.
+
+    Nothing of the block that was there stays: not the name, the words or the signature of an approval, and not the
+    time of an earlier rejection, which would let a file saved before this one still count."""
+    at = now()
+    if c["approval"].get("status") != "rejected":
+        c.pop("rejection", None)  # the reason of a rejection that something undid (up to 2.6.5 it could stay)
+    c["approval"] = {"status": "rejected", "by": by, "at": at, "revision": None}
+    c["state"] = "rejected"
+    # A candidate already collected cannot go on counting as delivered/verified after it is rejected: clear
+    # `output`, without touching the clip in brolls/ or `segment.revision`.
+    c["output"] = rejected_output(c)
+    return at
+
+
+def withdraw_decision(c):
+    """What the person saw changed inside the same range: nobody has decided about this version of the shot yet."""
+    c["approval"] = pending_approval(now())
+    c.pop("review", None)
+    c.pop("rejection", None)
 
 
 def candidate(provider, source_id, title, source_url=None):
@@ -89,23 +115,48 @@ def id_stem(candidate_id):
     return hashlib.sha256(candidate_id.encode()).hexdigest()[:16]
 
 
+def undecided(c):
+    """Nobody approved, rejected or commented on this item: what the approval signs may still change."""
+    return c["approval"].get("status") == "pending" and not c.get("review")
+
+
 def empty_output():
     """Shape shared by every path that stops a manifest item pointing at a clip:
-    `invalidate_approval` here, and the rejection paths in candidate_commands.py/review.py."""
+    `invalidate_approval` and `rejected_output` here."""
     return {"path": None, "sha256": None, "verified": False}
 
 
+def cut_source(c):
+    """What the clip of `c` is cut from: the working file, where it starts in the source, and the range."""
+    return {
+        "local_sha256": c.get("local_sha256"),
+        "local_start_s": c.get("local_start_s", 0),
+        "segment": dict(c["segment"]),
+    }
+
+
+def rejected_output(c):
+    """`output` of a shot that the person rejected: no clip in the record.
+
+    The sha256 of the clip stays, like the file itself, with what it was cut from: if the same range of the same
+    file is approved again, `fetch` uses that clip, and only while it still has these bytes.
+    """
+    output = c.get("output") or {}
+    cut_from = cut_source(c) if output.get("path") else output.get("cut_from")
+    return {**empty_output(), "sha256": output.get("sha256"), **({"cut_from": cut_from} if cut_from else {})}
+
+
 def invalidate_approval(c, bump_revision=False):
-    """Núcleo comum de invalidação: aprovação volta a pendente, review sai,
-    output zera e o estado vira awaiting_approval. `bump_revision=True`
-    incrementa `segment.revision` in place, sem tocar em start_s/end_s nem em
-    `preview` — é o que `sync_formats` (rules.py) precisa. `set_segment`
-    (abaixo) reconstrói `preview` e reescreve `segment` inteiro por conta
-    própria, então chama isto com `bump_revision=False`.
+    """Shared core of invalidation: the approval goes back to pending, the review is removed,
+    the output is cleared and the state becomes awaiting_approval. `bump_revision=True`
+    increments `segment.revision` in place, without touching start_s/end_s or
+    `preview`: that is what `sync_formats` (rules.py) needs. `set_segment`
+    (below) rebuilds `preview` and rewrites the whole `segment` on its
+    own, so it calls this with `bump_revision=False`.
     """
     c["approval"] = {"status": "pending", "by": None, "at": None, "revision": None}
     c.pop("review", None)
-    # `rejection` existe se e somente se a aprovação foi rejeitada: voltar a pendente a desfaz.
+    # `rejection` exists if and only if the approval was rejected: going back to pending undoes it.
     c.pop("rejection", None)
     c["output"] = empty_output()
     c["state"] = "awaiting_approval"
@@ -114,15 +165,34 @@ def invalidate_approval(c, bump_revision=False):
     return c
 
 
+# The frame rates that count for the shortest range: a video with fewer frames per second than this has its frames
+# held on screen by the cut, and one that does not say its rate is taken for a film.
+_SLOWEST_FPS, _UNKNOWN_FPS = 10, 24
+_SAME_TIME_S = 0.001
+
+
+def shortest_range(c):
+    """The shortest range of this video, in seconds: two frames, because one always falls whole inside it."""
+    fps = c["media"].get("fps")
+    known = isinstance(fps, (int, float)) and fps > 0
+    return 2 / max(_SLOWEST_FPS, fps if known else _UNKNOWN_FPS)
+
+
 def set_segment(c, start, end):
-    """Grava o intervalo escolhido no candidato, invalidando a aprovação se ele mudou."""
+    """Write the chosen range to the candidate, invalidating the approval if the range changed."""
     if not all(math.isfinite(x) for x in (start, end)) or start < 0 or end <= start:
-        raise ValueError("Intervalo inválido: use segundos finitos, 0 <= início < fim.")
+        raise ValueError("The range is not valid: use finite seconds, 0 <= start < end.")
     duration = c["media"].get("duration_s")
     if duration and end > duration + 0.1:
-        raise ValueError("Intervalo excede a duração do vídeo.")
+        raise ValueError("The range goes past the end of the video.")
     if (start, end) != (c["segment"]["start_s"], c["segment"]["end_s"]):
-        # `route_stage` (só em candidato de rota de plugin) é fato da fonte, não da prévia.
+        shortest = shortest_range(c)
+        if end - start < shortest - _SAME_TIME_S:
+            raise ValueError(
+                "The range is too short: the shortest for this video is "
+                f"{math.ceil(round(shortest * 100, 6)) / 100:g} s."
+            )
+        # `route_stage` (only in a candidate from a plugin route) is a fact of the source, not of the preview.
         c["preview"] = {
             k: v for k, v in c["preview"].items() if k in ("poster_url", "embed_url", "seek_mode", "route_stage")
         }
@@ -135,18 +205,49 @@ def set_segment(c, start, end):
     return c
 
 
+def approval_in_force(c):
+    """Does a human approval cover `c` as it is now: this source, range, narration and reason?
+
+    A record with no signature (a manifest written by hand) has nothing to compare: its status decides.
+    """
+    approval = c.get("approval") or {}
+    if approval.get("status") != "approved":
+        return False
+    return approval.get("signature") is None or approval["signature"] == signature(c)
+
+
+def shown_review(c):
+    """The decision that the project holds for `c`: what the page shows, and what an import compares with.
+
+    `approval` decides the state, whichever channel it came through; the review adds the comment and the link,
+    and the state of a shot that is neither approved nor rejected while it is still about this same range.
+    """
+    review = c.get("review") or {}
+    status = c["approval"]["status"]
+    if status == "rejected" or (status == "approved" and c["approval"].get("signature") == signature(c)):
+        state = status
+    else:
+        state = review.get("state", "pending") if review.get("signature") == signature(c) else "pending"
+    return {**review, "state": state}
+
+
+def change_asked(c):
+    """Did the person ask for a change in this shot, or for another video, with no decision after that?"""
+    return shown_review(c)["state"] in ("changes", "alternative")
+
+
 def approve(c, by, channel="storyboard", statement=None):
-    """Registra a decisão humana já recebida, dizendo por onde ela chegou."""
+    """Record the human decision already received, saying which channel it came through."""
     if c["segment"]["start_s"] is None and c.get("media", {}).get("kind") != "image":
-        raise ValueError("Mostre e selecione um intervalo antes de aprovar.")
+        raise ValueError("Show and select a range before you approve.")
     if not by.strip():
-        raise ValueError("Informe quem aprovou.")
+        raise ValueError("Say who approved.")
     if channel not in ("chat", "storyboard"):
-        raise ValueError("Canal de aprovação inválido: use chat ou storyboard.")
+        raise ValueError("The approval channel is not valid: use chat or storyboard.")
     if statement is not None and not isinstance(statement, str):
-        raise ValueError("Frase de aprovação inválida.")
+        raise ValueError("The approval statement is not valid.")
     if channel == "chat" and not (statement or "").strip():
-        raise ValueError("Aprovação pelo chat exige --statement com a frase exata dita pela pessoa.")
+        raise ValueError("Approval in the chat needs --statement with the person's exact words.")
     c["approval"] = {
         "status": "approved",
         "by": by,
@@ -164,15 +265,15 @@ def approve(c, by, channel="storyboard", statement=None):
 
 
 def require_fetch(c):
-    """Recusa `fetch` sem aprovação humana válida ou sem condições de uso registradas."""
+    """Refuse `fetch` without a valid human approval or without recorded conditions of use."""
     if c["approval"]["status"] != "approved" or c["approval"].get("signature") != signature(c):
-        raise ValueError("Aprovação humana ausente ou inválida para esta fonte e intervalo.")
+        raise ValueError("There is no valid human approval for this source and range.")
     if c["rights"]["status"] != "permitted" or not c["rights"]["evidence"]:
         raise ValueError(
-            "Registre a autorização/condições de uso com permit antes de obter mídia: "
-            "--evidence com a condição real da fonte, --preset com as condições genéricas "
-            "da fonte (nasa, commons...) ou --declared-by/--declaration-text com a "
-            "declaração de quem responde pelo uso."
+            "Record the authorization/conditions of use with permit before you get the media: "
+            "--evidence with the real condition of the source, --preset with the generic conditions "
+            "of the source (nasa, commons...) or --declared-by/--declaration-text with the "
+            "declaration of the person responsible for the use."
         )
     if c["acquisition"]["status"] != "available":
-        raise ValueError("Esta fonte é somente referência; forneça um original local autorizado.")
+        raise ValueError("This source is view only; provide an authorized local original.")

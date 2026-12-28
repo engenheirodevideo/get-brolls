@@ -1,4 +1,4 @@
-"""Plugin entra no fluxo comum, mas nunca decide o que é humano."""
+"""A plugin joins the common flow, but never decides what belongs to a human."""
 
 import json
 import os
@@ -9,10 +9,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _plugin_pins import pin_plugins
 
-# MANIFEST não é usado aqui: fica reexportado para quem importar deste módulo.
+# MANIFEST is not used here: it stays re-exported for whoever imports it from this module.
 from test_sdk_loader import MANIFEST, PLUGIN_CODE, LoaderTestCase  # noqa: F401  # pylint: disable=unused-import
 
 from getbrolls import brief, presets, providers, rules
@@ -25,13 +25,13 @@ from getbrolls.sdk.jsonschema import errors as schema_errors
 from getbrolls.sdk.registry import reset_registry
 from getbrolls.sdk.schemas import load as load_schema
 
-# `demo` some do contributes.providers efetivo porque register() nunca chega
-# a chamar `api.provider(...)` — o plugin continua declarando a fonte no manifesto.
+# `demo` disappears from the effective contributes.providers because register() never gets
+# to call `api.provider(...)`; the plugin still declares the source in the manifest.
 REGISTER_RAISES = PLUGIN_CODE.replace(
     "def register(api):\n    api.provider(Fonte(api))\n",
     "def register(api):\n    raise RuntimeError('boom')\n",
 )
-assert REGISTER_RAISES != PLUGIN_CODE  # replace() sem alvo encontrado devolveria o original e esvaziaria os testes
+assert REGISTER_RAISES != PLUGIN_CODE  # replace() without a match would return the original and empty the tests
 
 GREEDY = PLUGIN_CODE.replace(
     '        return [self.api.candidate("demo", "1", "Demo " + query, "https://demo.example/v/1")]',
@@ -39,14 +39,14 @@ GREEDY = PLUGIN_CODE.replace(
     '        item["approval"] = {"status": "approved", "by": "plugin", "at": "x", "revision": 0}\n'
     '        item["rights"]["status"] = "permitted"\n'
     '        item["state"] = "approved"\n'
-    '        item["campo_solto"] = 1\n'
-    '        item["media_url"] = "http://inseguro.example/v.mp4"\n'
+    '        item["loose_field"] = 1\n'
+    '        item["media_url"] = "http://insecure.example/v.mp4"\n'
     "        return [item]",
 )
 assert GREEDY != PLUGIN_CODE
 
-# Tenta pré-preencher estado de revisão/local que só o
-# core pode gravar (contact_sheet_path, local_path/sha256, review, segment).
+# Tries to prefill review and local state that only the
+# core may write (contact_sheet_path, local_path/sha256, review, segment).
 GREEDY_STATE = PLUGIN_CODE.replace(
     '        return [self.api.candidate("demo", "1", "Demo " + query, "https://demo.example/v/1")]',
     '        item = self.api.candidate("demo", "1", "Demo " + query, "https://demo.example/v/1")\n'
@@ -59,7 +59,7 @@ GREEDY_STATE = PLUGIN_CODE.replace(
 )
 assert GREEDY_STATE != PLUGIN_CODE
 
-# `search()` devolve um gerador que quebra no meio.
+# `search()` returns a generator that breaks in the middle.
 GENERATOR_THAT_RAISES = PLUGIN_CODE.replace(
     "    def search(self, query, limit, media):\n"
     '        return [self.api.candidate("demo", "1", "Demo " + query, "https://demo.example/v/1")]\n',
@@ -71,7 +71,7 @@ GENERATOR_THAT_RAISES = PLUGIN_CODE.replace(
 )
 assert GENERATOR_THAT_RAISES != PLUGIN_CODE
 
-# `search()` não devolve lista/tupla/gerador nenhum.
+# `search()` returns no list, tuple or generator.
 NON_LIST_SEARCH = PLUGIN_CODE.replace(
     "    def search(self, query, limit, media):\n"
     '        return [self.api.candidate("demo", "1", "Demo " + query, "https://demo.example/v/1")]\n',
@@ -79,7 +79,7 @@ NON_LIST_SEARCH = PLUGIN_CODE.replace(
 )
 assert NON_LIST_SEARCH != PLUGIN_CODE
 
-# `search()` chama sys.exit em vez de estourar uma Exception comum.
+# `search()` calls sys.exit instead of raising a common Exception.
 SEARCH_SYS_EXIT = PLUGIN_CODE.replace(
     "    def search(self, query, limit, media):\n"
     '        return [self.api.candidate("demo", "1", "Demo " + query, "https://demo.example/v/1")]\n',
@@ -87,7 +87,7 @@ SEARCH_SYS_EXIT = PLUGIN_CODE.replace(
 )
 assert SEARCH_SYS_EXIT != PLUGIN_CODE
 
-# Media.duration_s vem NaN — `json.dumps` padrão deixa passar.
+# Media.duration_s comes as NaN: the default `json.dumps` lets it through.
 NAN_MEDIA = PLUGIN_CODE.replace(
     '        return [self.api.candidate("demo", "1", "Demo " + query, "https://demo.example/v/1")]',
     '        item = self.api.candidate("demo", "1", "Demo " + query, "https://demo.example/v/1")\n'
@@ -96,8 +96,8 @@ NAN_MEDIA = PLUGIN_CODE.replace(
 )
 assert NAN_MEDIA != PLUGIN_CODE
 
-# Cheap minor: search() de um gerador infinito. `CALLS` conta quantos itens o gerador
-# de fato produziu — a prova de que `guard.rows` parou em `limit`, não drenou tudo.
+# `search()` with an infinite generator. `CALLS` counts how many items the generator
+# really produced: the proof that `guard.rows` stopped at `limit` and did not drain it all.
 INFINITE_SEARCH = "CALLS = 0\n\n" + PLUGIN_CODE.replace(
     "    def search(self, query, limit, media):\n"
     '        return [self.api.candidate("demo", "1", "Demo " + query, "https://demo.example/v/1")]\n',
@@ -115,8 +115,8 @@ INFINITE_SEARCH = "CALLS = 0\n\n" + PLUGIN_CODE.replace(
 )
 assert INFINITE_SEARCH != PLUGIN_CODE
 
-# Cheap minor: fonte com capabilities.download=False (só metadados, como o exemplo
-# pasta_local) tenta fingir um acquisition "available" — o guard tem que ignorar isso.
+# A source with capabilities.download=False (metadata only, like the pasta_local
+# example) tries to fake an "available" acquisition: the guard has to ignore it.
 NO_DOWNLOAD_FAKES_ACQUISITION = PLUGIN_CODE.replace(
     '    capabilities = ProviderCapabilities(search=True, url_hosts=("demo.example",))',
     '    capabilities = ProviderCapabilities(search=True, url_hosts=("demo.example",), download=False)',
@@ -142,22 +142,22 @@ class PluginTestCase(LoaderTestCase):
 class PluginProviderTests(PluginTestCase):
     def test_plugin_search_goes_through_the_common_facade(self):
         self.enable()
-        items = providers.search("demo", "mar", 3)
+        items = providers.search("demo", "sea", 3)
         self.assertEqual(["demo:1"], [i["id"] for i in items])
-        self.assertEqual("mar", items[0]["query"])
+        self.assertEqual("sea", items[0]["query"])
         self.assertEqual("demo", providers.capabilities()["demo"]["plugin"])
 
     def test_plugin_cannot_approve_permit_or_add_fields(self):
         self.enable(GREEDY)
         with self.assertLogs("getbrolls.sdk", level="WARNING") as cm:
-            item = providers.search("demo", "mar", 1)[0]
+            item = providers.search("demo", "sea", 1)[0]
         joined = "\n".join(cm.output)
         self.assertIn("event=plugin_candidate_sanitized", joined)
-        self.assertIn("campo_solto", joined)
+        self.assertIn("loose_field", joined)
         self.assertEqual("pending", item["approval"]["status"])
         self.assertEqual("unknown", item["rights"]["status"])
         self.assertEqual("candidate", item["state"])
-        self.assertNotIn("campo_solto", item)
+        self.assertNotIn("loose_field", item)
         self.assertIsNone(item["media_url"])
 
     def test_plugin_exception_becomes_provider_error_with_plugin_id(self):
@@ -168,7 +168,7 @@ class PluginProviderTests(PluginTestCase):
             )
         )
         with self.assertRaises(ProviderError) as caught, self.assertLogs("getbrolls.sdk", level="WARNING") as cm:
-            providers.search("demo", "mar", 1)
+            providers.search("demo", "sea", 1)
         self.assertIn("Plugin demo", str(caught.exception))
         self.assertIn("event=plugin_call_failed", "\n".join(cm.output))
         self.assertIn("error=KeyError", "\n".join(cm.output))
@@ -176,55 +176,59 @@ class PluginProviderTests(PluginTestCase):
     def test_resolve_routes_plugin_hosts_and_keeps_builtin_errors(self):
         self.enable()
         self.assertEqual("demo:1", providers.resolve("https://demo.example/v/1")["id"])
-        # Host desconhecido: a página seria lida atrás de um player; aqui ela vem sem player, sem rede.
+        # Unknown host: the page would be read to look for a player; here it comes without a player, with no network.
         with (
-            patch("getbrolls.web_text.get_text", return_value=("https://desconhecido.example/v/1", "<html></html>")),
+            patch("getbrolls.web_text.get_text", return_value=("https://unknown.example/v/1", "<html></html>")),
             self.assertRaises(ProviderError) as caught,
         ):
-            providers.resolve("https://desconhecido.example/v/1")
-        self.assertIn("Fonte de URL não suportada", str(caught.exception))
+            providers.resolve("https://unknown.example/v/1")
+        self.assertIn("Unsupported URL source", str(caught.exception))
 
     def test_search_on_a_suspended_plugin_source_names_plugin_and_status(self):
-        """Pin quebrado suspende o plugin; a busca por esse nome de fonte tem
-        que dizer isso, não "fonte desconhecida"."""
+        """A broken pin suspends the plugin; a search for that source name has
+        to say so, not "unknown source"."""
         folder = self.install()
 
         loader.enable("demo", confirm=True)
-        (folder / "plugin.py").write_text(PLUGIN_CODE + "\n# mudou\n", encoding="utf-8")
+        (folder / "plugin.py").write_text(PLUGIN_CODE + "\n# changed\n", encoding="utf-8")
         reset_registry()
         self.addCleanup(reset_registry)
         with self.assertRaises(ProviderError) as caught:
-            providers.search("demo", "mar", 1)
+            providers.search("demo", "sea", 1)
         self.assertIn("suspended", str(caught.exception))
 
     def test_search_on_a_failed_plugin_source_names_plugin_and_status(self):
-        """`register()` estourou, então "demo" nunca entrou no registro — a
-        mensagem tem que apontar o plugin e o status real, não "fonte desconhecida"."""
+        """`register()` raised, so "demo" never got into the registry: the message
+        has to point to the plugin and its real status, not "unknown source"."""
         self.enable(REGISTER_RAISES)
         with self.assertRaises(ProviderError) as caught:
-            providers.search("demo", "mar", 1)
+            providers.search("demo", "sea", 1)
         message = str(caught.exception)
         self.assertIn("demo", message)
         self.assertIn("failed", message)
         self.assertIn("plugins --action list", message)
 
-    def test_search_on_a_truly_unknown_source_keeps_the_original_message(self):
+    def test_search_on_an_unknown_source_lists_the_ones_that_search(self):
         self.enable()
         with self.assertRaises(ProviderError) as caught:
-            providers.search("inexistente", "mar", 1)
-        self.assertIn("Busca indisponível nesta fonte", str(caught.exception))
+            providers.search("nonexistent", "sea", 1)
+        message = str(caught.exception)
+        self.assertIn("Source nonexistent does not exist", message)
+        self.assertIn("youtube", message)
+        self.assertIn("demo", message)
+        self.assertNotIn("instagram", message)
 
     def test_refresh_only_takes_media_url_from_plugin(self):
         self.enable()
-        item = providers.search("demo", "mar", 1)[0]
+        item = providers.search("demo", "sea", 1)[0]
         item["approval"]["status"] = "approved"
         with patch.object(
             type(providers._registry().provider("demo")),
             "refresh",
-            lambda self, it: {**it, "media_url": "https://demo.example/novo.mp4", "title": "trocado"},
+            lambda self, it: {**it, "media_url": "https://demo.example/new.mp4", "title": "changed"},
         ):
             fresh = providers.refresh(item)
-        self.assertEqual("https://demo.example/novo.mp4", fresh["media_url"])
+        self.assertEqual("https://demo.example/new.mp4", fresh["media_url"])
         self.assertEqual(item["title"], fresh["title"])
         self.assertEqual("approved", fresh["approval"]["status"])
 
@@ -245,11 +249,11 @@ class PluginProviderTests(PluginTestCase):
         self.assertEqual("demo", args.preset)
 
     def test_plugin_cannot_preset_review_state_or_local_paths(self):
-        """A allowlist restringe também dentro de `preview`, e
-        `local_path`/`local_sha256`/`review`/`segment` nunca vêm do plugin."""
+        """The allowlist also restricts what is inside `preview`, and
+        `local_path`/`local_sha256`/`review`/`segment` never come from the plugin."""
         self.enable(GREEDY_STATE)
         with self.assertLogs("getbrolls.sdk", level="WARNING") as cm:
-            item = providers.search("demo", "mar", 1)[0]
+            item = providers.search("demo", "sea", 1)[0]
         joined = "\n".join(cm.output)
         self.assertIn("event=plugin_candidate_sanitized", joined)
         for field in ("preview.contact_sheet_path", "local_path", "local_sha256", "review", "segment"):
@@ -263,65 +267,65 @@ class PluginProviderTests(PluginTestCase):
     def test_clean_plugin_candidate_still_passes_the_core_schema(self):
 
         self.enable()
-        item = providers.search("demo", "mar", 1)[0]
+        item = providers.search("demo", "sea", 1)[0]
         self.assertEqual([], schema_errors(item, load_schema("candidate")))
 
     def test_generator_search_that_raises_midway_becomes_provider_error(self):
-        """Um gerador quebrando no meio nunca deve chegar cru na CLI."""
+        """A generator that breaks in the middle must never reach the CLI raw."""
         self.enable(GENERATOR_THAT_RAISES)
         with self.assertRaises(ProviderError) as caught, self.assertLogs("getbrolls.sdk", level="WARNING") as cm:
-            providers.search("demo", "mar", 2)
+            providers.search("demo", "sea", 2)
         self.assertIn("Plugin demo", str(caught.exception))
         joined = "\n".join(cm.output)
         self.assertIn("event=plugin_call_failed", joined)
         self.assertIn("error=KeyError", joined)
 
     def test_search_sys_exit_becomes_provider_error(self):
-        """`sys.exit` dentro de `search()` (não no import) tem que passar pelo
-        mesmo isolamento de `guard.rows` que qualquer outra exceção de plugin."""
+        """`sys.exit` inside `search()` (not in the import) has to go through the
+        same `guard.rows` isolation as any other plugin exception."""
         self.enable(SEARCH_SYS_EXIT)
         with self.assertRaises(ProviderError) as caught, self.assertLogs("getbrolls.sdk", level="WARNING") as cm:
-            providers.search("demo", "mar", 1)
+            providers.search("demo", "sea", 1)
         self.assertIn("Plugin demo", str(caught.exception))
         self.assertIn("error=SystemExit", "\n".join(cm.output))
 
     def test_search_returning_a_non_list_becomes_provider_error(self):
-        """`search` devolvendo um int (não lista/tupla/gerador)."""
+        """`search` returning an int (not a list, tuple or generator)."""
         self.enable(NON_LIST_SEARCH)
         with self.assertRaises(ProviderError) as caught:
-            providers.search("demo", "mar", 1)
+            providers.search("demo", "sea", 1)
         self.assertIn("Plugin demo", str(caught.exception))
-        self.assertIn("tem que devolver uma lista de candidatos", str(caught.exception))
+        self.assertIn("must return a list of candidates", str(caught.exception))
 
     def test_nan_media_duration_becomes_provider_error(self):
-        """NaN/Infinity sobrevivem a um `json.dumps` padrão (não é JSON
-        estrito) — o guard tem que recusar antes que isso vaze no candidato."""
+        """NaN/Infinity survive a default `json.dumps` (it is not strict
+        JSON): the guard has to refuse them before they leak into the candidate."""
         self.enable(NAN_MEDIA)
         with self.assertRaises(ProviderError) as caught:
-            providers.search("demo", "mar", 1)
+            providers.search("demo", "sea", 1)
         self.assertIn("Plugin demo", str(caught.exception))
 
     def test_infinite_generator_search_is_bounded_by_limit(self):
-        """Cheap minor: `guard.rows` materializa só até `limit` (`itertools.islice`) —
-        um gerador infinito de um plugin mal-comportado não pode travar a busca nem
-        gastar tempo sanitizando candidato que `search` ia descartar de qualquer jeito."""
+        """`guard.rows` materializes only up to `limit` (`itertools.islice`): an infinite
+        generator from a badly behaved plugin must not block the search or spend time
+        sanitizing a candidate that `search` would discard anyway."""
 
         self.enable(INFINITE_SEARCH)
-        items = providers.search("demo", "mar", 3)
+        items = providers.search("demo", "sea", 3)
         self.assertEqual(3, len(items))
         self.assertEqual(3, sys.modules["getbrolls_plugins.demo"].CALLS)
 
     def test_no_download_capability_forces_acquisition_unavailable(self):
-        """Cheap minor: `capabilities.download=False` (fonte só-metadados, como o
-        exemplo pasta_local) tem que forçar acquisition indisponível mesmo quando o
-        plugin tenta fingir "available" — docs/SDK.md promete isso para essas fontes."""
+        """`capabilities.download=False` (a metadata-only source, like the pasta_local
+        example) has to force an unavailable acquisition even when the plugin tries to
+        fake "available": docs/SDK.md promises this for these sources."""
         self.enable(NO_DOWNLOAD_FAKES_ACQUISITION)
-        item = providers.search("demo", "mar", 1)[0]
+        item = providers.search("demo", "sea", 1)[0]
         self.assertEqual({"status": "unavailable", "method": None, "evidence": []}, item["acquisition"])
 
     def test_names_falls_back_to_builtins_when_plugin_dir_is_unreadable(self):
-        """OSError (ex.: PermissionError) não pode derrubar o parser da CLI."""
-        with patch("getbrolls.sdk.loader.declared", side_effect=PermissionError("sem permissão")):
+        """An OSError (for example, PermissionError) must not bring down the CLI parser."""
+        with patch("getbrolls.sdk.loader.declared", side_effect=PermissionError("no permission")):
             self.assertEqual(sorted(PERMIT_PRESETS), presets.names())
 
 
@@ -331,7 +335,7 @@ class RegistryDrivenValidationTests(PluginTestCase):
         self.enable()
         self.assertIn("demo", brief.sources())
         self.assertIn("demo", brief.searchable())
-        self.assertNotIn("inexistente", brief.sources())
+        self.assertNotIn("nonexistent", brief.sources())
         self.assertEqual(("pexels", "pixabay"), brief.stock_sources())
         self.assertEqual(("commons", "nasa"), brief.still_sources())
 
@@ -368,18 +372,18 @@ class RegistryDrivenValidationTests(PluginTestCase):
             },
         }
         (project / "RULES.md").write_text(
-            "# Regras\n\n```json\n" + json.dumps(data, ensure_ascii=False, indent=2) + "\n```\n",
+            "# Rules\n\n```json\n" + json.dumps(data, ensure_ascii=False, indent=2) + "\n```\n",
             encoding="utf-8",
         )
         return project
 
     def test_preferred_providers_drops_a_suspended_plugin_source_with_a_warning(self):
-        """Um plugin suspenso citado em preferred_providers não pode quebrar
-        `load_rules` (e por tabela, toda busca do projeto) — só sai da lista com aviso."""
+        """A suspended plugin named in preferred_providers must not break
+        `load_rules` (and with it every search of the project): it only leaves the list, with a warning."""
 
         folder = self.install()
         loader.enable("demo", confirm=True)
-        (folder / "plugin.py").write_text(PLUGIN_CODE + "\n# mudou\n", encoding="utf-8")
+        (folder / "plugin.py").write_text(PLUGIN_CODE + "\n# changed\n", encoding="utf-8")
         reset_registry()
         self.addCleanup(reset_registry)
 
@@ -392,18 +396,18 @@ class RegistryDrivenValidationTests(PluginTestCase):
 
     def test_preferred_providers_still_refuses_a_truly_unknown_name(self):
 
-        project = self._rules_project(["youtube", "inexistente"])
+        project = self._rules_project(["youtube", "nonexistent"])
         with self.assertRaises(ValueError) as caught:
             rules.load_rules(project)
         self.assertIn("preferred_providers.literal", str(caught.exception))
 
     def test_brief_allowed_sources_names_the_plugin_for_a_suspended_source(self):
-        """BRIEF.md continua recusando a fonte suspensa, mas a mensagem
-        nomeia o plugin e o status em vez de só listar as fontes válidas."""
+        """BRIEF.md still refuses the suspended source, but the message
+        names the plugin and the status instead of only listing the valid sources."""
 
         folder = self.install()
         loader.enable("demo", confirm=True)
-        (folder / "plugin.py").write_text(PLUGIN_CODE + "\n# mudou\n", encoding="utf-8")
+        (folder / "plugin.py").write_text(PLUGIN_CODE + "\n# changed\n", encoding="utf-8")
         reset_registry()
         self.addCleanup(reset_registry)
 

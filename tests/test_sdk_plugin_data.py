@@ -1,4 +1,4 @@
-"""Estado e configuração do plugin em `$GB_HOME/plugin-data/<id>/`."""
+"""State and settings of the plugin in `$GB_HOME/plugin-data/<id>/`."""
 
 import os
 import shutil
@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _symlink import needs_symlink
 from test_sdk_loader import LoaderTestCase
 
@@ -40,7 +40,7 @@ class PluginDataTests(LoaderTestCase):
         target = Path(tempfile.mkdtemp(prefix="gb-plugin-data-target-"))
         self.addCleanup(shutil.rmtree, target, ignore_errors=True)
         target.chmod(0o755)
-        mode_before = target.stat().st_mode & 0o777  # o Windows não guarda 0o755: o que importa é não mudar
+        mode_before = target.stat().st_mode & 0o777  # Windows does not keep 0o755: what matters is no change
         (self.home / "plugin-data").mkdir(parents=True, exist_ok=True)
         (self.home / "plugin-data" / "demo").symlink_to(target)
         with self.assertRaises(ValueError) as caught:
@@ -55,7 +55,7 @@ class PluginDataTests(LoaderTestCase):
         target = Path(tempfile.mkdtemp(prefix="gb-plugin-data-root-"))
         self.addCleanup(shutil.rmtree, target, ignore_errors=True)
         target.chmod(0o755)
-        mode_before = target.stat().st_mode & 0o777  # o Windows não guarda 0o755: o que importa é não mudar
+        mode_before = target.stat().st_mode & 0o777  # Windows does not keep 0o755: what matters is no change
         self.home.mkdir(parents=True, exist_ok=True)
         (self.home / "plugin-data").symlink_to(target)
         with self.assertRaises(ValueError) as caught:
@@ -67,8 +67,10 @@ class PluginDataTests(LoaderTestCase):
     def test_config_reads_settings_json(self):
         api = self.api()
         self.assertEqual({}, api.config())
-        (api.data_dir / "settings.json").write_text('{"pasta": "/Volumes/NAS", "limite": 5}', encoding="utf-8")
-        self.assertEqual({"pasta": "/Volumes/NAS", "limite": 5}, api.config())
+        (api.data_dir / "settings.json").write_text('{"folder": "/Volumes/NAS", "limit": 5}', encoding="utf-8")
+        self.assertEqual({"folder": "/Volumes/NAS", "limit": 5}, api.config())
+        (api.data_dir / "settings.json").write_bytes(b'\xef\xbb\xbf{"limit": 6}')  # saved by Notepad, with a BOM
+        self.assertEqual({"limit": 6}, api.config())
 
     def test_invalid_settings_are_a_clear_error(self):
         api = self.api()
@@ -86,7 +88,7 @@ class PluginDataTests(LoaderTestCase):
 
     @unittest.skipIf(
         os.name == "nt" or (hasattr(os, "geteuid") and os.geteuid() == 0),
-        "permissão de leitura não vale para root nem para Windows",
+        "read permission does not apply to root or to Windows",
     )
     def test_config_wraps_an_unreadable_settings_file(self):
         api = self.api()

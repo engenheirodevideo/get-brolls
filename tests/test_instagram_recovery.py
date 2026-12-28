@@ -8,14 +8,14 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _media import synth_audio
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 from getbrolls import instagram_pairs as ig
 from getbrolls import instagram_urls
 
-# Um host de CDN com IPv6 na frente e dois IPv4, na ordem em que o resolver os devolve.
+# A CDN host with an IPv6 first and two IPv4, in the order the resolver returns them.
 CDN_ADDRESSES = [
     (socket.AF_INET6, socket.SOCK_STREAM, 6, "", ("2606:2800:220:1:248:1893:25c8:1946", 443, 0, 0)),
     (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443)),
@@ -80,7 +80,7 @@ class InstagramRecoveryTests(unittest.TestCase):
             self.assertEqual(inside.resolve(), ig.resolve_config_output(str(inside), root))
 
     def test_curl_resolution_pins_every_address(self):
-        """O `--resolve` leva todos os endereços checados, IPv4 primeiro: rede só IPv4 não cai num IPv6."""
+        """`--resolve` gets all the checked addresses, IPv4 first: an IPv4-only network does not land on an IPv6."""
         with (
             patch.object(socket, "getaddrinfo", return_value=CDN_ADDRESSES),
             patch.object(instagram_urls, "_curl_takes_address_list", return_value=True),
@@ -92,7 +92,7 @@ class InstagramRecoveryTests(unittest.TestCase):
         )
 
     def test_an_old_curl_gets_only_the_first_ipv4(self):
-        """curl < 7.59 pula a lista inteira e resolve pelo DNS: o pin fica num endereço só."""
+        """curl < 7.59 skips the whole list and resolves through DNS: the pin stays on a single address."""
         with (
             patch.object(socket, "getaddrinfo", return_value=CDN_ADDRESSES),
             patch.object(instagram_urls, "_curl_takes_address_list", return_value=False),
@@ -107,8 +107,8 @@ class InstagramRecoveryTests(unittest.TestCase):
             ("curl 7.58.0 (x86_64-pc-linux-gnu) libcurl/7.58.0", False),
             ("curl 7.59.0 (x86_64-pc-linux-gnu) libcurl/7.59.0", True),
             ("curl 8.7.1 (x86_64-apple-darwin25.0) libcurl/8.7.1", True),
-            ("algo que não é curl", False),
-            (OSError("curl ausente"), False),
+            ("something that is not curl", False),
+            (OSError("curl missing"), False),
         ):
             with self.subTest(answer=str(answer)):
                 check.cache_clear()
@@ -120,7 +120,7 @@ class InstagramRecoveryTests(unittest.TestCase):
                     self.assertIs(expected, check())
 
     def test_unsafe_stem_fails_only_that_item(self):
-        """Um stem inseguro vira falha daquele item; com --continue-on-error o lote segue."""
+        """An unsafe stem becomes a failure of that item; with --continue-on-error the batch goes on."""
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             configs = root / "configs"
@@ -141,15 +141,15 @@ class InstagramRecoveryTests(unittest.TestCase):
         self.assertEqual(["0..x", "02_TEST"], [item["stem"] for item in summary["results"]])
         unsafe, safe = summary["results"]
         self.assertEqual("failed", unsafe["status"])
-        self.assertIn("stem de config inseguro", unsafe["reason"])
+        self.assertIn("unsafe config stem", unsafe["reason"])
         self.assertEqual("done", safe["status"])
         self.assertEqual(1, collect.call_count)
         self.assertEqual((1, 1), (summary["done"], summary["failed"]))
-        # No log, o stem recusado sai com um id fixo, nunca cru.
+        # In the log, the refused stem appears with a fixed id, never raw.
         self.assertEqual("unsafe-stem", ig._safe_item_id("0..x"))  # pylint: disable=protected-access
 
     def test_an_unsafe_stem_spends_no_pause_and_no_slot(self):
-        """O stem recusado falha na hora: não gasta a pausa entre itens nem uma vaga do --max-per-run."""
+        """The refused stem fails at once: it uses neither the pause between items nor a slot of --max-per-run."""
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             configs = root / "configs"

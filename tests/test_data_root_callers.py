@@ -1,4 +1,4 @@
-"""Quem lê dados do pacote (regras, assets, schemas, plano de exemplo) segue `_paths`."""
+"""Whoever reads package data (rules, assets, schemas, example plan) follows `_paths`."""
 
 import base64
 import json
@@ -11,8 +11,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _paths import ROOT
 
 from getbrolls import _paths as paths
@@ -33,7 +33,7 @@ def _write(path, text):
 
 
 def _relocated_wheel(base):
-    """Cópia dos dados num pacote falso, com marcas que só a cópia tem."""
+    """Copy of the data in a fake package, with marks that only the copy has."""
     pkg = base / "pkg"
     data = pkg / "_data"
     _write(data / "MANIFEST", "".join(f"{entry}\n" for entry in paths.REQUIRED_DATA))
@@ -44,19 +44,19 @@ def _relocated_wheel(base):
     assert '"blocked_domains"' in rules_text
     _write(
         data / "docs" / "RULES.md",
-        rules_text.replace('"blocked_domains"', '"blocked_domains": ["sentinela.example"], "x_old"', 1),
+        rules_text.replace('"blocked_domains"', '"blocked_domains": ["sentinel.example"], "x_old"', 1),
     )
     _write(
-        data / "assets" / "review.css", "/*sentinela*/" + (data / "assets" / "review.css").read_text(encoding="utf-8")
+        data / "assets" / "review.css", "/*sentinel*/" + (data / "assets" / "review.css").read_text(encoding="utf-8")
     )
-    _write(data / "docs" / "BRIEF.md", "# sentinela\n" + (data / "docs" / "BRIEF.md").read_text(encoding="utf-8"))
+    _write(data / "docs" / "BRIEF.md", "# sentinel\n" + (data / "docs" / "BRIEF.md").read_text(encoding="utf-8"))
     schema_path = data / "schemas" / "brief.schema.json"
     schema = json.loads(schema_path.read_text(encoding="utf-8"))
-    _write(schema_path, json.dumps({**schema, "$comment": "sentinela"}))
-    _write(data / "assets" / "brand-logo.png", b"logo-sentinela")
+    _write(schema_path, json.dumps({**schema, "$comment": "sentinel"}))
+    _write(data / "assets" / "brand-logo.png", b"logo-sentinel")
     plan_path = data / "examples" / "plans" / "reels.plan.json"
     plan = json.loads(plan_path.read_text(encoding="utf-8"))
-    plan["sentinela"] = True
+    plan["sentinel"] = True
     _write(plan_path, json.dumps(plan))
     return paths.detect(pkg)
 
@@ -86,31 +86,31 @@ class RelocatedDataRootTests(unittest.TestCase):
         project = self.tmp / "project"
         args = build_parser().parse_args(["init-brief", "--project", str(project)])
         commands.execute(args)
-        self.assertTrue((project / "BRIEF.md").read_text(encoding="utf-8").startswith("# sentinela"))
+        self.assertTrue((project / "BRIEF.md").read_text(encoding="utf-8").startswith("# sentinel"))
 
     def test_init_rules_reads_the_relocated_template(self):
         project = self.tmp / "project"
         args = build_parser().parse_args(["init-rules", "--project", str(project)])
         commands.execute(args)
-        self.assertIn("sentinela.example", (project / "RULES.md").read_text(encoding="utf-8"))
+        self.assertIn("sentinel.example", (project / "RULES.md").read_text(encoding="utf-8"))
 
     def test_review_page_carries_the_relocated_css(self):
         page = review.enhance("<style></style><body></body>", _Ledger(self.tmp), [])
-        self.assertIn("/*sentinela*/", page)
+        self.assertIn("/*sentinel*/", page)
 
     def test_storyboard_logo_comes_from_the_relocated_assets(self):
-        self.assertIn(base64.b64encode(b"logo-sentinela").decode("ascii"), storyboard.brand_logo())
+        self.assertIn(base64.b64encode(b"logo-sentinel").decode("ascii"), storyboard.brand_logo())
 
     def test_schemas_load_from_the_relocated_data(self):
-        self.assertEqual("sentinela", schemas.load("brief")["$comment"])
+        self.assertEqual("sentinel", schemas.load("brief")["$comment"])
 
     def test_example_plan_comes_from_the_relocated_data(self):
-        self.assertTrue(exporters.sample_plan()["sentinela"])
+        self.assertTrue(exporters.sample_plan()["sentinel"])
 
 
 class MissingDataTests(unittest.TestCase):
     def setUp(self):
-        unknown = paths.detect(Path(tempfile.gettempdir()) / "nada" / "getbrolls")
+        unknown = paths.detect(Path(tempfile.gettempdir()) / "nothing" / "getbrolls")
         patcher = patch.object(paths, "install", return_value=unknown)
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -121,23 +121,23 @@ class MissingDataTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, self.assertRaises(DataRootError) as caught:
             rules.load_rules(tmp)
         self.assertIsInstance(caught.exception, PrerequisiteError)
-        self.assertIn("reinstale", str(caught.exception).lower())
+        self.assertIn("reinstall", str(caught.exception).lower())
 
     def test_the_command_layer_lets_the_prerequisite_error_through(self):
-        # O mapeamento para exit 4 chega com o tratamento de erros da CLI; aqui vale que o
-        # tipo e a mensagem chegam intactos até lá, sem virar um ValueError qualquer.
+        # The mapping to exit 4 comes with the error handling of the CLI; what matters here is that the
+        # type and the message get there intact, without turning into just any ValueError.
         with tempfile.TemporaryDirectory() as tmp:
             args = build_parser().parse_args(["init-brief", "--project", tmp])
             with self.assertRaises(DataRootError) as caught:
                 commands.execute(args)
-        self.assertIn("reinstale", str(caught.exception).lower())
+        self.assertIn("reinstall", str(caught.exception).lower())
 
     def test_a_global_rules_file_does_not_hide_missing_data(self):
         home = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, home, ignore_errors=True)
         with patch.dict(os.environ, {"GB_HOME": str(home)}), tempfile.TemporaryDirectory() as tmp:
-            (Path(tmp) / "RULES.md").write_text("sem bloco", encoding="utf-8")
-            (home / "RULES.md").write_text("sem bloco", encoding="utf-8")
+            (Path(tmp) / "RULES.md").write_text("no block", encoding="utf-8")
+            (home / "RULES.md").write_text("no block", encoding="utf-8")
             with self.assertRaises(ValueError) as caught:
                 rules.load_rules(tmp)
         self.assertNotIsInstance(caught.exception, DataRootError)
@@ -148,7 +148,7 @@ class MissingDataTests(unittest.TestCase):
 
 
 class DataRepairHintTests(unittest.TestCase):
-    """Falta de dados: no checkout a dica é restaurar a cópia da tag; fora dele, reinstalar o pacote."""
+    """Missing data: in a checkout the hint is to restore the copy of the tag; elsewhere, to reinstall the package."""
 
     ORIGINS = (("checkout", paths.CHECKOUT_RESTORE), ("wheel", paths.DATA_REINSTALL), ("unknown", paths.DATA_REINSTALL))
 
@@ -182,7 +182,7 @@ class DataRepairHintTests(unittest.TestCase):
                 self.assertTrue(str(caught.exception).endswith(hint), caught.exception)
 
     def test_official_bridge_reason(self):
-        with patch.object(official, "official_roots", side_effect=DataRootError("sem dados")):
+        with patch.object(official, "official_roots", side_effect=DataRootError("no data")):
             for hint in self.each_origin():
                 (row, _folder, _manifest) = official.entries()[0]
                 self.assertEqual("invalid", row["status"])
@@ -190,7 +190,7 @@ class DataRepairHintTests(unittest.TestCase):
 
     def test_example_plan(self):
         broken = self.tmp / "reels.plan.json"
-        broken.write_text("{ não é json", encoding="utf-8")
+        broken.write_text("{ not json", encoding="utf-8")
         with (
             patch.object(exporters, "sample_plan_path", return_value=broken),
             patch.object(paths, "data_root", return_value=self.tmp),
@@ -222,7 +222,7 @@ class RuntimeDirTests(unittest.TestCase):
 
 
 class WithoutYtdlpPinCase(unittest.TestCase):
-    """A suíte fixa `GB_YTDLP_PATH` num yt-dlp de mentira (`_isolation`); aqui é a falta do yt-dlp que se testa."""
+    """The suite pins `GB_YTDLP_PATH` to a fake yt-dlp (`_isolation`); here the missing yt-dlp is what is tested."""
 
     def setUp(self):
         super().setUp()
@@ -233,7 +233,7 @@ class WithoutYtdlpPinCase(unittest.TestCase):
 class MissingToolTests(WithoutYtdlpPinCase):
     def test_missing_ffmpeg_is_a_prerequisite_error(self):
         with self.assertRaises(PrerequisiteError) as caught:
-            media.run(["ffmpeg-inexistente-getbrolls"])
+            media.run(["ffmpeg-missing-getbrolls"])
         self.assertIn("doctor", str(caught.exception))
 
     def test_missing_ytdlp_is_both_provider_and_prerequisite_error(self):
@@ -253,8 +253,10 @@ class MissingToolTests(WithoutYtdlpPinCase):
             self.assertRaises(social.MissingToolError) as caught,
         ):
             social.command()
-        self.assertIn("execute bash scripts/install.sh (ou install.ps1) na raiz da skill/plugin", str(caught.exception))
-        self.assertIn("python3 scripts/gb.py doctor", str(caught.exception))
+        self.assertIn(
+            "run bash scripts/install.sh (or install.ps1) in the root of the skill/plugin", str(caught.exception)
+        )
+        self.assertIn(paths.cli_hint("doctor"), str(caught.exception))
 
 
 class WheelMessageTests(WithoutYtdlpPinCase):
@@ -269,7 +271,7 @@ class WheelMessageTests(WithoutYtdlpPinCase):
 
     def test_wheel_messages_name_getbrolls(self):
         with self.assertRaises(PrerequisiteError) as caught:
-            media.run(["ffmpeg-inexistente-getbrolls"])
+            media.run(["ffmpeg-missing-getbrolls"])
         self.assertIn("getbrolls doctor", str(caught.exception))
         self.assertNotIn("scripts/gb.py", str(caught.exception))
         with (
@@ -287,14 +289,17 @@ class WheelMessageTests(WithoutYtdlpPinCase):
 
 
 class ScaffoldTests(unittest.TestCase):
-    def test_scaffold_readme_names_the_running_cli(self):
+    def test_scaffold_readme_names_the_bare_subcommands(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(scaffold.new("demo_cmd", "command", parent=Path(tmp))["created"])
             readme = (folder / "README.md").read_text(encoding="utf-8")
             test = (folder / "tests" / "test_plugin.py").read_text(encoding="utf-8")
-        self.assertIn(f"`{paths.cli_hint()} plugins --action check", readme)
+        self.assertIn("`plugins --action check --path THIS_FOLDER` command of getbrolls", readme)
+        # The author publishes this file: no path of the machine that generated it.
+        self.assertNotIn(str(ROOT), readme)
+        self.assertNotIn("gb.py", readme)
         self.assertNotIn("__CLI__", readme)
-        self.assertIn("roda com o Python do getbrolls", test)
+        self.assertIn("runs with the Python of getbrolls", test)
 
     def test_the_scaffolded_test_finds_its_own_folder(self):
         with tempfile.TemporaryDirectory() as tmp:

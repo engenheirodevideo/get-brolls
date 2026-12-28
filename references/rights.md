@@ -2,56 +2,60 @@
 type: reference
 status: current
 created: 2026-09-17
-updated: 2026-09-17
-tags: [get-brolls, direitos, permit, licenca]
+updated: 2026-12-27
+tags: [get-brolls, rights, permit, license]
 ---
 
-# Condições de uso — o que registrar antes de coletar
+# Conditions of use: what to record before collecting
 
-Nenhum corte final sai sem que as condições de uso do trecho estejam registradas. **Não invente licença.** A responsabilidade pelas condições de uso do material é de quem produz o vídeo; a skill responde pela fidelidade do trecho e pelo registro de origem de cada asset.
+No final cut comes out until the conditions of use of the shot are on record. **Do not invent a license.** Whoever produces the video is responsible for the conditions of use of the material; the skill is responsible for the fidelity of the shot and for the origin record of each asset.
 
-> **Caminhos.** Os exemplos escrevem `scripts/gb.py` por brevidade. Rode sempre pelo **caminho absoluto da instalação da skill** (no plugin, `${CLAUDE_PLUGIN_ROOT}/scripts/gb.py`) e passe `--project` com a pasta absoluta do usuário em todo comando. No Windows, use `python` no lugar de `python3`.
+> **Paths.** The examples write `scripts/gb.py` to stay short. Always run it by the **absolute path of the skill installation** (in the plugin, `${CLAUDE_PLUGIN_ROOT}/scripts/gb.py`) and pass `--project` with the absolute path of the person's folder in every command. On Windows, use `python` instead of `python3`.
 
-## As três rotas do `permit`
+## The three `permit` routes
 
-Condições reais que você leu na página da fonte:
-
-```sh
-python3 scripts/gb.py permit --candidate ID --evidence "condições reais, com o que a página diz" --project PROJETO
-```
-
-Texto genérico da fonte, quando ela tem termos padrão:
+Real conditions that you read on the source's page:
 
 ```sh
-python3 scripts/gb.py permit --candidate ID --preset youtube|nasa|commons|pexels|pixabay --project PROJETO
+python3 scripts/gb.py permit --candidate ID --evidence "real conditions, with what the page says" --project PROJECT
 ```
 
-O preset preenche as condições genéricas da fonte e pede que se verifique a página real; `--evidence` junto concatena o texto específico.
-
-Declaração falada pela pessoa responsável, no chat:
+Generic text of the source, when it has standard terms:
 
 ```sh
-python3 scripts/gb.py permit --candidate ID --declared-by "NOME" --declaration-text "frase exata que a pessoa disse" --project PROJETO
+python3 scripts/gb.py permit --candidate ID --preset youtube|nasa|commons|pexels|pixabay --project PROJECT
 ```
 
-Exige nome real (não vale "usuário") e texto com pelo menos 20 caracteres. Grava `rights.basis = user_declaration` e a pessoa responsável.
+The preset fills in the generic conditions of the source and asks you to check the real page; `--evidence` used together with it appends the specific text.
 
-## Modo do projeto
-
-`RULES.md` define o modo: `per_item_evidence` (cada item precisa da sua evidência) ou `user_declaration` (a declaração do responsável cobre o projeto). Crie ou ajuste com:
+Declaration made by the person responsible, in the chat:
 
 ```sh
-python3 scripts/gb.py init-rules --mode per_item_evidence --responsible "NOME" --declaration "TEXTO" --project PROJETO
+python3 scripts/gb.py permit --candidate ID --declared-by "NAME" --declaration-text "the person's exact words" --project PROJECT
 ```
 
-`copyright` nunca é herdado de camada fora do projeto: responsabilidade e declaração valem só no projeto em que o vídeo é feito.
+It requires a real name ("user" does not count) and a text of at least 20 characters. It records `rights.basis = user_declaration` and the person responsible.
 
-## Depois do permit
+One `permit` records one of these routes. `--evidence` together with a declaration is refused, and nothing is recorded: run `permit` once with each to keep both.
+
+## Project mode
+
+`RULES.md` sets the mode: `per_item_evidence` (each item needs its own evidence) or `user_declaration` (the declaration of the person responsible covers the project). Create it with the command below. When the project already has a `RULES.md`, edit the file, or add `--force`, which replaces it:
 
 ```sh
-python3 scripts/gb.py fetch --candidate ID --project PROJETO
-python3 scripts/gb.py verify --project PROJETO
-python3 scripts/gb.py deliver --project PROJETO
+python3 scripts/gb.py init-rules --mode per_item_evidence --responsible "NAME" --declaration "TEXT" --project PROJECT
 ```
 
-O corte usa os bytes revisados e mantém origem e autor. `brolls/credits.md` guarda origem, autor e decisão; `entrega/` sai com uma pasta por beat e um `ORIGEM.md` em cada uma.
+With a `RULES.md` already in the project, add `--force`: it replaces the file.
+
+`copyright` is never inherited from a layer outside the project: responsibility and declaration are valid only in the project where the video is made.
+
+## After the permit
+
+```sh
+python3 scripts/gb.py fetch --candidate ID --project PROJECT
+python3 scripts/gb.py verify --project PROJECT
+python3 scripts/gb.py deliver --project PROJECT
+```
+
+The cut uses the reviewed bytes and keeps the origin and the creator. `brolls/credits.md` holds the source, the creator, the license and the evidence; `entrega/` comes out with one folder per beat and an `ORIGEM.md` in each one, which also says who approved the shot.

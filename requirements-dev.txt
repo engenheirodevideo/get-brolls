@@ -1,20 +1,20 @@
-# Dependências só de desenvolvimento (lint e type check). O runtime da CLI
-# continua sem dependência: nada aqui é importado pelo código de produção.
-# ruff: o `extend-select` do pyproject.toml segue o conjunto padrão do ruff, que
-# cresce nos minors 0.x; como pylint e astroid, o bump é manual (o dependabot ignora).
+# Development-only dependencies (lint and type check). The runtime of the CLI
+# still has no dependency: production code imports nothing from here.
+# ruff: the `extend-select` of pyproject.toml follows ruff's default set, which
+# grows in the 0.x minors; like pylint and astroid, it is bumped by hand (dependabot ignores it).
 ruff==0.17.2
 pyright==1.1.414
 pylint==4.0.9
-# astroid infere assinatura da stdlib pelo interpretador que roda o lint; pinado
-# à parte (não é dependência direta) porque uma versão nova muda mensagens sem
-# ninguém tocar neste repositório; o dependabot ignora bump dele, do pylint e do
-# ruff (política em CONTRIBUTING.md).
+# astroid infers the stdlib signatures from the interpreter that runs the lint; it is
+# pinned separately (it is not a direct dependency) because a new version changes messages
+# without a change in this repository; dependabot ignores bumps of it, of pylint and of
+# ruff (policy in docs/DEVELOPMENT.md).
 astroid==4.0.4
-# pylint já roda em scripts/check.sh, scripts/check.ps1 e no job de qualidade
-# do CI, zero mensagens em scripts, plugins/examples e tests. Rode isolado com:
+# pylint already runs in scripts/check.sh, scripts/check.ps1 and in the CI quality
+# job, with zero messages in scripts, plugins/examples and tests. To run it alone:
 #   pylint scripts plugins/examples
 #   PYTHONPATH=scripts:tests pylint --rcfile tests/pylintrc tests
-# coverage: o gate de cobertura (python3 scripts/check_coverage.py; metas em
-# [tool.getbrolls.coverage] do pyproject.toml). Desde a 7.16 o coverage instala o gancho de subprocesso
-# (a1_coverage.pth) que mede cada CLI que a suíte sobe.
+# coverage: the coverage gate (python3 scripts/check_coverage.py; targets in
+# [tool.getbrolls.coverage] of pyproject.toml). Since 7.16 coverage installs the subprocess hook
+# (a1_coverage.pth) that measures each CLI that the suite starts.
 coverage==7.18.0

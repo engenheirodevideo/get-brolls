@@ -1,8 +1,8 @@
-"""`template`: o nome antigo do comando das receitas, que agora são `recipe`.
+"""`template`: the old name of the recipes command, which is now `recipe`.
 
-Toda ação recusa (sem alias, sem rota dupla). `list` e `show` apontam para o `recipe` que existe;
-`freeze` não tem substituto nesta versão: a selagem da receita ainda não está na CLI. Os modelos de
-etapa (briefing, roteiro, storyboard…) chegam a este comando depois.
+Every action refuses (no alias, no double route). `list` and `show` point to the `recipe` that exists;
+`freeze` has no substitute in this version: sealing a recipe is not in the CLI yet. The templates of
+each stage (briefing, script, storyboard…) come to this command later.
 """
 
 from typing import NoReturn
@@ -10,13 +10,13 @@ from typing import NoReturn
 from . import renamed
 
 _FREEZE_TAIL = (
-    " A receita é selada por um passo que esta versão da CLI ainda não tem; hoje existem "
-    "`recipe --action list` e `recipe --action show --ref RECEITA` (RECEITA no formato dono.slug@N)."
+    " A recipe is sealed by a step that this version of the CLI does not have yet. Today there are "
+    "`recipe --action list` and `recipe --action show --ref RECIPE` (RECIPE in the format owner.slug@N)."
 )
 
 
 def run(args) -> NoReturn:
-    """`template --action freeze|list|show`: recusa; `list` e `show` com o `recipe` que os substitui."""
+    """`template --action freeze|list|show`: refuse; `list` and `show` with the `recipe` that replaces them."""
     action = args.action
     old = f"template --action {action}"
     if action == "freeze":
@@ -25,7 +25,7 @@ def run(args) -> NoReturn:
         raise renamed.usage(old, "recipe --action list", reason="template_list")
     raise renamed.usage(
         old,
-        "recipe --action show --ref RECEITA",
+        "recipe --action show --ref RECIPE",
         reason="template_show",
-        tail=" RECEITA no formato dono.slug@N, como em cliente-exemplo.reels-split@1.",
+        tail=" RECIPE in the format owner.slug@N, as in acme.reels-split@1.",
     )

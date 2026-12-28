@@ -1,4 +1,4 @@
-"""Qual `.env` vale, os avisos que ele gera e a guarda do `GB_HOME`."""
+"""Which `.env` is used, the warnings it causes and the guard on `GB_HOME`."""
 
 import contextlib
 import io
@@ -13,9 +13,9 @@ from argparse import Namespace
 from pathlib import Path
 from unittest.mock import patch
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-import _paths  # noqa: F401  (efeito de import: põe scripts/ no sys.path)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temporary one: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+import _paths  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 from _paths import CLI_ARGV
 
 from getbrolls import _paths as paths
@@ -76,7 +76,7 @@ class EnvFileOrderTests(unittest.TestCase):
         install_patch = patch.object(paths, "install", return_value=self.checkout)
         self.install = install_patch.start()
         self.addCleanup(install_patch.stop)
-        self.addCleanup(env_loader.load_env, self.base / "nao-existe.env")
+        self.addCleanup(env_loader.load_env, self.base / "does-not-exist.env")
 
     def env(self, where, text):
         return _touch(where, text)
@@ -88,7 +88,7 @@ class EnvFileOrderTests(unittest.TestCase):
         return self.env(self.home / ".env", text)
 
     def execute(self, env_file=None, command="providers"):
-        """Roda `commands.execute` e devolve os avisos registrados."""
+        """Run `commands.execute` and return the recorded warnings."""
         event = {"warnings": []}
         token = runtime.ACTIVE.set(event)
         try:
@@ -116,7 +116,7 @@ class EnvFileOrderTests(unittest.TestCase):
         self.assertEqual("320", os.environ["GB_GIF_WIDTH"])
 
     def test_checkout_env_loads_without_a_warning_per_command(self):
-        """A origem do `.env` fica só no relatório do `doctor`, nunca em todo `warnings[]`."""
+        """The origin of the `.env` is only in the `doctor` report, never in every `warnings[]`."""
         self.checkout_env("GB_GIF_WIDTH=240\n")
         warnings = self.execute()
         self.assertEqual("240", os.environ["GB_GIF_WIDTH"])
@@ -159,12 +159,12 @@ class EnvFileOrderTests(unittest.TestCase):
 
     def test_gb_home_in_gb_home_env_is_a_usage_error(self):
         self.install.return_value = _fake_wheel(self.base)
-        self.home_env("GB_GIF_WIDTH=260\nGB_HOME=/outro\n")
+        self.home_env("GB_GIF_WIDTH=260\nGB_HOME=/other\n")
         with self.assertRaises(UsageError) as caught:
             self.execute()
         self.assertIn("GB_HOME", str(caught.exception))
-        self.assertIn("linha 2", str(caught.exception))
-        # Nada foi exportado antes da recusa.
+        self.assertIn("line 2", str(caught.exception))
+        # Nothing was exported before the refusal.
         self.assertNotIn("GB_GIF_WIDTH", os.environ)
         self.assertEqual(str(self.home), os.environ["GB_HOME"])
 
@@ -188,7 +188,7 @@ class EnvFileOrderTests(unittest.TestCase):
         self.assertEqual(["DEPRECATED"], self.codes(warnings))
 
     def test_gb_home_in_a_env_is_not_deprecated_when_the_process_already_had_it(self):
-        """O ambiente do processo vence: a linha do `.env` não valeu, então não há o que avisar."""
+        """The process environment wins: the `.env` line had no effect, so there is nothing to warn about."""
         flag = self.env(self.base / "flag.env", f"GB_HOME={self.base / 'other-home'}\n")
         warnings = self.execute(flag)
         self.assertEqual(str(self.home), os.environ["GB_HOME"])
@@ -204,8 +204,8 @@ class EnvFileOrderTests(unittest.TestCase):
         self.assertEqual(["DEPRECATED"], self.codes(result["warnings"]))
 
     def test_gb_home_env_is_refused_by_path_whatever_route_loads_it(self):
-        """`$GB_HOME/.env` é o mesmo arquivo por `GB_ENV_FILE` ou `--env-file`: `GB_HOME` ali é recusado."""
-        self.home_env("GB_GIF_WIDTH=260\nGB_HOME=/outro\n")
+        """`$GB_HOME/.env` is the same file through `GB_ENV_FILE` or `--env-file`: `GB_HOME` in it is refused."""
+        self.home_env("GB_GIF_WIDTH=260\nGB_HOME=/other\n")
         for route in ("GB_ENV_FILE", "--env-file"):
             with self.subTest(route=route):
                 if route == "GB_ENV_FILE":
@@ -216,12 +216,12 @@ class EnvFileOrderTests(unittest.TestCase):
                     flag = self.home / ".env"
                 with self.assertRaises(UsageError) as caught:
                     self.execute(flag)
-                self.assertIn("GB_HOME (linha 2)", str(caught.exception))
+                self.assertIn("GB_HOME (line 2)", str(caught.exception))
                 self.assertNotIn("GB_GIF_WIDTH", os.environ)
                 self.assertEqual(str(self.home), os.environ["GB_HOME"])
 
     def test_gb_home_env_by_gb_env_file_exits_2(self):
-        self.home_env("GB_HOME=/outro\n")
+        self.home_env("GB_HOME=/other\n")
         os.environ["GB_ENV_FILE"] = str(self.home / ".env")
         with self.assertRaises(OperationError) as caught:
             cli.main(["providers"])
@@ -229,8 +229,8 @@ class EnvFileOrderTests(unittest.TestCase):
         self.assertEqual(2, runtime.exit_code_for(caught.exception.payload["error_code"]))
 
     def test_a_env_pointing_gb_home_at_its_own_folder_is_refused(self):
-        """`GB_HOME=<pasta deste .env>` faria o arquivo virar `$GB_HOME/.env`: recusado já na primeira leitura."""
-        folder = self.base / "pessoal"
+        """`GB_HOME=<folder of this .env>` would turn the file into `$GB_HOME/.env`: refused on the first read."""
+        folder = self.base / "personal"
         flag = self.env(folder / ".env", f"GB_HOME={folder}\n")
         del os.environ["GB_HOME"]
         with self.assertRaises(UsageError):
@@ -242,7 +242,7 @@ class EnvFileOrderTests(unittest.TestCase):
                 path = self.env(where, "GB_GIF_WIDTH=300\nGB_ENV_FILE=/x\n")
                 with self.assertRaises(UsageError) as caught:
                     env_loader.load_env(path, source="flag")
-                self.assertIn("GB_ENV_FILE (linha 2)", str(caught.exception))
+                self.assertIn("GB_ENV_FILE (line 2)", str(caught.exception))
                 self.assertNotIn("GB_GIF_WIDTH", os.environ)
                 path.unlink()
 
@@ -250,14 +250,14 @@ class EnvFileOrderTests(unittest.TestCase):
         project = self.base / "project"
         project.mkdir()
         with self.assertRaises(OperationError) as caught:
-            cli.main(["--env-file", str(self.base / "nao.env"), "rules", "--project", str(project)])
+            cli.main(["--env-file", str(self.base / "missing.env"), "rules", "--project", str(project)])
         self.assertIn("--env-file", str(caught.exception))
         self.assertFalse((project / "brolls").exists())
 
     def test_missing_gb_env_file_is_a_usage_error_before_the_project_is_touched(self):
         project = self.base / "project"
         project.mkdir()
-        os.environ["GB_ENV_FILE"] = str(self.base / "nao.env")
+        os.environ["GB_ENV_FILE"] = str(self.base / "missing.env")
         with self.assertRaises(OperationError) as caught:
             cli.main(["rules", "--project", str(project)])
         self.assertIn("GB_ENV_FILE", str(caught.exception))
@@ -267,15 +267,15 @@ class EnvFileOrderTests(unittest.TestCase):
         project = self.base / "project"
         project.mkdir()
         self.install.return_value = _fake_wheel(self.base)
-        self.home_env("GB_HOME=/outro\n")
+        self.home_env("GB_HOME=/other\n")
         with self.assertRaises(OperationError) as caught:
             cli.main(["rules", "--project", str(project)])
         self.assertIn("GB_HOME", str(caught.exception))
         self.assertFalse((project / "brolls").exists())
 
     def test_env_with_bom_is_read(self):
-        # O Bloco de Notas do Windows salva "UTF-8 com BOM": sem tirar o BOM, a 1ª chave
-        # virava `\ufeffGB_GIF_WIDTH`, desconhecida.
+        # Windows Notepad saves "UTF-8 with BOM": without removing the BOM, the first key
+        # became `\ufeffGB_GIF_WIDTH`, which is unknown.
         flag = self.base / "bom.env"
         flag.write_text("GB_GIF_WIDTH=300\nGB_LIBRARY=off\n", encoding="utf-8-sig")
         self.assertTrue(flag.read_bytes().startswith(b"\xef\xbb\xbf"))
@@ -283,7 +283,7 @@ class EnvFileOrderTests(unittest.TestCase):
         self.assertEqual("300", os.environ["GB_GIF_WIDTH"])
         self.assertEqual("off", os.environ["GB_LIBRARY"])
 
-    def test_env_in_utf16_is_a_portuguese_usage_error(self):
+    def test_env_in_utf16_is_a_readable_usage_error(self):
         flag = self.base / "utf16.env"
         flag.write_text("GB_GIF_WIDTH=300\n", encoding="utf-16")
         with self.assertRaises(OperationError) as caught:
@@ -292,14 +292,14 @@ class EnvFileOrderTests(unittest.TestCase):
         self.assertEqual("USAGE_ERROR", payload["error_code"])
         self.assertEqual(2, runtime.exit_code_for(payload["error_code"]))
         self.assertIn("UTF-8", payload["message"])
-        # O `--env-file` que a pessoa digitou volta como ela o digitou.
-        self.assertIn(f"{flag} não está em UTF-8", payload["message"])
+        # The `--env-file` that the person typed comes back as they typed it.
+        self.assertIn(f"{flag} is not in UTF-8", payload["message"])
         self.assertNotIn("codec", payload["message"])
         self.assertNotIn("GB_GIF_WIDTH", os.environ)
 
     def test_missing_flag_file_is_a_usage_error_in_execute(self):
         with self.assertRaises(UsageError):
-            self.execute(self.base / "nao.env")
+            self.execute(self.base / "missing.env")
 
     def test_absent_env_is_not_an_error(self):
         self.install.return_value = _fake_wheel(self.base)
@@ -307,25 +307,25 @@ class EnvFileOrderTests(unittest.TestCase):
         self.assertNotIn("GB_GIF_WIDTH", os.environ)
 
     def test_getbrolls_alias_is_ignored(self):
-        """`GETBROLLS_X` saiu (rota dupla da 2.6 em testes): só `GB_X` vale, como na 2.5."""
+        """`GETBROLLS_X` is gone (2.6 accepted both names while it was in testing): only `GB_X` works, as in 2.5."""
         os.environ["GETBROLLS_GIF_WIDTH"] = "400"
         cli.main(["providers"])
         self.assertNotIn("GB_GIF_WIDTH", os.environ)
 
     def test_getbrolls_cache_dir_still_works_but_warns_once_naming_the_replacement(self):
-        os.environ["GETBROLLS_CACHE_DIR"] = "/onde/for"
-        self.assertEqual(Path("/onde/for"), config.cache_root())
+        os.environ["GETBROLLS_CACHE_DIR"] = "/any/where"
+        self.assertEqual(Path("/any/where"), config.cache_root())
         warnings = self.execute()
         self.assertEqual(["DEPRECATED"], self.codes(warnings))
         self.assertIn("GETBROLLS_CACHE_DIR", warnings[0]["message"])
         self.assertIn("GB_CACHE_DIR", warnings[0]["message"])
-        self.assertNotIn("/onde/for", warnings[0]["message"])
+        self.assertNotIn("/any/where", warnings[0]["message"])
         result = cli.main(["providers"])
         self.assertEqual(["DEPRECATED"], self.codes(result["warnings"]))
 
     def test_getbrolls_cache_dir_does_not_warn_when_it_is_not_the_one_in_use(self):
-        os.environ["GETBROLLS_CACHE_DIR"] = "/antigo"
-        os.environ["GB_CACHE_DIR"] = "/novo"
+        os.environ["GETBROLLS_CACHE_DIR"] = "/old"
+        os.environ["GB_CACHE_DIR"] = "/new"
         self.assertEqual([], self.execute())
         os.environ["GB_CACHE_DIR"] = ""
         self.assertEqual(["DEPRECATED"], self.codes(self.execute()))
@@ -334,15 +334,15 @@ class EnvFileOrderTests(unittest.TestCase):
         self.assertEqual([], self.execute())
 
     def test_env_file_with_a_getbrolls_name_is_refused_pointing_to_the_gb_name(self):
-        flag = self.env(self.base / "antigo.env", "GETBROLLS_GIF_WIDTH=400\n")
+        flag = self.env(self.base / "old.env", "GETBROLLS_GIF_WIDTH=400\n")
         with self.assertRaises(OperationError) as caught:
             cli.main(["--env-file", str(flag), "providers"])
         payload = caught.exception.payload
         self.assertEqual("INVALID_DATA", payload["error_code"])
         self.assertEqual(1, runtime.exit_code_for(payload["error_code"]))
-        self.assertIn("variável desconhecida na linha 1: GETBROLLS_GIF_WIDTH", payload["message"])
+        self.assertIn("unknown variable on line 1: GETBROLLS_GIF_WIDTH", payload["message"])
         self.assertIn("Use `GB_GIF_WIDTH`", payload["message"])
-        other = self.env(self.base / "outro.env", "GETBROLLS_SEM_PAR=1\n")
+        other = self.env(self.base / "other.env", "GETBROLLS_NO_MATCH=1\n")
         with self.assertRaises(OperationError) as caught:
             cli.main(["--env-file", str(other), "providers"])
         self.assertNotIn("Use `GB_", caught.exception.payload["message"])
@@ -352,7 +352,7 @@ _NO_CHMOD = os.name == "nt" or (hasattr(os, "geteuid") and os.geteuid() == 0)
 
 
 def _refusal(*args):
-    """Roda a CLI com o espelho do log: (código, envelope do erro, `reason` do `command_refused`)."""
+    """Run the CLI with the log mirror: (code, error envelope, `reason` of `command_refused`)."""
     done = subprocess.run(
         [*CLI_ARGV, *map(str, args)],
         capture_output=True,
@@ -368,14 +368,14 @@ def _refusal(*args):
 
 
 class UnreadableEnvFileTests(unittest.TestCase):
-    @unittest.skipIf(_NO_CHMOD, "chmod 000 não barra")
+    @unittest.skipIf(_NO_CHMOD, "chmod 000 does not block")
     def test_unreadable_env_file_is_io_error_and_creates_nothing(self):
-        # Um `.env` que existe mas não dá para ler é erro de E/S da pessoa (permissão), não bug:
-        # sai antes do log e da auditoria, como os outros erros do `.env`, sem criar `brolls/`.
+        # An `.env` that exists but cannot be read is an I/O error on the person's side (permission), not a bug:
+        # it exits before the log and the audit, like the other `.env` errors, without creating `brolls/`.
         with tempfile.TemporaryDirectory() as tmp:
-            folder = Path(tmp) / "nao-projeto"
+            folder = Path(tmp) / "not-a-project"
             folder.mkdir()
-            locked = _touch(Path(tmp) / "travado.env", "GB_LOG_LEVEL=INFO\n")
+            locked = _touch(Path(tmp) / "locked.env", "GB_LOG_LEVEL=INFO\n")
             locked.chmod(0)
             try:
                 code, error, reason = _refusal("--env-file", locked, "status", "--project", folder)
@@ -388,10 +388,10 @@ class UnreadableEnvFileTests(unittest.TestCase):
             self.assertFalse((folder / "brolls").exists())
 
     def test_an_unreadable_folder_is_not_reported_as_the_env(self):
-        # O que falha antes do comando sem ser o `.env` (o perfil procurado numa pasta sem
-        # permissão, um `$GB_HOME` fechado) é E/S comum: `reason=io`, e a mensagem não chama
-        # a pasta de arquivo.
-        folder = "/pasta/fechada"
+        # What fails before the command and is not the `.env` (the profile looked up in a folder without
+        # permission, a closed `$GB_HOME`) is ordinary I/O: `reason=io`, and the message does not call
+        # the folder a file.
+        folder = "/folder/closed"
         denied = PermissionError(13, "Permission denied", folder)
         args = Namespace(command="status", project=folder + "/p", env_file=None)
         with (
@@ -403,19 +403,19 @@ class UnreadableEnvFileTests(unittest.TestCase):
         refused.assert_called_once_with(args, "IO_ERROR", "io")
         payload = caught.exception.payload
         self.assertEqual("IO_ERROR", payload["error_code"])
-        self.assertRegex(payload["message"], r"<pasta fora do projeto>/#[0-9a-f]{8} \(")
+        self.assertRegex(payload["message"], r"<folder outside the project>/#[0-9a-f]{8} \(")
         self.assertNotIn(Path(folder).name, payload["message"])
-        self.assertIn("Confira as permissões e repita", payload["message"])
-        self.assertNotIn("arquivo", payload["message"])
+        self.assertIn("Check the permissions and try again", payload["message"])
+        self.assertNotIn("file", payload["message"])
 
-    @unittest.skipIf(_NO_CHMOD, "chmod 000 não barra")
+    @unittest.skipIf(_NO_CHMOD, "chmod 000 does not block")
     def test_foreground_serve_reports_an_unreadable_env_as_io_error(self):
-        # `serve` em primeiro plano lê o `.env` dentro de `execute()`, antes da recusa
-        # antecipada: o `OSError` dele também é IO_ERROR (saída 1), nunca INTERNAL_ERROR.
+        # `serve` in the foreground reads the `.env` inside `execute()`, before the early
+        # refusal: its `OSError` is also IO_ERROR (exit 1), never INTERNAL_ERROR.
         with tempfile.TemporaryDirectory() as tmp:
-            project = Path(tmp) / "projeto"
+            project = Path(tmp) / "project"
             (project / "brolls").mkdir(parents=True)
-            locked = _touch(Path(tmp) / "travado.env", "GB_LOG_LEVEL=INFO\n")
+            locked = _touch(Path(tmp) / "locked.env", "GB_LOG_LEVEL=INFO\n")
             locked.chmod(0)
             try:
                 done = subprocess.run(
@@ -433,11 +433,11 @@ class UnreadableEnvFileTests(unittest.TestCase):
             payload = json.loads(done.stdout.strip().splitlines()[-1])
             self.assertEqual("IO_ERROR", payload["error_code"])
             self.assertIn(f"{locked} (", payload["error"])
-            self.assertIn("Confira as permissões", payload["error"])
+            self.assertIn("Check the permissions", payload["error"])
 
     def test_foreground_serve_reports_a_denied_port_as_io_error(self):
-        # A porta que o sistema nega (EACCES abaixo de 1024 no Linux) não tem arquivo: a
-        # mensagem genérica de E/S, saída 1, nunca INTERNAL_ERROR.
+        # A port that the system denies (EACCES below 1024 on Linux) has no file: the
+        # generic I/O message, exit 1, never INTERNAL_ERROR.
         out = io.StringIO()
         with (
             tempfile.TemporaryDirectory() as tmp,
@@ -449,8 +449,8 @@ class UnreadableEnvFileTests(unittest.TestCase):
         self.assertEqual(1, caught.exception.code)
         payload = json.loads(out.getvalue())
         self.assertEqual("IO_ERROR", payload["error_code"])
-        self.assertIn("sem permissão", payload["error"])
-        self.assertIn("Confira as permissões e repita", payload["error"])
+        self.assertIn("permission denied", payload["error"])
+        self.assertIn("Check the permissions and try again", payload["error"])
 
 
 if __name__ == "__main__":

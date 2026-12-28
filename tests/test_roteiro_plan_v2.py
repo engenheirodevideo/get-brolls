@@ -1,17 +1,18 @@
-"""Plano de cena, forma 2: vagas por layout, papel do FULL, palavras e tema; hashes iguais aos da forma 1."""
+"""Scene plan, format 2: slots per layout, role of FULL, words and topic; the same hashes as in format 1."""
 
 import shutil
 import tempfile
 import unittest
 from pathlib import Path
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 from getbrolls import roteiro, roteiro_plan, roteiro_review
 
 HEAD = '---\ntype: roteiro\ngenero: reels\ntema: "IA editando reels"\n---\n'
-# Mesmo texto usado para fixar os hashes da forma 1 (antes de `slots`/`words`/`tema`).
+# The same text that pinned the hashes of format 1 (before `slots`/`words`/`tema`). It stays in Portuguese:
+# any change to it changes the hashes.
 PINNED = (
     HEAD
     + "## Gancho <!-- c01 -->\n[A-ROLL]\nEu digo o tema.\n\n"
@@ -61,62 +62,62 @@ class PlanV2Tests(unittest.TestCase):
         self.assertEqual(1, roteiro_plan.HASH_VERSION)
 
     def test_words_count_spoken_words_without_notes(self):
-        row = self.scene("## A <!-- c01 -->\n[A-ROLL]\nEu digo [risos] o tema, ele acha.\n[pausa]\nCorta!\n")
+        row = self.scene("## A <!-- c01 -->\n[A-ROLL]\nI say [laughs] the topic, it works.\n[pause]\nCut!\n")
         self.assertEqual(7, row["words"])
-        self.assertEqual(0, self.scene('## F <!-- c01 -->\n[FULL: "Só texto"]\n')["words"])
+        self.assertEqual(0, self.scene('## F <!-- c01 -->\n[FULL: "Just text"]\n')["words"])
         self.assertEqual(roteiro.spoken_words("a b [c] d"), 3)
 
     def test_aroll_and_ugc_have_one_main_presenter(self):
         self.assertEqual(
             [slot("main", "presenter", "A-ROLL", component=0)],
-            self.scene("## A <!-- c01 -->\n[A-ROLL]\nOi.\n")["layout"]["slots"],
+            self.scene("## A <!-- c01 -->\n[A-ROLL]\nHi.\n")["layout"]["slots"],
         )
         self.assertEqual(
             [slot("main", "presenter", "A-ROLL: t2", take="t2", component=0)],
-            self.scene("## A <!-- c01 -->\n[A-ROLL: T2]\nOi.\n")["layout"]["slots"],
+            self.scene("## A <!-- c01 -->\n[A-ROLL: T2]\nHi.\n")["layout"]["slots"],
         )
         self.assertEqual(
-            [slot("main", "presenter", "UGC: moça no café", prompt="moça no café", component=0)],
-            self.scene("## U <!-- c01 -->\n[UGC: moça no café]\nOi.\n")["layout"]["slots"],
+            [slot("main", "presenter", "UGC: woman in the café", prompt="woman in the café", component=0)],
+            self.scene("## U <!-- c01 -->\n[UGC: woman in the café]\nHi.\n")["layout"]["slots"],
         )
 
     def test_broll_slot_carries_the_scene_beat(self):
-        row = self.scene("## B <!-- c02 -->\n[BROLL: timeline cheia]\nOi.\n")
-        self.assertEqual([slot("main", "broll", "timeline cheia", beat_id="c02")], row["layout"]["slots"])
+        row = self.scene("## B <!-- c02 -->\n[BROLL: full timeline]\nHi.\n")
+        self.assertEqual([slot("main", "broll", "full timeline", beat_id="c02")], row["layout"]["slots"])
         self.assertIsNone(row["layout"]["full_role"])
-        unsynced = self.scene("## B\n[BROLL: timeline cheia]\nOi.\n")
+        unsynced = self.scene("## B\n[BROLL: full timeline]\nHi.\n")
         self.assertIsNone(unsynced["layout"]["slots"][0]["beat_id"])
 
     def test_split_sides_follow_beat_rules(self):
         cases = {
-            "[SPLIT: tela do app | A-ROLL]": [
-                slot("a", "broll", "tela do app", beat_id="c03-a"),
+            "[SPLIT: app screen | A-ROLL]": [
+                slot("a", "broll", "app screen", beat_id="c03-a"),
                 slot("b", "presenter", "A-ROLL", component=0),
             ],
-            '[SPLIT: "Texto" | mapa]': [slot("a", "card", "Texto"), slot("b", "broll", "mapa", beat_id="c03-b")],
-            "[SPLIT: A-ROLL: t2 | UGC: moça]": [
+            '[SPLIT: "Text" | map]': [slot("a", "card", "Text"), slot("b", "broll", "map", beat_id="c03-b")],
+            "[SPLIT: A-ROLL: t2 | UGC: woman]": [
                 slot("a", "presenter", "A-ROLL: t2", take="t2", component=0),
-                slot("b", "presenter", "UGC: moça", prompt="moça", component=1),
+                slot("b", "presenter", "UGC: woman", prompt="woman", component=1),
             ],
         }
         for directive, expected in cases.items():
             with self.subTest(directive=directive):
-                row = self.scene(f"## S <!-- c03 -->\n{directive}\n[SFX: whoosh]\nOi.\n")
+                row = self.scene(f"## S <!-- c03 -->\n{directive}\n[SFX: whoosh]\nHi.\n")
                 self.assertEqual(expected, row["layout"]["slots"])
 
     def test_split_presenter_component_points_at_its_aroll_row(self):
-        row = self.scene("## S <!-- c03 -->\n[SPLIT: mapa | A-ROLL: t3]\nOi.\n")
+        row = self.scene("## S <!-- c03 -->\n[SPLIT: map | A-ROLL: t3]\nHi.\n")
         index = row["layout"]["slots"][1]["component"]
         self.assertEqual(("aroll", "b", "t3"), tuple(row["components"][index][k] for k in ("kind", "side", "take")))
 
     def test_full_role_decides_the_single_slot(self):
         (self.project / "assets" / "marca").mkdir(parents=True)
-        (self.project / "assets" / "marca" / "selo.png").write_bytes(b"x")
+        (self.project / "assets" / "marca" / "seal.png").write_bytes(b"x")
         cases = {
             "[FULL: logo]": ("marca", slot("main", "brand", "logo", component=0)),
-            "[FULL: selo]": ("marca", slot("main", "brand", "selo", component=0)),
-            '[FULL: "Comenta BROLL"]': ("cartela", slot("main", "card", "Comenta BROLL")),
-            "[FULL: cidade à noite, 1998]": ("beat", slot("main", "broll", "cidade à noite, 1998", beat_id="c04")),
+            "[FULL: seal]": ("marca", slot("main", "brand", "seal", component=0)),
+            '[FULL: "Comment BROLL"]': ("cartela", slot("main", "card", "Comment BROLL")),
+            "[FULL: city at night, 1998]": ("beat", slot("main", "broll", "city at night, 1998", beat_id="c04")),
         }
         for directive, (role, expected) in cases.items():
             with self.subTest(directive=directive):

@@ -2,45 +2,46 @@
 type: documentation
 status: current
 created: 2026-09-15
-updated: 2026-12-13
+updated: 2026-12-28
 tags: [get-brolls, quality, qa, evidence]
 ---
 
-# Qualidade e evidências — GET B-ROLLS 2.6.5
+# Quality and evidence: GET B-ROLLS 2.6.6
 
-Este documento diz como a qualidade da versão atual é conferida: os portões automáticos, as garantias que eles cobrem, o que fica fora deles e onde ficam os ensaios reais. Resultado ao vivo é registro datado, não promessa de disponibilidade futura nem aprovação editorial.
+This document says how the quality of the current version is checked: the automatic gates, the guarantees they cover, what they leave out and where the real runs are kept. A live result is a dated record, not a promise of future availability or an editorial approval.
 
-## Portões automáticos
+## Automatic gates
 
-A versão atual é medida por portões automáticos, todos offline e sem chave de API:
+The current version is measured by automatic gates, without an API key and, apart from the tests named under [Real runs](#real-runs), offline:
 
-- **Suíte inteira em Python 3.11 e 3.14.** `python3 -m unittest discover -s tests`, com `GB_HOME` numa pasta temporária. As duas versões precisam passar. O CI roda a mesma suíte em macOS, Windows e Linux, com Python 3.11, 3.13 e 3.14, conforme a matriz de `.github/workflows/test.yml`.
-- **Lint e tipos em zero erro.** `ruff check`, `ruff format --check`, `pyright`, `pylint scripts plugins/examples` e `pylint tests` (régua em `tests/pylintrc`). `bash scripts/check.sh` roda a bateria inteira.
-- **Espelho e âncoras.** `scripts/gen_skill_mirror.py --check` confirma que `skills/get-brolls/SKILL.md` espelha o `SKILL.md` da raiz, e `scripts/check_anchors.py` confirma que toda âncora e link relativo citados nos documentos resolvem.
-- **Golden da 2.5.** `tests/test_golden_v25.py` repete byte a byte a matriz de saídas gravada da 2.5; só a lista fechada de diferenças aceitas passa. Assim quem não migra não vê mudança.
-- **Cobertura dos módulos estritos.** `scripts/check_coverage.py` roda a suíte sob `coverage` e falha se alguma meta de `[tool.getbrolls.coverage]` (em `pyproject.toml`) ficar de fora, dizendo o arquivo e a lacuna.
+- **The whole suite on Python 3.11 and 3.14.** `python3 -m unittest discover -s tests`, with `GB_HOME` in a temporary folder. Both versions must pass. CI runs the same suite on macOS, Windows and Linux, with Python 3.11, 3.13 and 3.14, following the matrix in `.github/workflows/test.yml`.
+- **No test that never runs.** A test that does not apply to a system is skipped there. Each job of CI writes down which tests ran, and the job `every test runs` fails and names a test that every one of them skipped.
+- **Lint and types at zero errors.** `ruff check`, `ruff format --check`, `pyright`, `pylint scripts plugins/examples` and `pylint tests` (rules in `tests/pylintrc`). `bash scripts/check.sh` runs all the checks.
+- **Mirror and anchors.** `scripts/gen_skill_mirror.py --check` confirms that `skills/get-brolls/SKILL.md` mirrors the root `SKILL.md`, and `scripts/check_anchors.py` confirms that every anchor and relative link in the documents resolves.
+- **The 2.5 golden.** `tests/test_golden_v25.py` repeats, byte for byte, the matrix of outputs recorded from 2.5; only the closed list of accepted differences passes. So people who do not migrate see no change outside that list.
+- **Coverage of the strict modules.** `scripts/check_coverage.py` runs the suite under `coverage` and fails if any target of `[tool.getbrolls.coverage]` (in `pyproject.toml`) is missed, naming the file and the gap.
 
-O que os portões não medem: disponibilidade de fonte, Windows em máquina real (só a matriz do CI) e o comportamento do agente. Esse último fica nos testes cegos abaixo.
+What the gates do not measure: source availability, Windows on a real machine (only the CI matrix) and the agent's behavior. The last one is covered by the blind tests below.
 
-## Garantias de proveniência
+## Provenance guarantees
 
-A suíte prova as guardas que impedem coleta sem decisão humana: `require_fetch` exige aprovação humana, assinatura conferida e direitos permitidos com evidência; `signature()` invalida a revisão quando o intervalo ou o contexto muda; `validate_manifest` restringe os caminhos de mídia do manifesto a `previews/` e `clips/`. Nenhum comando preenche `rights.evidence` ou `approval` sem ação explícita de uma pessoa, e a biblioteca entre projetos responde com `rights_not_transferable: true`.
+The suite proves the guards that prevent a collection without a human decision: `require_fetch` requires human approval, a checked signature and rights that are permitted, with evidence; `signature()` invalidates the review when the range or the context changes; `validate_manifest` limits the media paths in the manifest to `previews/` and `clips/`. No command fills in `rights.evidence` or `approval` without an explicit action by a person, and the library shared between projects answers with `rights_not_transferable: true`.
 
-## Testes cegos
+## Blind tests
 
-A suíte automatizada responde se o programa funciona; o **teste cego** responde se a skill entrega o que promete a um criador de conteúdo. O método e o corpus de 16 casos estão em [eval/README.md](../eval/README.md); a pontuação por beat e as metas, em [eval/rubric.md](../eval/rubric.md). É medição editorial, fora do CI de propósito: precisa de rede, sessão e tempo de agente, e todo relatório separa **ambiente** (URL fora do ar, sessão, quota) de **comportamento** (stock sem pedido, licença inventada, aprovação pelo próprio agente).
+The automated suite answers whether the program works; the **blind test** answers whether the skill delivers what it promises to a content creator. The method and the corpus of 16 cases are in [eval/README.md](../eval/README.md); the score per beat and the targets are in [eval/rubric.md](../eval/rubric.md). It is an editorial measurement, kept out of CI on purpose: it needs network, a session and agent time, and every report separates **environment** (URL down, session, quota) from **behavior** (stock nobody asked for, an invented license, approval by the agent itself).
 
-Cada execução gera um relatório a partir de [eval/runs/TEMPLATE.md](../eval/runs/TEMPLATE.md).
+Each run produces a report from [eval/runs/TEMPLATE.md](../eval/runs/TEMPLATE.md).
 
-## Ensaios reais
+## Real runs
 
-Ensaio contra fonte real (YouTube, Instagram, TikTok, bancos de imagem) fica fora da suíte padrão e fora da pasta da skill: registra a URL pública, a versão usada, o resultado, a dimensão e a duração, e os limites do ensaio. Ensaio datado não certifica a plataforma inteira nem versões futuras, e falha de URL ou de sessão não é prova de indisponibilidade permanente.
+A run against a real source (YouTube, Instagram, TikTok, stock libraries) stays outside the default suite and outside the skill folder: it records the public URL, the version used, the result, the dimensions and duration, and the limits of the run. A dated run does not certify the whole platform or future versions, and a URL or session failure is not proof of permanent unavailability.
 
-- **Rede opt-in.** `tests/test_inspect_network.py` pede um vídeo real ao YouTube e só roda com `GB_EVAL_NETWORK=1`; sem a variável, o yt-dlp da suíte é um substituto offline (`tests/_offline.py`).
-- **`doctor --live`** faz buscas e refresh limitados nas fontes configuradas e pode consumir quota; não testa a captura do Instagram nem do TikTok.
-- **Limites conhecidos.** O ritmo e o cooldown de lote do Instagram são cobertos só por mocks. Windows é exercitado pela matriz do CI, não por máquina real. A descoberta automática da skill em novas sessões de agente depende da instalação do agente destinatário.
+- **Tests with the network.** `tests/test_inspect_network.py` requests a real video from YouTube, with `GB_EVAL_NETWORK=1`; `tests/test_setup_real.py` installs from PyPI and npm, with `GB_REAL_SETUP_TESTS=1`. `scripts/check.sh` runs both before each push, in a step of their own (`python tests/run_suite.py network`), with the yt-dlp that this version installs. CI runs only the second one, on the three systems, because YouTube often refuses the addresses of its machines. Without the variables, the suite's yt-dlp is an offline substitute (`tests/_offline.py`).
+- **`doctor --live`** makes limited searches and refreshes on the configured sources and may use quota; it does not test Instagram or TikTok capture.
+- **Known limits.** The pacing and the batch cooldown of Instagram are covered only by mocks. Windows is exercised by the CI matrix, not by a real machine. Automatic discovery of the skill in new agent sessions depends on the installation of the receiving agent.
 
-Para repetir a verificação local na pasta da skill:
+To repeat the local verification in the skill folder:
 
 ```sh
 bash scripts/install.sh --check
@@ -48,4 +49,4 @@ python3 -m unittest discover -s tests -v
 bash scripts/check.sh
 ```
 
-No Windows PowerShell, use `scripts/install.ps1 -Check` e `python` no lugar de `python3`.
+In Windows PowerShell, use `scripts/install.ps1 -Check` and `python` instead of `python3`.

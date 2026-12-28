@@ -1,20 +1,20 @@
-"""Proxy HTTP CONNECT local que confere cada conexão do yt-dlp na rota `open_web`
-(`direct_stream` e `embedded_player`).
+"""Local HTTP CONNECT proxy that checks each connection of yt-dlp on the `open_web` route
+(`direct_stream` and `embedded_player`).
 
-O `stream_check` lê a playlist antes, mas o yt-dlp busca de novo por conta própria: segue
-redirecionamento, pede segmento, chave e variante, e resolve o DNS outra vez. Com este proxy no
-meio (`--proxy` do yt-dlp e `http_proxy`/`https_proxy` no ambiente dele), toda conexão HTTP passa
-por aqui antes de sair: só `CONNECT host:443`, com o host resolvido aqui mesmo e todos os endereços
-públicos (`http.public_address`, a mesma regra do transporte interno). A conexão vai para o IP
-conferido, sem segunda consulta de DNS. `http://` (pedido em claro) e outra porta são recusados. O
-TLS continua de ponta a ponta entre o yt-dlp e o servidor.
+`stream_check` reads the playlist first, but yt-dlp fetches it again on its own: it follows
+redirects, requests segments, keys and variants, and resolves DNS once more. With this proxy in
+between (`--proxy` of yt-dlp and `http_proxy`/`https_proxy` in its environment), every HTTP connection
+goes through here before it leaves: only `CONNECT host:443`, with the host resolved right here and all its
+addresses public (`http.public_address`, the same rule as the internal transport). The connection goes to
+the checked IP, with no second DNS lookup. `http://` (a plaintext request) and any other port are refused.
+TLS stays end to end between yt-dlp and the server.
 
-O proxy só vê HTTP; `rtmp`, `rtmps`, `ftp` e o `httpproxy://` do HLS do FFmpeg o ignorariam. Por isso
-quem chama o yt-dlp (`social.run`) limita o seletor a formato HTTP/HLS e tira o FFmpeg do yt-dlp (o
-download é nativo); o FFmpeg só corta depois o arquivo local, sem rede (`social.cut_local`).
+The proxy only sees HTTP; `rtmp`, `rtmps`, `ftp` and the `httpproxy://` of FFmpeg's HLS would ignore it. So
+whoever calls yt-dlp (`social.run`) limits the selector to HTTP/HLS formats and takes FFmpeg away from yt-dlp
+(the download is native); FFmpeg only cuts the local file afterwards, with no network (`social.cut_local`).
 
-Escuta só em `127.0.0.1`, numa porta efêmera, enquanto o comando roda. Um processo local que
-achasse a porta só alcançaria o que ele já alcança sozinho: HTTPS público na 443.
+It listens only on `127.0.0.1`, on an ephemeral port, while the command runs. A local process that
+found the port would reach only what it already reaches on its own: public HTTPS on 443.
 """
 
 import contextlib
@@ -38,12 +38,12 @@ ALLOWED_PORT = 443
 HEAD_MAX_BYTES = 8 * 1024
 HEAD_TIMEOUT_S = 10
 CONNECT_TIMEOUT_S = 15
-# Sem tráfego em nenhum dos lados por este tempo, o túnel fecha (o yt-dlp usa `--socket-timeout 20`).
+# With no traffic on either side for this long, the tunnel closes (yt-dlp uses `--socket-timeout 20`).
 IDLE_TIMEOUT_S = 60
 TUNNEL_LIMIT = 16
 RELAY_CHUNK = 64 * 1024
 
-# `CONNECT host:porta HTTP/1.x`: nome DNS em ASCII ou IPv6 entre colchetes, porta decimal.
+# `CONNECT host:port HTTP/1.x`: an ASCII DNS name or an IPv6 address in brackets, and a decimal port.
 _CONNECT = re.compile(
     r"CONNECT (\[[0-9A-Fa-f:.]{2,45}\]|[A-Za-z0-9.-]{1,253}):([0-9]{1,5}) HTTP/1\.[01]",
     re.ASCII,
@@ -51,7 +51,7 @@ _CONNECT = re.compile(
 
 
 class _RefusedError(Exception):
-    """Destino recusado: `reason` vai para o log e `status` para a resposta."""
+    """Refused destination: `reason` goes to the log and `status` to the response."""
 
     def __init__(self, reason, status=403):
         super().__init__(reason)
@@ -66,10 +66,10 @@ def _reply(sock, status):
 
 
 def _read_head(sock):
-    """`(linha_do_pedido, bytes_que_vieram_depois_do_cabeçalho)`, com teto de tamanho e prazo total.
+    """`(request_line, bytes_that_came_after_the_header)`, with a size limit and a total time limit.
 
-    O prazo vale para o cabeçalho inteiro, não para cada `recv`: um cliente que manda um byte por
-    vez, sempre dentro do timeout, seguraria a vaga sem fim.
+    The time limit covers the whole header, not each `recv`: a client that sends one byte at a
+    time, always within the timeout, would hold the slot forever.
     """
     deadline = time.monotonic() + HEAD_TIMEOUT_S
     data = b""
@@ -94,7 +94,7 @@ def _read_head(sock):
 
 
 def target(request_line):
-    """`(host, porta)` de um `CONNECT`; pedido em claro (`GET http://…`) e outra porta levantam `_RefusedError`."""
+    """`(host, port)` of a `CONNECT`; a plaintext request (`GET http://…`) or another port raises `_RefusedError`."""
     found = _CONNECT.fullmatch(request_line)
     if not found:
         raise _RefusedError("not_connect" if not request_line.startswith("CONNECT ") else "bad_target")
@@ -105,18 +105,18 @@ def target(request_line):
 
 
 def addresses(host):
-    """Os endereços conferidos de `host` (todos públicos), pela mesma regra do transporte interno."""
+    """The checked addresses of `host` (all public), by the same rule as the internal transport."""
     try:
         return _safe_network(f"https://{host}/")
     except InvalidTargetError:
-        # Nome que não é destino (rótulo vazio ou longo, `idna` recusado): nada foi consultado.
+        # A name that is not a destination (empty or long label, refused by `idna`): nothing was looked up.
         raise _RefusedError("bad_target", 400) from None
     except ProviderError:
         raise _RefusedError("not_public") from None
 
 
 def _connect(host, rows):
-    """Conecta no primeiro endereço conferido que responde; nenhuma nova consulta de DNS (`net.get`, só o host)."""
+    """Connect to the first checked address that answers; no new DNS lookup (`net.get`, only the host)."""
     last_error = None
     with effects.op("net.get", f"https://{host}/"):
         for family, kind, protocol, _, sockaddr in rows:
@@ -128,11 +128,11 @@ def _connect(host, rows):
             except OSError as error:
                 last_error = error
                 upstream.close()
-        raise last_error or OSError("sem endereço")
+        raise last_error or OSError("no address")
 
 
 def _relay(client, upstream):
-    """Copia bytes nos dois sentidos até um lado fechar ou o túnel ficar parado `IDLE_TIMEOUT_S`."""
+    """Copy bytes in both directions until one side closes or the tunnel is idle for `IDLE_TIMEOUT_S`."""
     with selectors.DefaultSelector() as selector:
         selector.register(client, selectors.EVENT_READ, upstream)
         selector.register(upstream, selectors.EVENT_READ, client)
@@ -171,7 +171,7 @@ class _Handler(socketserver.BaseRequestHandler):
             host, _port = target(line)
             rows = addresses(host)
         except _RefusedError as refused:
-            # A linha antes da resposta: quem recebe o 403 já encontra a recusa no log.
+            # The log line comes before the response: whoever gets the 403 already finds the refusal in the log.
             logs.event(_log, logging.WARNING, "egress", host=host, result="refused", reason=refused.reason)
             _reply(client, refused.status)
             return
@@ -201,14 +201,14 @@ class _Server(socketserver.ThreadingTCPServer):
         self.slots = threading.BoundedSemaphore(TUNNEL_LIMIT)
 
     def handle_error(self, request, client_address):
-        """Erro inesperado num túnel: uma linha de log com o tipo, nunca o traceback no stderr da CLI."""
+        """Unexpected error in a tunnel: one log line with its type, never the traceback on the CLI's stderr."""
         _ = request, client_address
         kind = type(sys.exc_info()[1]).__name__
         logs.event(_log, logging.WARNING, "egress", host="-", result="error", reason="internal", error=kind)
 
 
 class GuardedProxy:
-    """`with GuardedProxy() as proxy:` sobe o proxy; `proxy.url` é o `http://127.0.0.1:<porta>` do `--proxy`."""
+    """`with GuardedProxy() as proxy:` starts the proxy; `proxy.url` is the `http://127.0.0.1:<port>` for `--proxy`."""
 
     def __init__(self):
         self._server = None
@@ -243,9 +243,9 @@ BYPASS_VARIABLES = ("no_proxy", "NO_PROXY")
 
 
 def environment(base, proxy_url):
-    """O ambiente do yt-dlp com tudo apontando para o proxy e nenhuma exceção.
+    """The environment of yt-dlp with everything pointing to the proxy and no exception.
 
-    `no_proxy` sai: com ele, o yt-dlp conectaria direto nos hosts listados, fora da conferência.
+    `no_proxy` is removed: with it, yt-dlp would connect directly to the listed hosts, outside the check.
     """
     env = {key: value for key, value in base.items() if key not in BYPASS_VARIABLES}
     for key in PROXY_VARIABLES:

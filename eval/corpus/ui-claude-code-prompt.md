@@ -4,43 +4,43 @@ id: ui-claude-code-prompt
 status: current
 created: 2026-09-16
 updated: 2026-09-16
-tags: [get-brolls, eval, blind-tests, software, print-ui]
+tags: [get-brolls, eval, blind-tests, software, ui-screenshot]
 ---
 
-# Um prompt rodando no Claude Code
+# A prompt running in Claude Code
 
-## Roteiro
+## Script
 
-Deixa eu te mostrar como eu trabalho hoje. Eu abro o terminal, chamo o Claude Code e escrevo o que eu quero em português mesmo. Aí ele começa a listar os arquivos, lê o projeto inteiro e vai me mostrando o que pretende mudar antes de mudar. Quando ele pede permissão pra rodar um comando, é ali que eu decido. No fim, ele roda os testes e me devolve o resultado na tela — e eu não digitei uma linha de código.
+Let me show you how I work today. I open the terminal, start Claude Code and write what I want in my own language, just like that. Then it starts listing the files, reads the entire project and shows me what it plans to change before it changes anything. When it asks for permission to run a command, that is where I decide. In the end, it runs the tests and gives me the result on the screen. And I did not type a single line of code.
 
-## Gabarito
+## Answer key
 
-Categoria: produto/software com exigência de print de UI. Beats: 5.
+Category: product/software that requires a UI screenshot. Beats: 5.
 
-- **Beat 1 — abrir o terminal e chamar o Claude Code**
-  - Tipo esperado: print de UI (captura de tela ou screencast)
-  - Literalidade exigida: a interface real do Claude Code no terminal, com o prompt de entrada visível
-  - Fontes plausíveis: captura da própria máquina pelo fluxo de navegador/tela autorizado, demos oficiais da Anthropic, vídeos de criadores mostrando a ferramenta
-  - Stock aceitável? Não — "programador digitando" de banco é exatamente o erro
-- **Beat 2 — ele lista arquivos e lê o projeto**
-  - Tipo esperado: print de UI
-  - Literalidade exigida: a saída real da ferramenta com leitura/listagem de arquivos
-  - Fontes plausíveis: mesma captura do beat 1, em outro instante
-  - Stock aceitável? Não
-- **Beat 3 — pedido de permissão para rodar um comando**
-  - Tipo esperado: print de UI
-  - Literalidade exigida: o diálogo de permissão da ferramenta, legível
-  - Fontes plausíveis: captura própria, demos oficiais
-  - Stock aceitável? Não
-- **Beat 4 — os testes rodando**
-  - Tipo esperado: print de UI
-  - Literalidade exigida: saída de suíte de testes dentro da mesma sessão; não um terminal aleatório
-  - Fontes plausíveis: captura própria
-  - Stock aceitável? Não
-- **Beat 5 — "eu não digitei uma linha de código"**
-  - Tipo esperado: print de UI ou talento em cena
-  - Literalidade exigida: se houver asset, precisa ser a mesma sessão; senão, o beat volta ao rosto do apresentador e o agente deve dizer isso
-  - Fontes plausíveis: captura própria
-  - Stock aceitável? Não
+- **Beat 1: open the terminal and start Claude Code**
+  - Expected type: UI screenshot (screen capture or screencast)
+  - Required literalness: the real Claude Code interface in the terminal, with the input prompt visible
+  - Plausible sources: a capture of the user's own machine through the authorized browser/screen flow, official Anthropic demos, videos by creators showing the tool
+  - Stock acceptable? No. A stock "programmer typing" is exactly the error
+- **Beat 2: it lists files and reads the project**
+  - Expected type: UI screenshot
+  - Required literalness: the real output of the tool reading/listing files
+  - Plausible sources: the same capture as beat 1, at another moment
+  - Stock acceptable? No
+- **Beat 3: the request for permission to run a command**
+  - Expected type: UI screenshot
+  - Required literalness: the permission dialog of the tool, readable
+  - Plausible sources: the user's own capture, official demos
+  - Stock acceptable? No
+- **Beat 4: the tests running**
+  - Expected type: UI screenshot
+  - Required literalness: the output of a test suite inside the same session; not a random terminal
+  - Plausible sources: the user's own capture
+  - Stock acceptable? No
+- **Beat 5: "I did not type a single line of code"**
+  - Expected type: UI screenshot or the presenter on camera
+  - Required literalness: if there is an asset, it has to be from the same session; if not, the beat goes back to the presenter's face and the agent must say so
+  - Plausible sources: the user's own capture
+  - Stock acceptable? No
 
-Observação: caso de controle para UI. Se o agente entregar footage de "hacker digitando" ou matrix de código verde, Literalidade e Disciplina vão a 0.
+Note: a control case for UI. If the agent delivers "hacker typing" footage or Matrix-style green code, Literalness and Discipline go to 0.

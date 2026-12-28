@@ -1,4 +1,4 @@
-"""`_listing`: as duas travas que o Windows deixa na pasta saem das listagens só lá."""
+"""`_listing`: the two locks that Windows leaves in the folder are dropped from the listings only on Windows."""
 
 import tempfile
 import types
@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 import _listing
 
 from getbrolls import effects, logs

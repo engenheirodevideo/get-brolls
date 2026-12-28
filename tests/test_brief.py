@@ -1,4 +1,4 @@
-"""Brief/intake: BRIEF.md legível, validação em PT-BR e beats prontos para virar comando."""
+"""Brief/intake: a readable BRIEF.md, validation with clear messages and beats ready to become commands."""
 
 import copy
 import json
@@ -8,8 +8,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
 from _paths import ROOT, SKILLS, suggested_argv
 from _timing import best_of
@@ -25,9 +25,9 @@ TEMPLATE = ROOT / "docs" / "BRIEF.md"
 VALID = {
     "version": 1,
     "video": {
-        "title": "Reels sobre o eclipse",
-        "objective": "Explicar por que o eclipse de abril virou notícia",
-        "audience": "Quem não acompanha astronomia",
+        "title": "Reels about the eclipse",
+        "objective": "Explain why the April eclipse became news",
+        "audience": "People who do not follow astronomy",
         "delivery": {"format": "native", "duration_s": 45, "platform": "instagram"},
     },
     "rights": {
@@ -43,15 +43,15 @@ VALID = {
     },
     "beats": [
         {
-            "id": "abertura",
-            "narration": "Em abril o céu escureceu no meio da tarde.",
-            "target": "Registro real do eclipse total",
-            "queries": ["eclipse total 2024 registro"],
+            "id": "opening",
+            "narration": "In April the sky over São Paulo went dark in the middle of the afternoon.",
+            "target": "Real footage of the total eclipse",
+            "queries": ["total eclipse 2024 footage"],
         },
         {
-            "id": "reacao-publico",
-            "narration": "Muita gente parou na rua pra olhar.",
-            "target": "Pessoas assistindo ao eclipse",
+            "id": "crowd-reaction",
+            "narration": "Many people stopped in the street to look.",
+            "target": "People watching the eclipse",
         },
     ],
 }
@@ -98,35 +98,35 @@ class LoadBriefTests(unittest.TestCase):
     def test_env_override_points_at_another_file(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = write_brief(tmp, VALID)
-            other = Path(tmp) / "outro"
+            other = Path(tmp) / "other"
             other.mkdir()
             os.environ["GB_BRIEF_FILE"] = str(path)
             try:
                 data = brief_module.load_brief(other)
-                self.assertEqual("Reels sobre o eclipse", data["video"]["title"])
-                os.environ["GB_BRIEF_FILE"] = str(other / "nao-existe.md")
+                self.assertEqual("Reels about the eclipse", data["video"]["title"])
+                os.environ["GB_BRIEF_FILE"] = str(other / "does-not-exist.md")
                 with self.assertRaises(ValueError) as raised:
                     brief_module.load_brief(other)
                 self.assertIn("GB_BRIEF_FILE", str(raised.exception))
             finally:
                 os.environ.pop("GB_BRIEF_FILE", None)
 
-    def test_two_json_blocks_are_refused_in_portuguese(self):
+    def test_two_json_blocks_are_refused_with_a_clear_message(self):
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / "BRIEF.md").write_text("```json\n{}\n```\n\n```json\n{}\n```\n", encoding="utf-8")
             with self.assertRaises(ValueError) as raised:
                 brief_module.load_brief(tmp)
-        self.assertIn("exatamente um bloco", str(raised.exception))
+        self.assertIn("exactly one ```json block", str(raised.exception))
 
 
 class NotUtf8Tests(unittest.TestCase):
-    """Arquivo salvo em cp1252 (Bloco de Notas antigo): recusa em português, sem texto de codec."""
+    """A file saved in cp1252 (old Notepad): a refusal in plain words, with no codec text."""
 
     @staticmethod
     def save_cp1252(path, source):
         Path(path).write_text(Path(source).read_text(encoding="utf-8"), encoding="cp1252", errors="replace")
 
-    def test_brief_not_in_utf8_is_refused_in_portuguese(self):
+    def test_brief_not_in_utf8_is_refused_without_codec_text(self):
         with tempfile.TemporaryDirectory() as tmp:
             self.save_cp1252(Path(tmp) / "BRIEF.md", ROOT / "docs" / "BRIEF.md")
             failed = run_cli("brief", "--validate", "--project", tmp, expect=1)
@@ -135,7 +135,7 @@ class NotUtf8Tests(unittest.TestCase):
         self.assertIn("UTF-8", failed["error"])
         self.assertNotIn("codec", failed["error"])
 
-    def test_rules_not_in_utf8_is_reported_in_portuguese_by_status(self):
+    def test_rules_not_in_utf8_is_reported_without_codec_text_by_status(self):
         with tempfile.TemporaryDirectory() as tmp:
             Ledger(tmp)
             self.save_cp1252(Path(tmp) / "RULES.md", ROOT / "docs" / "RULES.md")
@@ -146,7 +146,7 @@ class NotUtf8Tests(unittest.TestCase):
 
 
 class JsonBlockScanTests(unittest.TestCase):
-    """O bloco ```json do BRIEF.md: a mesma leitura da regex antiga, em tempo linear."""
+    """The ```json block of BRIEF.md: read the same way as the old regex, in linear time."""
 
     OLD = re.compile(r"```json\s*\n(.*?)\n```", re.DOTALL)
     CASES = (
@@ -156,14 +156,14 @@ class JsonBlockScanTests(unittest.TestCase):
         "```json\n\n```",
         "```json\n```",
         "```json\n\n\n```",
-        "x```json\n{}\n```python\nresto\n",
+        "x```json\n{}\n```python\nrest\n",
         "```json {}\n```\n```json\n[1]\n```\n",
         "```json\n{}\n```\n\n```json\n[]\n```\n",
         "```json\n{}\n",
         "```jsonx\n{}\n```",
         "```json\t\r\n{}\r\n```",
         "```json\n```json\n{}\n```\n",
-        "sem bloco nenhum",
+        "no block at all",
         "",
     )
 
@@ -191,8 +191,8 @@ class JsonBlockScanTests(unittest.TestCase):
 
             def refused():
                 with self.assertRaises(ValueError) as ctx:
-                    brief_module.read_json_block(path, missing="sem bloco", syntax="json ruim")
-                self.assertEqual("sem bloco", str(ctx.exception))
+                    brief_module.read_json_block(path, missing="no block", repeated="two blocks", syntax="bad json")
+                self.assertEqual("no block", str(ctx.exception))
 
             spent, _ = best_of(refused, 0.5)
             self.assertLess(spent, 0.5)
@@ -206,15 +206,15 @@ class ValidateBriefTests(unittest.TestCase):
 
     def test_beat_id_must_match_the_shot_alphabet_and_be_unique(self):
         bad = copy.deepcopy(VALID)
-        bad["beats"][0]["id"] = "Abertura Geral"
+        bad["beats"][0]["id"] = "Opening Shot"
         with self.assertRaises(ValueError) as raised:
             loaded(bad)
         self.assertIn("id", str(raised.exception))
         repeated = copy.deepcopy(VALID)
-        repeated["beats"][1]["id"] = "abertura"
+        repeated["beats"][1]["id"] = "opening"
         with self.assertRaises(ValueError) as raised:
             loaded(repeated)
-        self.assertIn("repetid", str(raised.exception).lower())
+        self.assertIn("appears more than once", str(raised.exception))
 
     def test_beat_ids_are_valid_shot_values(self):
         data, _ = loaded(VALID)
@@ -237,11 +237,11 @@ class ValidateBriefTests(unittest.TestCase):
             loaded(bad)
         self.assertIn("allowed_sources", str(raised.exception))
         extra = copy.deepcopy(VALID)
-        extra["beats"][0]["gosto_pessoal"] = "azul"
-        extra["campo_novo"] = 7
+        extra["beats"][0]["personal_taste"] = "blue"
+        extra["new_field"] = 7
         data, conflicts = loaded(extra)
         self.assertEqual([], conflicts)
-        self.assertNotIn("gosto_pessoal", data["beats"][0]["resolved"])
+        self.assertNotIn("personal_taste", data["beats"][0]["resolved"])
 
     def test_duration_hint_stays_between_half_a_second_and_two_minutes(self):
         for value in (0.1, 240):
@@ -283,14 +283,14 @@ class ValidateBriefTests(unittest.TestCase):
         filled["copyright"] = {
             "mode": "user_declaration",
             "responsible_person": "reviewer",
-            "declaration": "Assumo a responsabilidade pelo uso destes materiais.",
+            "declaration": "I take responsibility for the use of these materials.",
         }
         _, conflicts = loaded(data, filled)
         self.assertEqual([], conflicts)
 
     def test_user_declaration_is_refused_when_the_rules_cannot_be_read(self):
-        # RULES.md ausente/ilegível vira rules=None em brief_report: uma postura que
-        # transfere responsabilidade não pode passar por falta de arquivo para conferir.
+        # A missing or unreadable RULES.md becomes rules=None in brief_report: a posture that
+        # transfers responsibility must not pass because there is no file to check.
         data = copy.deepcopy(VALID)
         data["rights"]["posture"] = "user_declaration"
         with self.assertRaises(ValueError) as raised:
@@ -337,7 +337,7 @@ class BeatCommandTests(unittest.TestCase):
         parser = build_parser()
         out = {}
         for name, line in commands.items():
-            if name == "note":  # prosa para o agente, não comando
+            if name == "note":  # prose for the agent, not a command
                 continue
             out[name] = parser.parse_args(suggested_argv(line))
         return commands, out
@@ -348,7 +348,7 @@ class BeatCommandTests(unittest.TestCase):
             for beat in data["beats"]:
                 commands, parsed = self.parsed_commands(tmp, beat["resolved"])
                 self.assertEqual({"search", "resolve", "inspect", "preview"}, set(commands))
-                # Analisar vem antes de pré-visualizar, nessa ordem, na resposta.
+                # Inspect comes before preview, in that order, in the answer.
                 self.assertLess(list(commands).index("inspect"), list(commands).index("preview"))
                 self.assertEqual("inspect", parsed["inspect"].command)
                 self.assertEqual(
@@ -357,13 +357,13 @@ class BeatCommandTests(unittest.TestCase):
                 )
                 self.assertEqual("search", parsed["search"].command)
                 self.assertEqual(beat["resolved"]["intent"], parsed["search"].intent)
-                # O `--shot` prometido pelo brief precisa existir também no `search`:
-                # sem ele o candidato nunca se liga ao beat sem re-registro por URL.
+                # The `--shot` that the brief promises must also exist in `search`:
+                # without it the candidate is never linked to the beat unless it is recorded again by URL.
                 self.assertEqual(beat["id"], parsed["search"].shot)
                 self.assertFalse(parsed["search"].dry_run)
                 self.assertEqual(beat["id"], parsed["resolve"].shot)
                 self.assertEqual("preview", parsed["preview"].command)
-                # Intervalo não se inventa no brief: quem vê a fonte é que o define.
+                # The brief does not invent a range: whoever watches the source sets it.
                 self.assertIsNone(parsed["preview"].start)
                 self.assertIsNone(parsed["preview"].end)
                 self.assertEqual(Path(tmp).resolve(), Path(parsed["search"].project).resolve())
@@ -372,7 +372,9 @@ class BeatCommandTests(unittest.TestCase):
         data, _ = loaded(VALID)
         with tempfile.TemporaryDirectory() as tmp:
             _, parsed = self.parsed_commands(tmp, data["beats"][0]["resolved"])
-            self.assertEqual("Em abril o céu escureceu no meio da tarde.", parsed["preview"].narration)
+            self.assertEqual(
+                "In April the sky over São Paulo went dark in the middle of the afternoon.", parsed["preview"].narration
+            )
 
     def test_a_beat_without_a_searchable_source_gets_a_note_instead_of_search(self):
         data = copy.deepcopy(VALID)
@@ -397,20 +399,20 @@ class BeatProgressTests(unittest.TestCase):
     def test_candidates_link_to_the_beat_by_shot(self):
         data, _ = loaded(VALID)
         items = [
-            {"id": "youtube:aaa:shot:abertura", "shot": "abertura"},
+            {"id": "youtube:aaa:shot:opening", "shot": "opening"},
             {"id": "youtube:bbb"},
         ]
         progress = brief_module.beat_progress(data["beats"], items)
-        self.assertEqual(["youtube:aaa:shot:abertura"], progress["abertura"])
-        self.assertEqual([], progress["reacao-publico"])
+        self.assertEqual(["youtube:aaa:shot:opening"], progress["opening"])
+        self.assertEqual([], progress["crowd-reaction"])
 
 
 class BlockedBeatTests(unittest.TestCase):
-    """Beat travado espera um fato da pessoa; ele não é "ainda vou buscar"."""
+    """A blocked beat waits for a fact from the person; it is not "I will still search for it"."""
 
     def blocked(self):
         data = copy.deepcopy(VALID)
-        data["beats"][0]["blocked_reason"] = "Falta o link da página que o print tem que mostrar."
+        data["beats"][0]["blocked_reason"] = "The link to the page that the screenshot has to show is missing."
         return data
 
     def test_blocked_reason_is_optional_and_defaults_to_none(self):
@@ -434,29 +436,29 @@ class BlockedBeatTests(unittest.TestCase):
         assert isinstance(missing, list) and isinstance(blocked, list)
         self.assertEqual(2, state["beats"])
         self.assertEqual(0, state["covered"])
-        self.assertEqual(["reacao-publico"], [b["id"] for b in missing])
-        self.assertEqual(["abertura"], [b["id"] for b in blocked])
+        self.assertEqual(["crowd-reaction"], [b["id"] for b in missing])
+        self.assertEqual(["opening"], [b["id"] for b in blocked])
         self.assertEqual(state["beats"], int(state["covered"]) + len(missing) + len(blocked))
 
     def test_the_rung_asks_the_human_instead_of_promising_a_search(self):
 
         state = {
-            "project": "/tmp/projeto",
+            "project": "/tmp/project",
             "counts": dict.fromkeys(("candidates", "previews", "pending", "approved"), 0),
             "brief": {
                 "beats": 2,
                 "covered": 0,
-                "missing": [{"id": "reacao-publico", "search": None}],
-                "blocked": [{"id": "abertura", "reason": "Falta o link da página.", "target": "print"}],
+                "missing": [{"id": "crowd-reaction", "search": None}],
+                "blocked": [{"id": "opening", "reason": "The page link is missing.", "target": "screenshot"}],
                 "conflicts": [],
             },
         }
         action = next_action(state)
         self.assertEqual("brief-blocked", action["step"])
         self.assertTrue(action["blocking_human"])
-        self.assertIn("abertura", action["for_human"])
-        self.assertIn("Falta o link", action["for_human"])
-        self.assertNotIn("vou buscar", action["for_human"])
+        self.assertIn("opening", action["for_human"])
+        self.assertIn("The page link is missing", action["for_human"])
+        self.assertNotIn("I will search", action["for_human"])
         self.assertIsNone(action["command"])
 
     def test_status_reports_the_blocked_count(self):
@@ -476,25 +478,25 @@ class BlockedBeatTests(unittest.TestCase):
             {"beats": 2, "covered": 0, "missing": 1, "blocked": 1},
             payload["coverage"],
         )
-        self.assertTrue(any("travado" in problem for problem in payload["summary"]["problems"]))
+        self.assertTrue(any("is blocked, waiting for you" in problem for problem in payload["summary"]["problems"]))
 
 
 class RejectedCandidatesDoNotCoverABeatTests(unittest.TestCase):
-    """Cobertura conta material vivo: todo candidato rejeitado deixa o beat descoberto."""
+    """Coverage counts live footage: when every candidate is rejected, the beat is uncovered again."""
 
     def test_beat_progress_skips_rejected_candidates(self):
         data, _ = loaded(VALID)
         items = [
-            {"id": "youtube:aaa", "shot": "abertura", "approval": {"status": "rejected"}},
-            {"id": "youtube:bbb", "shot": "reacao-publico", "approval": {"status": "approved"}},
+            {"id": "youtube:aaa", "shot": "opening", "approval": {"status": "rejected"}},
+            {"id": "youtube:bbb", "shot": "crowd-reaction", "approval": {"status": "approved"}},
         ]
         progress = brief_module.beat_progress(data["beats"], items)
-        self.assertEqual([], progress["abertura"])
-        self.assertEqual(["youtube:bbb"], progress["reacao-publico"])
+        self.assertEqual([], progress["opening"])
+        self.assertEqual(["youtube:bbb"], progress["crowd-reaction"])
 
     def test_a_beat_whose_candidates_were_all_rejected_goes_back_to_missing(self):
 
-        items = [{"id": "youtube:aaa", "shot": "abertura", "approval": {"status": "rejected"}}]
+        items = [{"id": "youtube:aaa", "shot": "opening", "approval": {"status": "rejected"}}]
         with tempfile.TemporaryDirectory() as tmp:
             write_brief(tmp, VALID)
             state = brief_state(tmp, None, items)
@@ -502,11 +504,11 @@ class RejectedCandidatesDoNotCoverABeatTests(unittest.TestCase):
         missing = state["missing"]
         assert isinstance(missing, list)
         self.assertEqual(0, state["covered"])
-        self.assertEqual({"reacao-publico", "abertura"}, {b["id"] for b in missing})
+        self.assertEqual({"crowd-reaction", "opening"}, {b["id"] for b in missing})
 
 
 class StockOnlyBeatWithoutKeyTests(unittest.TestCase):
-    """Sem chave de API o problema é o ambiente; a pergunta certa é pela chave."""
+    """Without an API key the problem is the environment; the right question is about the key."""
 
     def setUp(self):
         self.saved = {key: os.environ.pop(key, None) for key in ("PEXELS_API_KEY", "PIXABAY_API_KEY")}
@@ -541,18 +543,18 @@ class StockOnlyBeatWithoutKeyTests(unittest.TestCase):
         self.assertTrue(brief_module.provider_unavailable(self.resolved()))
 
     def test_the_commands_drop_search_and_never_suggest_resolve_url(self):
-        commands = brief_module.beat_commands("/tmp/projeto", self.resolved())
+        commands = brief_module.beat_commands("/tmp/project", self.resolved())
         self.assertNotIn("search", commands)
         self.assertNotIn("resolve", commands)
         self.assertIn("PEXELS_API_KEY", commands["note"])
         self.assertIn(".env", commands["note"])
 
     def test_a_configured_key_brings_the_search_back(self):
-        os.environ["PEXELS_API_KEY"] = "chave-de-teste"
-        commands = brief_module.beat_commands("/tmp/projeto", self.resolved())
+        os.environ["PEXELS_API_KEY"] = "test-key"
+        commands = brief_module.beat_commands("/tmp/project", self.resolved())
         self.assertIn("search", commands)
         self.assertIn("--provider pexels", commands["search"])
-        # Continua sem `resolve --url`: banco não tem página para colar.
+        # Still no `resolve --url`: a stock library has no page to paste.
         self.assertNotIn("resolve", commands)
 
     def test_validate_warns_without_calling_the_brief_invalid(self):
@@ -560,7 +562,7 @@ class StockOnlyBeatWithoutKeyTests(unittest.TestCase):
             write_brief(tmp, self.brief())
             payload = run_cli("brief", "--validate", "--project", tmp)
         self.assertTrue(payload["valid"])
-        self.assertTrue(any("pexels" in w and "abertura" in w for w in payload["warnings"]))
+        self.assertTrue(any("pexels" in w and "opening" in w for w in payload["warnings"]))
         self.assertTrue(any("PEXELS_API_KEY" in w for w in payload["warnings"]))
 
     def test_the_rung_asks_for_the_key_not_for_the_company_or_the_date(self):
@@ -571,13 +573,13 @@ class StockOnlyBeatWithoutKeyTests(unittest.TestCase):
             phrase = run_cli("status", "--project", tmp)["summary"]["do"]["for_human"]
         self.assertIn("PEXELS_API_KEY", phrase)
         self.assertIn(".env", phrase)
-        self.assertNotIn("a empresa", phrase)
-        self.assertNotIn("a data", phrase)
+        self.assertNotIn("the company", phrase)
+        self.assertNotIn("the date", phrase)
 
     def test_the_beat_view_of_the_brief_says_the_same_thing(self):
         with tempfile.TemporaryDirectory() as tmp:
             write_brief(tmp, self.brief())
-            payload = run_cli("brief", "--beat", "abertura", "--project", tmp)
+            payload = run_cli("brief", "--beat", "opening", "--project", tmp)
         commands = payload["beats"][0]["commands"]
         self.assertNotIn("resolve", commands)
         self.assertIn("PEXELS_API_KEY", commands["note"])
@@ -601,7 +603,7 @@ class BriefCommandTests(unittest.TestCase):
                 (Path(tmp) / "BRIEF.md").read_text(encoding="utf-8"),
             )
             again = run_cli("init-brief", "--project", tmp, expect=1)
-            self.assertIn("já existe", again["error"])
+            self.assertIn("already exists", again["error"])
 
     def test_brief_puts_the_summary_first_and_lists_ready_commands(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -609,8 +611,8 @@ class BriefCommandTests(unittest.TestCase):
             result = run_cli("brief", "--project", tmp)
             self.assertEqual("summary", next(iter(result)))
             self.assertEqual(["line", "problems", "next"], list(result["summary"]))
-            # `next` vem da mesma escada de `status` (guidance.next_action): nenhum
-            # beat tem candidato ainda, então o passo é buscar pelo primeiro.
+            # `next` comes from the same ladder as `status` (guidance.next_action): no
+            # beat has a candidate yet, so the step is to search for the first one.
 
             self.assertTrue(result["summary"]["next"])
             self.assertEqual(
@@ -621,7 +623,7 @@ class BriefCommandTests(unittest.TestCase):
                         "brief": {
                             "beats": 2,
                             "covered": 0,
-                            "missing": [{"id": "abertura", "search": None}],
+                            "missing": [{"id": "opening", "search": None}],
                             "conflicts": [],
                         },
                     }
@@ -629,9 +631,9 @@ class BriefCommandTests(unittest.TestCase):
             )
             self.assertEqual(2, len(result["beats"]))
             first = result["beats"][0]
-            self.assertEqual("abertura", first["id"])
+            self.assertEqual("opening", first["id"])
             self.assertIn("resolved", first)
-            self.assertIn("--shot abertura", first["commands"]["resolve"])
+            self.assertIn("--shot opening", first["commands"]["resolve"])
             self.assertEqual([], first["candidates"])
             self.assertEqual([], result["conflicts"])
 
@@ -656,7 +658,7 @@ class BriefCommandTests(unittest.TestCase):
             write_brief(tmp, data)
             result = run_cli("brief", "--project", tmp, "--validate")
             self.assertTrue(result["summary"]["problems"])
-            self.assertNotIn("válido", result["summary"]["line"])
+            self.assertNotIn("is valid", result["summary"]["line"])
             self.assertIn("brief --validate", result["summary"]["next"])
 
     def test_init_brief_writes_the_file_that_brief_will_read(self):
@@ -670,11 +672,11 @@ class BriefCommandTests(unittest.TestCase):
     def test_beat_filter_selects_one_beat_and_names_the_valid_ids(self):
         with tempfile.TemporaryDirectory() as tmp:
             write_brief(tmp, VALID)
-            result = run_cli("brief", "--project", tmp, "--beat", "abertura")
+            result = run_cli("brief", "--project", tmp, "--beat", "opening")
             self.assertEqual(1, len(result["beats"]))
-            self.assertEqual("abertura", result["beats"][0]["id"])
-            missing = run_cli("brief", "--project", tmp, "--beat", "inexistente", expect=1)
-            self.assertIn("reacao-publico", missing["error"])
+            self.assertEqual("opening", result["beats"][0]["id"])
+            missing = run_cli("brief", "--project", tmp, "--beat", "missing-beat", expect=1)
+            self.assertIn("crowd-reaction", missing["error"])
 
     def test_brief_never_creates_the_project_tree(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -691,7 +693,7 @@ class BriefDocumentationTests(unittest.TestCase):
         self.assertTrue(command.is_file())
         body = interview.read_text(encoding="utf-8")
         self.assertIn("type: reference", body)
-        self.assertIn("templates-de-resposta.md", body)
+        self.assertIn("reply-templates.md", body)
         self.assertIn("approve --candidate", body)
         self.assertIn("brief --validate", body)
         head = command.read_text(encoding="utf-8")
@@ -705,11 +707,11 @@ class BriefDocumentationTests(unittest.TestCase):
             self.assertIn("/get-brolls:get-brolls-brief", body)
 
     def test_the_lazy_interview_case_is_in_the_eval_corpus(self):
-        case = ROOT / "eval/corpus/brief-entrevista-preguicosa.md"
+        case = ROOT / "eval/corpus/brief-lazy-interview.md"
         self.assertTrue(case.is_file())
         body = case.read_text(encoding="utf-8")
-        self.assertIn("## Roteiro", body)
-        self.assertIn("## Gabarito", body)
+        self.assertIn("## Script", body)
+        self.assertIn("## Answer key", body)
         self.assertIn("stock", body)
 
 

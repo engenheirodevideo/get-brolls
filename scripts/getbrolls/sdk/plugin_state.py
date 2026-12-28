@@ -1,20 +1,19 @@
-"""O `plugins.json` (`$GB_HOME/plugins.json`): pins, últimos pins e origens dos plugins instalados.
+"""The `plugins.json` file (`$GB_HOME/plugins.json`): pins, last pins and origins of the installed plugins.
 
-Lê com os tetos e as conferências de sempre (`json_read`, versão do schema, o schema `plugins_state`) e grava
-por troca atômica. Não decide nada sobre o conteúdo do plugin; isso é de `plugin_digest` e de `loader`.
-`loader` reexporta `read_state`, `write_state` e `state_path`.
+It reads with the usual limits and checks (`json_read`, schema version, the `plugins_state` schema) and writes
+by atomic replacement. It decides nothing about the plugin's content; that belongs to `plugin_digest` and `loader`.
+`loader` re-exports `read_state`, `write_state` and `state_path`.
 """
 
 import errno
 import json
 
 from .. import _paths, effects, json_read, versioning
-from ..ledger import atomic_write
 from . import jsonschema, schemas
 
 
 def state_path():
-    """`$GB_HOME/plugins.json`: pins, últimos pins e origens."""
+    """`$GB_HOME/plugins.json`: pins, last pins and origins."""
     return _paths.gb_home() / "plugins.json"
 
 
@@ -22,9 +21,9 @@ def _valid_pin(entry):
     return isinstance(entry, dict) and isinstance(entry.get("sha256"), str) and isinstance(entry.get("version"), str)
 
 
-# Chaves opcionais da origem gravada em `sources.<id>`, todas `str` ou `null`: a
-# ref e a subpasta de um repositório git e, para quem instala de um marketplace, o
-# nome dele, o tier da entrada e o commit do índice usado.
+# Optional keys of the origin written in `sources.<id>`, all `str` or `null`: the
+# ref and the subfolder of a git repository and, for an install from a marketplace, the
+# marketplace's name, the tier of the entry and the commit of the index that was used.
 ORIGIN_OPTIONAL_KEYS = ("ref", "subdir", "marketplace", "tier", "index_commit")
 
 
@@ -37,14 +36,14 @@ def _valid_origin(entry):
 
 
 def _valid_map(value, valid_entry):
-    """`value` é um dict cujas entradas passam todas em `valid_entry`?"""
+    """Is `value` a dict whose entries all pass `valid_entry`?"""
     return isinstance(value, dict) and all(valid_entry(entry) for entry in value.values())
 
 
 def _valid_state(data):
-    """`enabled` obrigatório; `last_pins` (o pin guardado pelo `disable`) e `sources`
-    (origem/commit gravados pelo `plugins install`) são opcionais: um plugins.json de
-    antes dessas versões continua válido sem eles."""
+    """`enabled` is required; `last_pins` (the pin kept by `disable`) and `sources`
+    (origin/commit written by `plugins install`) are optional: a plugins.json from
+    before those versions is still valid without them."""
     return (
         _valid_map(data.get("enabled"), _valid_pin)
         and _valid_map(data.get("last_pins", {}), _valid_pin)
@@ -52,21 +51,21 @@ def _valid_state(data):
     )
 
 
-# Família do campo `schema` do plugins.json (`getbrolls.plugins/<N>`); o schema é `plugins_state`.
+# Family of the `schema` field of plugins.json (`getbrolls.plugins/<N>`); the schema is `plugins_state`.
 STATE_FAMILY = "plugins"
 STATE_SCHEMA = "plugins_state"
-# Teto de leitura do plugins.json: pins e o mapa por arquivo de cada plugin cabem com folga em 4 MiB,
-# abaixo do teto padrão do `json_read` (o pior caso de memória cai junto).
+# Read limit of plugins.json: the pins and the per-file map of each plugin fit easily in 4 MiB,
+# below the default limit of `json_read` (the worst case of memory goes down with it).
 STATE_MAX_BYTES = 4 * 1024 * 1024
 
 
 def read_state():
-    """`plugins.json` como dict (`{"enabled": {}}` sem arquivo); conteúdo inválido vira `ValueError`.
+    """`plugins.json` as a dict (`{"enabled": {}}` without a file); invalid content becomes `ValueError`.
 
-    `schema` ausente vale 1 (o plugins.json de antes do campo); versão mais nova é recusada com a
-    frase padrão, sem tocar no arquivo; o documento passa pelas conferências do código e pelo schema.
-    Arquivo que não dá para ler (sem permissão, disco) e pasta, FIFO ou dispositivo no lugar dele são
-    `OSError` (IO_ERROR): o arquivo pode estar certo, e a recusa não manda apagá-lo."""
+    A missing `schema` counts as 1 (the plugins.json from before the field); a newer version is refused with the
+    standard sentence, without touching the file; the document goes through the checks in the code and the schema.
+    A file that cannot be read (no permission, disk) and a folder, FIFO or device in its place are
+    `OSError` (IO_ERROR): the file may be right, and the refusal does not tell anyone to delete it."""
     path = state_path()
     if not _paths.strict_exists(path):
         return {"enabled": {}}
@@ -74,15 +73,15 @@ def read_state():
         data = json_read.read(path, max_bytes=STATE_MAX_BYTES)
     except json_read.JsonReadError as exc:
         if exc.reason == "not_regular":
-            raise OSError(errno.EINVAL, "não é um arquivo comum", str(path)) from None
+            raise OSError(errno.EINVAL, "not a regular file", str(path)) from None
         data = None
     shown = _paths.gb_home_label(path) or str(path)
-    invalid = f"plugins.json inválido em {shown}. Corrija ou apague o arquivo para recomeçar sem plugins."
+    invalid = f"plugins.json is not valid at {shown}. Fix or delete the file to start again without plugins."
     if isinstance(data, dict):
         version = versioning.read_schema(
             data, STATE_FAMILY, schemas.version(STATE_SCHEMA), label="plugins.json", invalid=invalid
         )
-        current = dict(data)  # em memória, o padrão do campo ausente; o arquivo não muda
+        current = dict(data)  # in memory, the default of the missing field; the file does not change
         current.setdefault(versioning.SCHEMA_FIELD, versioning.schema_name(STATE_FAMILY, version))
         if _valid_state(data) and not jsonschema.errors(current, schemas.load(STATE_SCHEMA)):
             return data
@@ -90,7 +89,8 @@ def read_state():
 
 
 def write_state(data):
-    """Grava `plugins.json` (troca atômica), criando `$GB_HOME` se preciso, com a versão do schema."""
+    """Write `plugins.json` (atomic replacement), creating `$GB_HOME` if needed, with the schema version."""
     effects.mkdir(_paths.gb_home(), parents=True, exist_ok=True)
     stamped = versioning.stamp_schema(data, STATE_FAMILY, schemas.version(STATE_SCHEMA))
-    atomic_write(state_path(), json.dumps(stamped, ensure_ascii=False, indent=2) + "\n", unique=True)
+    text = json.dumps(stamped, ensure_ascii=False, indent=2) + "\n"
+    effects.write_atomic(state_path(), text, unique=True, ours=True)

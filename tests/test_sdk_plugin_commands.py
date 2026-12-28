@@ -1,4 +1,4 @@
-"""`gb x`: comandos de plugin com namespace, só leitura do projeto e falha isolada."""
+"""`gb x`: namespaced plugin commands, read-only access to the project and isolated failure."""
 
 import os
 import shutil
@@ -8,41 +8,42 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
 from _offline import OFFLINE_YTDLP
+from _paths import suggested_argv
 from _plugin_pins import pin_plugins
 from test_sdk_loader import MANIFEST, LoaderTestCase
 
 from getbrolls.sdk import plugin_commands
 
-COMMAND_MANIFEST = {**MANIFEST, "contributes": {"commands": ["contar", "quebra", "lista", "tenta"]}}
+COMMAND_MANIFEST = {**MANIFEST, "contributes": {"commands": ["count", "crash", "listing", "peek"]}}
 
 COMMAND_CODE = """
-def contar(args, ctx):
+def count(args, ctx):
     items = ctx.candidates()
     for item in items:
         item["approval"] = {"status": "approved"}
-    return {"plugin": ctx.plugin_id, "candidatos": len(items), "args": args, "brief": ctx.brief()}
+    return {"plugin": ctx.plugin_id, "candidates": len(items), "args": args, "brief": ctx.brief()}
 
 
-def quebra(args, ctx):
-    raise RuntimeError("deu ruim no plugin")
+def crash(args, ctx):
+    raise RuntimeError("it went wrong in the plugin")
 
 
-def lista(args, ctx):
+def listing(args, ctx):
     return [1, 2]
 
 
-def tenta(args, ctx):
+def peek(args, ctx):
     return {"ok": ctx.candidates()[0]["approval"]["status"]}
 
 
 def register(api):
-    api.command("contar", contar, "Conta os candidatos do projeto")
-    api.command("quebra", quebra, "Sempre falha")
-    api.command("lista", lista, "Devolve lista, não objeto")
-    api.command("tenta", tenta, "Relê o projeto depois de outro comando")
+    api.command("count", count, "Counts the candidates of the project")
+    api.command("crash", crash, "Always fails")
+    api.command("listing", listing, "Returns a list, not an object")
+    api.command("peek", peek, "Reads the project again after another command")
 """
 
 
@@ -57,13 +58,25 @@ class PluginCommandCliTests(LoaderTestCase):
         pin_plugins("demo")
         return {"GB_HOME": str(self.home), "GB_PLUGINS": "demo"}
 
-    def test_list_reads_the_manifest_without_running_code(self):
-        broken = COMMAND_CODE + "\nraise SystemExit('não devia rodar')\n"
+    def test_list_shows_the_help_that_each_command_registers(self):
+        out = run_cli("x", "--list", env=self.env())
+        first = out["commands"][0]
+        self.assertEqual(["x", "demo", "count"], suggested_argv(first.pop("run")))
+        self.assertEqual(
+            {"plugin": "demo", "command": "count", "help": "Counts the candidates of the project"},
+            first,
+        )
+        self.assertEqual("Always fails", out["commands"][1]["help"])
+
+    def test_list_keeps_the_commands_of_a_plugin_that_does_not_load(self):
+        broken = COMMAND_CODE + "\nraise SystemExit('does not load')\n"
         self.install(COMMAND_MANIFEST, code=broken)
         out = run_cli("x", "--list", env=self.env())
         self.assertEqual(
-            ["x demo contar", "x demo quebra", "x demo lista", "x demo tenta"], [row["run"] for row in out["commands"]]
+            [["x", "demo", name] for name in ("count", "crash", "listing", "peek")],
+            [suggested_argv(row["run"]) for row in out["commands"]],
         )
+        self.assertEqual({None}, {row["help"] for row in out["commands"]})
 
     def test_command_returns_json_and_reads_the_project_by_copy(self):
         run_cli(
@@ -73,43 +86,43 @@ class PluginCommandCliTests(LoaderTestCase):
             project=self.project,
             env={**self.env(), **OFFLINE_YTDLP},
         )
-        out = run_cli("x", "demo", "contar", "--arg", "nome=reviewer team", project=self.project, env=self.env())
+        out = run_cli("x", "demo", "count", "--arg", "name=reviewer team", project=self.project, env=self.env())
         self.assertEqual("demo", out["plugin"])
         self.assertEqual(
-            {"plugin": "demo", "candidatos": 1, "args": {"nome": "reviewer team"}, "brief": None}, out["result"]
+            {"plugin": "demo", "candidates": 1, "args": {"name": "reviewer team"}, "brief": None}, out["result"]
         )
-        again = run_cli("x", "demo", "tenta", project=self.project, env=self.env())
+        again = run_cli("x", "demo", "peek", project=self.project, env=self.env())
         self.assertEqual({"ok": "pending"}, again["result"])
 
     def test_command_without_project_sees_nothing(self):
-        out = run_cli("x", "demo", "contar", env=self.env())
-        self.assertEqual(0, out["result"]["candidatos"])
+        out = run_cli("x", "demo", "count", env=self.env())
+        self.assertEqual(0, out["result"]["candidates"])
 
     def test_read_only_command_does_not_create_the_project_tree(self):
-        run_cli("x", "demo", "contar", project=self.project, env=self.env())
+        run_cli("x", "demo", "count", project=self.project, env=self.env())
         self.assertFalse((self.project / "brolls").exists())
 
-    def test_failing_command_is_exit_2_with_the_plugin_id(self):
-        err = run_cli("x", "demo", "quebra", expect=1, env=self.env())
+    def test_failing_command_is_exit_1_with_the_plugin_id(self):
+        err = run_cli("x", "demo", "crash", expect=1, env=self.env())
         self.assertIn("Plugin demo", err["error"])
         self.assertIn("RuntimeError", err["error"])
         self.assertNotEqual("INTERNAL_ERROR", err.get("error_code"))
 
     def test_non_object_result_is_refused(self):
-        err = run_cli("x", "demo", "lista", expect=1, env=self.env())
-        self.assertIn("objeto JSON", err["error"])
+        err = run_cli("x", "demo", "listing", expect=1, env=self.env())
+        self.assertIn("JSON object", err["error"])
 
     def test_unknown_command_and_disabled_plugin_are_named(self):
-        err = run_cli("x", "demo", "nao_existe", expect=1, env=self.env())
+        err = run_cli("x", "demo", "missing", expect=1, env=self.env())
         self.assertIn("x --list", err["error"])
         run_cli("plugins", "--action", "disable", "--id", "demo", env={"GB_HOME": str(self.home)})
-        err = run_cli("x", "demo", "contar", expect=1, env={"GB_HOME": str(self.home)})
+        err = run_cli("x", "demo", "count", expect=1, env={"GB_HOME": str(self.home)})
         self.assertIn("disabled", err["error"])
 
     def test_bad_args_are_refused(self):
-        for bad in (("--arg", "sem_igual"), ("--arg", "Chave=1"), ("--arg", "a=1", "--arg", "a=2")):
+        for bad in (("--arg", "no_equals"), ("--arg", "Key=1"), ("--arg", "a=1", "--arg", "a=2")):
             with self.subTest(bad=bad):
-                run_cli("x", "demo", "contar", *bad, expect=2, env=self.env())
+                run_cli("x", "demo", "count", *bad, expect=2, env=self.env())
         run_cli("x", expect=2, env=self.env())
 
 
@@ -124,16 +137,16 @@ class PluginCommandLoggingTests(LoaderTestCase):
             patch.dict(os.environ, {"GB_PLUGINS": "demo"}),
             self.assertLogs("getbrolls.sdk", level="INFO") as cm,
         ):
-            plugin_commands.run(self.args("contar", "token=segredo"))
+            plugin_commands.run(self.args("count", "token=secret"))
             with self.assertRaises(ValueError):
-                plugin_commands.run(self.args("quebra"))
+                plugin_commands.run(self.args("crash"))
         joined = "\n".join(cm.output)
         self.assertIn("event=plugin_command", joined)
-        self.assertIn("command=contar", joined)
+        self.assertIn("command=count", joined)
         self.assertIn("args=1", joined)
         self.assertIn("event=plugin_call_failed", joined)
-        self.assertNotIn("segredo", joined)
-        self.assertNotIn("deu ruim", joined)
+        self.assertNotIn("secret", joined)
+        self.assertNotIn("went wrong", joined)
 
     def test_parse_pairs(self):
         self.assertEqual({"a": "1", "b": "x=y"}, plugin_commands.parse_pairs(["a=1", "b=x=y"]))
@@ -141,34 +154,34 @@ class PluginCommandLoggingTests(LoaderTestCase):
 
 
 class ArgParsingNeverEchoesTheValueTests(unittest.TestCase):
-    """`--arg` inválido nunca ecoa o par bruto nem o valor —
-    um `--arg` digitado errado (sem `--arg`, ou como `=valor`) pode carregar um
-    segredo colado onde a chave deveria estar."""
+    """An invalid `--arg` never echoes the raw pair or the value:
+    a mistyped `--arg` (without `--arg`, or as `=value`) can carry a
+    secret pasted where the key should be."""
 
     def test_missing_equals_sign_does_not_echo_the_pair(self):
         with self.assertRaises(ValueError) as ctx:
             plugin_commands.parse_pairs(["s3cr3t"])
         message = str(ctx.exception)
         self.assertNotIn("s3cr3t", message)
-        self.assertIn("faltou", message)
+        self.assertIn("NAME=VALUE; the '=' is missing", message)
 
     def test_empty_key_does_not_echo_the_value(self):
         with self.assertRaises(ValueError) as ctx:
             plugin_commands.parse_pairs(["=s3cr3t"])
         message = str(ctx.exception)
         self.assertNotIn("s3cr3t", message)
-        self.assertIn("chave vazia", message)
+        self.assertIn("NAME=VALUE; the name is empty", message)
 
     def test_invalid_key_charset_does_not_echo_the_value(self):
         with self.assertRaises(ValueError) as ctx:
-            plugin_commands.parse_pairs(["Chave=s3cr3t"])
+            plugin_commands.parse_pairs(["Key=s3cr3t"])
         self.assertNotIn("s3cr3t", str(ctx.exception))
 
 
 class PluginNameValidationTests(unittest.TestCase):
-    """Id/nome fora do charset `^[a-z][a-z0-9_]{1,31}$` são
-    recusados ANTES de `get_registry()` — que monta o registro de plugins
-    habilitados e roda `register()` de verdade na primeira consulta do processo."""
+    """An id/name outside the charset `^[a-z][a-z0-9_]{1,31}$` is
+    refused BEFORE `get_registry()`, which builds the registry of the enabled
+    plugins and really runs `register()` on the first query of the process."""
 
     def args(self, plugin_id, command):
         return SimpleNamespace(list=False, plugin_id=plugin_id, plugin_command=command, project=None, arg=None)
@@ -178,7 +191,7 @@ class PluginNameValidationTests(unittest.TestCase):
             plugin_commands.run(self.args("../../etc", "foo"))
         mocked.assert_not_called()
         message = str(ctx.exception)
-        self.assertIn("id inválido", message)
+        self.assertIn("id is not valid", message)
         self.assertNotIn("../../etc", message)
 
     def test_invalid_command_name_never_touches_the_registry(self):
@@ -186,53 +199,53 @@ class PluginNameValidationTests(unittest.TestCase):
             plugin_commands.run(self.args("demo", "../../../etc/passwd"))
         mocked.assert_not_called()
         message = str(ctx.exception)
-        self.assertIn("Nome de comando inválido", message)
+        self.assertIn("The command name is not valid", message)
         self.assertNotIn("passwd", message)
 
 
 ISOLATION_MANIFEST = {
     **MANIFEST,
-    "id": "isola",
+    "id": "isolated",
     "contributes": {
         "commands": [
-            "hostil",
-            "estoura",
-            "gerador",
+            "hostile",
+            "blow_up",
+            "generator",
             "nan",
             "dict_exit",
             "dict_runtime",
             "meta_boom",
             "meta_leak",
-            "escapa_base",
-            "grande",
+            "escape_base",
+            "big",
             "weird_name_exit",
             "weird_name_leak",
             "genexit",
-            "fundo",
+            "deep",
         ]
     },
 }
 
 ISOLATION_CODE = """
-class Hostil(Exception):
+class Hostile(Exception):
     def __str__(self):
         raise SystemExit(0)
 
 
-def hostil(args, ctx):
-    raise Hostil("segredo-que-nao-deveria-aparecer")
+def hostile(args, ctx):
+    raise Hostile("secret-that-should-not-appear")
 
 
-def estoura(args, ctx):
-    raise SystemExit("saiu-do-plugin")
+def blow_up(args, ctx):
+    raise SystemExit("left-the-plugin")
 
 
-def gerador(args, ctx):
+def generator(args, ctx):
     return (x for x in [1, 2])
 
 
 def nan(args, ctx):
-    return {"valor": float("nan")}
+    return {"value": float("nan")}
 
 
 class DictExitDuringDump(dict):
@@ -246,7 +259,7 @@ def dict_exit(args, ctx):
 
 class DictRuntimeDuringDump(dict):
     def items(self):
-        raise RuntimeError("SEGREDO2")
+        raise RuntimeError("SECRET2")
 
 
 def dict_runtime(args, ctx):
@@ -264,13 +277,13 @@ class ExcMetaBoom(Exception, metaclass=_MetaBoom):
 
 
 def meta_boom(args, ctx):
-    raise ExcMetaBoom("nao-deveria-aparecer-meta-boom")
+    raise ExcMetaBoom("should-not-appear-meta-boom")
 
 
 class _MetaLeak(type):
     @property
     def __name__(cls):
-        return "SEGREDO3"
+        return "SECRET3"
 
 
 class ExcMetaLeak(Exception, metaclass=_MetaLeak):
@@ -278,19 +291,19 @@ class ExcMetaLeak(Exception, metaclass=_MetaLeak):
 
 
 def meta_leak(args, ctx):
-    raise ExcMetaLeak("nao-deveria-aparecer-meta-leak")
+    raise ExcMetaLeak("should-not-appear-meta-leak")
 
 
-class Fugitiva(BaseException):
+class Fugitive(BaseException):
     pass
 
 
-def escapa_base(args, ctx):
-    raise Fugitiva("nao-deveria-aparecer-escapa-base")
+def escape_base(args, ctx):
+    raise Fugitive("should-not-appear-escape-base")
 
 
-def grande(args, ctx):
-    return {"itens": ["x" * 1000 for _ in range(2000)]}
+def big(args, ctx):
+    return {"items": ["x" * 1000 for _ in range(2000)]}
 
 
 class _WeirdNameStr(str):
@@ -302,246 +315,246 @@ ExcWeirdNameExit = type(_WeirdNameStr("BoomExit"), (Exception,), {})
 
 
 def weird_name_exit(args, ctx):
-    raise ExcWeirdNameExit("nao-deveria-aparecer-weird-name-exit")
+    raise ExcWeirdNameExit("should-not-appear-weird-name-exit")
 
 
 class _WeirdNameLeakStr(str):
     def __format__(self, spec):
-        return "SEGREDO7"
+        return "SECRET7"
 
 
 ExcWeirdNameLeak = type(_WeirdNameLeakStr("BoomLeak"), (Exception,), {})
 
 
 def weird_name_leak(args, ctx):
-    raise ExcWeirdNameLeak("nao-deveria-aparecer-weird-name-leak")
+    raise ExcWeirdNameLeak("should-not-appear-weird-name-leak")
 
 
 def genexit(args, ctx):
-    raise GeneratorExit("nao-deveria-propagar-cru")
+    raise GeneratorExit("should-not-propagate-raw")
 
 
-def fundo(args, ctx):
-    value = "fim"
+def deep(args, ctx):
+    value = "end"
     for _ in range(200):
         value = [value]
-    return {"aninhado": value}
+    return {"nested": value}
 
 
 def register(api):
-    api.command("hostil", hostil, "Levanta exceção com __str__ hostil")
-    api.command("estoura", estoura, "Sai via SystemExit")
-    api.command("gerador", gerador, "Devolve gerador, não serializável")
-    api.command("nan", nan, "Devolve NaN, não permitido em JSON")
-    api.command("dict_exit", dict_exit, "Devolve dict cujo items() sai via SystemExit")
-    api.command("dict_runtime", dict_runtime, "Devolve dict cujo items() levanta RuntimeError")
-    api.command("meta_boom", meta_boom, "Levanta exceção cuja metaclasse __name__ sai via SystemExit")
-    api.command("meta_leak", meta_leak, "Levanta exceção cuja metaclasse __name__ devolve texto arbitrário")
-    api.command("escapa_base", escapa_base, "Levanta BaseException direto (não Exception, não SystemExit)")
-    api.command("grande", grande, "Devolve um resultado maior que o teto de JSON")
+    api.command("hostile", hostile, "Raises an exception with a hostile __str__")
+    api.command("blow_up", blow_up, "Exits through SystemExit")
+    api.command("generator", generator, "Returns a generator, not serializable")
+    api.command("nan", nan, "Returns NaN, not allowed in JSON")
+    api.command("dict_exit", dict_exit, "Returns a dict whose items() exits through SystemExit")
+    api.command("dict_runtime", dict_runtime, "Returns a dict whose items() raises RuntimeError")
+    api.command("meta_boom", meta_boom, "Raises an exception whose metaclass __name__ exits through SystemExit")
+    api.command("meta_leak", meta_leak, "Raises an exception whose metaclass __name__ returns arbitrary text")
+    api.command("escape_base", escape_base, "Raises BaseException directly (not Exception, not SystemExit)")
+    api.command("big", big, "Returns a result larger than the JSON limit")
     api.command(
-        "weird_name_exit", weird_name_exit, "Nome de classe é subclasse de str cujo __format__ sai via SystemExit"
+        "weird_name_exit", weird_name_exit, "The class name is a str subclass whose __format__ exits through SystemExit"
     )
     api.command(
         "weird_name_leak",
         weird_name_leak,
-        "Nome de classe é subclasse de str cujo __format__ devolve texto arbitrário",
+        "The class name is a str subclass whose __format__ returns arbitrary text",
     )
-    api.command("genexit", genexit, "Levanta GeneratorExit direto")
-    api.command("fundo", fundo, "Devolve resultado com aninhamento além do teto de profundidade")
+    api.command("genexit", genexit, "Raises GeneratorExit directly")
+    api.command("deep", deep, "Returns a result nested beyond the depth limit")
 """
 
 
 class PluginFailureIsolationTests(LoaderTestCase):
-    """`__str__` hostil, SystemExit e retorno não
-    serializável (gerador, NaN) nunca escapam cru — isolados num plugin próprio
-    (`isola`) para não mexer nas asserções já existentes de `COMMAND_MANIFEST`."""
+    """A hostile `__str__`, SystemExit and a return value that is not
+    serializable (generator, NaN) never escape raw: they are isolated in a plugin of their own
+    (`isolated`) so as not to touch the existing assertions of `COMMAND_MANIFEST`."""
 
     def setUp(self):
         super().setUp()
         self.install(ISOLATION_MANIFEST, code=ISOLATION_CODE)
 
     def args(self, name):
-        return SimpleNamespace(list=False, plugin_id="isola", plugin_command=name, project=None, arg=None)
+        return SimpleNamespace(list=False, plugin_id="isolated", plugin_command=name, project=None, arg=None)
 
     def test_hostile_str_never_runs_and_message_carries_only_the_type(self):
-        pin_plugins("isola")
-        with patch.dict(os.environ, {"GB_PLUGINS": "isola"}), self.assertRaises(ValueError) as ctx:
-            plugin_commands.run(self.args("hostil"))
+        pin_plugins("isolated")
+        with patch.dict(os.environ, {"GB_PLUGINS": "isolated"}), self.assertRaises(ValueError) as ctx:
+            plugin_commands.run(self.args("hostile"))
         message = str(ctx.exception)
-        self.assertIn("Plugin isola", message)
-        self.assertIn("Hostil", message)
-        self.assertNotIn("segredo-que-nao-deveria-aparecer", message)
+        self.assertIn("Plugin isolated", message)
+        self.assertIn("Hostile", message)
+        self.assertNotIn("secret-that-should-not-appear", message)
 
     def test_system_exit_from_handler_is_isolated_and_logged(self):
-        pin_plugins("isola")
+        pin_plugins("isolated")
         with (
-            patch.dict(os.environ, {"GB_PLUGINS": "isola"}),
+            patch.dict(os.environ, {"GB_PLUGINS": "isolated"}),
             self.assertLogs("getbrolls.sdk", level="WARNING") as cm,
             self.assertRaises(ValueError) as ctx,
         ):
-            plugin_commands.run(self.args("estoura"))
+            plugin_commands.run(self.args("blow_up"))
         self.assertIn("SystemExit", str(ctx.exception))
         joined = "\n".join(cm.output)
         self.assertIn("event=plugin_call_failed", joined)
         self.assertIn("error=SystemExit", joined)
-        self.assertNotIn("saiu-do-plugin", joined)
+        self.assertNotIn("left-the-plugin", joined)
 
     def test_generator_result_is_refused_as_not_json(self):
-        pin_plugins("isola")
-        with patch.dict(os.environ, {"GB_PLUGINS": "isola"}), self.assertRaises(ValueError) as ctx:
-            plugin_commands.run(self.args("gerador"))
-        self.assertIn("objeto JSON", str(ctx.exception))
+        pin_plugins("isolated")
+        with patch.dict(os.environ, {"GB_PLUGINS": "isolated"}), self.assertRaises(ValueError) as ctx:
+            plugin_commands.run(self.args("generator"))
+        self.assertIn("JSON object", str(ctx.exception))
 
     def test_nan_result_is_refused_as_not_json(self):
-        pin_plugins("isola")
-        with patch.dict(os.environ, {"GB_PLUGINS": "isola"}), self.assertRaises(ValueError) as ctx:
+        pin_plugins("isolated")
+        with patch.dict(os.environ, {"GB_PLUGINS": "isolated"}), self.assertRaises(ValueError) as ctx:
             plugin_commands.run(self.args("nan"))
-        self.assertIn("objeto JSON", str(ctx.exception))
+        self.assertIn("JSON object", str(ctx.exception))
 
     def test_dict_result_raising_runtime_error_during_serialization_hides_the_message(self):
-        # A mensagem nunca ecoa o texto da exceção de terceiro.
-        pin_plugins("isola")
-        with patch.dict(os.environ, {"GB_PLUGINS": "isola"}), self.assertRaises(ValueError) as ctx:
+        # The message never echoes the text of the third-party exception.
+        pin_plugins("isolated")
+        with patch.dict(os.environ, {"GB_PLUGINS": "isolated"}), self.assertRaises(ValueError) as ctx:
             plugin_commands.run(self.args("dict_runtime"))
         message = str(ctx.exception)
-        self.assertIn("objeto JSON", message)
-        self.assertNotIn("SEGREDO2", message)
+        self.assertIn("JSON object", message)
+        self.assertNotIn("SECRET2", message)
 
     def test_dict_result_raising_system_exit_during_serialization_is_isolated(self):
-        # O round-trip de JSON (não só a chamada do handler)
-        # também precisa isolar BaseException de código de terceiro — aqui, o
-        # `.items()` de um dict de terceiro rodando durante `json.dumps`.
-        pin_plugins("isola")
-        with patch.dict(os.environ, {"GB_PLUGINS": "isola"}), self.assertRaises(ValueError) as ctx:
+        # The JSON round trip (not only the call of the handler)
+        # also has to isolate BaseException from third-party code: here, the
+        # `.items()` of a third-party dict running during `json.dumps`.
+        pin_plugins("isolated")
+        with patch.dict(os.environ, {"GB_PLUGINS": "isolated"}), self.assertRaises(ValueError) as ctx:
             plugin_commands.run(self.args("dict_exit"))
-        self.assertIn("objeto JSON", str(ctx.exception))
+        self.assertIn("JSON object", str(ctx.exception))
 
     def test_metaclass_name_raising_system_exit_never_runs_the_hostile_property(self):
-        # `type(exc).__name__` pode rodar código do plugin
-        # (metaclasse com `__name__` como property); a leitura segura lê o
-        # descritor cru de `type` — nunca invoca a property hostil, então o
-        # `SystemExit` dela nunca dispara, e o nome verdadeiro (não a mensagem
-        # do plugin) ainda é seguro de mostrar.
-        pin_plugins("isola")
+        # `type(exc).__name__` can run plugin code
+        # (a metaclass with `__name__` as a property); the safe read uses the
+        # raw descriptor of `type` and never invokes the hostile property, so its
+        # `SystemExit` never fires, and the true name (not the message
+        # of the plugin) is still safe to show.
+        pin_plugins("isolated")
         with (
-            patch.dict(os.environ, {"GB_PLUGINS": "isola"}),
+            patch.dict(os.environ, {"GB_PLUGINS": "isolated"}),
             self.assertLogs("getbrolls.sdk", level="WARNING") as cm,
             self.assertRaises(ValueError) as ctx,
         ):
             plugin_commands.run(self.args("meta_boom"))
         message = str(ctx.exception)
-        self.assertIn("Plugin isola", message)
+        self.assertIn("Plugin isolated", message)
         self.assertIn("ExcMetaBoom", message)
-        self.assertNotIn("nao-deveria-aparecer", message)
+        self.assertNotIn("should-not-appear", message)
         joined = "\n".join(cm.output)
         self.assertIn("event=plugin_call_failed", joined)
         self.assertIn("error=ExcMetaBoom", joined)
-        self.assertNotIn("nao-deveria-aparecer", joined)
+        self.assertNotIn("should-not-appear", joined)
 
     def test_metaclass_name_returning_arbitrary_text_is_not_trusted(self):
-        # A leitura segura nunca invoca a property da
-        # metaclasse — o texto arbitrário que ela devolveria ("SEGREDO3") nunca
-        # chega à mensagem; o nome verdadeiro do tipo aparece em vez dele.
-        pin_plugins("isola")
-        with patch.dict(os.environ, {"GB_PLUGINS": "isola"}), self.assertRaises(ValueError) as ctx:
+        # The safe read never invokes the property of the
+        # metaclass: the arbitrary text that it would return ("SECRET3") never
+        # reaches the message; the true name of the type shows up instead.
+        pin_plugins("isolated")
+        with patch.dict(os.environ, {"GB_PLUGINS": "isolated"}), self.assertRaises(ValueError) as ctx:
             plugin_commands.run(self.args("meta_leak"))
         message = str(ctx.exception)
-        self.assertNotIn("SEGREDO3", message)
+        self.assertNotIn("SECRET3", message)
         self.assertIn("ExcMetaLeak", message)
 
     def test_base_exception_subclass_never_escapes_raw(self):
-        # Uma classe que herda BaseException direto (não
-        # Exception, não SystemExit) não pode escapar como traceback cru.
-        pin_plugins("isola")
+        # A class that inherits BaseException directly (not
+        # Exception, not SystemExit) must not escape as a raw traceback.
+        pin_plugins("isolated")
         with (
-            patch.dict(os.environ, {"GB_PLUGINS": "isola"}),
+            patch.dict(os.environ, {"GB_PLUGINS": "isolated"}),
             self.assertLogs("getbrolls.sdk", level="WARNING") as cm,
             self.assertRaises(ValueError) as ctx,
         ):
-            plugin_commands.run(self.args("escapa_base"))
+            plugin_commands.run(self.args("escape_base"))
         message = str(ctx.exception)
-        self.assertIn("Plugin isola", message)
-        self.assertIn("Fugitiva", message)
-        self.assertNotIn("nao-deveria-aparecer", message)
+        self.assertIn("Plugin isolated", message)
+        self.assertIn("Fugitive", message)
+        self.assertNotIn("should-not-appear", message)
         joined = "\n".join(cm.output)
         self.assertIn("event=plugin_call_failed", joined)
-        self.assertIn("error=Fugitiva", joined)
+        self.assertIn("error=Fugitive", joined)
 
     def test_oversized_result_is_refused(self):
-        # Um resultado maior que o
-        # teto de JSON é recusado, não escrito por inteiro em stdout/diagnostics
-        # — e a mensagem é a exata (a conta antiga `1_000_000 // (1024*1024)`
-        # dava "> 0 MB"; o teto agora é um múltiplo exato de 1024*1024).
-        pin_plugins("isola")
-        with patch.dict(os.environ, {"GB_PLUGINS": "isola"}), self.assertRaises(ValueError) as ctx:
-            plugin_commands.run(self.args("grande"))
+        # A result larger than the
+        # JSON limit is refused, not written whole to stdout/diagnostics,
+        # and the message is the exact one (the old math `1_000_000 // (1024*1024)`
+        # gave "> 0 MB"; the limit is now an exact multiple of 1024*1024).
+        pin_plugins("isolated")
+        with patch.dict(os.environ, {"GB_PLUGINS": "isolated"}), self.assertRaises(ValueError) as ctx:
+            plugin_commands.run(self.args("big"))
         self.assertEqual(
-            "Plugin isola: o comando grande devolveu um resultado grande demais (> 1 MB de JSON).",
+            "Plugin isolated: the command big returned a result that is too large (> 1 MB of JSON).",
             str(ctx.exception),
         )
 
     def test_deeply_nested_result_is_refused_by_depth_not_size(self):
-        # Aninhamento estreito e profundo (200 níveis)
-        # cabe fácil sob o teto de tamanho compacto, mas explodiria ao ser
-        # indentado (o que a CLI de fato escreve) — o teto de profundidade
-        # recusa isso rápido, sem nunca montar a saída grande.
-        pin_plugins("isola")
-        with patch.dict(os.environ, {"GB_PLUGINS": "isola"}), self.assertRaises(ValueError) as ctx:
-            plugin_commands.run(self.args("fundo"))
+        # Narrow and deep nesting (200 levels)
+        # fits easily under the compact size limit, but it would blow up when
+        # indented (what the CLI really writes): the depth limit
+        # refuses it fast, without ever building the large output.
+        pin_plugins("isolated")
+        with patch.dict(os.environ, {"GB_PLUGINS": "isolated"}), self.assertRaises(ValueError) as ctx:
+            plugin_commands.run(self.args("deep"))
         self.assertEqual(
-            "Plugin isola: o comando fundo devolveu um resultado com aninhamento profundo demais (> 64 níveis).",
+            "Plugin isolated: the command deep returned a result with too many levels of nesting (> 64 levels).",
             str(ctx.exception),
         )
 
     def test_class_name_that_is_a_str_subclass_raising_system_exit_falls_back(self):
-        # `isinstance(name, str)` aceita uma SUBCLASSE de
-        # str — CPython guarda essa instância como o nome real da classe. Uma
-        # subclasse hostil sobrescrevendo __format__ não pode disparar (exit 0
-        # silencioso) nem ser repetida: `type(name) is not str` cai no fallback
-        # ANTES de qualquer formatação tocar no objeto hostil.
-        pin_plugins("isola")
+        # `isinstance(name, str)` accepts a SUBCLASS of
+        # str: CPython keeps that instance as the real name of the class. A
+        # hostile subclass that overrides __format__ must not fire (a silent
+        # exit 0) or be repeated: `type(name) is not str` goes to the fallback
+        # BEFORE any formatting touches the hostile object.
+        pin_plugins("isolated")
         with (
-            patch.dict(os.environ, {"GB_PLUGINS": "isola"}),
+            patch.dict(os.environ, {"GB_PLUGINS": "isolated"}),
             self.assertLogs("getbrolls.sdk", level="WARNING") as cm,
             self.assertRaises(ValueError) as ctx,
         ):
             plugin_commands.run(self.args("weird_name_exit"))
         message = str(ctx.exception)
-        self.assertIn("Plugin isola", message)
+        self.assertIn("Plugin isolated", message)
         self.assertIn("Exception", message)
-        self.assertNotIn("nao-deveria-aparecer", message)
+        self.assertNotIn("should-not-appear", message)
         joined = "\n".join(cm.output)
         self.assertIn("event=plugin_call_failed", joined)
         self.assertIn("error=Exception", joined)
-        self.assertNotIn("nao-deveria-aparecer", joined)
+        self.assertNotIn("should-not-appear", joined)
 
     def test_class_name_that_is_a_str_subclass_returning_arbitrary_text_is_not_trusted(self):
-        # Mesma proteção quando o __format__ hostil não
-        # levanta, só devolve texto diferente ("SEGREDO7") — também nunca chega
-        # à mensagem/log; o fallback seguro aparece em vez dele.
-        pin_plugins("isola")
-        with patch.dict(os.environ, {"GB_PLUGINS": "isola"}), self.assertRaises(ValueError) as ctx:
+        # The same protection when the hostile __format__ does not
+        # raise, and only returns different text ("SECRET7"): it never reaches
+        # the message/log either; the safe fallback shows up instead.
+        pin_plugins("isolated")
+        with patch.dict(os.environ, {"GB_PLUGINS": "isolated"}), self.assertRaises(ValueError) as ctx:
             plugin_commands.run(self.args("weird_name_leak"))
         message = str(ctx.exception)
-        self.assertNotIn("SEGREDO7", message)
+        self.assertNotIn("SECRET7", message)
         self.assertIn("Exception", message)
 
     def test_generator_exit_from_handler_is_converted_not_propagated(self):
-        # Só KeyboardInterrupt continua propagando;
-        # GeneratorExit de um handler (que não é chamado como gerador aqui)
-        # também vira ValueError, não um traceback cru.
-        pin_plugins("isola")
+        # Only KeyboardInterrupt still propagates;
+        # GeneratorExit from a handler (which is not called as a generator here)
+        # also becomes ValueError, not a raw traceback.
+        pin_plugins("isolated")
         with (
-            patch.dict(os.environ, {"GB_PLUGINS": "isola"}),
+            patch.dict(os.environ, {"GB_PLUGINS": "isolated"}),
             self.assertLogs("getbrolls.sdk", level="WARNING") as cm,
             self.assertRaises(ValueError) as ctx,
         ):
             plugin_commands.run(self.args("genexit"))
         message = str(ctx.exception)
-        self.assertIn("Plugin isola", message)
+        self.assertIn("Plugin isolated", message)
         self.assertIn("GeneratorExit", message)
-        self.assertNotIn("nao-deveria-propagar-cru", message)
+        self.assertNotIn("should-not-propagate-raw", message)
         joined = "\n".join(cm.output)
         self.assertIn("event=plugin_call_failed", joined)
         self.assertIn("error=GeneratorExit", joined)

@@ -1,5 +1,5 @@
-"""Estado da `.venv` e do yt-dlp em uso: as sondas de cada parte do runtime, a saúde da venv e a regra que o
-`doctor` e o `setup --check` usam para dizer se o yt-dlp vale. Só lê; quem monta é `bootstrap`."""
+"""State of the `.venv` and of the yt-dlp in use: the probes of each part of the runtime, the health of the venv and
+the rule that `doctor` and `setup --check` use to accept that yt-dlp or not. It only reads; `bootstrap` builds."""
 
 import logging
 import os
@@ -28,23 +28,23 @@ def _venv_ytdlp(folder: Path) -> Path | None:
 
 
 def _tools_cli(folder: Path) -> Path | None:
-    """O Playwright CLI que o `npm ci` deixa em `node_modules/.bin` (o `.cmd` no Windows)."""
+    """The Playwright CLI that `npm ci` leaves in `node_modules/.bin` (the `.cmd` on Windows)."""
     names = ("playwright-cli.cmd", "playwright-cli") if os.name == "nt" else ("playwright-cli",)
     bin_dir = folder / "node_modules" / ".bin"
     # lenient: tool discovery in the runtime: not found sends the user to setup
     return next((bin_dir / name for name in names if (bin_dir / name).is_file()), None)
 
 
-# Arquivo que prova que a parte funciona: o executável que o resto do getbrolls usa.
+# File that proves that the part works: the executable that the rest of getbrolls uses.
 _PROBES = {"venv": _venv_ytdlp, "tools": _tools_cli}
 
 
 def venv_health(folder: Path) -> StepResult:
-    """Roda `<python da venv> -I -c "import yt_dlp"` (tempo curto, sem shell, sem segredos).
+    """Run `<venv python> -I -c "import yt_dlp"` (short timeout, no shell, no secrets).
 
-    `-I` isola o interpretador: nem `PYTHONPATH`, nem site do usuário, nem a pasta atual
-    decidem o import. Python ausente ou que não executa (link quebrado, "bad interpreter")
-    sai diferente de 0, como o import que falha.
+    `-I` isolates the interpreter: neither `PYTHONPATH`, nor the user's site, nor the current
+    folder decides the import. A Python that is missing or does not run (broken link, "bad
+    interpreter") exits with a code other than 0, like an import that fails.
     """
     python = _paths.venv_python(folder)
     started = time.monotonic()
@@ -68,11 +68,11 @@ def venv_health(folder: Path) -> StepResult:
 
 
 def ytdlp_problem(source: str | None, executable: str | None) -> str | None:
-    """Por que o yt-dlp em uso não vale, ou `None`: a regra do `doctor` e do `setup --check`.
+    """Why the yt-dlp in use is not accepted, or `None`: the rule of `doctor` and `setup --check`.
 
-    Da venv (`source == "venv"`): o Python dela tem que importar o yt_dlp. Do PATH: vale,
-    salvo quando a venv gerenciada ficou pela metade (marcador sem `ready`), que o PATH
-    não substitui.
+    From the venv (`source == "venv"`): its Python has to import yt_dlp. From PATH: it is accepted,
+    except when the managed venv was left half built (a marker without `ready`), which PATH
+    does not replace.
     """
     fix = _paths.cli_prefix_text() + " setup"
     if source == "venv" and executable:
@@ -84,29 +84,29 @@ def ytdlp_problem(source: str | None, executable: str | None) -> str | None:
             return _paths.newer_marker_message("venv", root)
         if healthy and (marker is None or _paths.part_ready("venv", root)):
             return None
-        if healthy:  # venv gerenciada que o `setup` refaz: pela metade ou sem o Python base
+        if healthy:  # managed venv that `setup` rebuilds: half built or without its base Python
             status = marker.get("status") if marker else None
             return VENV_EXPECTED.format(status=status, fix=fix) if status != "ready" else VENV_BROKEN.format(fix=fix)
         return VENV_PIN_BROKEN if os.environ.get("GB_VENV_PATH") else VENV_BROKEN.format(fix=fix)
     if source == "path" and not _pinned_key():
         root = _paths.runtime_target("venv").path.parent
         marker = _paths.read_marker("venv", root)
-        # O marcador de uma versão mais nova não é venv pela metade desta: o yt-dlp do PATH vale.
+        # The marker of a newer version is not a half-built venv of this one: the yt-dlp from PATH is accepted.
         if marker is not None and _paths.marker_supported(marker) and not _paths.part_ready("venv", root):
             return VENV_EXPECTED.format(status=marker.get("status"), fix=fix)
     return None
 
 
 def _part_state(part: str, root: Path) -> str:
-    """`ready` | `owned` (marcador nosso, qualquer outro estado) | `foreign_ok` | `foreign_broken` | `absent`.
+    """`ready` | `owned` (our marker, any other state) | `foreign_ok` | `foreign_broken` | `absent`.
 
-    A `.venv` só é `ready` se, além dos arquivos, o Python dela importa o yt_dlp.
+    The `.venv` is only `ready` if, besides the files, its Python imports yt_dlp.
     """
     folder = root / _paths.RUNTIME_PARTS[part]
     probe = _PROBES[part]
     marker = _paths.read_marker(part, root)
     if marker is not None and not _paths.marker_supported(marker):
-        # Marcador de uma versão mais nova: não é desta, nem para adotar nem para montar por cima.
+        # Marker of a newer version: it does not belong to this one, neither to adopt nor to build on top of.
         raise _refused("runtime_conflict", UsageError(_paths.newer_marker_message(part, root)))
     if marker is not None:
         intact = _paths.part_ready(part, root) and not _is_link(folder) and probe(folder) is not None
@@ -115,7 +115,7 @@ def _part_state(part: str, root: Path) -> str:
         if part == "venv":
             if venv_health(folder).returncode:
                 return "owned"
-            # Sob a trava, o setup restaura os pinos que o doctor marcou como divergentes.
+            # Under the lock, setup restores the pins that doctor marked as divergent.
             if venv_check.venv_report(folder)["status"] == "stale":
                 return "owned"
         return "ready"

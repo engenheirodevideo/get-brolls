@@ -1,11 +1,11 @@
-"""Guarda-corpos do core sobre tudo que um plugin devolve.
+"""Guard rails of the core over everything that a plugin returns.
 
-Plugin sugere candidatos; quem aprova, assina condições de uso e publica é gente.
-Por isso aprovação, direitos, saída e estado são sempre reescritos aqui, campos
-de topo (e de dentro de `preview`/`rights`/`acquisition`) fora do allowlist
-caem, e URLs passam pelo `public_url` do core no modo estrito. Todo valor que sai de um
-plugin passa primeiro por um round-trip de JSON: um objeto de terceiro com
-`__eq__`/`__deepcopy__`/`.get` hostil não chega a rodar dentro da sanitização.
+A plugin suggests candidates; people approve, sign conditions of use and publish.
+That is why approval, rights, output and state are always rewritten here, top-level
+fields (and fields inside `preview`/`rights`/`acquisition`) outside the allowlist
+are dropped, and URLs go through the core's `public_url` in strict mode. Every value that comes out of a
+plugin goes first through a JSON round trip: a third-party object with a
+hostile `__eq__`/`__deepcopy__`/`.get` never gets to run inside the sanitization.
 """
 
 import builtins
@@ -38,99 +38,99 @@ _log = logs.get("sdk")
 
 
 def public_url(url):
-    """URL que veio de plugin: o filtro estrito de query secreta."""
+    """URL that came from a plugin: the strict filter for secret query names."""
     return _core_public_url(url, strict=True)
 
 
-# Identificador Python simples (usado só para validar o que `safe_type_name`
-# devolve — nunca para nomear nada em si).
+# Simple Python identifier (used only to validate what `safe_type_name`
+# returns, never to name anything itself).
 _TYPE_NAME_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,63}")
 
 
 def safe_type_name(exc):
-    """Nome da classe de `exc`, sem rodar código do plugin para obtê-lo.
+    """Class name of `exc`, without running the plugin's code to get it.
 
-    `type(exc).__name__` parece inofensivo, mas uma metaclasse de terceiro pode
-    declarar `__name__` como property — que roda na hora do acesso e pode
-    levantar (inclusive `SystemExit`) ou devolver qualquer texto (inclusive um
-    segredo). Por isso lê o descritor cru guardado em `type.__dict__`, que
-    aponta direto para o slot interno do tipo (`tp_name`) e nunca passa pela
-    metaclasse de quem chamou. Qualquer falha nessa leitura, ou um resultado
-    que não pareça um identificador Python simples, cai em `"Exception"` — o
-    chamador sempre recebe um texto seguro de repetir em mensagem/log.
+    `type(exc).__name__` looks harmless, but a third-party metaclass can
+    declare `__name__` as a property, which runs at access time and can
+    raise (even `SystemExit`) or return any text (even a
+    secret). That is why this reads the raw descriptor kept in `type.__dict__`, which
+    points straight to the internal slot of the type (`tp_name`) and never goes through the
+    exception's metaclass. Any failure in this read, or a result
+    that does not look like a simple Python identifier, falls back to `"Exception"`: the
+    caller always receives a text that is safe to repeat in a message/log.
 
-    `isinstance(name, str)` não bastaria: CPython aceita uma SUBCLASSE de str
-    como nome de classe e guarda essa instância como veio (sem normalizar para
-    `str` puro) — `type.__dict__["__name__"].__get__(...)` pode devolver
-    exatamente essa subclasse. Uma subclasse hostil pode sobrescrever
-    `__format__`/`__str__`/`__eq__` para levantar (inclusive `SystemExit`) ou
-    devolver texto diferente na hora de formatar/logar. `type(name) is not str`
-    (nunca `isinstance`) barra qualquer subclasse ANTES de fazer qualquer outra
-    coisa com ela — inclusive antes do regex abaixo, que só roda depois desse
-    curto-circuito (`or`), então nunca toca num objeto de tipo não confiável.
+    `isinstance(name, str)` would not be enough: CPython accepts a SUBCLASS of str
+    as a class name and keeps that instance as it came (without normalizing it to a
+    plain `str`), so `type.__dict__["__name__"].__get__(...)` can return
+    exactly that subclass. A hostile subclass can override
+    `__format__`/`__str__`/`__eq__` to raise (even `SystemExit`) or
+    return a different text when it is formatted/logged. `type(name) is not str`
+    (never `isinstance`) stops any subclass BEFORE doing anything else
+    with it, even before the regex below, which only runs after this
+    short circuit (`or`), so it never touches an object of an untrusted type.
     """
-    # A própria leitura do nome não pode falhar por conta do plugin: isolamento
-    # deliberado, sem propósito de continuar processando nada além do fallback.
+    # Reading the name cannot fail because of the plugin: deliberate
+    # isolation, with no intent to go on processing anything beyond the fallback.
     try:
-        name = type.__dict__["__name__"].__get__(type(exc))  # pylint: disable=unnecessary-dunder-call  # descritor cru
-    except BaseException:  # noqa: BLE001  # pylint: disable=broad-exception-caught  # isolamento deliberado
+        name = type.__dict__["__name__"].__get__(type(exc))  # pylint: disable=unnecessary-dunder-call  # raw descriptor
+    except BaseException:  # noqa: BLE001  # pylint: disable=broad-exception-caught  # deliberate isolation
         return "Exception"
     if type(name) is not str or not _TYPE_NAME_RE.fullmatch(name):
         return "Exception"
     return str(name)
 
 
-# --- Isolamento uniforme -------------------------------------------------------
+# --- Uniform isolation ---------------------------------------------------------
 #
-# Toda porta de entrada de código de plugin (search/resolve/refresh, Route.prepare,
-# handler de comando, register() no loader e no `plugins check`, a checagem de
-# contrato e a normalização do que o plugin devolveu) passa por `attempt`/`isolated`:
+# Every entry point of plugin code (search/resolve/refresh, Route.prepare,
+# command handler, register() in the loader and in `plugins check`, the contract
+# check and the normalization of what the plugin returned) goes through `attempt`/`isolated`:
 #
-# - pega `BaseException` (menos `KeyboardInterrupt`): `SystemExit`, `GeneratorExit`,
-#   `asyncio.CancelledError` e uma classe que herde `BaseException` direto não
-#   derrubam a CLI nem saem como traceback cru;
-# - o tipo vem de `safe_type_name` (nunca `type(exc).__name__`, que roda metaclasse);
-# - o texto da exceção só é lido quando o TIPO EXATO é um dos confiáveis
-#   (`PluginError` público ou recusa escrita pelo core) e o único argumento é um
-#   `str` puro — nunca `str(exc)`/`repr(exc)`, que rodariam `__str__` do plugin;
-#   esse texto ainda passa por `sanitize_text` (uma linha, sem controle, `redact`,
-#   valores de `permissions.env` trocados por [REDACTED], teto de 300);
-# - o erro novo é levantado FORA do `except`, então nem `__cause__` nem `__context__`
-#   carregam a exceção do plugin até `traceback.format_exc()` em `runtime.audited`.
+# - it catches `BaseException` (except `KeyboardInterrupt`): `SystemExit`, `GeneratorExit`,
+#   `asyncio.CancelledError` and a class that inherits directly from `BaseException` do not
+#   bring the CLI down and do not come out as a raw traceback;
+# - the type comes from `safe_type_name` (never `type(exc).__name__`, which runs a metaclass);
+# - the text of the exception is only read when the EXACT TYPE is one of the trusted ones
+#   (public `PluginError` or a refusal written by the core) and the only argument is a
+#   plain `str`, never `str(exc)`/`repr(exc)`, which would run the plugin's `__str__`;
+#   that text still goes through `sanitize_text` (one line, no control characters, `redact`,
+#   values of `permissions.env` replaced with [REDACTED], limit of 300);
+# - the new error is raised OUTSIDE the `except`, so neither `__cause__` nor `__context__`
+#   carries the plugin's exception to `traceback.format_exc()` in `runtime.audited`.
 
 MESSAGE_MAX_CHARS = 300
 
-# id do plugin → nomes de `permissions.env`; preenchido pelo `PluginApi` na carga.
+# plugin id → names of `permissions.env`; filled in by `PluginApi` at load time.
 _ENV_KEYS: dict[str, tuple[str, ...]] = {}
 
-# Tipos embutidos de exceção: só o `plugins check` (ferramenta de quem escreve o
-# plugin, rodando a pasta que ele mesmo apontou) mostra o texto deles — e só quando
-# o tipo é EXATAMENTE um desses (sem `__str__` sobrescrito por ninguém).
+# Built-in exception types: only `plugins check` (a tool for whoever writes the
+# plugin, running the folder they pointed to themselves) shows their text, and only when
+# the type is EXACTLY one of these (with a `__str__` that nobody overrode).
 _BUILTIN_EXCEPTIONS = tuple(
     value for value in vars(builtins).values() if isinstance(value, type) and issubclass(value, BaseException)
 )
 
 
 class Failure(NamedTuple):
-    """Falha de código de plugin, já reduzida ao que é seguro repetir."""
+    """Failure of plugin code, already reduced to what is safe to repeat."""
 
     type_name: str
     text: str | None
 
 
 def remember_env(owner, keys):
-    """Guarda os nomes de `permissions.env` do plugin para `sanitize_text`."""
+    """Keep the names of the plugin's `permissions.env` for `sanitize_text`."""
     _ENV_KEYS[owner] = tuple(key for key in keys if type(key) is str)
 
 
-# id do plugin → valores de texto do `settings.json` dele (lidos por `api.config()`),
-# trocados por [REDACTED] em `sanitize_text` como os de `permissions.env`.
+# plugin id → text values of its `settings.json` (read by `api.config()`),
+# replaced with [REDACTED] in `sanitize_text` like the ones of `permissions.env`.
 _CONFIG_VALUES: dict[str, frozenset[str]] = {}
 _CONFIG_SECRET_MIN_CHARS = 8
 
 
 def remember_config(owner, data):
-    """Guarda os textos (8+ caracteres, em qualquer nível) do `settings.json` do plugin."""
+    """Keep the texts (8+ characters, at any level) of the plugin's `settings.json`."""
     found = set()
     stack = [data]
     while stack:
@@ -149,10 +149,10 @@ def _trusted_types():
 
 
 def plain_line(text, limit=MESSAGE_MAX_CHARS):
-    """Uma linha só, sem caractere de controle/formatação (categoria Unicode `C*`,
-    separadores de linha/parágrafo), espaços colapsados, até `limit` caracteres."""
-    # Corta antes de classificar caractere por caractere: um título de 50 MB
-    # não custa a classificação inteira para sobrar 300 caracteres.
+    """A single line, without control/formatting characters (Unicode category `C*`,
+    line/paragraph separators), spaces collapsed, up to `limit` characters."""
+    # Cuts before classifying character by character: a 50 MB title
+    # does not cost the whole classification to end up with 300 characters.
     text = text[: max(limit, 1) * 4]
     text = "".join(
         " " if unicodedata.category(char)[0] == "C" or unicodedata.category(char) in ("Zl", "Zp") else char
@@ -165,26 +165,27 @@ def plain_line(text, limit=MESSAGE_MAX_CHARS):
 
 
 EVIDENCE_MAX_CHARS = 300
-PRESET_EVIDENCE_LABEL = "Condições informadas pelo plugin"
-LICENSE_EVIDENCE_LABEL = "Licença registrada pelo plugin"
+# `delivery_render` escapes what follows these labels, by the same text: change both together.
+PRESET_EVIDENCE_LABEL = "Conditions reported by the plugin"
+LICENSE_EVIDENCE_LABEL = "License recorded by the plugin"
 
 
 def plugin_evidence(label, owner, text):
-    """Texto de plugin que vira evidência (texto de preset, `RouteResult.license`).
+    """Plugin text that becomes evidence (preset text, `RouteResult.license`).
 
-    Uma linha, sem caractere de controle nem de formatação (bidi U+200E/F,
-    U+202A–202E, U+2066–2069, U+FEFF), até 300 caracteres, e sempre com o prefixo
-    que diz que veio do plugin. `;` e `|` viram `,`/`/`: as evidências saem juntas
-    por `"; "` em ORIGEM.md/credits.md e o preset usa `" | Verificado por quem
-    pediu"`, então o texto do plugin nunca vira outro item nem uma "Declaração do
-    usuário" à parte. Texto normal de preset/licença passa igual, só prefixado."""
+    One line, without control or formatting characters (bidi U+200E/F,
+    U+202A–202E, U+2066–2069, U+FEFF), up to 300 characters, and always with the prefix
+    that says it came from the plugin. `;` and `|` become `,`/`/`: the evidence entries come out joined
+    by `"; "` in ORIGEM.md/credits.md and the preset uses `" | Checked by the person
+    who asked"`, so the plugin's text never becomes another entry or a separate "User
+    declaration". Normal preset/license text passes unchanged, only with the prefix."""
     clean = plain_line(str(text)[: EVIDENCE_MAX_CHARS * 4], limit=EVIDENCE_MAX_CHARS)
     clean = clean.replace(";", ",").replace("|", "/")
     return f"{label} {owner}: {clean}"
 
 
 def sanitize_text(owner, text):
-    """Uma linha, sem caractere de controle/formatação, sem segredo, até 300 caracteres."""
+    """One line, without control/formatting characters, without secrets, up to 300 characters."""
     from .. import config
 
     for key in _ENV_KEYS.get(owner, ()):
@@ -197,42 +198,42 @@ def sanitize_text(owner, text):
 
 
 def plugin_text(owner, exc, *, builtin=False):
-    """Texto seguro de `exc`, ou `None` quando ele não pode chegar à pessoa.
+    """Safe text of `exc`, or `None` when it cannot reach the person.
 
-    Só tipos exatos (`type(exc) is ...`, comparado por identidade — nem `in` numa
-    tupla, que chamaria `__eq__`/`__hash__` de metaclasse): uma subclasse do plugin
-    pode ter `__str__`/`args` hostis. `builtin=True` (só no `plugins check`) aceita
-    também os tipos embutidos exatos."""
+    Only exact types (`type(exc) is ...`, compared by identity, not even with `in` on a
+    tuple, which would call `__eq__`/`__hash__` of a metaclass): a subclass from the plugin
+    can have a hostile `__str__`/`args`. `builtin=True` (only in `plugins check`) also accepts
+    the exact built-in types."""
     cls = type(exc)
     allowed = _trusted_types() + (_BUILTIN_EXCEPTIONS if builtin else ())
     if not any(cls is candidate for candidate in allowed):
         return None
-    # Descritor cru de `BaseException.args`: nunca uma property `args` do plugin.
-    args = BaseException.__dict__["args"].__get__(exc)  # pylint: disable=unnecessary-dunder-call  # descritor cru
+    # Raw descriptor of `BaseException.args`: never an `args` property from the plugin.
+    args = BaseException.__dict__["args"].__get__(exc)  # pylint: disable=unnecessary-dunder-call  # raw descriptor
     if type(args) is not tuple or len(args) != 1 or type(args[0]) is not str:
         return None
     return sanitize_text(owner, args[0]) or None
 
 
 class Outcome(NamedTuple):
-    """Resultado de `attempt`: `failure is None` quando `fn` voltou normalmente."""
+    """Result of `attempt`: `failure is None` when `fn` returned normally."""
 
     value: Any
     failure: Failure | None
 
 
 def attempt(owner, fn, *args, builtin_text=False) -> Outcome:
-    """`Outcome(resultado, None)` ou `Outcome(None, Failure)`; só `KeyboardInterrupt` atravessa.
+    """`Outcome(result, None)` or `Outcome(None, Failure)`; only `KeyboardInterrupt` propagates.
 
-    Tudo o que o código de plugin escreve em `sys.stdout` (um `print` no import, no
-    `register`, na busca, na rota ou no comando) vai para `sys.stderr`: o
-    stdout da CLI é só o envelope JSON que o agente lê."""
+    Everything that plugin code writes to `sys.stdout` (a `print` in the import, in
+    `register`, in the search, in the route or in the command) goes to `sys.stderr`: the
+    CLI's stdout is only the JSON envelope that the agent reads."""
     try:
         with contextlib.redirect_stdout(sys.stderr):
             value = fn(*args)
-    except BaseException as exc:  # pylint: disable=broad-exception-caught  # isolamento deliberado; ver o bloco acima
-        # Só o Ctrl+C de verdade atravessa: uma SUBCLASSE de KeyboardInterrupt
-        # levantada pelo plugin é falha dele, não interrupção da pessoa.
+    except BaseException as exc:  # pylint: disable=broad-exception-caught  # deliberate isolation; see the block above
+        # Only the real Ctrl+C propagates: a SUBCLASS of KeyboardInterrupt
+        # raised by the plugin is a failure of the plugin, not an interruption by the person.
         if type(exc) is KeyboardInterrupt:
             raise
         return Outcome(None, Failure(safe_type_name(exc), plugin_text(owner, exc, builtin=builtin_text)))
@@ -240,8 +241,8 @@ def attempt(owner, fn, *args, builtin_text=False) -> Outcome:
 
 
 def isolated(owner, fn, *args, on_failure, log_fields=None) -> Any:
-    """Roda `fn(*args)`; na falha, registra `plugin_call_failed` (se `log_fields`) e
-    levanta `on_failure(Failure)` — fora do `except`, sem cadeia até o plugin."""
+    """Run `fn(*args)`; on failure, log `plugin_call_failed` (if `log_fields`) and
+    raise `on_failure(Failure)`, outside the `except`, with no chain back to the plugin."""
     outcome = attempt(owner, fn, *args)
     if outcome.failure is None:
         return outcome.value
@@ -253,21 +254,21 @@ def isolated(owner, fn, *args, on_failure, log_fields=None) -> Any:
 
 
 def prefixed(owner, text):
-    """`Plugin <id>: <texto>`, sem repetir o prefixo quando o texto já o traz."""
+    """`Plugin <id>: <text>`, without repeating the prefix when the text already has it."""
     prefix = f"Plugin {owner}:"
     return text if text.startswith(prefix) else f"{prefix} {text}"
 
 
 def without_prefix(owner, text):
-    """`text` sem o prefixo `Plugin <id>:` (quando ele está lá)."""
+    """`text` without the prefix `Plugin <id>:` (when it is there)."""
     prefix = f"Plugin {owner}:"
     return text[len(prefix) :].strip() if text.startswith(prefix) else text
 
 
-# Campos de topo que um plugin pode preencher; o resto cai em silêncio (mas
-# aparece no log `plugin_candidate_sanitized`). approval/output/state/segment/
-# errors estão aqui porque são *aceitos como chave* — o valor é sempre
-# reescrito por esta função, nunca lido do plugin.
+# Top-level fields that a plugin can fill in; the rest is dropped silently (but
+# shows up in the log `plugin_candidate_sanitized`). approval/output/state/segment/
+# errors are here because they are *accepted as a key*: the value is always
+# rewritten by this function, never read from the plugin.
 ALLOWED_TOP = (
     "schema_version",
     "id",
@@ -293,8 +294,8 @@ ALLOWED_TOP = (
 CREATOR_KEYS = ("name", "url", "handle")
 MATCH_KEYS = ("kind", "reason")
 MEDIA_KEYS = ("duration_s", "width", "height", "fps", "kind")
-# poster_path/contact_sheet_path ficam na allowlist (são campos legítimos do
-# candidato) mas o valor é sempre forçado a None: só o core grava caminho local.
+# poster_path/contact_sheet_path stay in the allowlist (they are legitimate fields of the
+# candidate) but the value is always forced to None: only the core writes a local path.
 PREVIEW_KEYS = ("poster_path", "contact_sheet_path", "poster_url", "embed_url", "seek_mode")
 RIGHTS_KEYS = ("status", "license_name", "license_url", "evidence", "attribution")
 ACQUISITION_KEYS = ("status", "method", "evidence")
@@ -302,15 +303,15 @@ ACQUISITION_STATUSES = ("available", "unavailable")
 ACQUISITION_METHODS = (None, "https", "yt-dlp")
 UNAVAILABLE_ACQUISITION = {"status": "unavailable", "method": None, "evidence": []}
 LICENSE_MAX_CHARS = 500
-# `source_id` de plugin: vira parte do id do candidato, que aparece em
-# comandos sugeridos e no ledger compartilhado. Só caracteres seguros num shell.
+# A plugin's `source_id`: it becomes part of the candidate's id, which shows up in
+# suggested commands and in the shared ledger. Only characters that are safe in a shell.
 SOURCE_ID_RE = re.compile(r"[A-Za-z0-9._:-]{1,128}")
 PENDING_SEGMENT = {"start_s": None, "end_s": None, "revision": 0}
 PENDING_APPROVAL = {"status": "pending", "by": None, "at": None, "revision": None}
 
 
 def call(owner, provider, fn, *args):
-    """Roda `fn(*args)` de uma fonte de plugin isolado; falha vira `ProviderError` com o id do plugin."""
+    """Run `fn(*args)` of a plugin source, isolated; a failure becomes `ProviderError` with the plugin id."""
     return isolated(
         owner,
         fn,
@@ -319,59 +320,61 @@ def call(owner, provider, fn, *args):
         on_failure=lambda failure: ProviderError(
             prefixed(owner, failure.text)
             if failure.text
-            else f"Plugin {owner}: falha em {provider} ({failure.type_name})."
+            else f"Plugin {owner}: failure in {provider} ({failure.type_name})."
         ),
     )
 
 
 def rows(owner, provider, fn, *args, limit=None):
-    """Como `call`, mas também materializa a lista dentro do mesmo isolamento: um
-    gerador que levanta no meio da iteração, ou um retorno que não é lista,
-    tupla nem gerador, vira `ProviderError` aqui — nunca uma exceção crua
-    (ou um `TypeError` de `list(int)`) até quem chamou `search`.
+    """Like `call`, but it also materializes the list inside the same isolation: a
+    generator that raises in the middle of the iteration, or a return value that is not a list,
+    tuple or generator, becomes `ProviderError` here: a raw exception
+    (or a `TypeError` from `list(int)`) never reaches whoever called `search`.
 
-    Com `limit`, materializa no máximo essa quantidade via `itertools.islice`:
-    um gerador infinito de um plugin mal-comportado não trava `search` a
-    consumir o resto que ninguém vai ler — e só as linhas de fato materializadas
-    passam por `plugin_candidate` depois, então o corte também evita o custo de
-    sanitizar candidato que seria descartado pelo `[:limit]` no final de `search`."""
+    With `limit`, it materializes at most that many through `itertools.islice`:
+    an infinite generator from a misbehaving plugin does not hang `search`
+    consuming the rest that nobody will read. Only the rows that were really materialized
+    go through `plugin_candidate` later, so the cut also avoids the cost of
+    sanitizing a candidate that the `[:limit]` at the end of `search` would drop."""
 
     def materialize():
         result = fn(*args)
         if not isinstance(result, (list, tuple)) and not isinstance(result, types.GeneratorType):
-            raise ProviderError(f"{provider} tem que devolver uma lista de candidatos.")
+            raise ProviderError(f"{provider} must return a list of candidates.")
         return list(result) if limit is None else list(itertools.islice(result, limit))
 
     return call(owner, provider, materialize)
 
 
 def _normalize(value, owner):
-    """Só dict/list/str/number/bool/None sobrevivem a isto; qualquer outra
-    coisa (objeto de terceiro, dict subclass hostil, referência circular,
-    NaN/Infinity/-Infinity — que um `json.dumps` padrão deixaria passar como
-    token não-JSON) vira `ProviderError` aqui, antes de qualquer
-    `.get`/comparação abaixo. O `json.dumps` roda isolado: um `items()`/`__iter__`
-    do plugin pode levantar qualquer coisa (inclusive `SystemExit`)."""
+    """Only dict/list/str/number/bool/None survive this; anything else
+    (a third-party object, a hostile dict subclass, a circular reference,
+    NaN/Infinity/-Infinity, which a default `json.dumps` would let through as a
+    non-JSON token) becomes `ProviderError` here, before any
+    `.get`/comparison below. The `json.dumps` runs isolated: an `items()`/`__iter__`
+    from the plugin can raise anything (even `SystemExit`)."""
 
     def failed(failure):
         if failure.type_name in ("TypeError", "ValueError", "RecursionError"):
-            return ProviderError(f"Plugin {owner}: devolveu algo que não é serializável em JSON ({failure.type_name}).")
-        return ProviderError(f"Plugin {owner}: falha ao normalizar o retorno ({failure.type_name}).")
+            return ProviderError(
+                f"Plugin {owner}: returned something that is not serializable to JSON ({failure.type_name})."
+            )
+        return ProviderError(f"Plugin {owner}: failure while normalizing the return value ({failure.type_name}).")
 
     return isolated(owner, lambda: json.loads(json.dumps(value, allow_nan=False)), on_failure=failed)
 
 
 def _display_text(value):
-    """Campo de texto que o core exibe (ORIGEM.md, credits.md, review): uma linha só,
-    sem controle, até 300 caracteres. Não-texto passa como veio — o schema
-    do candidato recusa o tipo errado logo depois."""
+    """Text field that the core shows (ORIGEM.md, credits.md, review): a single line,
+    no control characters, up to 300 characters. Non-text passes as it came: the schema
+    of the candidate refuses the wrong type right after."""
     return plain_line(value) if isinstance(value, str) else value
 
 
 def _kept(raw, allowed):
-    """Só as chaves de `allowed` presentes em `raw`, mais a lista (ordenada) do
-    que foi descartado — usado tanto para montar o candidato limpo quanto para
-    o log de `plugin_candidate_sanitized`."""
+    """Only the keys of `allowed` present in `raw`, plus the (sorted) list of what
+    was dropped: used both to build the clean candidate and for
+    the log of `plugin_candidate_sanitized`."""
     raw = raw if isinstance(raw, dict) else {}
     kept = {k: raw[k] for k in allowed if k in raw}
     dropped = sorted(k for k in raw if k not in allowed)
@@ -379,28 +382,28 @@ def _kept(raw, allowed):
 
 
 def _section(item, key, allowed, tampered):
-    """A seção `key` do candidato só com as chaves de `allowed`; as outras entram em
-    `tampered` como `<key>.<campo>`."""
+    """The section `key` of the candidate with only the keys of `allowed`; the others go into
+    `tampered` as `<key>.<field>`."""
     kept, dropped = _kept(item.get(key), allowed)
     tampered.extend(f"{key}.{k}" for k in dropped)
     return kept
 
 
 def _check_source_id(item, provider, owner):
-    """Recusa `source_id` fora do charset seguro num shell (vira parte do id do candidato)."""
+    """Refuse a `source_id` outside the charset that is safe in a shell (it becomes part of the candidate's id)."""
     source_id = item.get("source_id")
     if type(source_id) is not str or not SOURCE_ID_RE.fullmatch(source_id):
         logs.event(
             _log, logging.WARNING, "plugin_candidate_refused", plugin=owner, provider=provider, reason="source_id"
         )
         raise ProviderError(
-            f"Plugin {owner}: source_id inválido em {provider}; use de 1 a 128 caracteres entre letras sem "
-            "acento, números, '.', '_', ':' e '-'."
+            f"Plugin {owner}: the source_id in {provider} is not valid; use 1 to 128 characters: letters without "
+            "accents, numbers, '.', '_', ':' and '-'."
         )
 
 
 def _clean_creator(item, tampered):
-    """`creator` com nome e handle numa linha e URL no filtro estrito."""
+    """`creator` with the name and handle on one line and the URL in the strict filter."""
     creator = _section(item, "creator", CREATOR_KEYS, tampered)
     for key in ("name", "handle"):
         if key in creator:
@@ -411,7 +414,7 @@ def _clean_creator(item, tampered):
 
 
 def _clean_match(item, tampered):
-    """`match` com o motivo numa linha."""
+    """`match` with the reason on one line."""
     match = _section(item, "match", MATCH_KEYS, tampered)
     if "reason" in match:
         match["reason"] = _display_text(match["reason"])
@@ -419,12 +422,12 @@ def _clean_match(item, tampered):
 
 
 def _clean_preview(item, tampered, fetch_route):
-    """`preview` sem caminho local (só o core grava) e com URLs no filtro estrito.
+    """`preview` without a local path (only the core writes one) and with URLs in the strict filter.
 
-    `fetch_route`: o estágio registrado da rota é `fetch`. Gravado pelo core, a partir
-    do registro: `status`/guidance leem isto para nunca sugerir `inspect`/prévia com
-    intervalo de uma fonte que só entrega o arquivo no `fetch` (sem montar o registro
-    nem rodar plugin)."""
+    `fetch_route`: the registered stage of the route is `fetch`. Written by the core, from
+    the registry: `status`/guidance read this to never suggest `inspect`/a preview with a
+    range for a source that only delivers the file in `fetch` (without building the registry
+    or running a plugin)."""
     raw_preview = _section(item, "preview", PREVIEW_KEYS, tampered)
     if raw_preview.get("poster_path") is not None:
         tampered.append("preview.poster_path")
@@ -443,14 +446,14 @@ def _clean_preview(item, tampered, fetch_route):
 
 
 def _clean_rights(item, tampered):
-    """`rights` sempre `unknown` e sem evidência: só o permit humano escreve ali."""
+    """`rights` always `unknown` and with no evidence: only the human permit writes there."""
     raw_rights = _section(item, "rights", RIGHTS_KEYS, tampered)
     if raw_rights.get("status", "unknown") != "unknown":
         tampered.append("rights.status")
     if raw_rights.get("evidence") not in (None, []):
-        # Evidência é o registro que a pessoa lê em ORIGEM.md/credits.md para decidir
-        # se pode usar: só o permit humano (e a licença que o CORE registra depois dele,
-        # "Licença registrada pelo plugin ...") escreve ali, nunca o candidato.
+        # Evidence is the record that the person reads in ORIGEM.md/credits.md to decide
+        # whether they can use it: only the human permit (and the license that the CORE records after it,
+        # "License recorded by the plugin ...") writes there, never the candidate.
         tampered.append("rights.evidence")
     return {
         "status": "unknown",
@@ -462,11 +465,11 @@ def _clean_rights(item, tampered):
 
 
 def _clean_acquisition(item, tampered, download, route):
-    """`acquisition` escrito pelo core: a rota da capability ou o que o plugin declarou, conferido."""
+    """`acquisition` written by the core: the route of the capability or what the plugin declared, checked."""
     raw_acq = _section(item, "acquisition", ACQUISITION_KEYS, tampered)
     if route is not None:
-        # capabilities.route: quem escreve a rota é o core, a partir da capability
-        # (conferida no `api.finish()` como rota do mesmo plugin) — nunca o candidato.
+        # capabilities.route: the core writes the route, from the capability
+        # (checked in `api.finish()` as a route of the same plugin), never the candidate.
         acquisition = {"status": "available", "method": f"plugin:{route}", "evidence": []}
         if raw_acq not in ({}, UNAVAILABLE_ACQUISITION, acquisition):
             tampered.append("acquisition.route")
@@ -487,16 +490,16 @@ def _clean_acquisition(item, tampered, download, route):
         "evidence": [v for v in raw_acq_evidence if isinstance(v, str)] if isinstance(raw_acq_evidence, list) else [],
     }
     if not download and acquisition != UNAVAILABLE_ACQUISITION:
-        # Fonte só-metadados (capabilities.download=False, sem rota): o core nunca
-        # vai baixar por ela, então "available" aqui seria promessa que ninguém
-        # cumpre. Vence a capability, não o que o plugin tentou escrever.
+        # Metadata-only source (capabilities.download=False, no route): the core will never
+        # download through it, so "available" here would be a promise that nobody
+        # keeps. The capability wins, not what the plugin tried to write.
         tampered.append("acquisition.download")
         acquisition = copy.deepcopy(UNAVAILABLE_ACQUISITION)
     return acquisition
 
 
 def _flag_core_fields(item, tampered):
-    """Anota em `tampered` os campos que só o core escreve e que o plugin tentou preencher."""
+    """Note in `tampered` the fields that only the core writes and that the plugin tried to fill in."""
     if item.get("segment") not in (None, PENDING_SEGMENT):
         tampered.append("segment")
     if item.get("approval") not in (None, PENDING_APPROVAL):
@@ -509,9 +512,9 @@ def _flag_core_fields(item, tampered):
         tampered.append("errors")
 
 
-# Seis parâmetros: é a assinatura que o core (providers) chama; `route_stage` (keyword)
-# grava o estágio da rota na prévia.
-def plugin_candidate(  # noqa: PLR0913  # pylint: disable=too-many-arguments  # assinatura chamada pelo core
+# Six parameters: it is the signature that the core (providers) calls; `route_stage` (keyword)
+# writes the stage of the route in the preview.
+def plugin_candidate(  # noqa: PLR0913  # pylint: disable=too-many-arguments  # signature called by the core
     item,
     provider,
     owner,
@@ -520,13 +523,13 @@ def plugin_candidate(  # noqa: PLR0913  # pylint: disable=too-many-arguments  # 
     *,
     route_stage=None,
 ):
-    """O candidato do plugin reescrito pelo core: allowlist, URLs estritas, direitos e aprovação pendentes.
+    """The plugin's candidate rewritten by the core: allowlist, strict URLs, rights and approval pending.
 
-    O que o plugin tentou preencher fora do permitido cai e aparece no log
-    `plugin_candidate_sanitized`; o resultado tem que passar no schema do candidato."""
+    What the plugin tried to fill in outside the allowed fields is dropped and shows up in the log
+    `plugin_candidate_sanitized`; the result has to pass the candidate schema."""
     item = _normalize(item, owner)
     if not isinstance(item, dict):
-        raise ProviderError(f"Plugin {owner}: {provider} devolveu um candidato que não é objeto.")
+        raise ProviderError(f"Plugin {owner}: {provider} returned a candidate that is not an object.")
     _check_source_id(item, provider, owner)
 
     tampered = sorted(k for k in item if k not in ALLOWED_TOP)
@@ -571,42 +574,44 @@ def plugin_candidate(  # noqa: PLR0913  # pylint: disable=too-many-arguments  # 
         "errors": [],
     }
     if clean.get("provider") != provider or clean.get("id") != f"{provider}:{clean.get('source_id')}":
-        raise ProviderError(f"Plugin {owner}: candidato sem id/provider coerentes; use api.candidate().")
+        raise ProviderError(
+            f"Plugin {owner}: the id and the provider of the candidate are not consistent; use api.candidate()."
+        )
     problems = errors(clean, load("candidate"))
     if problems:
-        raise ProviderError(f"Plugin {owner}: candidato fora do schema ({'; '.join(problems[:3])}).")
+        raise ProviderError(f"Plugin {owner}: the candidate does not match the schema ({'; '.join(problems[:3])}).")
     return clean
 
 
 def refreshed(current, fresh, owner):
-    """`current` com o `media_url` que o `refresh` do plugin devolveu, já filtrado."""
+    """`current` with the `media_url` that the plugin's `refresh` returned, already filtered."""
     fresh = _normalize(fresh, owner)
     if not isinstance(fresh, dict):
-        raise ProviderError(f"Plugin {owner}: refresh tem que devolver o candidato.")
+        raise ProviderError(f"Plugin {owner}: refresh must return the candidate.")
     media_url = public_url(fresh.get("media_url"))
     if not media_url:
-        raise ProviderError("Arquivo do provedor não está mais disponível")
+        raise ProviderError("The file is no longer available at the source")
     return {**current, "media_url": media_url}
 
 
 def _route_result(result):
-    """Extrai (caminho, licença) como `str` puros de dentro do `try` do chamador:
-    nada de objeto do plugin (subclasse, `__fspath__` hostil) sai daqui."""
+    """Extract (path, license) as plain `str` from inside the caller's `try`:
+    no object of the plugin (a subclass, a hostile `__fspath__`) leaves here."""
     if not isinstance(result, RouteResult):
-        raise ProviderError("a rota tem que devolver RouteResult(path, license).")
+        raise ProviderError("the route must return RouteResult(path, license).")
     raw_path = os.fspath(result.path)
     if type(raw_path) is not str or not raw_path:
-        raise ProviderError("RouteResult.path tem que ser um caminho de arquivo.")
+        raise ProviderError("RouteResult.path must be a file path.")
     license_text = result.license
     if license_text is not None:
         if type(license_text) is not str or not license_text.strip() or len(license_text) > LICENSE_MAX_CHARS:
-            raise ProviderError(f"RouteResult.license tem que ser texto de até {LICENSE_MAX_CHARS} caracteres.")
+            raise ProviderError(f"RouteResult.license must be text of up to {LICENSE_MAX_CHARS} characters.")
         license_text = license_text.strip()
     return str(raw_path), license_text
 
 
-# (id do plugin, pasta de trabalho) da rota em execução. Só o core liga isto, em
-# volta de `Route.prepare`; fora dali `api.download`/`api.local_file` recusam.
+# (plugin id, working folder) of the route that is running. Only the core sets this, around
+# `Route.prepare`; outside it `api.download`/`api.local_file` refuse.
 _ACTIVE_ROUTE: contextvars.ContextVar[tuple[str, Path] | None] = contextvars.ContextVar(
     "getbrolls_active_route", default=None
 )
@@ -614,7 +619,7 @@ _ACTIVE_ROUTE: contextvars.ContextVar[tuple[str, Path] | None] = contextvars.Con
 
 @contextlib.contextmanager
 def route_scope(plugin_id, workdir):
-    """Liga `api.download`/`api.local_file` do plugin `plugin_id` à pasta `workdir`."""
+    """Bind `api.download`/`api.local_file` of the plugin `plugin_id` to the folder `workdir`."""
     token = _ACTIVE_ROUTE.set((plugin_id, Path(workdir).resolve()))
     try:
         yield
@@ -623,13 +628,13 @@ def route_scope(plugin_id, workdir):
 
 
 def active_route():
-    """`(id do plugin, pasta de trabalho)` da rota em execução, ou `None` fora de uma."""
+    """`(plugin id, working folder)` of the route that is running, or `None` outside one."""
     return _ACTIVE_ROUTE.get()
 
 
 def route_call(owner, name, route, item, workdir):
-    """Roda `route.prepare(item, workdir)` com `api.download`/`api.local_file` presos
-    ao `workdir`; qualquer falha (incl. SystemExit) vira `ProviderError` com o id do plugin."""
+    """Run `route.prepare(item, workdir)` with `api.download`/`api.local_file` bound
+    to `workdir`; any failure (including SystemExit) becomes `ProviderError` with the plugin id."""
 
     def run():
         with route_scope(owner, workdir):
@@ -642,6 +647,6 @@ def route_call(owner, name, route, item, workdir):
         on_failure=lambda failure: ProviderError(
             prefixed(owner, failure.text)
             if failure.text
-            else f"Plugin {owner}: falha na rota {name} ({failure.type_name})."
+            else f"Plugin {owner}: failure in the route {name} ({failure.type_name})."
         ),
     )

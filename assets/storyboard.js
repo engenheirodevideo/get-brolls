@@ -7,7 +7,7 @@
     prev = document.getElementById("prev"),
     next = document.getElementById("next");
   if (!templates.length) return;
-  // Open on the first frame that has a real preview (issue #16, finding 3).
+  // Open on the first shot that has a real preview.
   const firstPreview = templates.findIndex((t) => t.dataset.preview === "1");
   let index = firstPreview >= 0 ? firstPreview : 0,
     mode = "side",
@@ -35,7 +35,7 @@
           : button.dataset.gif;
         button.setAttribute("aria-pressed", String(!playing));
         const label = button.querySelector("span");
-        if (label) label.textContent = playing ? "▶ Assistir trecho" : "■ Parar GIF";
+        if (label) label.textContent = playing ? "▶ Play shot" : "■ Stop GIF";
       }),
     );
   }
@@ -69,7 +69,7 @@
         img.src = button.dataset.gif;
         button.setAttribute("aria-pressed", "true");
         const label = button.querySelector("span");
-        if (label) label.textContent = "■ Parar GIF";
+        if (label) label.textContent = "■ Stop GIF";
       });
     select.value = String(index);
     prev.disabled = index === 0;
@@ -86,9 +86,33 @@
       );
     wire();
   }
-  function go(target) {
+  // Says which shot opened. It is in the page from the start, empty: a status that arrives with text is often not read.
+  const opened = document.createElement("p");
+  opened.id = "opened-shot";
+  opened.setAttribute("role", "status");
+  opened.style.cssText =
+    "position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap";
+  viewer.after(opened);
+  // `quiet` is for a caller that already moves the focus to the shot it opens.
+  function go(target, quiet = false) {
+    const held = document.activeElement;
     index = Math.max(0, Math.min(templates.length - 1, target));
     render();
+    opened.textContent = quiet ? "" : select.options[index].textContent;
+    // The browser drops the focus of a control that left the page or was disabled. The microtask runs
+    // after the review script has put the controls back.
+    queueMicrotask(() => {
+      if (held === select) select.focus({ preventScroll: true });
+      else if (!held.isConnected || held.disabled) keepFocus(held);
+    });
+  }
+  function keepFocus(held) {
+    const heading = document.querySelector(".review-panel h2"),
+      now = document.activeElement;
+    // Whoever opened the shot may have moved the focus already, as Ask for changes does.
+    if (!heading || (now !== held && now !== document.body)) return;
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
   }
   window.getbrollsGo = go;
   select.addEventListener("change", () => go(Number(select.value)));
@@ -99,7 +123,7 @@
       (b.onclick = () => {
         go(Number(b.dataset.index));
         document.getElementById("viewer").scrollIntoView({ block: "start" });
-        select.focus({ preventScroll: true });
+        queueMicrotask(() => select.focus({ preventScroll: true }));
       }),
   );
   document.querySelectorAll("[data-mode]").forEach(

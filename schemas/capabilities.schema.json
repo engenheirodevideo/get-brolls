@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "getbrolls capabilities v1",
-  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.5/schemas/capabilities.schema.json",
-  "description": "A saída de capabilities --json (stdout): o manifesto dos comandos desta instalação, derivado do parser e das tabelas do runtime, sem rodar código de plugin. Não é arquivo gravado: é contrato de saída, que só cresce (docs/CLI_CONTRACT.md); por isso todo objeto fica aberto para chaves novas. plugins_error e marketplaces_error só aparecem quando o estado de plugins ou de marketplaces não deu para ler.",
+  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.6/schemas/capabilities.schema.json",
+  "description": "The output of capabilities --json (stdout): the manifest of the commands of this installation, derived from the parser and from the runtime tables, without running plugin code. It is not a file that getbrolls writes: it is an output contract, which only grows (docs/CLI_CONTRACT.md); that is why every object stays open to new keys. plugins_error and marketplaces_error appear only when the state of the plugins or of the marketplaces could not be read.",
   "type": "object",
   "required": [
     "schema_version",
@@ -102,7 +102,7 @@
               "boolean",
               "string"
             ],
-            "description": "true, false ou by_action."
+            "description": "true, false or by_action."
           },
           "read_only_actions": {
             "type": "array",

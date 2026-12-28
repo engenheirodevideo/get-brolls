@@ -1,16 +1,16 @@
-"""Vocabulário compartilhado do getbrolls, num módulo folha.
+"""Shared vocabulary of getbrolls, in a leaf module.
 
-Formatos, tipos de casamento e de mídia, estados do candidato, da aprovação e dos
-direitos, métodos de entrega, estados e papéis de análise e cores de marcador moram aqui uma
-vez só. Brief, RULES, CLI, SDK e os schemas publicados repetem estes valores, e
-`tests/test_vocab.py` confere cada repetição contra as tuplas abaixo. O módulo não
-importa nada do getbrolls, para que qualquer outro (inclusive os módulos folha do
-roteiro e do SDK) o leia sem abrir ciclo.
+Formats, kinds of match and of media, states of the candidate, of the approval and of the
+rights, delivery methods, analysis states and roles, and marker colors live here only
+once. Brief, RULES, CLI, SDK and the published schemas repeat these values, and
+`tests/test_vocab.py` checks each repetition against the tuples below. The module
+imports nothing from getbrolls, so that any other one (including the leaf modules of the
+script and of the SDK) can read it without opening a cycle.
 """
 
-# Formato-alvo da entrega (`video.delivery.format` do brief, `video_format` do RULES).
+# Target format of the delivery (`video.delivery.format` of the brief, `video_format` of RULES).
 FORMATS = ("native", "reels", "horizontal")
-# Como o candidato casa com o beat: `intent` do brief e `match.kind` do candidato.
+# How the candidate matches the beat: `intent` of the brief and `match.kind` of the candidate.
 MATCH_KINDS = ("literal", "illustrative")
 MEDIA_KINDS = ("video", "image")
 CANDIDATE_STATES = (
@@ -27,9 +27,9 @@ CANDIDATE_STATES = (
 )
 APPROVAL_STATUSES = ("pending", "approved", "rejected")
 RIGHTS_STATUSES = ("unknown", "permitted", "restricted")
-# `delivery.method` do candidato; o schema também aceita `null` (ainda não entregue).
+# `delivery.method` of the candidate; the schema also accepts `null` (not delivered yet).
 DELIVERY_METHODS = ("hardlink", "symlink", "copy", "planned")
-# Estado de cada componente de análise de mídia (`analysis/media/<id>/<nome>.json`).
+# State of each media analysis component (`analysis/media/<id>/<name>.json`).
 ANALYSIS_STATUSES = (
     "done",
     "done_partial",
@@ -39,17 +39,17 @@ ANALYSIS_STATUSES = (
     "not_run_by_this_script",
     "no_speech",
 )
-# Estados de análise que exigem `reason` preenchido.
+# Analysis states that require `reason` to be filled in.
 ANALYSIS_STATUSES_WITH_REASON = ("unavailable", "failed", "blocked", "not_run_by_this_script")
-# Papel de uma mídia do projeto na edição (`role` da análise), com os mesmos nomes do
-# contrato de edição que consome a análise.
+# Role of a project media file in the edit (`role` of the analysis), with the same names as the
+# editing contract that consumes the analysis.
 MEDIA_ROLES = ("aroll", "broll", "footage", "music", "sfx", "narration", "title", "animation", "unknown")
-# Extensões de mídia que o projeto reconhece: componentes de `assets/` (por tipo) e o
-# `analysis --action register` (que só registra mídia).
+# Media extensions that the project recognizes: components of `assets/` (by type) and
+# `analysis --action register` (which only registers media).
 VIDEO_EXTENSIONS = (".mp4", ".mov", ".m4v")
 AUDIO_EXTENSIONS = (".wav", ".mp3", ".m4a", ".aac", ".aif", ".aiff", ".ogg")
 IMAGE_EXTENSIONS = (".png", ".svg", ".webp", ".jpg", ".jpeg")
-# Cores de marcador: o enum `MarkerColor` do OpenTimelineIO, mesmos nomes.
+# Marker colors: the `MarkerColor` enum of OpenTimelineIO, same names.
 MARKER_COLORS = (
     "PINK",
     "RED",

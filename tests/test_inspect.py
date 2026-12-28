@@ -1,8 +1,8 @@
-"""Analisar antes de coletar: o que a fonte tem, antes de pedir mídia."""
+"""Inspect before you collect: what the source has, before any media is requested."""
 
-# too-many-lines: já passava de 1000 linhas antes desta release; cobre um único
-# comando (`inspect`) com muitos cenários, e dividir o arquivo fragmentaria
-# fixtures que várias classes de teste compartilham (SCAN_COLORS, cell_rgb...).
+# too-many-lines: it was already over 1000 lines before this release; it covers a single
+# command (`inspect`) with many scenarios, and splitting the file would break up
+# fixtures that several test classes share (SCAN_COLORS, cell_rgb...).
 # pylint: disable=too-many-lines
 
 import hashlib
@@ -19,8 +19,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temporary one: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import side effect: defines GB_HOME)  # pylint: disable=unused-import
 from _media import synth_video
 from _paths import CLI_ARGV, ROOT, SKILLS
 
@@ -35,6 +35,8 @@ from getbrolls.runtime import OperationError, audited
 
 URL = "https://www.youtube.com/watch?v=abcdefghijk"
 
+# Captions of a Brazilian video, in Portuguese on purpose: the `pt` track is the one `--query "céu laranja"` has to
+# match, with its accents, and `WITH_EVERYTHING` below is the metadata of the same video.
 VTT = """WEBVTT
 
 00:00:00.000 --> 00:00:04.000
@@ -47,14 +49,14 @@ A tempestade de areia cobriu a cidade
 Depois disso, os moradores voltaram às ruas
 """
 
-# Legenda automática do YouTube, copiada de um arquivo real baixado com yt-dlp
-# (`https://www.youtube.com/watch?v=AV8Rv74TPGE`, faixa `pt`). Três coisas que o VTT
-# de estúdio não tem e quebram um leitor ingênuo: tags `<00:00:00.560><c>…</c>` de
-# tempo por palavra, linhas só com um espaço dentro do bloco, e o par de cues em
-# rolagem — um cue de 10 ms repetindo a linha anterior e o seguinte reabrindo com ela.
-# `<SP>` marca a linha de um espaço só, que sumiria em qualquer editor.
-# A régua de linha longa não se aplica ao VTT abaixo: quebrar uma linha de
-# legenda mudaria o conteúdo exato que o parser sob teste enxerga.
+# Automatic YouTube captions, copied from a real file downloaded with yt-dlp
+# (`https://www.youtube.com/watch?v=AV8Rv74TPGE`, track `pt`). Three things that a studio
+# VTT does not have and that break a naive reader: `<00:00:00.560><c>…</c>` tags with
+# the time of each word, lines with only one space inside the block, and the pair of rolling
+# cues: a 10 ms cue that repeats the previous line and the next one that reopens with it.
+# `<SP>` marks the line with a single space, which any editor would drop.
+# The long line rule does not apply to the VTT below: breaking a caption line
+# would change the exact content that the parser under test sees.
 # pylint: disable=line-too-long
 YOUTUBE_AUTO_VTT = """\
 WEBVTT
@@ -109,19 +111,19 @@ WITH_EVERYTHING = {
 
 BARE = {
     "id": "abcdefghijk",
-    "title": "Sem capítulos",
+    "title": "No chapters",
     "duration": 90,
-    "description": "Marcos do vídeo\n00:12 poeira chegando\n1:05 céu laranja",
+    "description": "Moments of the video\n00:12 dust arriving\n1:05 orange sky",
     "chapters": None,
     "automatic_captions": {},
     "subtitles": {},
 }
 
-# O contrato real do yt-dlp, e a razão do bug que este arquivo passou a cobrir:
-# `--dump-single-json` implica `--simulate`, e em modo simulado nada chega ao disco —
-# nem `.vtt`, nem `.info.json`. Com `--no-simulate` é o contrário: os arquivos aparecem
-# e o stdout deixa de trazer o JSON. O dublê tem que obedecer aos dois lados, senão
-# a suíte fica verde enquanto o `inspect` real volta sem uma única legenda.
+# The real contract of yt-dlp, and the reason for the bug that this file now covers:
+# `--dump-single-json` implies `--simulate`, and in simulated mode nothing reaches the disk:
+# no `.vtt` and no `.info.json`. With `--no-simulate` it is the opposite: the files appear
+# and stdout no longer carries the JSON. The stub must obey both sides, or else
+# the suite stays green while the real `inspect` comes back without a single caption.
 STUB = """#!{python}
 import json, os, sys
 data = json.loads(os.environ["GB_TEST_YTDLP_JSON"])
@@ -144,19 +146,19 @@ if not writing:
 
 
 def stub_ytdlp(directory, payload, vtt=None, no_info=False):
-    """yt-dlp falso no disco: nenhum teste toca a rede."""
+    """Fake yt-dlp on disk: no test touches the network."""
     path = Path(directory) / "yt-dlp-stub.py"
     path.write_text(STUB.format(python=sys.executable), encoding="utf-8")
     path.chmod(0o755)
     executable = path
     if os.name == "nt":
-        # CreateProcess ignora shebang: no Windows o executável fixado é um .cmd
-        # que chama o Python, como o playwright-cli.cmd do instalador.
+        # CreateProcess ignores the shebang: on Windows the pinned executable is a .cmd
+        # that calls Python, like the playwright-cli.cmd of the installer.
         executable = Path(directory) / "yt-dlp-stub.cmd"
         executable.write_text(f'@echo off\r\n"{sys.executable}" "{path}" %*\r\n', encoding="utf-8")
     env = {"GB_YTDLP_PATH": str(executable), "GB_TEST_YTDLP_JSON": json.dumps(payload)}
     if no_info:
-        # Fonte que engasgou no meio: legenda no disco, mas nenhum `.info.json`.
+        # A source that failed halfway: the captions are on disk, but there is no `.info.json`.
         env["GB_TEST_YTDLP_NO_INFO"] = "1"
     if vtt is not None:
         env["GB_TEST_YTDLP_VTT"] = vtt
@@ -169,22 +171,22 @@ class VttTests(unittest.TestCase):
         self.assertEqual(3, len(cues))
         self.assertEqual((0.0, 4.0), (cues[0]["start_s"], cues[0]["end_s"]))
         self.assertEqual("A tempestade de areia cobriu a cidade", cues[0]["text"])
-        # Tags de estilo do VTT não entram no texto pontuado.
+        # The style tags of the VTT do not enter the scored text.
         self.assertNotIn("<", cues[1]["text"])
         self.assertEqual(24.0, cues[2]["end_s"])
 
     def test_youtube_auto_captions_survive_word_tags_blank_lines_and_rolling(self):
-        """O formato que o `inspect` encontra de verdade, não o VTT limpo de estúdio."""
+        """The format that `inspect` really finds, not the clean studio VTT."""
         cues = inspecting.parse_vtt(YOUTUBE_AUTO_VTT)
         spoken = [cue["text"] for cue in cues]
-        # Nada de tag de tempo/estilo sobrando no texto pontuado.
+        # No time/style tag left over in the scored text.
         self.assertFalse([t for t in spoken if "<" in t or ">" in t])
-        # Nenhum cue vazio: a linha de um espaço só não vira fala nem corta o bloco.
+        # No empty cue: the line with a single space does not become spoken text or cut the block.
         self.assertFalse([t for t in spoken if not t.strip()])
-        # A primeira fala não se perde atrás da linha em branco que abre o bloco.
+        # The first line is not lost behind the blank line that opens the block.
         self.assertEqual("Me permita te fazer uma pergunta. Quanto", spoken[0])
         self.assertAlmostEqual(0.32, cues[0]["start_s"])
-        # Rolagem não conta duas vezes: cada frase aparece uma vez só.
+        # Rolling does not count twice: each sentence appears only once.
         self.assertEqual(len(spoken), len(set(spoken)))
         joined = " ".join(spoken)
         self.assertEqual(1, joined.count("Me permita te fazer uma pergunta."))
@@ -192,18 +194,18 @@ class VttTests(unittest.TestCase):
         self.assertIn("elétrica aí na sua casa?", joined)
 
     def test_rolling_captions_do_not_inflate_the_score(self):
-        """Sem deduplicar, a janela repetiria as mesmas palavras e a nota subiria sozinha."""
+        """Without the deduplication, the window would repeat the same words and the score would go up on its own."""
         cues = inspecting.parse_vtt(YOUTUBE_AUTO_VTT)
         text = " ".join(cue["text"] for cue in cues)
         self.assertEqual(1, inspecting.tokens(text).count("permita"))
         self.assertEqual(1, inspecting.tokens(text).count("energia"))
 
     def test_short_timestamps_without_hours_are_accepted(self):
-        cues = inspecting.parse_vtt("WEBVTT\n\n01:02.500 --> 01:06.000\noi\n")
+        cues = inspecting.parse_vtt("WEBVTT\n\n01:02.500 --> 01:06.000\nhi\n")
         self.assertEqual([62.5, 66.0], [cues[0]["start_s"], cues[0]["end_s"]])
 
     def test_garbage_is_ignored_instead_of_raising(self):
-        self.assertEqual([], inspecting.parse_vtt("não é um vtt"))
+        self.assertEqual([], inspecting.parse_vtt("this is not a vtt"))
 
 
 class ScoreTests(unittest.TestCase):
@@ -212,8 +214,29 @@ class ScoreTests(unittest.TestCase):
         self.assertEqual(0.0, inspecting.score("céu laranja", "praia deserta"))
         self.assertAlmostEqual(0.5, inspecting.score("céu laranja", "o ceu azul"))
 
+    def test_words_that_every_sentence_has_do_not_count(self):
+        noise, topic = "of the many things that the crew does in a day", "we have liftoff"
+        for query in ("liftoff of the rocket", "the liftoff", "a rocket's liftoff"):
+            with self.subTest(query):
+                self.assertEqual(0.0, inspecting.score(query, noise))
+                self.assertGreater(inspecting.score(query, topic), 0)
+        self.assertEqual(0.0, inspecting.score("decolagem do foguete", "o dia do astronauta e a rotina"))
+        self.assertEqual(1.0, inspecting.score("decolagem do foguete", "foguete, decolagem"))
+        # Only such words: they are all that there is to look for.
+        self.assertEqual(1.0, inspecting.score("to be or not to be", "to be or not to be"))
+        self.assertEqual(1.0, inspecting.score("The Who", "The Who live"))
+
+    def test_the_window_with_the_topic_comes_first(self):
+        cues = [
+            {"start_s": 2.0, "end_s": 4.0, "text": "one of the people of the team"},
+            {"start_s": 40.0, "end_s": 42.0, "text": "We have liftoff"},
+        ]
+        probe = {"duration_s": 60.0, "subtitles": {"en": {"cues": cues}}}
+        found = inspecting.candidate_windows(probe, "liftoff of the rocket")
+        self.assertEqual(40.0, found[0]["start_s"], found)
+
     def test_without_a_query_every_window_scores_zero(self):
-        self.assertEqual(0.0, inspecting.score("", "qualquer texto"))
+        self.assertEqual(0.0, inspecting.score("", "any text"))
 
 
 class WindowTests(unittest.TestCase):
@@ -222,7 +245,7 @@ class WindowTests(unittest.TestCase):
             "duration_s": 120.0,
             "chapters": [{"start_s": 30.0, "end_s": 120.0, "title": "Céu laranja sobre a cidade"}],
             "subtitle_langs": ["pt"],
-            "description": "00:10 chegada da poeira",
+            "description": "00:10 dust arriving",
             "subtitles": {"pt": {"path": None, "cues": inspecting.parse_vtt(VTT)}},
         }
         data.update(extra)
@@ -246,7 +269,7 @@ class WindowTests(unittest.TestCase):
 
     def test_without_subtitles_or_chapters_the_description_timestamps_answer(self):
         probe = self.probe(chapters=[], subtitles={}, subtitle_langs=[])
-        windows = inspecting.candidate_windows(probe, "poeira", 3)
+        windows = inspecting.candidate_windows(probe, "dust", 3)
         self.assertEqual("description_timestamp", windows[0]["source"])
         self.assertEqual(10.0, windows[0]["start_s"])
 
@@ -265,7 +288,7 @@ class WindowTests(unittest.TestCase):
         starts = [w["start_s"] for w in subtitles]
         self.assertEqual(len(starts), len(set(starts)))
         self.assertEqual(2, len(starts))
-        # O primeiro idioma do dicionário manda: o texto é o dele, não o do segundo.
+        # The first language of the dictionary wins: the text is its own, not the one of the second.
         self.assertTrue(all("orange sky" not in w["text"] for w in subtitles), subtitles)
         self.assertIn("laranja", subtitles[0]["text"])
 
@@ -277,9 +300,9 @@ class WindowTests(unittest.TestCase):
         self.assertEqual(["pt"], list(probe["subtitles"]))
 
     def test_with_nothing_named_the_clock_still_gives_somewhere_to_look(self):
-        """Devolver `[]` empurrava o agente para o palpite; o mapa grosseiro é melhor."""
+        """Returning `[]` pushed the agent into guessing; the coarse map is better."""
         probe = self.probe(chapters=[], subtitles={}, subtitle_langs=[], description="")
-        windows = inspecting.candidate_windows(probe, "poeira", 3)
+        windows = inspecting.candidate_windows(probe, "dust", 3)
         self.assertEqual(3, len(windows))
         for window in windows:
             self.assertEqual("even_spacing", window["source"])
@@ -294,9 +317,9 @@ class WindowTests(unittest.TestCase):
             subtitle_langs=[],
             description="",
         )
-        windows = inspecting.candidate_windows(probe, "poeira", 3)
+        windows = inspecting.candidate_windows(probe, "dust", 3)
         self.assertEqual(["chapter"], [w["source"] for w in windows])
-        self.assertEqual("Capítulo sem título", windows[0]["text"])
+        self.assertEqual("Untitled chapter", windows[0]["text"])
 
     def test_cues_answer_before_the_clock_when_no_token_overlaps(self):
         probe = self.probe(chapters=[], subtitle_langs=[], description="")
@@ -307,7 +330,7 @@ class WindowTests(unittest.TestCase):
 
     def test_nothing_at_all_and_no_duration_is_still_an_empty_list(self):
         probe = self.probe(chapters=[], subtitles={}, subtitle_langs=[], description="", duration_s=None)
-        self.assertEqual([], inspecting.candidate_windows(probe, "poeira", 3))
+        self.assertEqual([], inspecting.candidate_windows(probe, "dust", 3))
 
 
 class ProbeRemoteTests(unittest.TestCase):
@@ -319,7 +342,7 @@ class ProbeRemoteTests(unittest.TestCase):
                 probe = social.probe_remote(URL, cache=cache)
         self.assertEqual(120.0, probe["duration_s"])
         self.assertEqual(["Abertura", "Céu laranja sobre a cidade"], [ch["title"] for ch in probe["chapters"]])
-        # Só os idiomas pedidos (na ordem pedida); não as centenas traduzidas.
+        # Only the languages requested (in the order requested); not the hundreds of translated ones.
         self.assertEqual(["pt", "en"], probe["subtitle_langs"])
         self.assertEqual(2, probe["subtitle_langs_total"])
         self.assertIn("poeira", probe["description"])
@@ -332,18 +355,18 @@ class ProbeRemoteTests(unittest.TestCase):
                 probe = social.probe_remote(URL, cache=cache)
             saved = Path(probe["subtitles"]["pt"]["path"])
             self.assertEqual(cache, saved.parent)
-            if os.name != "nt":  # Windows não tem bits POSIX de permissão
+            if os.name != "nt":  # Windows has no POSIX permission bits
                 self.assertEqual(0o600, stat.S_IMODE(saved.stat().st_mode))
             self.assertIn("tempestade", saved.read_text(encoding="utf-8").lower())
             self.assertTrue(probe["subtitles"]["pt"]["cues"])
 
     def test_the_vtt_refuses_to_write_through_a_planted_file(self):
-        """`O_CREAT|O_EXCL` com 0600: nunca escrever através de algo plantado com o nome."""
+        """`O_CREAT|O_EXCL` with 0600: never write through something planted under that name."""
         with tempfile.TemporaryDirectory() as tmp:
             cache = Path(tmp) / ".getbrolls-sources"
             cache.mkdir()
-            victim = Path(tmp) / "alvo.txt"
-            victim.write_text("não me sobrescreva", encoding="utf-8")
+            victim = Path(tmp) / "target.txt"
+            victim.write_text("do not overwrite me", encoding="utf-8")
             stem = hashlib.sha256(URL.encode()).hexdigest()[:16]
             planted = cache / f"{stem}-pt.vtt"
             planted.symlink_to(victim)
@@ -352,9 +375,9 @@ class ProbeRemoteTests(unittest.TestCase):
                 probe = social.probe_remote(URL, cache=cache)
             saved = Path(probe["subtitles"]["pt"]["path"])
             self.assertFalse(saved.is_symlink())
-            if os.name != "nt":  # Windows não tem bits POSIX de permissão
+            if os.name != "nt":  # Windows has no POSIX permission bits
                 self.assertEqual(0o600, stat.S_IMODE(saved.lstat().st_mode))
-            self.assertEqual("não me sobrescreva", victim.read_text(encoding="utf-8"))
+            self.assertEqual("do not overwrite me", victim.read_text(encoding="utf-8"))
 
     def test_hundreds_of_auto_translations_do_not_flood_the_answer(self):
         many = {f"x{n}": [{"ext": "vtt"}] for n in range(300)}
@@ -387,14 +410,14 @@ class ProbeRemoteTests(unittest.TestCase):
         self.assertEqual({}, probe["subtitles"])
 
     def test_without_an_info_json_the_metadata_comes_from_a_second_simulated_call(self):
-        """Sem `.info.json`, o probe ainda responde — e o erro de verdade não some."""
+        """Without `.info.json`, the probe still answers, and the real error does not disappear."""
         with tempfile.TemporaryDirectory() as tmp:
             env = stub_ytdlp(tmp, WITH_EVERYTHING, VTT, no_info=True)
             with patch.dict(os.environ, env):
                 probe = social.probe_remote(URL, cache=Path(tmp) / ".getbrolls-sources")
         self.assertEqual(120.0, probe["duration_s"])
         self.assertEqual("Tempestade de areia", probe["title"])
-        # A legenda que chegou antes do tropeço continua valendo.
+        # The captions that arrived before the failure are still valid.
         self.assertTrue(probe["subtitles"]["pt"]["cues"])
 
     def test_the_probe_keeps_the_ytdlp_pacing_flags(self):
@@ -412,8 +435,8 @@ class ProbeRemoteTests(unittest.TestCase):
                 with patch.object(social, "run", spy):
                     social.probe_remote(URL, cache=Path(tmp) / ".getbrolls-sources")
         self.assertIn("--skip-download", captured["args"])
-        # `--no-simulate` é o que faz o yt-dlp escrever de fato; `--dump-single-json`
-        # implicaria `--simulate` e não sobraria legenda nenhuma no disco.
+        # `--no-simulate` is what makes yt-dlp really write; `--dump-single-json`
+        # would imply `--simulate` and no captions would be left on disk.
         self.assertIn("--no-simulate", captured["args"])
         self.assertIn("--ignore-errors", captured["args"])
         self.assertNotIn("--dump-single-json", captured["args"])
@@ -425,7 +448,7 @@ class ProbeRemoteTests(unittest.TestCase):
 
 
 class SummaryTests(unittest.TestCase):
-    """O veredito em PT-BR não pode soar igual quando houve legenda e quando não houve."""
+    """The verdict must not sound the same when there were captions and when there were none."""
 
     def setUp(self):
 
@@ -435,27 +458,27 @@ class SummaryTests(unittest.TestCase):
         probe = {"duration_s": 90.0, "subtitles": {}}
         windows = [{"start_s": 22.5, "end_s": 34.5, "text": "", "source": "even_spacing", "score": 0.0}]
         line = self.summary(windows, probe)["line"]
-        self.assertIn("Sem legendas obtidas", line)
-        self.assertNotIn("ponto de partida", line)
+        self.assertIn("No captions were obtained", line)
+        self.assertNotIn("starting point", line)
 
     def test_with_cues_but_no_match_the_summary_says_nothing_matched(self):
         probe = {
             "duration_s": 90.0,
-            "subtitles": {"pt": {"cues": [{"start_s": 0.0, "end_s": 4.0, "text": "chuva na serra"}]}},
+            "subtitles": {"en": {"cues": [{"start_s": 0.0, "end_s": 4.0, "text": "rain in the hills"}]}},
         }
-        windows = [{"start_s": 0.0, "end_s": 4.0, "text": "chuva na serra", "source": "subtitle", "score": 0.0}]
+        windows = [{"start_s": 0.0, "end_s": 4.0, "text": "rain in the hills", "source": "subtitle", "score": 0.0}]
         line = self.summary(windows, probe)["line"]
-        self.assertIn("Nenhuma casou com a frase", line)
-        self.assertNotIn("Sem legendas obtidas", line)
+        self.assertIn("None matched the phrase", line)
+        self.assertNotIn("No captions were obtained", line)
 
     def test_a_match_is_announced_as_a_match(self):
         probe = {
             "duration_s": 90.0,
-            "subtitles": {"pt": {"cues": [{"start_s": 0.0, "end_s": 4.0, "text": "conta de luz"}]}},
+            "subtitles": {"en": {"cues": [{"start_s": 0.0, "end_s": 4.0, "text": "power bill"}]}},
         }
-        windows = [{"start_s": 0.0, "end_s": 4.0, "text": "conta de luz", "source": "subtitle", "score": 1.0}]
+        windows = [{"start_s": 0.0, "end_s": 4.0, "text": "power bill", "source": "subtitle", "score": 1.0}]
         line = self.summary(windows, probe)["line"]
-        self.assertIn("A mais parecida", line)
+        self.assertIn("The closest one", line)
 
 
 def run_cli(args, env=None):
@@ -500,7 +523,7 @@ class InspectCommandTests(unittest.TestCase):
             self.assertEqual(120.0, payload["duration_s"])
             self.assertEqual(["pt", "en"], payload["subtitle_langs"])
             self.assertEqual(2, payload["subtitle_langs_total"])
-            self.assertIn("janela", payload["summary"]["line"])
+            self.assertIn("window", payload["summary"]["line"])
             self.assertTrue(payload["summary"]["next"])
             self.assertTrue(payload["candidate_windows"])
             for window in payload["candidate_windows"]:
@@ -522,7 +545,7 @@ class InspectCommandTests(unittest.TestCase):
             after = json.loads(manifest.read_text(encoding="utf-8"))
             item = next(c for c in after["items"] if c["id"] == candidate)
             self.assertEqual(120.0, item["media"]["duration_s"])
-            # Nada de decisão ou intervalo: inspecionar não aprova nem seleciona.
+            # No decision and no range: inspecting does not approve or select.
             self.assertEqual(item_before["approval"], item["approval"])
             self.assertEqual(item_before["segment"], item["segment"])
             self.assertEqual(item_before["rights"], item["rights"])
@@ -543,7 +566,7 @@ class InspectCommandTests(unittest.TestCase):
                 env=env,
             )
             self.assertNotEqual(0, done.returncode)
-            self.assertIn("duração", done.stdout + done.stderr)
+            self.assertIn("goes past the end of the video", done.stdout + done.stderr)
 
     def test_url_and_candidate_are_mutually_exclusive(self):
         with self.assertRaises(SystemExit):
@@ -553,7 +576,7 @@ class InspectCommandTests(unittest.TestCase):
 
 
 class SuggestedWindowFitsThePreviewTests(unittest.TestCase):
-    """Regressão: o `inspect` sugeria 11 s e o `preview` recusava aos 10 s."""
+    """Regression: `inspect` suggested 11 s and `preview` refused above 10 s."""
 
     def test_a_long_window_is_clamped_to_the_preview_ceiling(self):
 
@@ -561,29 +584,29 @@ class SuggestedWindowFitsThePreviewTests(unittest.TestCase):
         clamped = clamp_windows(windows, 10.0)
         self.assertEqual(132.0, clamped[0]["end_s"])
         self.assertEqual(122.0, clamped[0]["start_s"])
-        # O contrato de chaves da janela não muda com o corte.
+        # The contract of the window keys does not change with the clamp.
         self.assertEqual({"start_s", "end_s", "text", "source", "score"}, set(clamped[0]))
 
     def test_a_window_exactly_at_the_ceiling_is_left_alone(self):
-        """`16.1 - 6.1` dá 10.000000000000002: o corte não pode morder o que já cabe."""
+        """`16.1 - 6.1` gives 10.000000000000002: the clamp must not bite into what already fits."""
 
         windows = [{"start_s": 6.1, "end_s": 16.1, "text": "x", "source": "chapter", "score": 0.0}]
         self.assertEqual(16.1, clamp_windows(windows, 10.0)[0]["end_s"])
 
     def test_preview_accepts_an_interval_equal_to_the_ceiling(self):
-        """O teto é inclusivo: o intervalo que o `inspect` sugere tem que passar."""
+        """The limit is inclusive: the range that `inspect` suggests must pass."""
 
         config = settings()
         cap = float(config["max_seconds"])
         with tempfile.TemporaryDirectory() as tmp:
             over = self.assertRaises(ValueError)
             with over:
-                review_preview("/nao/existe.mp4", tmp, "x", 6.1, 6.1 + cap + 1, config)
+                review_preview("/does/not/exist.mp4", tmp, "x", 6.1, 6.1 + cap + 1, config)
             self.assertIn("GB_PREVIEW_MAX_SECONDS", str(over.exception))
             for start in (0.0, 6.1, 8.6):
-                # Passa do guarda de teto e só falha adiante, por falta de mídia.
+                # It gets past the limit guard and only fails later, because the media is missing.
                 with self.assertRaises(Exception) as caught:
-                    review_preview("/nao/existe.mp4", tmp, "x", start, start + cap, config)
+                    review_preview("/does/not/exist.mp4", tmp, "x", start, start + cap, config)
                 self.assertNotIn("GB_PREVIEW_MAX_SECONDS", str(caught.exception))
 
     def test_the_command_suggests_an_interval_the_preview_accepts(self):
@@ -603,22 +626,25 @@ class SuggestedWindowFitsThePreviewTests(unittest.TestCase):
 
 
 class UnusualSourceWarningsTests(unittest.TestCase):
-    """Regressão: nem duração de risco nem 360° apareciam antes da prévia."""
+    """Regression: neither a risky duration nor 360° showed up before the preview."""
 
     def test_a_long_source_and_a_360_video_are_announced(self):
 
-        self.assertEqual([], inspect_warnings({"duration_s": 120.0, "title": "Curto"}))
-        self.assertEqual(["fonte longa: 207 min"], inspect_warnings({"duration_s": 12420.0, "title": "Transmissão"}))
-        self.assertEqual(["vídeo 360°"], inspect_warnings({"duration_s": 60.0, "title": "NASA KSC 360 tour"}))
-        self.assertEqual(["vídeo 360°"], inspect_warnings({"duration_s": 60.0, "title": "Tour", "tags": ["vr", "360"]}))
-        # `360p` e `1360` são resolução e número, não formato esférico.
-        self.assertEqual([], inspect_warnings({"duration_s": 60.0, "title": "Arquivo em 360p", "tags": ["1360"]}))
+        self.assertEqual([], inspect_warnings({"duration_s": 120.0, "title": "Short"}))
+        live = {"code": "LONG_SOURCE", "message": "long source: 207 min"}
+        self.assertEqual([live], inspect_warnings({"duration_s": 12420.0, "title": "Live broadcast"}))
+        round_video = {"code": "VIDEO_360", "message": "360° video"}
+        self.assertEqual([round_video], inspect_warnings({"duration_s": 60.0, "title": "NASA KSC 360 tour"}))
+        tagged = {"duration_s": 60.0, "title": "Tour", "tags": ["vr", "360"]}
+        self.assertEqual([round_video], inspect_warnings(tagged))
+        # `360p` and `1360` are a resolution and a number, not a spherical format.
+        self.assertEqual([], inspect_warnings({"duration_s": 60.0, "title": "File in 360p", "tags": ["1360"]}))
 
     def test_the_command_reports_the_warnings_in_the_payload_and_in_the_line(self):
         with tempfile.TemporaryDirectory() as tmp:
             payload = {
                 **WITH_EVERYTHING,
-                "title": "Cobertura 360 do lançamento",
+                "title": "360 coverage of the launch",
                 "duration": 12600,
                 "tags": ["360"],
             }
@@ -627,13 +653,16 @@ class UnusualSourceWarningsTests(unittest.TestCase):
             done = run_cli(["inspect", "--project", tmp, "--url", URL], env=env)
             self.assertEqual(0, done.returncode, done.stdout + done.stderr)
             body = json.loads(done.stdout)
-            self.assertEqual(["fonte longa: 210 min", "vídeo 360°"], body["warnings"])
-            self.assertIn("fonte longa", body["summary"]["line"])
+            self.assertEqual(
+                [("LONG_SOURCE", "long source: 210 min"), ("VIDEO_360", "360° video")],
+                [(w["code"], w["message"]) for w in body["warnings"]],
+            )
+            self.assertIn("long source", body["summary"]["line"])
             self.assertIn("360", body["summary"]["line"])
 
 
 class DoctorAcceptsProjectTests(unittest.TestCase):
-    """Regressão: o SKILL manda `--project` em todo comando e o doctor recusava."""
+    """Regression: SKILL.md tells you to pass `--project` in every command and doctor refused it."""
 
     def test_doctor_takes_and_ignores_project(self):
         parsed = build_parser().parse_args(["doctor", "--project", "/tmp/p"])
@@ -644,7 +673,7 @@ class DoctorAcceptsProjectTests(unittest.TestCase):
             payload = json.loads(done.stdout)
             self.assertEqual(0 if payload["ready"] else 4, done.returncode, done.stdout + done.stderr)
             self.assertIn("summary", payload)
-            # Comando de diagnóstico não cria projeto nenhum.
+            # A diagnostic command does not create any project.
             self.assertFalse((Path(tmp) / "brolls").exists())
 
 
@@ -676,18 +705,18 @@ class ScanTests(unittest.TestCase):
             self.assertEqual(0, done.returncode, done.stdout + done.stderr)
             payload = json.loads(done.stdout)
             self.assertTrue(Path(payload["files"]["scan"]).is_file())
-            # `--scan` não é uma resposta menor que as outras: `files` traz o mesmo
-            # contrato, com a varredura a mais.
+            # `--scan` is not a smaller answer than the others: `files` carries the same
+            # contract, plus the scan.
             self.assertLessEqual({"contact_sheet", "poster", "gif", "review", "scan"}, set(payload["files"]))
             self.assertEqual(12, payload["scan"]["frames"])
             self.assertAlmostEqual(20 / 12, payload["scan"]["every_s"], places=2)
-            # Rótulos em tempo da fonte, como `preview.frame_times_s`: é com eles que
-            # a pessoa escreve o --start/--end do preview.
+            # Labels in source time, like `preview.frame_times_s`: the person uses them to
+            # write the --start/--end of the preview.
             times = payload["scan"]["frame_times_s"]
             self.assertEqual(12, len(times))
             self.assertAlmostEqual(0.0, times[0], places=2)
             self.assertLess(times[-1], 20.0)
-            # Varrer não decide: nem intervalo, nem aprovação, nem prévia do trecho.
+            # A scan decides nothing: no range, no approval, no preview of the shot.
             self.assertIsNone(payload["segment"]["start_s"])
             self.assertEqual(0, payload["segment"]["revision"])
             self.assertEqual("pending", payload["approval"]["status"])
@@ -744,7 +773,7 @@ class ScanTests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("ffmpeg"), "FFmpeg required")
     def test_the_grid_follows_the_media_that_exists_not_the_span_requested(self):
-        """A duração anunciada pode passar do arquivo real; a grade segue o arquivo."""
+        """The announced duration can be longer than the real file; the grid follows the file."""
         with tempfile.TemporaryDirectory() as tmp:
             src = Path(tmp) / "original.mp4"
             synth_video(src, size="160x90", duration=8, rate=10)
@@ -753,7 +782,7 @@ class ScanTests(unittest.TestCase):
             candidate = json.loads(resolved.stdout)["id"]
             manifest = Path(tmp) / "brolls/manifest.json"
             data = json.loads(manifest.read_text(encoding="utf-8"))
-            # A fonte mente: diz 126 s onde o arquivo tem 8 s.
+            # The source is wrong: it says 126 s where the file has 8 s.
             for item in data["items"]:
                 item["media"]["duration_s"] = 126.0
             manifest.write_text(json.dumps(data), encoding="utf-8")
@@ -762,7 +791,7 @@ class ScanTests(unittest.TestCase):
             scan = json.loads(done.stdout)["scan"]
             self.assertLessEqual(scan["span_s"], 8.5)
             self.assertLessEqual(scan["downloaded_seconds"], 8.5)
-            # Rótulos dentro do que existe: nenhum quadro anunciado depois do fim.
+            # Labels inside what exists: no frame announced after the end.
             self.assertLess(scan["frame_times_s"][-1], 8.5)
             self.assertTrue(Path(tmp, "brolls", scan["scan_path"]).is_file())
 
@@ -777,16 +806,16 @@ class ScanTests(unittest.TestCase):
             done = run_cli(["preview", "--project", tmp, "--candidate", candidate, "--scan"])
             scan = json.loads(done.stdout)["scan"]
             self.assertFalse(scan["capped"])
-            self.assertIn("inteiro", scan["note"])
+            self.assertIn("whole video", scan["note"])
 
 
 class DirectMediaSourceTests(unittest.TestCase):
-    """Regressão: candidato NASA ia para o yt-dlp e voltava "Unsupported URL"."""
+    """Regression: a NASA candidate went to yt-dlp and came back with "Unsupported URL"."""
 
     MEDIA_URL = "https://images-assets.nasa.gov/video/KSC-2022/KSC-2022~medium.mp4"
 
     def _fixture(self, tmp, seconds=8):
-        """Arquivo local no lugar do `media_url`: nada sai para a rede no teste."""
+        """Local file in place of the `media_url`: nothing goes out to the network in the test."""
         src = Path(tmp) / "nasa.mp4"
         synth_video(src, size="160x90", duration=seconds, rate=10)
         return src
@@ -814,7 +843,7 @@ class DirectMediaSourceTests(unittest.TestCase):
             return target
 
         def explode(*args, **kwargs):
-            raise AssertionError("fonte de arquivo direto não pode ir para o yt-dlp")
+            raise AssertionError("a direct file source must not go to yt-dlp")
 
         return (
             patch("getbrolls.http.download", side_effect=fake_download),
@@ -847,7 +876,7 @@ class DirectMediaSourceTests(unittest.TestCase):
             self.assertTrue(payload["candidate_windows"])
             for window in payload["candidate_windows"]:
                 self.assertLessEqual(window["end_s"], 8.05)
-            # Único efeito no projeto: a duração, como em qualquer `inspect`.
+            # Only effect on the project: the duration, as in any `inspect`.
 
             stored = Ledger(tmp).get(candidate_id)
             self.assertAlmostEqual(8.0, stored["media"]["duration_s"], places=1)
@@ -858,9 +887,10 @@ class DirectMediaSourceTests(unittest.TestCase):
 
         found = inspect_warnings({"duration_s": 8.0, "title": "Rollout", "downloaded_bytes": 3 * 1024 * 1024})
         self.assertEqual(1, len(found))
-        self.assertIn("baixar o arquivo inteiro", found[0])
-        self.assertIn("3.0 MB", found[0])
-        # Rota normal (página com metadados) não baixa nada e não avisa nada.
+        self.assertEqual("WHOLE_FILE_DOWNLOADED", found[0]["code"])
+        self.assertIn("download the whole file", found[0]["message"])
+        self.assertIn("3.0 MB", found[0]["message"])
+        # The normal route (a page with metadata) downloads nothing and warns about nothing.
         self.assertEqual([], inspect_warnings({"duration_s": 8.0, "title": "Rollout"}))
 
     @unittest.skipUnless(shutil.which("ffmpeg"), "FFmpeg required")
@@ -881,9 +911,10 @@ class DirectMediaSourceTests(unittest.TestCase):
             download, refresh, probe_remote, segment = self._patches(fixture)
             with download, refresh, probe_remote, segment:
                 payload = audited(args, execute)
-            warning = next(w for w in payload["warnings"] if "arquivo inteiro" in w)
-            self.assertIn("MB", warning)
-            self.assertIn("arquivo inteiro", payload["summary"]["line"])
+            [warning] = payload["warnings"]
+            self.assertEqual("WHOLE_FILE_DOWNLOADED", warning["code"])
+            self.assertIn("MB", warning["message"])
+            self.assertIn("whole file", payload["summary"]["line"])
             self.assertNotIn("downloaded_bytes", payload)
 
     @unittest.skipUnless(shutil.which("ffmpeg"), "FFmpeg required")
@@ -932,28 +963,62 @@ class DirectMediaSourceTests(unittest.TestCase):
             with download, refresh, probe_remote, segment:
                 payload = audited(args, execute)
             self.assertTrue(Path(payload["files"]["scan"]).is_file())
-            # `--scan` não é uma resposta menor que as outras: `files` traz o mesmo
-            # contrato, com a varredura a mais.
+            # `--scan` is not a smaller answer than the others: `files` carries the same
+            # contract, plus the scan.
             self.assertLessEqual({"contact_sheet", "poster", "gif", "review", "scan"}, set(payload["files"]))
             self.assertEqual(12, payload["scan"]["frames"])
             self.assertLessEqual(payload["scan"]["frame_times_s"][-1], 8.0)
 
 
-# Uma cor por faixa de 15 s: o quadro diz sozinho em que segundo da fonte ele estava.
+class LocalFileTests(unittest.TestCase):
+    """A file on disk is analyzed from what `resolve` read of it; the page of its origin is a credit, not the source."""
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "FFmpeg required")
+    def test_inspect_of_a_local_file_does_not_read_the_page_of_its_origin(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "clip.mp4"
+            synth_video(src, size="160x90", duration=8, rate=10)
+            run_cli(["init-rules", "--project", tmp])
+            page = "https://example.com/story"
+            resolved = run_cli(["resolve", "--file", str(src), "--source-url", page, "--project", tmp])
+            candidate_id = json.loads(resolved.stdout)["id"]
+            args = types.SimpleNamespace(
+                command="inspect",
+                project=tmp,
+                env_file=None,
+                confirm_format_change=False,
+                candidate=candidate_id,
+                url=None,
+                query=None,
+                max_windows=3,
+            )
+            asked = AssertionError("the page of a local file must not be read")
+            with patch("getbrolls.social.probe_remote", side_effect=asked):
+                payload = audited(args, execute)
+            self.assertEqual(page, payload["url"])
+            self.assertAlmostEqual(8.0, payload["duration_s"], places=1)
+            self.assertAlmostEqual(8.0, Ledger(tmp).get(candidate_id)["media"]["duration_s"], places=1)
+            self.assertTrue(payload["candidate_windows"])
+            for window in payload["candidate_windows"]:
+                self.assertLessEqual(window["end_s"], 8.05)
+            self.assertEqual([], payload["warnings"])
+
+
+# One color per 15 s band: the frame alone tells which second of the source it came from.
 SCAN_COLORS = {"red": (255, 0, 0), "green": (0, 128, 0), "blue": (0, 0, 255), "yellow": (255, 255, 0)}
 SCAN_BAND_S = 15
 
 
 def color_at(source_second):
-    """Cor que a fonte mostra nesse segundo, pela ordem das faixas."""
+    """Color that the source shows at that second, by the order of the bands."""
     return list(SCAN_COLORS)[min(int(source_second // SCAN_BAND_S), len(SCAN_COLORS) - 1)]
 
 
-# Tamanho já existente: um campo por parâmetro de geometria da célula do contact sheet.
+# Size it already had: one field per geometry parameter of the contact sheet cell.
 def cell_rgb(  # noqa: PLR0913, PLR0917  # pylint: disable=too-many-arguments,too-many-positional-arguments
     sheet, index, cols=4, width=240, height=136, padding=6, margin=6
 ):
-    """RGB do centro da célula `index` do contact sheet, sem dependência de imagem."""
+    """RGB of the center of cell `index` of the contact sheet, with no image dependency."""
     col, row = index % cols, index // cols
     x = margin + col * (width + padding) + width // 2
     y = margin + row * (height + padding) + height // 2
@@ -967,7 +1032,7 @@ def cell_rgb(  # noqa: PLR0913, PLR0917  # pylint: disable=too-many-arguments,to
                 "-i",
                 str(sheet),
                 "-vf",
-                # 2x2: o recorte de 1 px é recusado pelo croma do JPEG.
+                # 2x2: a 1 px crop is refused because of the JPEG chroma.
                 f"crop=2:2:{x}:{y}",
                 "-f",
                 "rawvideo",
@@ -988,8 +1053,8 @@ def nearest_color(rgb):
 
 
 def _scan_source_video(tmp):
-    """Concatena as cores da varredura numa fonte e devolve o recorte que começa aos 20 s dela."""
-    whole = Path(tmp) / "fonte.mp4"
+    """Concatenate the scan colors into one source and return the cut that starts at 20 s of it."""
+    whole = Path(tmp) / "source.mp4"
     inputs = []
     for name in SCAN_COLORS:
         inputs += ["-f", "lavfi", "-i", f"color=c={name}:s=160x90:d={SCAN_BAND_S}:r=10"]
@@ -1011,9 +1076,9 @@ def _scan_source_video(tmp):
         ],
         check=True,
     )
-    # A mídia de trabalho é um recorte que começa aos 20 s da fonte — é o que
-    # sobra de uma prévia anterior, e é com ela que a varredura tem de contar.
-    trimmed = Path(tmp) / "trabalho.mp4"
+    # The working media is a cut that starts at 20 s of the source: it is what
+    # is left from an earlier preview, and it is what the scan has to work with.
+    trimmed = Path(tmp) / "working.mp4"
     subprocess.run(
         [
             "ffmpeg",
@@ -1035,7 +1100,7 @@ def _scan_source_video(tmp):
 
 
 class ScanLabelsMatchTheSourceTests(unittest.TestCase):
-    """Regressão: a célula da grade não mostrava o que o rótulo prometia."""
+    """Regression: the grid cell did not show what the label promised."""
 
     @unittest.skipUnless(shutil.which("ffmpeg"), "FFmpeg required")
     def test_a_working_copy_that_starts_at_20s_still_labels_source_time(self):
@@ -1064,13 +1129,13 @@ class ScanLabelsMatchTheSourceTests(unittest.TestCase):
                 label = times[index]
                 with self.subTest(cell=index, label=label):
                     self.assertEqual(color_at(label), nearest_color(cell_rgb(sheet, index)))
-            # A nota diz o trecho real da fonte, não "os primeiros N s".
+            # The note gives the real range of the source, not "the first N s".
             self.assertIn("0:20", scan["note"])
-            self.assertNotIn("primeiros", scan["note"])
+            self.assertNotIn("first", scan["note"])
 
     @unittest.skipUnless(shutil.which("ffmpeg"), "FFmpeg required")
     def test_the_scan_says_it_ignores_the_stored_segment(self):
-        """Regressão: `--scan` parecia não fazer nada em quem já tinha intervalo."""
+        """Regression: `--scan` seemed to do nothing for a candidate that already had a range."""
         with tempfile.TemporaryDirectory() as tmp:
             src = Path(tmp) / "original.mp4"
             synth_video(src, size="160x90", duration=12, rate=10)
@@ -1082,21 +1147,21 @@ class ScanLabelsMatchTheSourceTests(unittest.TestCase):
             self.assertEqual(0, done.returncode, done.stdout + done.stderr)
             payload = json.loads(done.stdout)
             scan = payload["scan"]
-            self.assertIn("ignora o intervalo já escolhido", scan["note"])
-            # A grade é do vídeo inteiro, não do intervalo guardado.
+            self.assertIn("ignores the range already chosen", scan["note"])
+            # The grid is of the whole video, not of the stored range.
             self.assertAlmostEqual(0.0, scan["frame_times_s"][0], places=1)
             self.assertGreater(scan["frame_times_s"][-1], 6.0)
-            # E varrer não mexe no que já estava decidido.
+            # And a scan does not change what was already decided.
             self.assertEqual((4.0, 6.0), (payload["segment"]["start_s"], payload["segment"]["end_s"]))
 
 
 class LanguageMismatchTests(unittest.TestCase):
-    """Legenda em EN e `--query` em PT pontuam zero: isso é idioma, não conteúdo."""
+    """Captions in EN and a `--query` in PT score zero: that is the language, not the content."""
 
     def test_the_vtt_language_header_is_read(self):
         self.assertEqual("en", inspecting.parse_vtt_language("WEBVTT\nKind: captions\nLanguage: en\n\n"))
         self.assertEqual("pt-BR", inspecting.parse_vtt_language("WEBVTT\nLanguage: pt_BR\n\n"))
-        self.assertIsNone(inspecting.parse_vtt_language("WEBVTT\n\n00:00:00.000 --> 00:00:01.000\noi\n"))
+        self.assertIsNone(inspecting.parse_vtt_language("WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nhi\n"))
 
     def test_a_language_code_reduces_to_its_base(self):
         self.assertEqual("pt", inspecting.base_language("pt-BR"))
@@ -1106,7 +1171,7 @@ class LanguageMismatchTests(unittest.TestCase):
     def test_the_query_language_comes_from_function_words(self):
         self.assertEqual("pt", inspecting.guess_language("o momento em que ele diz que não funciona"))
         self.assertEqual("en", inspecting.guess_language("the moment when he says that it does not work"))
-        # Sem palavra funcional de nenhum dos dois: melhor não arriscar um palpite.
+        # No function word of either language: better not to risk a guess.
         self.assertIsNone(inspecting.guess_language("Jensen Huang GTC 2024"))
 
     def test_only_a_real_difference_is_reported(self):
@@ -1114,15 +1179,15 @@ class LanguageMismatchTests(unittest.TestCase):
         self.assertEqual(("en", "pt"), inspecting.language_mismatch(probe, "o trecho em que ele fala do preço"))
         self.assertIsNone(inspecting.language_mismatch(probe, "the part where he talks about the price"))
         self.assertIsNone(inspecting.language_mismatch({"subtitle_langs": ["pt-BR"]}, "o trecho em que ele fala"))
-        # Sem legenda declarada não há com o que comparar.
+        # With no declared captions there is nothing to compare with.
         self.assertIsNone(inspecting.language_mismatch({"subtitle_langs": []}, "o trecho em que ele fala"))
 
     def test_the_warning_names_both_sides_and_says_what_to_do(self):
 
         warnings = inspect_warnings({"subtitle_langs": ["en"]}, "o trecho em que ele fala do preço")
         self.assertIn(
-            "legenda em EN, sua --query está em PT: traduza a fala ao idioma da fonte",
-            warnings,
+            "captions in EN, your --query is in PT: translate the line into the language of the source",
+            [w["message"] for w in warnings if w["code"] == "CAPTIONS_LANGUAGE"],
         )
 
     def test_the_summary_line_says_it_too(self):
@@ -1130,44 +1195,44 @@ class LanguageMismatchTests(unittest.TestCase):
         probe = {"duration_s": 90.0, "subtitle_langs": ["en"], "subtitles": {}}
         windows = [{"start_s": 0.0, "end_s": 12.0, "text": "", "source": "even_spacing", "score": 0.0}]
         line = inspect_summary(windows, probe, 0.0, "o trecho em que ele fala do preço")["line"]
-        self.assertIn("legenda em EN", line)
-        self.assertIn("traduza a fala ao idioma da fonte", line)
-        # Sem janela nenhuma o aviso continua aparecendo: é ele que explica o zero.
+        self.assertIn("captions in EN", line)
+        self.assertIn("translate the line into the language of the source", line)
+        # With no window at all the warning still shows up: it is what explains the zero.
         empty = inspect_summary([], probe, 0.0, "o trecho em que ele fala do preço")["line"]
-        self.assertIn("legenda em EN", empty)
+        self.assertIn("captions in EN", empty)
 
     def test_the_skill_and_its_mirror_ask_for_the_query_in_the_source_language(self):
         for path in SKILLS:
-            self.assertIn("no idioma da fonte", path.read_text(encoding="utf-8"))
+            self.assertIn("in the source's language", path.read_text(encoding="utf-8"))
 
     def test_the_skill_states_the_per_preview_cap_and_one_call_each(self):
         for path in SKILLS:
             text = path.read_text(encoding="utf-8")
             self.assertIn("GB_PREVIEW_MAX_SECONDS", text)
-            self.assertIn("10 s por prévia", text)
-            self.assertIn("um `preview` por chamada", text)
+            self.assertIn("10 s per preview", text)
+            self.assertIn("one `preview` per call", text)
 
     def test_the_skill_locates_the_contact_sheet_in_the_manifest_too(self):
         for path in SKILLS:
             text = path.read_text(encoding="utf-8")
             self.assertIn("files.contact_sheet", text)
             self.assertIn("preview.contact_sheet_path", text)
-            self.assertIn("relativo a `brolls/`", text)
+            self.assertIn("relative to `brolls/`", text)
 
 
 class PreviewFilesOnEveryBranchTests(unittest.TestCase):
-    """Toda rota de `preview` devolve `files` com caminho absoluto; nenhuma fica muda."""
+    """Every route of `preview` returns `files` with an absolute path; none stays silent."""
 
     def test_the_scan_branch_carries_the_other_artifacts_too(self):
 
         class FakeLedger:
-            root = Path("/tmp/projeto/brolls")
+            root = Path("/tmp/project/brolls")
 
         item = {"preview": {"contact_sheet_path": "previews/a.jpg", "poster_path": None, "gif_path": None}}
         files = preview_files(FakeLedger(), item)
         self.assertEqual({"contact_sheet", "poster", "gif", "review"}, set(files))
         sheet = Path(files["contact_sheet"])
-        # Comparar por partes: no Windows o caminho resolvido usa `\`.
+        # Compare by parts: on Windows the resolved path uses `\`.
         self.assertEqual(sheet.parts[-3:], ("brolls", "previews", "a.jpg"))
         self.assertTrue(sheet.is_absolute())
         self.assertIsNone(files["poster"])
@@ -1176,27 +1241,27 @@ class PreviewFilesOnEveryBranchTests(unittest.TestCase):
         body = (ROOT / "references/providers.md").read_text(encoding="utf-8")
         self.assertIn("`contact_sheet`", body)
         self.assertIn("preview.contact_sheet_path", body)
-        self.assertIn("relativo a `brolls/`", body)
+        self.assertIn("relative to `brolls/`", body)
         self.assertIn("`--reference-only`, `--scan`", body)
 
     def test_providers_reference_says_one_preview_per_call(self):
         body = (ROOT / "references/providers.md").read_text(encoding="utf-8")
-        self.assertIn("Um `preview` por chamada", body)
-        self.assertIn("teto de tempo da ferramenta", body)
+        self.assertIn("One `preview` per call", body)
+        self.assertIn("the tool's time limit", body)
 
     def test_providers_reference_covers_consent_banners_before_capture(self):
         body = (ROOT / "references/providers.md").read_text(encoding="utf-8")
-        self.assertIn("Aviso de cookies antes de capturar", body)
-        self.assertIn("mais\npreservadora de privacidade", body)
-        self.assertIn("Rejeitar tudo", body)
-        self.assertIn("não existe código na skill que dispense banner sozinho", body)
+        self.assertIn("Cookie notice before you capture", body)
+        self.assertIn("most privacy-preserving", body)
+        self.assertIn("Reject all", body)
+        self.assertIn("there is no code in the skill that dismisses a banner on its own", body)
 
     def test_providers_reference_covers_the_desktop_app_screen(self):
         body = (ROOT / "references/providers.md").read_text(encoding="utf-8")
-        self.assertIn("Tela de um aplicativo de desktop", body)
-        self.assertIn("screenshot do seu computador", body)
-        self.assertIn("tutorial ou demonstração no YouTube", body)
-        self.assertIn("recriar a interface de memória", body)
+        self.assertIn("Screen of a desktop app", body)
+        self.assertIn("screenshot of their computer", body)
+        self.assertIn("tutorial or demo on YouTube", body)
+        self.assertIn("recreate the interface from memory", body)
 
 
 if __name__ == "__main__":

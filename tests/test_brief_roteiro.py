@@ -1,6 +1,7 @@
-"""BRIEF.md num projeto com ROTEIRO.md: beats vazios permitidos e beats aposentados fora de brief/deliver."""
+"""BRIEF.md in a project with ROTEIRO.md: empty beats are allowed and retired beats stay out of brief/deliver."""
 
 import copy
+import hashlib
 import json
 import shutil
 import subprocess
@@ -11,8 +12,8 @@ from pathlib import Path
 from typing import ClassVar, cast
 from unittest.mock import patch
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _paths import CLI_ARGV, ROOT
 
 from getbrolls import brief, delivery, roteiro
@@ -28,18 +29,16 @@ BASE = {
     "rights": {"posture": "per_item_evidence", "stock_allowed": False, "notes": None},
     "defaults": {"allowed_sources": ["youtube"], "intent": "literal", "duration_hint_s": 4, "stock": False},
     "beats": [
-        {"id": "c01", "target": "mesa"},
-        {"id": "c02", "target": "mapa", "retired": True},
-        {"id": "manual-1", "target": "algo"},
+        {"id": "c01", "target": "desk"},
+        {"id": "c02", "target": "map", "retired": True},
+        {"id": "manual-1", "target": "something"},
     ],
 }  # fmt: skip
-EMPTY_MESSAGE = (
-    'Em BRIEF.md, "beats" tem que ser uma lista com pelo menos um beat; cada beat precisa de "id" e "target".'
-)
+EMPTY_MESSAGE = 'In BRIEF.md, "beats" must be a list with at least one beat; each beat needs "id" and "target".'
 
 
 ROTEIRO_HEAD = '---\ntype: roteiro\ngenero: reels\ntema: "t"\n---\n'
-SCENES = {"c01": "## Mesa <!-- c01 -->\n[BROLL: mesa]\nFala.\n", "c02": "## Mapa <!-- c02 -->\n[BROLL: mapa]\nFala.\n"}
+SCENES = {"c01": "## Desk <!-- c01 -->\n[BROLL: desk]\nLine.\n", "c02": "## Map <!-- c02 -->\n[BROLL: map]\nLine.\n"}
 
 
 def with_beats(beats):
@@ -49,7 +48,7 @@ def with_beats(beats):
 
 
 def write_roteiro_at(project, ids=("c01",)):
-    """ROTEIRO.md do getbrolls já sincronizado com os beats de cena ativos `ids`: nada pede sync."""
+    """A getbrolls ROTEIRO.md already in sync with the active scene beats `ids`: nothing asks for a sync."""
     project = Path(project)
     (project / "ROTEIRO.md").write_text(ROTEIRO_HEAD + "\n" + "\n".join(SCENES[i] for i in ids), encoding="utf-8")
     state = project / "brolls" / "roteiro-state.json"
@@ -80,9 +79,9 @@ class ValidateBriefTests(unittest.TestCase):
         duplicated = with_beats([{"id": "c01", "target": "a"}, {"id": "c01", "target": "b", "retired": True}])
         with self.assertRaises(ValueError) as ctx:
             brief.validate_brief(duplicated, project=self.project)
-        self.assertIn("repetido", str(ctx.exception))
+        self.assertIn("appears more than once", str(ctx.exception))
         with self.assertRaises(ValueError) as ctx:
-            brief.validate_brief(with_beats([{"id": "c01", "target": "a", "retired": "sim"}]), project=self.project)
+            brief.validate_brief(with_beats([{"id": "c01", "target": "a", "retired": "yes"}]), project=self.project)
         self.assertIn("beats[0].retired", str(ctx.exception))
 
     def test_retired_flag_without_roteiro_is_ignored_like_before(self):
@@ -149,27 +148,32 @@ class DocsAndSchemaTests(unittest.TestCase):
     def test_roteiro_guide_and_manual_match_the_behaviour(self):
         guide = (ROOT / "references" / "roteiro.md").read_text(encoding="utf-8")
         fragments = (
-            "**Caminhos.**",
-            "sem aviso de placeholder",
+            "**Paths.**",
+            "without a placeholder warning",
             "%%",
-            "`a-` ou `b-`",
+            "`a-` or `b-`",
             "type: roteiro",
-            "não pede b-roll",
-            "qualquer arquivo que não seja o `BRIEF.md` da pasta do projeto",
+            "does not ask for B-roll",
+            "any file other than the `BRIEF.md` of the project folder",
         )
         for fragment in fragments:
             with self.subTest(fragment=fragment):
                 self.assertIn(fragment, guide)
         manual = (ROOT / "docs" / "MANUAL.md").read_text(encoding="utf-8")
-        self.assertNotIn("BRIEF é o roteiro", manual)
-        self.assertNotIn("o roteiro de B-rolls", manual)
+        self.assertNotRegex(manual, r"(?i)`?BRIEF(?:\.md)?`? is the script\b")
+        self.assertNotRegex(manual, r"(?i)\bthe (?:script (?:of|for) (?:the )?B-rolls?|B-roll script)\b")
+        portuguese = (ROOT / "docs" / "MANUAL.pt-BR.md").read_text(encoding="utf-8")
+        self.assertNotIn("BRIEF é o roteiro", portuguese)
+        self.assertNotIn("o roteiro de B-rolls", portuguese)
         for command in ("roteiro --action new", "roteiro --action sync", "assets --action where"):
             with self.subTest(command=command):
                 self.assertIn(command, manual)
-        self.assertNotIn("até o primeiro sync", (ROOT / "docs" / "GUIDE.md").read_text(encoding="utf-8").lower())
+        self.assertNotRegex(
+            (ROOT / "docs" / "GUIDE.md").read_text(encoding="utf-8"), r"(?i)\buntil the first\s+`?sync\b"
+        )
 
 
-RETIRED_REASON = "beat aposentado pelo roteiro"
+RETIRED_REASON = "beat retired by the script"
 
 
 def run_cli(test, *args):
@@ -179,16 +183,17 @@ def run_cli(test, *args):
 
 
 def fetched(source_id, title, shot):
-    """Clipe aprovado, permitido, coletado e conferido, ligado ao beat `shot`."""
+    """A clip approved, permitted, collected and verified, tied to the beat `shot`."""
     c = candidate("local", source_id, title, source_url="https://example.org/" + source_id)
     set_segment(c, 0, 2)
     c["creator"]["name"] = "creator"
     c["preview"]["contact_sheet_path"] = f"previews/{source_id}.jpg"
     c["approval"] = {"status": "approved", "by": "reviewer", "at": now(), "revision": 1, "channel": "chat",
-                     "statement": "aprovo"}  # fmt: skip
+                     "statement": "approved"}  # fmt: skip
     c["rights"]["status"] = "permitted"
-    c["rights"]["evidence"] = ["Condições conferidas na página da fonte"]
-    c["output"] = {"path": f"clips/{source_id}.mp4", "sha256": "a" * 64, "verified": True}
+    c["rights"]["evidence"] = ["Conditions checked on the source page"]
+    rel = f"clips/{source_id}.mp4"
+    c["output"] = {"path": rel, "sha256": hashlib.sha256(f"content of {rel}".encode()).hexdigest(), "verified": True}
     c["state"] = "verified"
     c["shot"] = shot
     c["id"] += ":shot:" + shot
@@ -201,7 +206,7 @@ def write_brief_at(project, data):
 
 
 def store_at(project, items):
-    """Grava os clipes no manifesto e cria os arquivos de saída e de prévia deles."""
+    """Write the clips to the manifest and create their output and preview files."""
     ledger = Ledger(project)
     stored = [ledger.add(c) for c in items]
     ledger.save_many("fixture", stored)
@@ -209,12 +214,12 @@ def store_at(project, items):
         for rel in (c["output"]["path"], c["preview"]["contact_sheet_path"]):
             path = ledger.root / rel
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(b"conteudo de " + rel.encode())
+            path.write_bytes(b"content of " + rel.encode())
     return stored
 
 
 class RetiredDeliveryTests(unittest.TestCase):
-    """Clipe de beat aposentado fica em brolls/, mas não vira pasta viva em entrega/."""
+    """The clip of a retired beat stays in brolls/, but does not become a live folder in entrega/."""
 
     def setUp(self):
         self.project = Path(tempfile.mkdtemp(prefix="gb-brief-rot-"))
@@ -233,13 +238,13 @@ class RetiredDeliveryTests(unittest.TestCase):
         return sorted(p.name for p in root.iterdir() if p.is_dir()) if root.is_dir() else []
 
     def three_clips(self):
-        return self.store([fetched("a", "Titulo c01", "c01"), fetched("b", "Titulo c02", "c02"),
-                           fetched("c", "Titulo manual", "manual-1")])  # fmt: skip
+        return self.store([fetched("a", "Title c01", "c01"), fetched("b", "Title c02", "c02"),
+                           fetched("c", "Title manual", "manual-1")])  # fmt: skip
 
     def test_deliver_skips_clips_of_retired_beats(self):
         self.write_brief(BASE)
         _, retired, _ = self.three_clips()
-        expected = [delivery.beat_dir_name(1, "c01", "mesa"), delivery.beat_dir_name(2, "manual-1", "algo")]
+        expected = [delivery.beat_dir_name(1, "c01", "desk"), delivery.beat_dir_name(2, "manual-1", "something")]
         entry = {"id": retired["id"], "shot": "c02", "reason": RETIRED_REASON}
         planned = delivery.build_delivery(str(self.project), dry_run=True)
         self.assertEqual(planned["retired"], [entry])
@@ -254,10 +259,11 @@ class RetiredDeliveryTests(unittest.TestCase):
 
     def test_shot_outside_the_brief_keeps_todays_behaviour(self):
         self.write_brief(BASE)
-        self.store([fetched("a", "Titulo c01", "c01"), fetched("d", "Titulo fora", "fora")])
+        self.store([fetched("a", "Title c01", "c01"), fetched("d", "Title outside", "outside")])
         report = delivery.build_delivery(str(self.project))
         self.assertEqual(
-            self.folders(), [delivery.beat_dir_name(1, "c01", "mesa"), delivery.beat_dir_name(3, "fora", "Titulo fora")]
+            self.folders(),
+            [delivery.beat_dir_name(1, "c01", "desk"), delivery.beat_dir_name(3, "outside", "Title outside")],
         )
         self.assertNotIn("retired", report)
 
@@ -268,7 +274,7 @@ class RetiredDeliveryTests(unittest.TestCase):
         write_roteiro_at(self.project, ("c01", "c02"))
         self.three_clips()
         delivery.build_delivery(str(self.project))
-        old = delivery.beat_dir_name(2, "c02", "mapa")
+        old = delivery.beat_dir_name(2, "c02", "map")
         self.assertIn(old, self.folders())
         self.write_brief(BASE)
         write_roteiro_at(self.project)
@@ -292,7 +298,7 @@ class RetiredDeliveryTests(unittest.TestCase):
         write_roteiro_at(self.project, ("c01", "c02"))
         self.assertEqual(run_cli(self, "status", "--project", self.project)["summary"]["do"]["step"], "deliver")
         run_cli(self, "deliver", "--project", self.project)
-        self.assertIn(delivery.beat_dir_name(2, "c02", "mapa"), self.folders())
+        self.assertIn(delivery.beat_dir_name(2, "c02", "map"), self.folders())
 
     def test_status_does_not_ask_to_deliver_a_retired_clip(self):
         self.write_brief(BASE)
@@ -300,17 +306,17 @@ class RetiredDeliveryTests(unittest.TestCase):
         run_cli(self, "deliver", "--project", self.project)
         status = run_cli(self, "status", "--project", self.project)
         self.assertNotEqual(status["summary"]["do"]["step"], "deliver")
-        self.assertNotIn("entrega/ com deliver", status["summary"]["next"])
-        self.assertIn("Fluxo completo", status["summary"]["next"])
+        self.assertNotIn("entrega/ with deliver", status["summary"]["next"])
+        self.assertIn("All done", status["summary"]["next"])
 
 
 BRIEF_STEPS = {"brief-search", "brief-exhausted", "brief-unavailable", "brief-resolve"}
 
 
 class RetiredBeatLadderTests(unittest.TestCase):
-    """Beat aposentado sem candidato nunca vira degrau brief-* nem entra no progresso do `brief`."""
+    """A retired beat without a candidate never becomes a brief-* step and never enters the progress of `brief`."""
 
-    # Fontes do beat c02 → degrau que ele daria se estivesse ativo.
+    # Sources of the beat c02 → the step it would give if it were active.
     VARIANTS: ClassVar[dict[str, tuple[list[str], str]]] = {
         "search": (["youtube"], "brief-search"),
         "resolve": (["instagram"], "brief-resolve"),
@@ -322,11 +328,11 @@ class RetiredBeatLadderTests(unittest.TestCase):
         self.project = Path(tempfile.mkdtemp(prefix="gb-brief-rot-"))
         self.addCleanup(shutil.rmtree, self.project, ignore_errors=True)
         run_cli(self, "init-rules", "--project", self.project)
-        # Chave de banco ausente sem depender do ambiente de quem roda o teste.
+        # Stock library key missing, whatever the environment of the person who runs the test.
         no_keys = patch.object(brief, "env_is_set", return_value=False)
         no_keys.start()
         self.addCleanup(no_keys.stop)
-        stored = store_at(self.project, [fetched("a", "Titulo c01", "c01"), fetched("c", "Titulo manual", "manual-1")])
+        stored = store_at(self.project, [fetched("a", "Title c01", "c01"), fetched("c", "Title manual", "manual-1")])
         self.assertEqual(len(stored), 2)
         delivery.build_delivery(str(self.project))
 
@@ -376,7 +382,7 @@ class RetiredBeatLadderTests(unittest.TestCase):
         self.write(["youtube"], retired=True, variant="search")
         report = brief_report(types.SimpleNamespace(project=str(self.project), validate=False, beat=None))
         self.assertEqual([b["id"] for b in report["beats"]], ["c01", "manual-1"])
-        self.assertIn("2 beats, 2 com candidato e 0 sem", report["summary"]["line"])
+        self.assertIn("2 beats, 2 with a candidate and 0 without", report["summary"]["line"])
         self.assertNotIn("c02", " ".join(report["summary"]["problems"]))
 
     def test_beat_progress_skips_a_raw_retired_beat(self):
@@ -386,34 +392,34 @@ class RetiredBeatLadderTests(unittest.TestCase):
 
 
 class SearchRetiredShotTests(unittest.TestCase):
-    """`search --shot` num beat aposentado recusa antes de consultar qualquer fonte."""
+    """`search --shot` on a retired beat refuses before it asks any source."""
 
-    def test_search_on_a_retired_beat_is_refused_in_portuguese(self):
+    def test_search_on_a_retired_beat_is_refused_with_the_reason(self):
         project = Path(tempfile.mkdtemp(prefix="gb-brief-rot-"))
         self.addCleanup(shutil.rmtree, project, ignore_errors=True)
         run_cli(self, "init-rules", "--project", project)
         write_brief_at(project, BASE)
         write_roteiro_at(project)
         done = subprocess.run(
-            [*CLI_ARGV, "search", "--query", "mapa", "--shot", "c02", "--provider", "youtube",
+            [*CLI_ARGV, "search", "--query", "map", "--shot", "c02", "--provider", "youtube",
              "--project", str(project)],
             capture_output=True, text=True, encoding="utf-8", check=False,
         )  # fmt: skip
         self.assertNotEqual(done.returncode, 0)
         error = json.loads(done.stderr or done.stdout)
-        self.assertIn('O beat "c02" foi aposentado pelo roteiro', error["error"])
+        self.assertIn('The beat "c02" was retired by the script', error["error"])
         self.assertIn("roteiro --action sync", error["error"])
         self.assertFalse(error["state_committed"])
         manifest = project / "brolls" / "manifest.json"
         items = json.loads(manifest.read_text(encoding="utf-8"))["items"] if manifest.is_file() else []
         self.assertEqual(items, [])
-        # Beat ativo do mesmo brief segue com a regra de fontes de antes.
+        # An active beat of the same brief keeps the source rule it had before.
 
         self.assertEqual(_beat_search_names(str(project), "c01", None, "youtube", ["youtube"]), ["youtube"])
 
 
 class RetiredWithoutFullValidationTests(unittest.TestCase):
-    """O aposentado vale mesmo quando o brief não passa na validação completa (postura, RULES.md)."""
+    """The retired flag counts even when the brief does not pass the full validation (posture, RULES.md)."""
 
     def setUp(self):
         self.project = Path(tempfile.mkdtemp(prefix="gb-brief-rot-"))
@@ -423,7 +429,7 @@ class RetiredWithoutFullValidationTests(unittest.TestCase):
 
     def declaration_brief(self):
         data = copy.deepcopy(BASE)
-        # RULES.md padrão não tem nome nem declaração: a validação completa recusa.
+        # The default RULES.md has no name and no declaration: the full validation refuses it.
         data["rights"]["posture"] = "user_declaration"
         write_brief_at(self.project, data)
         with self.assertRaises(ValueError):
@@ -431,36 +437,36 @@ class RetiredWithoutFullValidationTests(unittest.TestCase):
 
     def test_user_declaration_posture_still_keeps_retired_clip_out_of_entrega(self):
         self.declaration_brief()
-        store_at(self.project, [fetched("a", "Titulo c01", "c01"), fetched("b", "Titulo c02", "c02"),
-                                fetched("c", "Titulo manual", "manual-1")])  # fmt: skip
+        store_at(self.project, [fetched("a", "Title c01", "c01"), fetched("b", "Title c02", "c02"),
+                                fetched("c", "Title manual", "manual-1")])  # fmt: skip
         self.assertEqual(brief.retired_beat_ids(self.project), frozenset({"c02"}))
-        # O BRIEF.md que não passa na validação com o RULES.md recusa a entrega antes
-        # de tocar em `entrega/` (sem ele, ordem e pastas sairiam do manifesto): o clipe
-        # aposentado continua sem pasta viva lá.
+        # A BRIEF.md that does not pass the validation with RULES.md refuses the delivery before
+        # it touches `entrega/` (without it, order and folders would come from the manifest): the
+        # retired clip still has no live folder there.
         with self.assertRaises(ValueError) as caught:
             delivery.build_delivery(str(self.project))
         self.assertIn("user_declaration", str(caught.exception))
         self.assertFalse((self.project / "entrega").exists())
         status = run_cli(self, "status", "--project", self.project)
-        # O agente é mandado consertar o brief, não rodar `deliver`, e `summary.next` sai do
-        # mesmo degrau de `summary.do`.
+        # The agent is told to fix the brief, not to run `deliver`, and `summary.next` comes from
+        # the same step as `summary.do`.
         self.assertEqual(status["summary"]["do"]["step"], "brief-invalid")
-        self.assertNotIn("entrega/ com deliver", status["summary"]["next"])
+        self.assertNotIn("entrega/ with deliver", status["summary"]["next"])
 
     def test_raw_reading_ignores_bad_ids_and_unreadable_json(self):
         data = copy.deepcopy(BASE)
-        data["beats"].append({"id": "Cena 9", "target": "x", "retired": True})
-        data["beats"].append({"id": "c09", "target": "x", "retired": "sim"})
+        data["beats"].append({"id": "Scene 9", "target": "x", "retired": True})
+        data["beats"].append({"id": "c09", "target": "x", "retired": "yes"})
         write_brief_at(self.project, data)
         self.assertEqual(brief.retired_beat_ids(self.project), frozenset({"c02"}))
-        (self.project / "BRIEF.md").write_text("# Brief\n\n```json\n{ quebrado\n```\n", encoding="utf-8")
+        (self.project / "BRIEF.md").write_text("# Brief\n\n```json\n{ broken\n```\n", encoding="utf-8")
         self.assertEqual(brief.retired_beat_ids(self.project), frozenset())
         (self.project / "BRIEF.md").unlink()
         self.assertEqual(brief.retired_beat_ids(self.project), frozenset())
 
 
 class RetiredShotEverywhereTests(unittest.TestCase):
-    """`resolve --shot` e `brief --beat` num beat aposentado dizem o motivo, sem comando de busca."""
+    """`resolve --shot` and `brief --beat` on a retired beat say the reason, with no search command."""
 
     def setUp(self):
         self.project = Path(tempfile.mkdtemp(prefix="gb-brief-rot-"))
@@ -478,11 +484,11 @@ class RetiredShotEverywhereTests(unittest.TestCase):
         return json.loads(done.stderr or done.stdout)
 
     def test_resolve_on_a_retired_beat_is_refused_like_search(self):
-        clip = self.project / "clipe.mp4"
-        clip.write_bytes(b"nao e video")
+        clip = self.project / "clip.mp4"
+        clip.write_bytes(b"not a video")
         resolved = self.failed("resolve", "--file", clip, "--shot", "c02")
-        searched = self.failed("search", "--query", "mapa", "--shot", "c02", "--provider", "youtube")
-        self.assertIn('O beat "c02" foi aposentado pelo roteiro', resolved["error"])
+        searched = self.failed("search", "--query", "map", "--shot", "c02", "--provider", "youtube")
+        self.assertIn('The beat "c02" was retired by the script', resolved["error"])
         self.assertEqual(resolved["error"], searched["error"])
         self.assertFalse(resolved["state_committed"])
         manifest = self.project / "brolls" / "manifest.json"
@@ -491,15 +497,15 @@ class RetiredShotEverywhereTests(unittest.TestCase):
 
     def test_brief_beat_on_a_retired_beat_says_it_was_retired(self):
         error = self.failed("brief", "--beat", "c02")["error"]
-        self.assertIn('O beat "c02" foi aposentado pelo roteiro', error)
+        self.assertIn('The beat "c02" was retired by the script', error)
         self.assertNotIn("search --", error)
         with self.assertRaises(ValueError) as ctx:
-            brief_report(types.SimpleNamespace(project=str(self.project), validate=False, beat="nenhum"))
-        self.assertIn("não tem o beat", str(ctx.exception))
+            brief_report(types.SimpleNamespace(project=str(self.project), validate=False, beat="none"))
+        self.assertIn("does not have the beat", str(ctx.exception))
 
 
 class ZeroBeatsWithRoteiroTests(unittest.TestCase):
-    """Com ROTEIRO.md e nenhum beat ativo, todo comando aponta para o sync do roteiro."""
+    """With ROTEIRO.md and no active beat, every command points to the sync of the script."""
 
     def setUp(self):
         self.project = Path(tempfile.mkdtemp(prefix="gb-brief-rot-"))
@@ -510,7 +516,7 @@ class ZeroBeatsWithRoteiroTests(unittest.TestCase):
         (self.project / "ROTEIRO.md").write_text(ROTEIRO_HEAD, encoding="utf-8")
 
     def test_status_points_to_check_then_sync(self):
-        # Roteiro sem revisão: o sync recusaria, então o degrau é o check (que mostra o hash).
+        # A script nobody reviewed: the sync would refuse, so the step is the check (which shows the hash).
         status = run_cli(self, "status", "--project", self.project)
         self.assertEqual(status["summary"]["do"]["step"], "roteiro-check")
         self.assertIn("roteiro --action check", status["summary"]["do"]["command"])
@@ -520,23 +526,23 @@ class ZeroBeatsWithRoteiroTests(unittest.TestCase):
     def test_plain_brief_points_to_sync(self):
         result = run_cli(self, "brief", "--project", self.project)
         self.assertIn("sync", result["summary"]["next"])
-        self.assertNotIn("buscar as fontes", result["summary"]["next"])
+        self.assertNotIn("search the sources", result["summary"]["next"])
 
     def test_validate_is_consistent(self):
         result = run_cli(self, "brief", "--validate", "--project", self.project)
         self.assertTrue(result["valid"])
-        self.assertNotIn("para resolver", result["summary"]["line"])
+        self.assertNotIn("must be resolved", result["summary"]["line"])
         self.assertIn("ROTEIRO.md", result["summary"]["line"])
         self.assertIn("roteiro --action sync", result["summary"]["next"])
-        self.assertNotIn("repita", result["summary"]["next"])
+        self.assertNotIn("Resolve the points", result["summary"]["next"])
 
 
 class RoteiroOwnershipTests(unittest.TestCase):
-    """Só um ROTEIRO.md do getbrolls (`type: roteiro` no frontmatter) muda o brief; o roteiro da pessoa não."""
+    """Only a getbrolls ROTEIRO.md (`type: roteiro` in the frontmatter) changes the brief; the person's own does not."""
 
     FOREIGN = (
-        "# Meu roteiro\n\nCena 1: fala.\n",
-        "---\ntype: nota\n---\n\n## Cena\nFala.\n",
+        "# My script\n\nScene 1: line.\n",
+        "---\ntype: note\n---\n\n## Scene\nLine.\n",
         "---\ntitle: x\n---\n",
     )
 
@@ -582,7 +588,7 @@ class RoteiroOwnershipTests(unittest.TestCase):
 
 
 class BriefAndStatusAgreeTests(unittest.TestCase):
-    """`brief` e `status` leem o mesmo estado: a frase do próximo passo é a mesma."""
+    """`brief` and `status` read the same state: the sentence of the next step is the same."""
 
     def setUp(self):
         self.project = Path(tempfile.mkdtemp(prefix="gb-brief-status-"))
@@ -594,20 +600,20 @@ class BriefAndStatusAgreeTests(unittest.TestCase):
         return brief_next, do
 
     def test_collected_without_deliver(self):
-        write_brief_at(self.project, with_beats([{"id": "c01", "target": "mesa"}]))
-        store_at(self.project, [fetched("a0", "Clipe da mesa", "c01")])
+        write_brief_at(self.project, with_beats([{"id": "c01", "target": "desk"}]))
+        store_at(self.project, [fetched("a0", "Clip of the desk", "c01")])
         brief_next, do = self.both()
         self.assertEqual("deliver", do["step"])
         self.assertEqual(do["for_human"], brief_next)
 
     def test_rejected_without_preview(self):
-        # O roteiro não pede b-roll: nenhum beat a buscar, só os descartes na mesa.
+        # The script asks for no B-roll: no beat to search, only the rejected shots are left.
         write_brief_at(self.project, with_beats([]))
         write_roteiro_at(self.project, ())
         ledger = Ledger(self.project)
         items = []
         for index, previewed in enumerate((False, False, True)):
-            c = candidate("local", f"r{index}", f"Descarte {index}", source_url=f"https://example.org/r{index}")
+            c = candidate("local", f"r{index}", f"Rejected {index}", source_url=f"https://example.org/r{index}")
             set_segment(c, 0, 2)
             if previewed:
                 c["preview"]["contact_sheet_path"] = f"previews/r{index}.jpg"
@@ -616,7 +622,7 @@ class BriefAndStatusAgreeTests(unittest.TestCase):
             items.append(ledger.add(c))
         ledger.save_many("fixture", items)
         brief_next, do = self.both()
-        # Descarte sem prévia não é prévia a gerar.
+        # A rejected shot without a preview is not a preview to generate.
         self.assertNotEqual("preview", do["step"])
         self.assertEqual(do["for_human"], brief_next)
 

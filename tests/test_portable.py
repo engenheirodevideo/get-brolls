@@ -1,4 +1,4 @@
-"""`_portable.unlink_frozen`: apagar o que a entrega congelou, no POSIX e na simulação do Windows."""
+"""`_portable.unlink_frozen`: delete what the delivery froze, on POSIX and in the Windows simulation."""
 
 import os
 import stat
@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 import _portable
 
 
@@ -26,7 +26,7 @@ class UnlinkFrozenTests(unittest.TestCase):
         self.assertFalse(self.clip.exists())
 
     def test_a_frozen_hardlink_leaves_the_other_name_alone(self):
-        other = self.folder / "entrega.mp4"
+        other = self.folder / "delivered.mp4"
         os.link(self.clip, other)
         _portable.unlink_frozen(other)
         self.assertEqual(b"clip", self.clip.read_bytes())

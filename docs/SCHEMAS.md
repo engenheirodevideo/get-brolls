@@ -2,242 +2,243 @@
 type: documentation
 status: current
 created: 2026-09-30
-updated: 2026-12-15
-tags: [getbrolls, schemas, contrato]
+updated: 2026-12-27
+tags: [getbrolls, schemas, contract]
 ---
 
-# Formatos de arquivo do getbrolls
+# getbrolls file formats
 
-Este documento lista todo arquivo que o getbrolls grava ou lê como contrato: onde ele
-mora, como declara a versão, quem grava, quem lê e onde está o formato. É a
-referência para quem escreve plugin, script ou ferramenta que lê um projeto. O
-contrato de linha de comando (saída, códigos de saída e de erro) está em
+This document lists every file that getbrolls writes or reads as a contract: where it
+lives, how it declares its version, what writes it, what reads it and where its format is.
+It is the reference for anyone who writes a plugin, a script or a tool that reads a project.
+The command-line contract (output, exit codes and error codes) is in
 [CLI_CONTRACT.md](CLI_CONTRACT.md).
 
-Os testes do repositório (`tests/test_schemas_doc.py`) conferem que todo
-`schemas/*.schema.json` está listado aqui e que os nomes reservados e os estados
-citados batem com o código.
+The tests in the repository (`tests/test_schemas_doc.py`) check that every
+`schemas/*.schema.json` is listed here and that the reserved names and the states
+mentioned here match the code.
 
-## Regra de versão
+## Version rule
 
-Cada família de arquivo declara a versão de um de dois jeitos:
+Each file family declares its version in one of two ways:
 
-- **Famílias novas** (da 2.6 em diante: projeto, análise, cliente, receita,
-  marketplace) gravam um campo só, autodescritivo:
-  `"schema": "getbrolls.<família>/<N>"`, por exemplo `"getbrolls.project/1"`.
-- **Famílias que já existiam** mantêm o campo próprio: `schema_version` (manifesto,
-  candidatos, referências, fila, biblioteca, estado do roteiro, marcador do export,
-  perfil), `version` (`BRIEF.md`, `RULES.md`), `export_version` e `plan_version`
-  (plano de export). `plan_version` tem piso (`minimum`) e versão corrente
-  (`default`): o piso é o que um plano antigo ainda pode trazer, o `default` é o
-  que o core grava.
+- **New families** (from 2.6 on: project, analysis, client, recipe,
+  marketplace) write a single, self-describing field:
+  `"schema": "getbrolls.<family>/<N>"`, for example `"getbrolls.project/1"`.
+- **Families that already existed** keep their own field: `schema_version` (manifest,
+  candidates, references, queue, library, script state, export marker,
+  profile), `version` (`BRIEF.md`, `RULES.md`), `export_version` and `plan_version`
+  (export plan). `plan_version` has a floor (`minimum`) and a current version
+  (`default`): the floor is what an old plan may still carry, the `default` is
+  what the core writes.
 
-A leitura é a mesma para os dois jeitos:
+Reading works the same way for both:
 
-- campo **ausente vale 1** (arquivo gravado antes de o campo existir);
-- versão **maior que a suportada é recusada sem tocar no arquivo**, com a frase
-  "foi gravado por uma versão mais nova do getbrolls (…); atualize antes de
-  continuar.";
-- qualquer outro valor (texto, `true`, `1.0`, zero, negativo, outra família) é
-  inválido;
-- toda gravação nova declara a versão.
+- an **absent field counts as 1** when the schema does not require the field (a file written
+  before the field existed), and in `client.json` and `clients.json`; other files whose schema
+  requires it, such as `BRIEF.md`, `project.json` or the review decisions, are refused without it;
+- a version **higher than the supported one is refused without touching the file**, with the
+  sentence "was written by a newer version of getbrolls (…); update before you
+  continue.";
+- any other value (text, `true`, `1.0`, zero, negative, another family) is
+  not valid;
+- every new write declares the version.
 
-`NaN` e `Infinity` são recusados nas famílias novas; os arquivos de análise e o
-índice de marketplace recusam também chave repetida. Os arquivos JSONL de log não
-têm versão por linha.
+`NaN` and `Infinity` are refused in the new families; the analysis files and the
+marketplace index also refuse a repeated key. The JSONL log files have no
+version per line.
 
-### A versão mora no schema
+### The version lives in the schema
 
-Todo JSON que o getbrolls grava ou lê como dado tem um schema em `schemas/`, e o número da
-versão sai dele: o código pergunta a `getbrolls.sdk.schemas.version(<nome>)` em vez de repetir
-um literal. O schema declara a versão na propriedade do campo de versão da família: um
-`maximum` quando a família já teve versões anteriores (fila e biblioteca: `1` e `2`, campo
-ausente vale `1`), senão um `const`; nas famílias `getbrolls.<família>/<N>`, o `N` da constante.
-Mudar o formato de um arquivo é subir a versão no schema e descrever o formato novo nesta página;
-`tests/test_schema_registry.py` confere que não sobrou literal de versão no código nem gravador
-sem schema.
+Every JSON that getbrolls writes or reads as data has a schema in `schemas/` (except
+`aroll/<name>.transcript.json` and `<name>.licenca.json`, checked only in code), and the version
+number comes from it: the code asks `getbrolls.sdk.schemas.version(<name>)` instead of repeating
+a literal. The schema declares the version in the property of the family's version field: a
+`maximum` when the family already had earlier versions (queue and library: `1` and `2`, an absent
+field counts as `1`), otherwise a `const`; in the `getbrolls.<family>/<N>` families, the version is the `N` of the constant.
+To change the format of a file, raise the version in the schema and describe the new format on this page;
+`tests/test_schema_registry.py` checks that no version literal is left in the code and that nothing
+writes a file without a schema.
 
-### `$id` dos schemas
+### `$id` of the schemas
 
-O `$id` de cada `schemas/*.schema.json` aponta para a tag da versão:
-`https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v<versão>/schemas/<arquivo>`.
-O endereço-base mora numa constante só (`SCHEMA_ID_BASE`, em
-`scripts/bump_version.py`), que o `bump_version.py` usa para reescrever todos os
-`$id` a cada versão; quando o repositório mudar de nome, só essa constante muda.
+The `$id` of each `schemas/*.schema.json` points to the tag of the version:
+`https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v<version>/schemas/<file>`.
+The base address lives in a single constant (`SCHEMA_ID_BASE`, in
+`scripts/bump_version.py`), which `bump_version.py` uses to rewrite every
+`$id` for each version; when the repository is renamed, only that constant changes.
 
-## Famílias e campo de versão
+## Families and version field
 
-| Família | Campo de versão | Valor atual | Schema |
+| Family | Version field | Current value | Schema |
 |---|---|---|---|
-| projeto | `schema` | `getbrolls.project/1` | [`project.schema.json`](../schemas/project.schema.json) |
-| índice de análise | `schema` | `getbrolls.analysis_index/1` | [`analysis_index.schema.json`](../schemas/analysis_index.schema.json) |
-| mídia analisada | `schema` | `getbrolls.media/1` | [`media.schema.json`](../schemas/media.schema.json) |
-| transcrição | `schema` | `getbrolls.transcript/1` | [`transcript.schema.json`](../schemas/transcript.schema.json) |
-| cenas | `schema` | `getbrolls.scenes/1` | [`scenes.schema.json`](../schemas/scenes.schema.json) |
-| silêncio | `schema` | `getbrolls.silence/1` | [`silence.schema.json`](../schemas/silence.schema.json) |
-| falantes | `schema` | `getbrolls.speakers/1` | [`speakers.schema.json`](../schemas/speakers.schema.json) |
-| análise visual | `schema` | `getbrolls.visual/1` | [`visual.schema.json`](../schemas/visual.schema.json) |
-| marcadores | `schema` | `getbrolls.markers/1` | [`markers.schema.json`](../schemas/markers.schema.json) |
-| pasta de cliente | `schema` | `getbrolls.client/1` | [`client.schema.json`](../schemas/client.schema.json) |
-| registro de clientes | `schema` | `getbrolls.clients/1` | [`clients.schema.json`](../schemas/clients.schema.json) |
-| receita | `schema` (e `version` = número da versão da receita) | `getbrolls.recipe/1` | [`recipe.schema.json`](../schemas/recipe.schema.json) |
-| componentes da receita | `schema` | `getbrolls.components/1` | [`components.schema.json`](../schemas/components.schema.json) |
-| lock da receita | `schema` | `getbrolls.recipe_lock/1` | [`recipe_lock.schema.json`](../schemas/recipe_lock.schema.json) |
-| rascunho | `schema` | `getbrolls.draft/1` | [`draft.schema.json`](../schemas/draft.schema.json) |
-| pacote de entrega | `schema` | `getbrolls.handoff/1` | [`handoff.schema.json`](../schemas/handoff.schema.json) |
-| volta do pacote | `schema` | `getbrolls.handoff_return/1` | [`handoff_return.schema.json`](../schemas/handoff_return.schema.json) |
-| índice de marketplace | `schema` | `getbrolls.marketplace_index/1` | [`marketplace_index.schema.json`](../schemas/marketplace_index.schema.json) |
-| estado dos marketplaces | `schema` | `getbrolls.marketplaces/1` | [`marketplaces.schema.json`](../schemas/marketplaces.schema.json) |
-| candidato | `schema_version` | `1` | [`candidate.schema.json`](../schemas/candidate.schema.json) |
+| project | `schema` | `getbrolls.project/1` | [`project.schema.json`](../schemas/project.schema.json) |
+| analysis index | `schema` | `getbrolls.analysis_index/1` | [`analysis_index.schema.json`](../schemas/analysis_index.schema.json) |
+| analyzed media | `schema` | `getbrolls.media/1` | [`media.schema.json`](../schemas/media.schema.json) |
+| transcript | `schema` | `getbrolls.transcript/1` | [`transcript.schema.json`](../schemas/transcript.schema.json) |
+| scenes | `schema` | `getbrolls.scenes/1` | [`scenes.schema.json`](../schemas/scenes.schema.json) |
+| silence | `schema` | `getbrolls.silence/1` | [`silence.schema.json`](../schemas/silence.schema.json) |
+| speakers | `schema` | `getbrolls.speakers/1` | [`speakers.schema.json`](../schemas/speakers.schema.json) |
+| visual analysis | `schema` | `getbrolls.visual/1` | [`visual.schema.json`](../schemas/visual.schema.json) |
+| markers | `schema` | `getbrolls.markers/1` | [`markers.schema.json`](../schemas/markers.schema.json) |
+| client folder | `schema` | `getbrolls.client/1` | [`client.schema.json`](../schemas/client.schema.json) |
+| client registry | `schema` | `getbrolls.clients/1` | [`clients.schema.json`](../schemas/clients.schema.json) |
+| recipe | `schema` (and `version` = number of the recipe version) | `getbrolls.recipe/1` | [`recipe.schema.json`](../schemas/recipe.schema.json) |
+| recipe components | `schema` | `getbrolls.components/1` | [`components.schema.json`](../schemas/components.schema.json) |
+| recipe lock | `schema` | `getbrolls.recipe_lock/1` | [`recipe_lock.schema.json`](../schemas/recipe_lock.schema.json) |
+| draft | `schema` | `getbrolls.draft/1` | [`draft.schema.json`](../schemas/draft.schema.json) |
+| delivery package | `schema` | `getbrolls.handoff/1` | [`handoff.schema.json`](../schemas/handoff.schema.json) |
+| package return | `schema` | `getbrolls.handoff_return/1` | [`handoff_return.schema.json`](../schemas/handoff_return.schema.json) |
+| marketplace index | `schema` | `getbrolls.marketplace_index/1` | [`marketplace_index.schema.json`](../schemas/marketplace_index.schema.json) |
+| marketplaces state | `schema` | `getbrolls.marketplaces/1` | [`marketplaces.schema.json`](../schemas/marketplaces.schema.json) |
+| candidate | `schema_version` | `1` | [`candidate.schema.json`](../schemas/candidate.schema.json) |
 | brief | `version` | `1` | [`brief.schema.json`](../schemas/brief.schema.json) |
-| plano de export | `export_version` (e `plan_version` do plano de cena, piso `3` e corrente `3`) | `2` | [`export_plan.schema.json`](../schemas/export_plan.schema.json) |
-| manifesto | `schema_version` | `1` | [`manifest.schema.json`](../schemas/manifest.schema.json) |
-| referências | `schema_version` | `1` | [`references.schema.json`](../schemas/references.schema.json) |
-| estado do roteiro | `schema_version` | `1` | [`roteiro_state.schema.json`](../schemas/roteiro_state.schema.json) |
-| marcador do export | `schema_version` | `1` | [`export_marker.schema.json`](../schemas/export_marker.schema.json) |
-| perfil (`getbrolls.toml`) | `schema_version` | `1` | [`profile_toml.schema.json`](../schemas/profile_toml.schema.json) |
-| confiança (`trusted-profiles.json`) | `schema_version` | `1` | [`trusted_profiles.schema.json`](../schemas/trusted_profiles.schema.json) |
-| fila (`work/queue.json`) | `schema_version` | `2` (lê `1` e `2`; regrava `1` como `2`) | [`queue.schema.json`](../schemas/queue.schema.json) |
-| biblioteca (`library/index.json`) | `schema_version` | `2` (lê `1` e `2`; regrava `1` como `2`) | [`library_index.schema.json`](../schemas/library_index.schema.json) |
+| export plan | `export_version` (and `plan_version` of the scene plan, floor `3` and current `3`) | `2` | [`export_plan.schema.json`](../schemas/export_plan.schema.json) |
+| manifest | `schema_version` | `1` | [`manifest.schema.json`](../schemas/manifest.schema.json) |
+| references | `schema_version` | `1` | [`references.schema.json`](../schemas/references.schema.json) |
+| script state | `schema_version` | `1` | [`roteiro_state.schema.json`](../schemas/roteiro_state.schema.json) |
+| export marker | `schema_version` | `1` | [`export_marker.schema.json`](../schemas/export_marker.schema.json) |
+| profile (`getbrolls.toml`) | `schema_version` | `1` | [`profile_toml.schema.json`](../schemas/profile_toml.schema.json) |
+| trust (`trusted-profiles.json`) | `schema_version` | `1` | [`trusted_profiles.schema.json`](../schemas/trusted_profiles.schema.json) |
+| queue (`work/queue.json`) | `schema_version` | `2` (reads `1` and `2`; rewrites `1` as `2`) | [`queue.schema.json`](../schemas/queue.schema.json) |
+| library (`library/index.json`) | `schema_version` | `2` (reads `1` and `2`; rewrites `1` as `2`) | [`library_index.schema.json`](../schemas/library_index.schema.json) |
 | `RULES.md` | `version` | `1` | [`rules_block.schema.json`](../schemas/rules_block.schema.json) |
-| marcador do runtime | `schema` (inteiro) | `1` | [`runtime_marker.schema.json`](../schemas/runtime_marker.schema.json) |
+| runtime marker | `schema` (integer) | `1` | [`runtime_marker.schema.json`](../schemas/runtime_marker.schema.json) |
 
-`getbrolls.permissions_increase/1` não é um arquivo: é o domínio do sha256 que a
-prévia de um `update` de marketplace mostra quando o plugin pede permissão nova.
+`getbrolls.permissions_increase/1` is not a file: it is the domain of the sha256 that the
+preview of a marketplace `update` shows when the plugin asks for a new permission.
 
-## Schemas por área
+## Schemas by area
 
-Um schema por arquivo persistido. O campo é o que carrega a versão e o valor é o que o schema
-declara hoje (`getbrolls.sdk.schemas.version`). Onde a coluna diz "só a versão", o schema declara
-por enquanto apenas o campo de versão e o objeto fica aberto; o restante do formato entra quando o
-arquivo passa a ser lido contra o schema.
+One schema per persisted file. The field is the one that carries the version, and the value is what the schema
+declares today (`getbrolls.sdk.schemas.version`).
 
-### Projeto: manifesto, fila e biblioteca
+### Project: manifest, queue and library
 
-| Arquivo | Schema | Campo | Valor | Estado |
+| File | Schema | Field | Value | Status |
 |---|---|---|---|---|
-| `brolls/manifest.json` | [`manifest.schema.json`](../schemas/manifest.schema.json) | `schema_version` | `1` | valida o topo na leitura; cada item segue `candidate` ao gravar |
-| `brolls/references.json` | [`references.schema.json`](../schemas/references.schema.json) | `schema_version` | `1` | valida na leitura |
-| `brolls/roteiro-state.json` | [`roteiro_state.schema.json`](../schemas/roteiro_state.schema.json) | `schema_version` | `1` | valida na leitura |
-| `brolls/.pending-transaction.json` | [`pending_transaction.schema.json`](../schemas/pending_transaction.schema.json) | `schema_version` | `1` (sem o campo, `1`) | valida na leitura |
-| `work/queue.json` | [`queue.schema.json`](../schemas/queue.schema.json) | `schema_version` | `2` (lê `1` e `2`) | valida na leitura |
-| `$GB_HOME/library/index.json` | [`library_index.schema.json`](../schemas/library_index.schema.json) | `schema_version` | `2` (lê `1` e `2`) | valida na leitura |
-| `.getbrolls-sources/index.json` | [`source_index.schema.json`](../schemas/source_index.schema.json) | `schema_version` | `1` (sem o campo, `1`) | valida ao gravar; a leitura segue leniente |
+| `brolls/manifest.json` | [`manifest.schema.json`](../schemas/manifest.schema.json) | `schema_version` | `1` | top level validated on read; each item follows `candidate` on write |
+| `brolls/references.json` | [`references.schema.json`](../schemas/references.schema.json) | `schema_version` | `1` | validated on read |
+| `brolls/roteiro-state.json` | [`roteiro_state.schema.json`](../schemas/roteiro_state.schema.json) | `schema_version` | `1` | validated on read |
+| `brolls/.pending-transaction.json` | [`pending_transaction.schema.json`](../schemas/pending_transaction.schema.json) | `schema_version` | `1` (without the field, `1`) | validated on read |
+| `work/queue.json` | [`queue.schema.json`](../schemas/queue.schema.json) | `schema_version` | `2` (reads `1` and `2`) | validated on read |
+| `$GB_HOME/library/index.json` | [`library_index.schema.json`](../schemas/library_index.schema.json) | `schema_version` | `2` (reads `1` and `2`) | validated on read |
+| `.getbrolls-sources/index.json` | [`source_index.schema.json`](../schemas/source_index.schema.json) | `schema_version` | `1` (without the field, `1`) | validated on write; reading stays lenient |
 
-Campo opcional do candidato, sem mudar `schema_version` (o objeto `acquisition` já era aberto): `acquisition.referer`
-é a página HTTPS de onde veio o vídeo de um player embutido ou de um `resolve --url <link .m3u8/.mp4> --referer <página>`,
-guardada sem query nem fragmento. O yt-dlp a recebe como `--referer` na prévia, no `inspect` e no `fetch`; candidato sem
-o campo segue sem referer.
+Optional field of the candidate, with no change to `schema_version` (the `acquisition` object was already open): `acquisition.referer`
+is the HTTPS page that the video came from, for an embedded player or for a `resolve --url <.m3u8/.mp4 link> --referer <page>`,
+stored without query or fragment. yt-dlp receives it as `--referer` in the preview, in `inspect` and in `fetch`; for a candidate without
+the field, no referer is sent.
 
-### Projeto: export, revisão e relatórios
+### Project: export, review and reports
 
-| Arquivo | Schema | Campo | Valor | Estado |
+| File | Schema | Field | Value | Status |
 |---|---|---|---|---|
-| `exports/<exporter>/<NNN>/.getbrolls-export.json` | [`export_marker.schema.json`](../schemas/export_marker.schema.json) | `schema_version` | `1` (ausente vale `1`) | formato completo, que o core grava (conferido nos testes); na leitura só `marker` e a versão contam: versão mais nova vale como pasta sem marcador (não é lida e o staging não é apagado) |
-| decisões da página de revisão | [`review_decisions.schema.json`](../schemas/review_decisions.schema.json) | `templateVersion` | `2` | envelope no schema, lido contra ele; os itens ficam abertos e o leitor os confere um a um; `templateVersion` maior é recusado com a frase de versão mais nova |
-| `--summary-json` do lote do Instagram | [`instagram_summary.schema.json`](../schemas/instagram_summary.schema.json) | `schema_version` | `1` | formato completo; só o core grava (a gravação é conferida contra o schema nos testes) |
+| `exports/<exporter>/<NNN>/.getbrolls-export.json` | [`export_marker.schema.json`](../schemas/export_marker.schema.json) | `schema_version` | `1` (absent counts as `1`) | complete format, which the core writes (checked in the tests); on read only `marker` and the version count: a newer version counts as a folder without a marker (it is not read and the staging folder is not deleted) |
+| decisions from the review page | [`review_decisions.schema.json`](../schemas/review_decisions.schema.json) | `templateVersion` | `2` | envelope in the schema, read against it; the items stay open and the reader checks them one by one; a higher `templateVersion` is refused with the newer version sentence |
+| `--summary-json` of the Instagram batch | [`instagram_summary.schema.json`](../schemas/instagram_summary.schema.json) | `schema_version` | `1` | complete format; only the core writes it (the write is checked against the schema in the tests) |
 
-### Instalação, pasta pessoal e SDK
+### Installation, personal folder and SDK
 
-| Arquivo | Schema | Campo | Valor | Estado |
+| File | Schema | Field | Value | Status |
 |---|---|---|---|---|
-| `RULES.md` (bloco JSON) | [`rules_block.schema.json`](../schemas/rules_block.schema.json) | `version` | `1` | lido contra o schema depois de fundir as camadas e das conferências do código; objeto aberto |
-| `$GB_HOME/trusted-profiles.json` | [`trusted_profiles.schema.json`](../schemas/trusted_profiles.schema.json) | `schema_version` | `1` | estrito: versão ausente, outra versão ou documento fora do schema é `store_corrupt`; sem a pasta de dados, só a forma e nenhum perfil confiável |
-| `getbrolls.toml` | [`profile_toml.schema.json`](../schemas/profile_toml.schema.json) | `schema_version` | `1` | lido contra o schema depois das conferências do código; ausente vale `1` |
-| saída de `capabilities --json` | [`capabilities.schema.json`](../schemas/capabilities.schema.json) | `schema_version` | `1` | saída que só cresce: o schema liga quem grava, objetos abertos |
-| marcador `.getbrolls-runtime-<parte>.json` | [`runtime_marker.schema.json`](../schemas/runtime_marker.schema.json) | `schema` (inteiro) | `1` | a versão é a constante de inicialização `MARKER_SCHEMA_VERSION`, igual à do schema; marcador mais novo é parte não pronta e de outra versão (conflito de runtime, nunca montada por cima) |
-| `$GB_HOME/plugins.json` | [`plugins_state.schema.json`](../schemas/plugins_state.schema.json) | `schema` | `getbrolls.plugins/1` | lido contra o schema; ausente vale `1` (o arquivo da 2.5); `digest: 2` do pin é o formato do hash, não a versão do arquivo |
-| `$GB_HOME/marketplaces.json` | [`marketplaces.schema.json`](../schemas/marketplaces.schema.json) | `schema` | `getbrolls.marketplaces/1` | lido contra o schema depois das conferências do código |
-| `getbrolls-plugin.json` | [`plugin_manifest.schema.json`](../schemas/plugin_manifest.schema.json) | `sdk_api` | `1` | lido contra o schema quando declara o `sdk_api` desta versão; outro `sdk_api` fica incompatível, com o motivo. `SDK_API` é constante pública do SDK, igual à do schema |
+| `RULES.md` (JSON block) | [`rules_block.schema.json`](../schemas/rules_block.schema.json) | `version` | `1` | read against the schema after the layers are merged and after the checks in the code; open object |
+| `$GB_HOME/trusted-profiles.json` | [`trusted_profiles.schema.json`](../schemas/trusted_profiles.schema.json) | `schema_version` | `1` | strict: an absent version, another version or a document outside the schema is `store_corrupt`; without the data folder, only the shape is checked and no profile is trusted |
+| `getbrolls.toml` | [`profile_toml.schema.json`](../schemas/profile_toml.schema.json) | `schema_version` | `1` | read against the schema after the checks in the code; absent counts as `1` |
+| output of `capabilities --json` | [`capabilities.schema.json`](../schemas/capabilities.schema.json) | `schema_version` | `1` | output that only grows: the schema binds whoever writes it, and the objects are open |
+| marker `.getbrolls-runtime-<part>.json` | [`runtime_marker.schema.json`](../schemas/runtime_marker.schema.json) | `schema` (integer) | `1` | the version is the startup constant `MARKER_SCHEMA_VERSION`, equal to the one in the schema; a newer marker means a part that is not ready and belongs to another version (runtime conflict, never installed over) |
+| `$GB_HOME/plugins.json` | [`plugins_state.schema.json`](../schemas/plugins_state.schema.json) | `schema` | `getbrolls.plugins/1` | read against the schema; absent counts as `1` (the 2.5 file); `digest: 2` in the pin is the format of the hash, not the version of the file |
+| `$GB_HOME/marketplaces.json` | [`marketplaces.schema.json`](../schemas/marketplaces.schema.json) | `schema` | `getbrolls.marketplaces/1` | read against the schema after the checks in the code |
+| `getbrolls-plugin.json` | [`plugin_manifest.schema.json`](../schemas/plugin_manifest.schema.json) | `sdk_api` | `1` | read against the schema when it declares the `sdk_api` of this version; a plugin with another `sdk_api` becomes incompatible, with the reason. `SDK_API` is a public constant of the SDK, equal to the one in the schema |
 
-## Mapa dos contratos
+## Contract map
 
-Caminhos relativos à pasta do projeto, salvo `$GB_HOME/…` (pasta pessoal, padrão
-`~/.getbrolls`) e os arquivos de plugin, cliente e marketplace.
+Paths are relative to the project folder, except `$GB_HOME/…` (the personal folder, default
+`~/.getbrolls`) and the files of plugins, clients and marketplaces.
 
-### Projeto
+### Project
 
-| Arquivo | Versão | Grava | Lê | Formato |
+| File | Version | Written by | Read by | Format |
 |---|---|---|---|---|
-| `project.json` | `schema` | `init`, `migrate --action apply` | todos os comandos de projeto (`layout`) | [`project.schema.json`](../schemas/project.schema.json) |
-| `brolls/manifest.json` | `schema_version` | comandos de coleta (`search`, `resolve`, `preview`, `approve`, `permit`, `fetch`, `verify`, `deliver`…) | `status`, `brief`, `review`, `export`, plugins (`ctx`) | [`manifest.schema.json`](../schemas/manifest.schema.json); cada item segue [`candidate.schema.json`](../schemas/candidate.schema.json) |
-| `brolls/candidates/<id>.json` | `schema_version` | os mesmos, a cada gravação do manifesto | quem lê um candidato só | [`candidate.schema.json`](../schemas/candidate.schema.json) |
+| `project.json` | `schema` | `init`, `migrate --action apply` | every project command (`layout`) | [`project.schema.json`](../schemas/project.schema.json) |
+| `brolls/manifest.json` | `schema_version` | collection commands (`search`, `resolve`, `preview`, `approve`, `permit`, `fetch`, `verify`, `deliver`…) | `status`, `brief`, `review`, `export`, plugins (`ctx`) | [`manifest.schema.json`](../schemas/manifest.schema.json); each item follows [`candidate.schema.json`](../schemas/candidate.schema.json) |
+| `brolls/candidates/<id>.json` | `schema_version` | the same ones, on every write of the manifest | whoever reads a single candidate | [`candidate.schema.json`](../schemas/candidate.schema.json) |
 | `brolls/references.json` | `schema_version` | `remember` | `references`, `learn --from-candidate` | [`references.schema.json`](../schemas/references.schema.json) |
 | `brolls/roteiro-state.json` | `schema_version` | `roteiro --action sync` | `roteiro`, `status` | [`roteiro_state.schema.json`](../schemas/roteiro_state.schema.json) |
 | `work/queue.json` | `schema_version` | `queue` | `queue --action status`, `status` | [`queue.schema.json`](../schemas/queue.schema.json) |
-| `.getbrolls-sources/index.json` | `schema_version` (sem o campo, `1`) | `preview`, `inspect`, `fetch` (cache privado de fontes) | os mesmos | [`source_index.schema.json`](../schemas/source_index.schema.json); ilegível, ou de versão mais nova, vira índice vazio |
-| `BRIEF.md` (bloco JSON) | `version` | `init-brief`, `roteiro --action sync` | `brief`, `status`, `search --shot` | [`brief.schema.json`](../schemas/brief.schema.json) |
-| `RULES.md` (bloco JSON) | `version` | `init-rules` | todo comando que aplica regras | [`rules_block.schema.json`](../schemas/rules_block.schema.json); veja [RULES.md](RULES.md) |
-| `ROTEIRO.md` (frontmatter) | sem campo; `type: roteiro` | `roteiro --action new`, `init --recipe` | `roteiro`, `status`, `export`, a selagem da receita | validado em código; veja [`references/roteiro.md`](../references/roteiro.md) |
-| `aroll/<nome>.transcript.json` | sem campo | a pessoa (por exemplo, o `transcribe` do HyperFrames) | `export` | palavras `[{"text", "start", "end"}]` em segundos |
-| `assets/<tipo>/<nome>.licenca.json` | `schema_version` opcional | a pessoa | `assets`, `export`, a selagem da receita | validado em código |
+| `.getbrolls-sources/index.json` | `schema_version` (without the field, `1`) | `preview`, `inspect`, `fetch` (private cache of sources) | the same ones | [`source_index.schema.json`](../schemas/source_index.schema.json); unreadable, or from a newer version, it becomes an empty index |
+| `BRIEF.md` (JSON block) | `version` | `init-brief`, `roteiro --action sync` | `brief`, `status`, `search --shot` | [`brief.schema.json`](../schemas/brief.schema.json) |
+| `RULES.md` (JSON block) | `version` | `init-rules` | every command that applies rules | [`rules_block.schema.json`](../schemas/rules_block.schema.json); see [RULES.md](RULES.md) |
+| `ROTEIRO.md` (frontmatter) | no field; `type: roteiro` | `roteiro --action new`, `init --recipe` | `roteiro`, `status`, `export`, sealing the recipe | validated in code; see [`references/roteiro.md`](../references/roteiro.md) |
+| `aroll/<name>.transcript.json` | no field | the person (for example, with `transcribe` from HyperFrames) | `export` | words `[{"text", "start", "end"}]` in seconds |
+| `assets/<type>/<name>.licenca.json` | optional `schema_version` | the person | `assets`, `export`, sealing the recipe | validated in code |
 | `recipe.lock.json` | `schema` | `init --recipe` | `status`, `export` | [`recipe_lock.schema.json`](../schemas/recipe_lock.schema.json) |
 
-### Análise de mídia (`analysis/`)
+### Media analysis (`analysis/`)
 
-| Arquivo | Versão | Grava | Lê | Formato |
+| File | Version | Written by | Read by | Format |
 |---|---|---|---|---|
-| `analysis/index.json` | `schema` | `analysis --action register`, plugins com `project_write` | `analysis`, `export`, plugins | [`analysis_index.schema.json`](../schemas/analysis_index.schema.json) |
-| `analysis/media/<media_id>/media.json` | `schema` | só o core (`analysis --action register`) | `analysis`, `export`, plugins | [`media.schema.json`](../schemas/media.schema.json) |
-| `analysis/media/<media_id>/transcript.json` | `schema` | plugins com `project_write` | `export` (legenda), plugins | [`transcript.schema.json`](../schemas/transcript.schema.json) |
-| `analysis/media/<media_id>/scenes.json` | `schema` | plugins com `project_write` | plugins | [`scenes.schema.json`](../schemas/scenes.schema.json) |
-| `analysis/media/<media_id>/silence.json` | `schema` | plugins com `project_write` | plugins | [`silence.schema.json`](../schemas/silence.schema.json) |
-| `analysis/media/<media_id>/speakers.json` | `schema` | plugins com `project_write` | plugins | [`speakers.schema.json`](../schemas/speakers.schema.json) |
-| `analysis/media/<media_id>/visual.json` | `schema` | plugins com `project_write` | plugins | [`visual.schema.json`](../schemas/visual.schema.json) |
-| `analysis/markers.json` | `schema` | plugins com `project_write` (cada um troca só os próprios marcadores) | plugins | [`markers.schema.json`](../schemas/markers.schema.json) |
+| `analysis/index.json` | `schema` | `analysis --action register`, plugins with `project_write` | `analysis`, `export`, plugins | [`analysis_index.schema.json`](../schemas/analysis_index.schema.json) |
+| `analysis/media/<media_id>/media.json` | `schema` | only the core (`analysis --action register`) | `analysis`, `export`, plugins | [`media.schema.json`](../schemas/media.schema.json) |
+| `analysis/media/<media_id>/transcript.json` | `schema` | plugins with `project_write` | `export` (captions), plugins | [`transcript.schema.json`](../schemas/transcript.schema.json) |
+| `analysis/media/<media_id>/scenes.json` | `schema` | plugins with `project_write` | plugins | [`scenes.schema.json`](../schemas/scenes.schema.json) |
+| `analysis/media/<media_id>/silence.json` | `schema` | plugins with `project_write` | plugins | [`silence.schema.json`](../schemas/silence.schema.json) |
+| `analysis/media/<media_id>/speakers.json` | `schema` | plugins with `project_write` | plugins | [`speakers.schema.json`](../schemas/speakers.schema.json) |
+| `analysis/media/<media_id>/visual.json` | `schema` | plugins with `project_write` | plugins | [`visual.schema.json`](../schemas/visual.schema.json) |
+| `analysis/markers.json` | `schema` | plugins with `project_write` (each one replaces only its own markers) | plugins | [`markers.schema.json`](../schemas/markers.schema.json) |
 
-Nesta versão o core grava só `index.json` e `media.json`; os formatos de
-transcrição, cenas, silêncio, falantes, visual e marcadores estão publicados para
-os plugins que os produzem. O leitor recusa link, chave repetida, `NaN`, chave com
-cara de segredo, caminho absoluto e arquivo acima de 16 MiB.
+In this version the core writes only `index.json` and `media.json`; the formats of
+transcript, scenes, silence, speakers, visual and markers are published for
+the plugins that produce them. The reader refuses a link, a repeated key, `NaN`, a key
+that looks like a secret, an absolute path and a file above 16 MiB.
 
 ### Export
 
-| Arquivo | Versão | Grava | Lê | Formato |
+| File | Version | Written by | Read by | Format |
 |---|---|---|---|---|
-| `exports/<exporter>/<NNN>/getbrolls-plan.json` | `export_version` | `export` (o plano exato que o exporter recebeu) | quem audita o export | [`export_plan.schema.json`](../schemas/export_plan.schema.json) |
-| `exports/<exporter>/<NNN>/.getbrolls-export.json` | `schema_version` | `export` (marcador do core) | `export` (próxima pasta, varredura) | [`export_marker.schema.json`](../schemas/export_marker.schema.json) |
-| `exports/<exporter>/LATEST` | texto | `export` | a pessoa | número da pasta mais nova |
+| `exports/<exporter>/<NNN>/getbrolls-plan.json` | `export_version` | `export` (the exact plan that the exporter received) | whoever audits the export | [`export_plan.schema.json`](../schemas/export_plan.schema.json) |
+| `exports/<exporter>/<NNN>/.getbrolls-export.json` | `schema_version` | `export` (marker of the core) | `export` (next folder, sweep) | [`export_marker.schema.json`](../schemas/export_marker.schema.json) |
+| `exports/<exporter>/LATEST` | text | `export` | the person | number of the newest folder |
 
-### Instalação e pasta pessoal
+### Installation and personal folder
 
-| Arquivo | Versão | Grava | Lê | Formato |
+| File | Version | Written by | Read by | Format |
 |---|---|---|---|---|
-| `getbrolls.toml` | `schema_version` | a pessoa | todo comando (perfil de workspace) | [`profile_toml.schema.json`](../schemas/profile_toml.schema.json); veja o [MANUAL.md](MANUAL.md) |
-| `$GB_HOME/trusted-profiles.json` | `schema_version` | `profile --action trust|untrust` | todo comando | [`trusted_profiles.schema.json`](../schemas/trusted_profiles.schema.json) |
-| `$GB_HOME/library/index.json` | `schema_version` | `learn` e `search` (aprendizado automático de busca vazia) | `search`, `library` | [`library_index.schema.json`](../schemas/library_index.schema.json) |
-| `$GB_HOME/clients.json` | `schema` | `client --action add|remove` | `client`, `assets`, `init`, `migrate`, `recipe` | [`clients.schema.json`](../schemas/clients.schema.json) |
-| `<pasta do cliente>/client.json` | `schema` | `client --action add` | `client`, `assets`, `recipe` | [`client.schema.json`](../schemas/client.schema.json) |
-| `<pasta do cliente>/recipes/<slug>/<N>/getbrolls-recipe.json` | `schema` + `version` | a selagem da receita | `recipe --action list\|show`, `init --recipe` | [`recipe.schema.json`](../schemas/recipe.schema.json) |
-| `<pasta do cliente>/recipes/<slug>/<N>/getbrolls-recipe.sha256` | formato do `sha256sum` | a selagem da receita | `recipe --action show`, `init --recipe` | uma linha: sha256 do `getbrolls-recipe.json` |
-| `<pasta do cliente>/recipes/<slug>/<N>/components.json` | `schema` | a selagem da receita | `recipe --action show`, `init --recipe` | [`components.schema.json`](../schemas/components.schema.json) |
-| `$GB_HOME/runtime/<versão>/.getbrolls-runtime-<parte>.json` | `schema` (inteiro) | `setup` | `setup`, `doctor`, toda a CLI | [`runtime_marker.schema.json`](../schemas/runtime_marker.schema.json): `building`, `upgrading` ou `ready`. Quando uma das duas versões muda, `upgraded` registra `yt-dlp`, `yt-dlp-ejs` e `at`. Na ausência do campo `yt-dlp-ejs`, vale o EJS instalado quando o yt-dlp instalado é o registrado; caso contrário, vale a versão fixada em `requirements.txt`. |
+| `getbrolls.toml` | `schema_version` | the person | every command (workspace profile) | [`profile_toml.schema.json`](../schemas/profile_toml.schema.json); see [MANUAL.md](MANUAL.md) |
+| `$GB_HOME/trusted-profiles.json` | `schema_version` | `profile --action trust\|untrust` | every command | [`trusted_profiles.schema.json`](../schemas/trusted_profiles.schema.json) |
+| `$GB_HOME/library/index.json` | `schema_version` | `learn` and `search` (automatic learning from a search with no results) | `search`, `library` | [`library_index.schema.json`](../schemas/library_index.schema.json) |
+| `$GB_HOME/clients.json` | `schema` | `client --action add\|remove` | `client`, `assets`, `init`, `migrate`, `recipe` | [`clients.schema.json`](../schemas/clients.schema.json) |
+| `<client folder>/client.json` | `schema` | `client --action add` | `client`, `assets`, `recipe` | [`client.schema.json`](../schemas/client.schema.json) |
+| `<client folder>/recipes/<slug>/<N>/getbrolls-recipe.json` | `schema` + `version` | sealing the recipe | `recipe --action list\|show`, `init --recipe` | [`recipe.schema.json`](../schemas/recipe.schema.json) |
+| `<client folder>/recipes/<slug>/<N>/getbrolls-recipe.sha256` | `sha256sum` format | sealing the recipe | `recipe --action show`, `init --recipe` | one line: sha256 of `getbrolls-recipe.json` |
+| `<client folder>/recipes/<slug>/<N>/components.json` | `schema` | sealing the recipe | `recipe --action show`, `init --recipe` | [`components.schema.json`](../schemas/components.schema.json) |
+| `$GB_HOME/runtime/<version>/.getbrolls-runtime-<part>.json` | `schema` (integer) | `setup` | `setup`, `doctor`, the whole CLI | [`runtime_marker.schema.json`](../schemas/runtime_marker.schema.json): `building`, `upgrading` or `ready`. When one of the two versions changes, `upgraded` records `yt-dlp`, `yt-dlp-ejs` and `at`. When the `yt-dlp-ejs` field is absent, the installed EJS counts if the installed yt-dlp is the recorded one; otherwise, the version pinned in `requirements.txt` counts. |
 
-### Plugins e marketplaces
+### Plugins and marketplaces
 
-| Arquivo | Versão | Grava | Lê | Formato |
+| File | Version | Written by | Read by | Format |
 |---|---|---|---|---|
-| `getbrolls-plugin.json` | `sdk_api` | o autor do plugin (`plugins --action new` gera um) | `plugins`, toda a CLI | [`plugin_manifest.schema.json`](../schemas/plugin_manifest.schema.json); veja [SDK.md](SDK.md#manifesto) |
-| `$GB_HOME/plugins.json` | `schema` (ausente vale `1`) | `plugins --action enable|disable|install|update|remove` | toda a CLI | [`plugins_state.schema.json`](../schemas/plugins_state.schema.json): pins, últimos pins e origens; cada pin grava `digest: 2`, o hash da pasta enquadrado por arquivo, de domínio `getbrolls.plugin_folder/2` (pin sem a chave é do formato antigo e suspende o plugin até novo `enable`) |
-| `$GB_HOME/plugin-data/<id>/` | do plugin | o plugin (`api.data_dir`) | o plugin | livre |
-| `getbrolls-marketplace.json` (raiz do repositório do marketplace) | `schema` | quem publica o marketplace | `plugins --action marketplace-*`, `search`, `install --id <id>@<marketplace>` | [`marketplace_index.schema.json`](../schemas/marketplace_index.schema.json) |
-| `$GB_HOME/marketplaces.json` | `schema` | `plugins --action marketplace-add|update|remove` | `plugins`, `capabilities`, `doctor` | [`marketplaces.schema.json`](../schemas/marketplaces.schema.json) |
-| `$GB_HOME/marketplaces/<nome>/` | do índice | `marketplace-add`, `marketplace-update` | os mesmos | cache conferido por sha256 a cada leitura |
+| `getbrolls-plugin.json` | `sdk_api` | the author of the plugin (`plugins --action new` generates one) | `plugins`, the whole CLI | [`plugin_manifest.schema.json`](../schemas/plugin_manifest.schema.json); see [SDK.md](SDK.md#manifest) |
+| `$GB_HOME/plugins.json` | `schema` (absent counts as `1`) | `plugins --action enable\|disable\|install\|update\|remove` | the whole CLI | [`plugins_state.schema.json`](../schemas/plugins_state.schema.json): pins, last pins and origins; each pin stores `digest: 2`, the hash of the folder framed file by file, with domain `getbrolls.plugin_folder/2` (a pin without the key is in the old format and suspends the plugin until a new `enable`) |
+| `$GB_HOME/plugin-data/<id>/` | the plugin's own | the plugin (`api.data_dir`) | the plugin | free |
+| `getbrolls-marketplace.json` (root of the marketplace repository) | `schema` | whoever publishes the marketplace | `plugins --action marketplace-*`, `search`, `install --id <id>@<marketplace>` | [`marketplace_index.schema.json`](../schemas/marketplace_index.schema.json) |
+| `$GB_HOME/marketplaces.json` | `schema` | `plugins --action marketplace-add\|update\|remove` | `plugins`, `capabilities`, `doctor` | [`marketplaces.schema.json`](../schemas/marketplaces.schema.json) |
+| `$GB_HOME/marketplaces/<name>/` | that of the index | `marketplace-add`, `marketplace-update` | the same ones | cache checked by sha256 on every read |
 
-## Layouts de projeto
+## Project layouts
 
-Um projeto tem layout **0** ou **1**:
+A project has layout **0** or **1**:
 
-- **Layout 0**: sem `project.json`. É o projeto da 2.5 e continua exatamente igual;
-  o layout 0 é inferido pela ausência do arquivo e nunca é gravado.
-- **Layout 1**: com `project.json` (`layout: 1`). Nasce com `init` ou com
-  `migrate --action apply`, que só acrescenta o `project.json`, sem mover nada.
+- **Layout 0**: without `project.json`. It is the 2.5 project and it stays exactly the same;
+  layout 0 is inferred from the absence of the file and is never written.
+- **Layout 1**: with `project.json` (`layout: 1`). It is created by `init` or by
+  `migrate --action apply`, which only adds `project.json` and moves nothing.
 
-Um `project.json` quebrado nunca é adivinhado: o projeto vale como layout 0 e o
-`status` mostra o motivo em `layout.problem`.
+getbrolls never guesses at a broken `project.json`: the project counts as layout 0 and
+`status` shows the reason in `layout.problem`.
 
-**Layout 1 exige getbrolls 2.6 ou mais novo.** A 2.5 não conhece `project.json` nem
-`broll/` e trataria o projeto como layout 0, sem achar os clipes finais.
+**Layout 1 requires getbrolls 2.6 or newer.** Version 2.5 does not know `project.json` or
+`broll/`. It would treat the project as layout 0 and would not find the final clips.
 
 ### Layout 0
 
@@ -245,15 +246,15 @@ Um `project.json` quebrado nunca é adivinhado: o projeto vale como layout 0 e o
 video-01/
 ├── RULES.md
 ├── BRIEF.md
-├── ROTEIRO.md               # opcional
-├── aroll/  assets/          # só com roteiro --action new
+├── ROTEIRO.md               # optional
+├── aroll/  assets/          # only with roteiro --action new
 ├── entrega/
-├── exports/                 # só depois do primeiro export
+├── exports/                 # only after the first export
 └── brolls/
     ├── manifest.json
     ├── candidates/
     ├── previews/
-    ├── clips/               # clipes finais
+    ├── clips/               # final clips
     ├── references.json
     ├── roteiro-state.json
     ├── events.jsonl
@@ -269,183 +270,185 @@ video-01/
 ```text
 video-01/
 ├── project.json             # schema getbrolls.project/1, layout 1, id, client, recipe, canvas, fps
-├── recipe.lock.json         # só num projeto criado de receita
+├── recipe.lock.json         # only in a project created from a recipe
 ├── RULES.md
 ├── BRIEF.md
 ├── ROTEIRO.md
 ├── aroll/
 ├── assets/
 │   └── marca/  lettering/  sfx/  musica/  imagem/  composicao/  outros/
-├── broll/                   # clipes finais (fetch grava aqui)
+├── broll/                   # final clips (fetch writes here)
 ├── analysis/
 │   ├── index.json
 │   ├── markers.json
 │   └── media/<media_id>/media.json, transcript.json, …
 ├── entrega/
 ├── exports/
-└── brolls/                  # estado: manifesto, candidatos, prévias, logs
+└── brolls/                  # state: manifest, candidates, previews, logs
     ├── manifest.json
     ├── candidates/
     ├── previews/
-    └── …                    # sem clips/
+    └── …                    # no clips/
 ```
 
-No layout 1, o manifesto continua guardando o caminho **lógico** `clips/<arquivo>`
-(o schema do candidato não muda); o arquivo físico fica em `broll/<arquivo>`. A pasta
-antiga `brolls/clips/`, quando existe, continua sendo lida. O mesmo nome nas duas
-pastas nunca vira escolha calada: o `sha256` registrado decide, e a cópia divergente
-é nomeada no aviso `CLIP_LEFTOVER_COPY`. `broll/` ou `analysis/` como link são
-recusados. No layout 0, uma pasta `broll/` que a pessoa tenha no projeto nunca é
-lida.
+In layout 1, the manifest still stores the **logical** path `clips/<file>`
+(the candidate schema does not change); the physical file is in `broll/<file>`. The old
+folder `brolls/clips/`, when it exists, is still read. The same name in both
+folders never becomes a silent choice: the recorded `sha256` decides, and the copy that differs
+is named in the warning `CLIP_LEFTOVER_COPY`. `broll/` or `analysis/` as a link is
+refused. In layout 0, a `broll/` folder that the person has in the project is never
+read.
 
-O `id` do `project.json` é o mesmo `project_id` de `brolls/manifest.json`: o projeto
-tem uma identidade só, e quem lê prefere a do `project.json`.
+The `id` in `project.json` is the same as the `project_id` in `brolls/manifest.json`: the project
+has a single identity, and whoever reads it prefers the one in `project.json`.
 
-Ferramentas que procuram projetos numa árvore de pastas devem usar o `project.json`
-como marcador de projeto e não descer em `broll/` nem em `analysis/`.
+Tools that look for projects in a folder tree must use `project.json`
+as the project marker and must not go down into `broll/` or `analysis/`.
 
-## Logs e arquivos de estado
+## Logs and state files
 
-| Arquivo | Papel |
+| File | Role |
 |---|---|
-| `brolls/events.jsonl` | Histórico do manifesto: uma linha por gravação (transação). Só acrescenta; a recuperação de uma gravação interrompida confere por ele o que já entrou. |
-| `brolls/roteiro-reviews.jsonl` | Revisões humanas do roteiro (quem, canal, frase, sha256 revisado). Só acrescenta. |
-| `brolls/diagnostics.jsonl` | Um evento de auditoria por comando no projeto (sucesso ou erro), com traceback e `repr` redigidos quando há erro. Comando só de leitura não cria a pasta só para isso. Sem projeto, `$GB_HOME/diagnostics.jsonl`, só com erros. |
-| `brolls/getbrolls.log` | Log do app em `chave=valor`, uma linha por evento, com rotação. Nunca traz caminho da máquina nem texto do roteiro; avisos entram só pelo código. `GB_LOG_LEVEL` controla o nível. `init` e `migrate` de um projeto sem `brolls/` só ligam o log depois de criar a pasta. |
-| `$GB_HOME/logs/getbrolls.log` | Log do app da instalação: o mesmo formato, a mesma rotação (~1 MB, 3 cópias), a mesma redação e o mesmo `GB_LOG_LEVEL`, para o que acontece fora de um projeto. Só o comando que muda a instalação grava: `plugins` (`install`, `update`, `remove`, `enable`, `disable` e os `marketplace-*` que gravam), `client --action add|remove`, `profile --action trust --yes`, `profile --action untrust` e `setup` (sem `--check` nem `--where`), com `--project` ou não. Comando que só lê (`list`, `show`, `search`, a prévia do `profile --action trust`, `doctor`, `capabilities`…) nunca cria a pasta `logs/` (0700) nem o arquivo (0600). Nada nasce antes da primeira linha; aí um `$GB_HOME` que falta também nasce 0700. Um `logs/` que é link, não é pasta ou é de outro usuário é recusado (a linha não é gravada e o comando segue), um `logs/` seu mais aberto volta a 0700, e o arquivo abre sem seguir link. Cada linha abre, acrescenta e fecha o arquivo, e a rotação acontece sob `logs/.getbrolls.log.lock`. Nunca traz caminho da máquina, URL, nome de cliente ou texto digitado: só ids, contagens, hashes curtos e códigos. O erro de um comando que grava este log aponta o arquivo em `app_log`, e `doctor` e `setup --where` dizem onde ele fica. |
-| `brolls/.pending-transaction.json` | Journal de uma gravação em andamento. Se ficar para trás, o próximo comando a retoma (`recovery_pending`). Num `fetch`, ele também guarda o nome final do clipe (`publish`): quem retoma dá o nome ao corte provisório (`<nome>.staged<ext>`) antes de gravar o manifesto. Não apague. |
-| `brolls/.command.lock` | Trava exclusiva do projeto: um comando que grava por vez. |
-| `analysis/.lock` | Trava própria das gravações em `analysis/`. |
-| `recipes/.lock` | Trava da pasta de receitas de um cliente durante a selagem. |
-| `$GB_HOME/.clients.lock` | Trava do registro de clientes. |
-| `$GB_HOME/logs/.getbrolls.log.lock` | Trava da rotação do log da instalação: tomada só em volta de cada linha, por quem a grava. |
-| `.getbrolls-setup.lock` | Trava do `setup` na pasta do runtime. |
-| `$GB_HOME/library/index.lock` | Trava do índice da biblioteca pessoal: uma escrita por vez; o `learn` espera até 10 s por ela antes de recusar com `LOCKED`. As linhas `event=library` e `event=library_lock` do `getbrolls.log` estão descritas em [CLI_CONTRACT.md](CLI_CONTRACT.md#linhas-eventlibrary-e-eventlibrary_lock). |
-| `brolls/.serve.pid`, `brolls/.serve.log` (e `.serve.log.1`) | Servidor de fundo do `serve --background`: PID e log da rodada atual e da anterior. |
+| `brolls/events.jsonl` | History of the manifest: one line per write (transaction). Append only; the recovery of an interrupted write uses it to check what already went in. When a write takes away or replaces an approval, its line keeps the old one in `replaced_approval` (name, words, channel and date). |
+| `brolls/roteiro-reviews.jsonl` | Human reviews of the script (who, channel, words, reviewed sha256). Append only. |
+| `brolls/diagnostics.jsonl` | One audit event per command in the project (success or error), with traceback and `repr` redacted when there is an error. Private: it also keeps text of the project, such as names of people, titles and lines of the script. A read-only command does not create the folder just for this. Without a project, `$GB_HOME/diagnostics.jsonl`, with errors only. |
+| `brolls/getbrolls.log` | App log in `key=value`, one line per event, with rotation. It never carries a machine path or text from the script; warnings are logged only by their code. `GB_LOG_LEVEL` controls the level. `init` and `migrate` on a project without `brolls/` turn the log on only after they create the folder. |
+| `$GB_HOME/logs/getbrolls.log` | App log of the installation: the same format, the same rotation (~1 MB, 3 copies), the same redaction and the same `GB_LOG_LEVEL`, for what happens outside a project. Only a command that changes the installation writes to it: `plugins` (`install`, `update`, `remove`, `enable`, `disable` and the `marketplace-*` actions that write), `client --action add\|remove`, `profile --action trust --yes`, `profile --action untrust` and `setup` (without `--check` or `--where`), with or without `--project`. A command that only reads (`list`, `show`, `search`, the preview of `profile --action trust`, `doctor`, `capabilities`…) never creates the `logs/` folder (0700) or the file (0600). Nothing is created before the first line; at that point a missing `$GB_HOME` is also created with 0700. A `logs/` that is a link, is not a folder or belongs to another user is refused (the line is not written and the command goes on), a `logs/` of yours with wider permissions goes back to 0700, and the file is opened without following a link. Each line opens the file, appends and closes it, and the rotation happens under `logs/.getbrolls.log.lock`. It never carries a machine path, URL, client name or typed text: only ids, counts, short hashes and codes. The error of a command that writes this log points to the file in `app_log`, and `doctor` and `setup --where` say where it is. |
+| `brolls/.pending-transaction.json` | Journal of a write in progress. If it is left behind, the next command resumes it (`recovery_pending`). In a `fetch`, it also stores the final name of the clip (`publish`): the command that resumes gives that name to the provisional cut (`<name>.staged<ext>`) before it writes the manifest. If another file has that name by then, nothing is overwritten: the command stops and names the file, and the journal and the cut wait until you move it. Do not delete it. |
+| `brolls/.command.lock` | Exclusive lock of the project: only one writing command runs at a time. |
+| `analysis/.lock` | Separate lock for writes in `analysis/`. |
+| `recipes/.lock` | Lock of a client's recipes folder while a recipe is sealed. |
+| `$GB_HOME/.clients.lock` | Lock of the client registry. |
+| `$GB_HOME/logs/.getbrolls.log.lock` | Lock for the rotation of the installation log: held only around each line, by the process that writes it. |
+| `.getbrolls-setup.lock` | Lock of `setup` in the runtime folder. |
+| `$GB_HOME/library/index.lock` | Lock of the personal library index: one write at a time; `learn` waits up to 10 s for it before it refuses with `LOCKED`. The `event=library` and `event=library_lock` lines of `getbrolls.log` are described in [CLI_CONTRACT.md](CLI_CONTRACT.md#eventlibrary-and-eventlibrary_lock-lines). |
+| `brolls/.serve.lock` | Lock of `serve --background`: held only while the server starts, so that two starts at the same time give one server. |
+| `$GB_HOME/ports/<sha256 of the project path>` | Last port of the Storyboard server of a project, in plain text: one number. `serve` writes it and reads it; it is never inside the project, so that a folder from somebody else does not choose the address of the page. Without it, `serve` starts on 8767. |
+| `brolls/.serve.pid`, `brolls/.serve.log` (and `.serve.log.1`) | Background server of `serve --background`: PID, and the log of the current run and of the previous one. |
 
-Os arquivos JSONL não têm versão por linha: cada linha é um objeto independente, e
-quem lê ignora chave desconhecida.
+The JSONL files have no version per line: each line is an independent object, and
+whoever reads them ignores unknown keys.
 
-## Convenções
+## Conventions
 
-### Domínio em português, contrato em inglês
+### Domain in Portuguese, contract in English
 
-O que a pessoa vê e mexe no dia a dia fica em português: as pastas `aroll/`,
-`assets/marca`, `assets/musica`, `entrega/`, o `ROTEIRO.md`, as chaves de frontmatter
-(`genero`, `tema`, `cliente`, `estilo`) e as de licença (`origem`, `licenca`,
-`credito`). O dado de máquina fica em inglês: chaves de JSON (`media_id`,
-`time_unit`, `components`), papéis, estados e códigos. Renomear um lado para o outro
-é mudança incompatível e fica para uma versão major.
+The names that the person sees and handles every day stay in Portuguese: the folders `aroll/`,
+`assets/marca`, `assets/musica` and `entrega/` (delivery), `ROTEIRO.md` (the script), the frontmatter keys
+(`genero`, `tema`, `cliente`, `estilo`: genre, topic, client, style) and the license keys (`origem`, `licenca`,
+`credito`: origin, license, credit). Machine data stays in English: JSON keys (`media_id`,
+`time_unit`, `components`), roles, states and codes. Renaming one side to match the other
+is an incompatible change and is left for a major version.
 
-As pastas de `assets/` são fixas:
+The `assets/` folders are fixed:
 
-| Pasta | Uso |
+| Folder | Use |
 |---|---|
-| `marca` | logos e elementos de marca |
-| `lettering` | estilos de texto |
-| `sfx` | efeitos sonoros |
-| `musica` | trilhas |
-| `imagem` | imagens (png, svg, webp, jpg, jpeg) |
-| `composicao` | composições prontas |
-| `outros` | só pasta; nada é resolvido nela |
+| `marca` | logos and brand elements |
+| `lettering` | text styles |
+| `sfx` | sound effects |
+| `musica` | music tracks |
+| `imagem` | images (png, svg, webp, jpg, jpeg) |
+| `composicao` | ready-made compositions |
+| `outros` | folder only; nothing is resolved in it |
 
-### `media_id` e tempo
+### `media_id` and time
 
-- `media_id` são os **16 primeiros hex do sha256 dos bytes** da mídia. Os mesmos
-  bytes em qualquer pasta dão o mesmo id; qualquer mudança no arquivo dá outro. Um
-  contrato de ingestão externo que chame o mesmo valor de `asset_id`, derivado do
-  mesmo jeito, pode usá-lo como chave sem conversão.
-- O tempo da análise é em **segundos** (`time_unit: "s"`), número finito, relativo
-  ao início do arquivo. Um contrato externo que conte em milissegundos inteiros
-  converte com `ms = round(s * 1000)` e `s = ms / 1000`.
-- A chave rápida do índice (tamanho, mtime e sha256 de 1 MiB do início e 1 MiB do
-  fim) é só cache: o `media_id` é sempre do arquivo inteiro.
+- `media_id` is the **first 16 hex digits of the sha256 of the bytes** of the media. The same
+  bytes in any folder give the same id; any change to the file gives another one. An
+  external ingestion contract that calls the same value `asset_id`, derived in the
+  same way, can use it as a key without conversion.
+- Time in the analysis is in **seconds** (`time_unit: "s"`), a finite number, relative
+  to the start of the file. An external contract that counts in whole milliseconds
+  converts with `ms = round(s * 1000)` and `s = ms / 1000`.
+- The fast key of the index (size, mtime and sha256 of 1 MiB from the start and 1 MiB from the
+  end) is only a cache: the `media_id` always comes from the whole file.
 
-### Estados
+### States
 
-Estados de componente de análise (`components` do índice e `status` de cada
-arquivo):
+States of an analysis component (`components` in the index and `status` in each
+file):
 
-| Estado | Sentido |
+| State | Meaning |
 |---|---|
-| `done` | Completo. |
-| `done_partial` | Parcial; usável com aviso. |
-| `unavailable` | Ferramenta ausente (exige `reason`). |
-| `failed` | A ferramenta falhou (exige `reason`). |
-| `blocked` | Bloqueado por permissão ou política (exige `reason`). |
-| `not_run_by_this_script` | Não produzido por este produtor (exige `reason`). |
-| `no_speech` | Transcrição sem fala. |
+| `done` | Complete. |
+| `done_partial` | Partial; usable with a warning. |
+| `unavailable` | Tool missing (requires `reason`). |
+| `failed` | The tool failed (requires `reason`). |
+| `blocked` | Blocked by permission or policy (requires `reason`). |
+| `not_run_by_this_script` | Not produced by this producer (requires `reason`). |
+| `no_speech` | Transcript without speech. |
 
-Papéis de mídia (`role`): `aroll`, `broll`, `footage`, `music`, `sfx`,
-`narration`, `title`, `animation` e `unknown`.
+Media roles (`role`): `aroll`, `broll`, `footage`, `music`, `sfx`,
+`narration`, `title`, `animation` and `unknown`.
 
-### Licença de componente
+### Component license
 
-`<nome>.licenca.json`, ao lado do componente, é lido com as chaves em português
-(`origem`, `licenca`, `credito`), com `schema_version: 1` opcional. As chaves em inglês
-(`source`, `license_name`, `attribution`) não são aceitas: o arquivo com elas é recusado na linha do componente,
-com a chave em português que vale.
+`<name>.licenca.json`, next to the component, is read with the keys in Portuguese
+(`origem`, `licenca`, `credito`), with an optional `schema_version: 1`. The keys in English
+(`source`, `license_name`, `attribution`) are not accepted: a file that has them is refused in the row of the component,
+and the refusal names the Portuguese key to use.
 
-**Receitas nunca levam licença nem aprovação**: a selagem nunca copia `.licenca.json`,
-aprovações, A-ROLL, `brolls/` nem clipes, e `init --recipe` copia componentes sem licença,
-com o aviso `LICENCE_NOT_TRANSFERRED`.
+**Recipes never carry a license or an approval**: sealing never copies `.licenca.json`,
+approvals, A-ROLL, `brolls/` or clips, and `init --recipe` copies components without a license,
+with the warning `LICENCE_NOT_TRANSFERRED`.
 
-### Enums abertos e fechados
+### Open and closed enums
 
-Um valor que esta versão não conhece num enum **aberto** não é erro: o item não é usado, com o
-aviso `ENUM_UNKNOWN`, e o resto segue. Num componente de tipo desconhecido os bytes são conferidos como os
-dos outros: a versão selada é verificada inteira. Abertos: tipo de componente (`kind`) e nível (`tier`) das
-receitas e do lock; ambiente, `origin.class`, papel de cena, transição, análise, `stages`,
-`needs_human.kind` e `reason_code` seguem a mesma regra quando chegam. Fechados (valor
-desconhecido é erro): `licence`, `media.role`, o canal de revisão, `exec` e
+A value that this version does not know in an **open** enum is not an error: the item is not used, with the
+warning `ENUM_UNKNOWN`, and the rest goes on. In a component of an unknown type the bytes are checked like those
+of the others: the sealed version is verified as a whole. Open: component type (`kind`) and level (`tier`) of the
+recipes and of the lock; bridge, `origin.class`, scene role, transition, analysis, `stages`,
+`needs_human.kind` and `reason_code` follow the same rule when they arrive. Closed (an unknown
+value is an error): `licence`, `media.role`, the review channel, `exec` and
 `rights_basis`.
 
-### Versão de receita: pastas fechadas, lixo do sistema e listagem
+### Recipe version: sealed folders, system files and listing
 
-Depois de selada, a versão `recipes/<slug>/<N>/` fica somente leitura por inteiro: arquivos em `0444` e
-pastas (a da versão, `assets/` e `assets/<tipo>/`) em `0555`, para um Finder, um zip ou um sincronizador não
-largarem lixo dentro. Para apagar uma versão, libere a escrita antes (`chmod -R u+w`). No Windows as pastas
-continuam graváveis. Falhar em fechar algo é o aviso `RECIPE_FREEZE`, nunca erro.
+Once sealed, the version `recipes/<slug>/<N>/` is read-only as a whole: files at `0444` and
+folders (the one of the version, `assets/` and `assets/<type>/`) at `0555`, so that Finder, a zip or a sync tool
+does not drop clutter inside. To delete a version, allow writing first (`chmod -R u+w`). On Windows the folders
+stay writable. If something cannot be made read-only, that is the warning `RECIPE_FREEZE`, never an error.
 
-A conferência (`show`) compara os caminhos em NFC dos dois lados: o disco pode guardar o nome em NFD (HFS+, SMB,
-zip) e o selo guarda NFC; o arquivo é aberto pelo nome que está no disco. Um `.DS_Store` e o `._<nome>`
-(AppleDouble) de um arquivo da versão são lixo do sistema: viram o aviso `RECIPE_CLUTTER` (e a lista `warnings`
-do resultado), não são abertos nem entram em sha256, e a versão segue íntegra. Qualquer outro item a mais é problema.
+The check (`show`) compares the paths in NFC on both sides: the disk may store the name in NFD (HFS+, SMB,
+zip) and the seal stores NFC; the file is opened by the name that is on the disk. A `.DS_Store` and the `._<name>`
+(AppleDouble) of a file of the version are system clutter: they become the warning `RECIPE_CLUTTER` (and the `warnings`
+list of the result), they are not opened and do not count in any sha256, and the version is still intact. Any other extra item is a problem.
 
-A listagem (`list`) não refaz o sha256: cada linha de `recipes` traz `owner`, `slug`, `version`, `ref`, `title`,
-`problem` (texto em português) e `problem_code` (máquina; `null` sem problema). Os códigos:
+The listing (`list`) does not calculate the sha256 again: each row of `recipes` carries `owner`, `slug`, `version`, `ref`, `title`,
+`problem` (text in English) and `problem_code` (for machines; `null` without a problem). The codes:
 
-| `problem_code` | Quando |
+| `problem_code` | When |
 |---|---|
-| `unreadable` | O `getbrolls-recipe.json` não é um arquivo comum, é grande demais ou não é JSON legível. |
-| `schema` | O JSON está fora do schema `getbrolls.recipe/1` ou é de uma versão que esta não lê. |
-| `io_error` | O sistema não deixou olhar a pasta ou o arquivo (permissão, erro de disco). |
-| `link` | A pasta da versão (`recipes/<slug>/<N>/`) é um link: o getbrolls não lê receitas através de links. |
+| `unreadable` | `getbrolls-recipe.json` is not a regular file, is too large or is not readable JSON. |
+| `schema` | The JSON is outside the `getbrolls.recipe/1` schema or is from a version that this one does not read. |
+| `io_error` | The system did not allow access to the folder or the file (permission, disk error). |
+| `link` | The version folder (`recipes/<slug>/<N>/`) is a link: getbrolls does not read recipes through links. |
 
-`clients_with_problems` lista os clientes cuja pasta `recipes/` (ou a de uma receita) não pôde ser lida, com
-`owner`, `problem` e `problem_code`: `io_error` (inclusive a pasta do cliente travada), `link` (a pasta `recipes/<slug>/` é um link) ou `unavailable` quando o cliente não existe ou a pasta `recipes/` é um link. Um cliente com problemas de mais de um tipo aparece uma vez por tipo.
-Uma pasta travada nunca derruba a listagem. Se a versão está íntegra, quem diz é o `show` (`intact`, `problems`).
+`clients_with_problems` lists the clients whose `recipes/` folder (or the folder of one recipe) could not be read, with
+`owner`, `problem` and `problem_code`: `io_error` (including a locked client folder), `link` (the folder `recipes/<slug>/` is a link) or `unavailable` when the client does not exist or the `recipes/` folder is a link. A client with problems of more than one type appears once per type.
+A locked folder never breaks the listing. To know whether a version is intact, use `show` (`intact`, `problems`).
 
-### Nomes reservados
+### Reserved names
 
-Reservados para versões futuras, recusados hoje:
+Reserved for future versions; each item says what is accepted today:
 
-- **Chaves de frontmatter do roteiro** `cliente` e `estilo`: aceitas como slug e
-  levadas ao plano de export (`meta.cliente`, `meta.estilo`), sem recurso por trás
-  ainda. `direcao` saiu (agora é `estilo`) e o `check` recusa com o nome novo.
-- **Diretivas do roteiro** `[DIRECAO: …]`, `[TRANSICAO: …]`, `[RITMO: …]` e
-  `[VELOCIDADE: …]`: o `roteiro --action check` recusa a linha.
-- **Ids de plugin** `core`, `cliente`, `catalogo`, `direcao`, `template`, `projeto`,
-  `estilo`, `recipe` e `receita`: `install`, `enable` e `new` recusam. Os ids dos
-  plugins oficiais (`hyperframes`, `davinci`, `asr`, `analysis_vision`,
-  `analysis_audio`, `analysis_ocr`, `analysis_game`) são recusados pelo `new`.
-- **Tipos de `contributes`** `environments`, `analyzers`, `templates`, `styles`,
-  `recipes`, `rules`, `hooks`, `catalogs` e `eval_rubrics`: recusados como "ainda não
-  suportado". `engines`, `brief_templates`, `roteiro_templates`, `themes` e
-  `capturers` saíram e recusam com o nome novo.
-- **Refs locais** `scene:`, `beat:`, `candidate:`, `clip:`, `aroll:`, `export:`, `doc:` e
-  `task:`: recusadas. Já valem `asset:<tipo>:<nome>`, `handoff:<ambiente>/<NNN>`,
-  `seg:<id>` e `media:<id>`, ao lado de `cat:<motor>/<tipo>/<id>@<versão>`; a receita é
-  `cat:getbrolls/recipe/<dono>.<slug>@<N>`, e `<slug>[@N]` ou `<dono>.<slug>[@N]` também valem
-  na linha de comando.
-- **Campo `ext`** nos schemas de candidato e de brief, para dados de extensão.
+- **Script frontmatter keys** `cliente` and `estilo`: accepted as a slug and
+  carried to the export plan (`meta.cliente`, `meta.estilo`), with no feature behind them
+  yet. `direcao` was removed (it is now `estilo`): `check` refuses it and gives the new name.
+- **Script directives** `[DIRECAO: …]`, `[TRANSICAO: …]`, `[RITMO: …]` and
+  `[VELOCIDADE: …]`: `roteiro --action check` refuses the line.
+- **Plugin ids** `core`, `cliente`, `catalogo`, `direcao`, `template`, `projeto`,
+  `estilo`, `recipe` and `receita`: `install`, `enable` and `new` refuse them. The ids of the
+  official plugins (`hyperframes`, `davinci`, `asr`, `analysis_vision`,
+  `analysis_audio`, `analysis_ocr`, `analysis_game`) are refused by `new`.
+- **Types of `contributes`** `analyzers`, `templates`, `styles`,
+  `recipes`, `rules`, `hooks`, `catalogs` and `eval_rubrics`: refused as
+  "not supported yet". `environments` is accepted only in the official plugins. `engines`, `brief_templates`, `roteiro_templates`, `themes` and
+  `capturers` were removed: they are refused, and the message gives the new name.
+- **Local refs** `scene:`, `beat:`, `candidate:`, `clip:`, `aroll:`, `export:`, `doc:` and
+  `task:`: refused. Already valid: `asset:<type>:<name>`, `handoff:<bridge>/<NNN>`,
+  `seg:<id>` and `media:<id>`, alongside `cat:<engine>/<type>/<id>@<version>`; the recipe is
+  `cat:getbrolls/recipe/<owner>.<slug>@<N>`, and `<slug>[@N]` or `<owner>.<slug>[@N]` are also valid
+  on the command line.
+- **The `ext` field** in the candidate and brief schemas, for extension data.

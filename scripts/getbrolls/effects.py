@@ -3,8 +3,8 @@
 A side effect is anything that changes the world outside this process: a file written,
 replaced, renamed or deleted, a folder created, a subprocess run or killed, a network
 request, a local HTTP server, plugin or toolchain code loaded. Each goes through a helper
-here (`run`, `kill`, `replace`, `rename`, `unlink`, `rmdir`, `rmtree`, `mkdir`, `mkdtemp`, `temp_dir`,
-`write_text`, `write_bytes`, `write_atomic`, `copy_file`, `copytree`, `link`, `open_url`,
+here (`run`, `kill`, `replace`, `rename`, `move_new`, `move_aside`, `unlink`, `rmdir`, `rmtree`, `mkdir`,
+`mkdtemp`, `temp_dir`, `write_text`, `write_bytes`, `write_atomic`, `copy_file`, `copytree`, `link`, `open_url`,
 `import_module`, `load_plugin`, `serve`) or, when one operation needs several calls
 (temporary file + fsync + replace, a process and the file its output goes to), inside a
 `with effects.op(...)` block. The guard `tests/_effects_guard.py` fails on a primitive
@@ -178,7 +178,7 @@ CORE_NAMES = frozenset(
 )  # fmt: skip
 _SUFFIX = re.compile(r"\.([A-Za-z0-9]{1,5})$")
 # Extensions a hashed file name keeps (only the last name of a path, and only these): what kind
-# of file it is, never a word someone typed (`reviewer.notes`, `Cliente.Acme`).
+# of file it is, never a word someone typed (`reviewer.notes`, `Client.Acme`).
 KEPT_SUFFIXES = frozenset(
     {
         "mp4", "mov", "m4v", "webm", "mkv", "mp3", "wav", "m4a", "aac", "jpg", "jpeg", "png", "webp",
@@ -529,6 +529,21 @@ def batch(operation, target, **extra) -> Iterator[Op]:
 TEXT_OUTPUT = {"capture_output": True, "text": True, "encoding": "utf-8", "errors": "replace"}
 
 
+def not_from_current_folder(argv):
+    """`argv` with the program of the `PATH` when the current folder has one with that name.
+
+    The start of a bare name has the same rule as the search (see `_paths.which`), and the current folder is often
+    the one of a project."""
+    name = os.fspath(argv[0])
+    here = None if "/" in name or "\\" in name else shutil.which(name)
+    if not here or Path(here).is_absolute():
+        return argv
+    found = _paths.which(name)
+    if found is None:
+        raise FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), name)
+    return [found, *argv[1:]]
+
+
 def run(argv, *, operation="proc.run", **kwargs):
     """`subprocess.run(argv, **kwargs)`, logged with `exit`; `outcome` says whether it ran.
 
@@ -542,6 +557,8 @@ def run(argv, *, operation="proc.run", **kwargs):
     with op(operation, target) as handle:
         # The caller chooses `check` (and every other option): this only adds the line.
         try:
+            if isinstance(argv, (list, tuple)):
+                argv = not_from_current_folder(argv)
             completed = subprocess.run(argv, **kwargs)  # noqa: S603, PLW1510  # pylint: disable=subprocess-run-check
         except subprocess.CalledProcessError as exc:
             handle.set(exit=exc.returncode)  # `check=True`: the line still says how it exited
@@ -590,6 +607,50 @@ def rename(src, dst, *, operation="fs.rename", target=None, fallback=()):
     """`Path(src).rename(dst)` (refuses an existing `dst` on Windows); the target is `dst`."""
     with op(operation, dst if target is None else target, fallback=fallback):
         return Path(src).rename(dst)
+
+
+def _is_windows():
+    """Read at each call, so a test can switch the Windows branch on."""
+    return os.name == "nt"
+
+
+def _rename_to_free(src, dst):
+    if os.path.lexists(dst):  # lenient: a name that does not stat goes on to the rename, which raises the rest
+        raise FileExistsError(errno.EEXIST, os.strerror(errno.EEXIST), str(dst))
+    src.rename(dst)
+
+
+def move_new(src, dst, *, operation="fs.rename", target=None):
+    """Give the file `src` the name `dst`, never over what already has that name (`FileExistsError`), on any system.
+
+    `Path.rename` replaces a file on macOS and Linux. The hardlink refuses the taken name in one step; a disk without
+    hardlinks (and a folder, which has none) gets the check followed by the rename. On Windows the rename itself
+    refuses, and the clip that `deliver` made read-only can be renamed there, but not deleted under its old name.
+    """
+    src, dst = Path(src), Path(dst)
+    with op(operation, dst if target is None else target):
+        if _is_windows():
+            _rename_to_free(src, dst)
+            return
+        try:
+            os.link(src, dst, follow_symlinks=False)
+        except FileExistsError:
+            raise
+        except (OSError, NotImplementedError):
+            _rename_to_free(src, dst)
+        else:
+            src.unlink()
+
+
+def move_aside(path):
+    """Rename a file that is the person's to `<name>-changed[-N]<ext>`, in the same folder; returns the new path."""
+    path = Path(path)
+    number, kept = 1, path.with_name(f"{path.stem}-changed{path.suffix}")
+    while _paths.strict_lexists(kept):
+        number += 1
+        kept = path.with_name(f"{path.stem}-changed-{number}{path.suffix}")
+    move_new(path, kept)
+    return kept
 
 
 def unlink(path, *, missing_ok=False, operation="fs.unlink", target=None, fallback=()):
@@ -644,6 +705,11 @@ def mkdtemp(*, prefix=None, suffix=None, folder=None, operation="fs.mkdir"):
         return tempfile.mkdtemp(prefix=prefix, suffix=suffix, dir=folder)
 
 
+# Start of the name of a temporary folder made inside a project: nobody else uses it, so the next run can delete
+# the one that a killed command left (`unfinished.sweep`).
+WORK_PREFIX = ".getbrolls-work-"
+
+
 @contextlib.contextmanager
 def temp_dir(*, prefix=None, folder=None) -> Iterator[str]:
     """`tempfile.TemporaryDirectory` with its two lines: `fs.mkdir` when it is made and `fs.rmtree`
@@ -682,18 +748,33 @@ def write_bytes(path, data, *, exclusive=False, target=None):
     return Path(path)
 
 
-def write_atomic(path, text, *, unique=False, operation="fs.write", target=None):
+def keep_ours(stream):
+    """Take the write bit of the group and of the others off an open file, whatever the umask of the person.
+
+    A profile with its own `home` refuses the state files of the plugins that somebody else can write, and the usual
+    umask of many Linux systems (002) made them writable by the group.
+    """
+    if os.name != "nt":
+        os.fchmod(stream.fileno(), stat.S_IMODE(os.fstat(stream.fileno()).st_mode) & ~(stat.S_IWGRP | stat.S_IWOTH))
+
+
+def write_atomic(  # noqa: PLR0913 - one keyword per way of writing the same file
+    path, text, *, unique=False, ours=False, operation="fs.write", target=None
+):
     """Write `text` whole at once (temporary + fsync + replace), UTF-8 with `\\n` kept as it is.
 
     Without `newline="\\n"`, Windows would turn every `\\n` into `\\r\\n`: the file would come
     out different from macOS and Linux. `unique=True` gives the temporary a name of this
-    process only (`<name>.<uuid>.tmp`), so two writers never share one. One line, for `path`.
+    process only (`<name>.<uuid>.tmp`), so two writers never share one. `ours=True`: nobody else can write to it
+    (`keep_ours`). One line, for `path`.
     """
     path = Path(path)
     temp = path.with_name(f"{path.name}.{uuid.uuid4().hex}.tmp" if unique else path.name + ".tmp")
     with op(operation, path if target is None else target):
         try:
             with temp.open("w", encoding="utf-8", newline="\n") as stream:
+                if ours:
+                    keep_ours(stream)
                 stream.write(text)
                 stream.flush()
                 os.fsync(stream.fileno())

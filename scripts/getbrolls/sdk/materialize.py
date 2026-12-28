@@ -1,12 +1,12 @@
-"""Traz um plugin para uma pasta de staging: copia a pasta local ou materializa a árvore de um commit git.
+"""Bring a plugin to a staging folder: copy the local folder or materialize the tree of a git commit.
 
-Um repositório git nunca é `checkout`ado: cloná-lo popularia a árvore de trabalho passando por filtros de
-conteúdo (`clean`/`smudge`, ex.: um `filter.lfs.smudge` ou um filtro arbitrário citado em `.gitattributes`) —
-código de terceiro rodando antes de qualquer `--yes`. Em vez disso, clonamos com `--no-checkout` e
-materializamos nós mesmos, um blob por vez, direto de `git ls-tree`/`git cat-file blob` (que nunca aplicam
-filtro), recusando qualquer entrada que não seja arquivo regular (link simbólico, submódulo), nome fora de NFC,
-ponteiro do Git LFS, bytecode, pasta de VCS aninhada, nome que colide ou que o Windows trocaria, e o que passa
-dos tetos de arquivos e de bytes. Nenhum código do plugin roda aqui: só o manifesto é lido.
+A git repository is never checked out: a normal clone would fill the working tree through content
+filters (`clean`/`smudge`, for example a `filter.lfs.smudge` or any filter named in `.gitattributes`), which
+is third-party code running before any `--yes`. Instead, this module clones with `--no-checkout` and
+materializes the tree itself, one blob at a time, straight from `git ls-tree`/`git cat-file blob` (which never
+apply a filter), refusing any entry that is not a regular file (symbolic link, submodule), a name outside NFC,
+a Git LFS pointer, bytecode, a nested VCS folder, a name that collides or that Windows would change, and what
+goes over the limits of files and bytes. No plugin code runs here: only the manifest is read.
 """
 
 import json
@@ -24,37 +24,37 @@ _log = logs.get("sdk")
 
 
 def _refused(reason, exc):
-    """Registra a recusa do conteúdo (`plugin_content_refused`, com `reason` e o `error_code` do erro) e devolve `exc`.
+    """Log the refusal of the content (`plugin_content_refused`, with `reason` and `error_code`) and return `exc`.
 
-    Só o motivo: o caminho, o nome do arquivo e o texto da mensagem nunca vão para o log.
+    Only the reason: the path, the file name and the text of the message never go to the log.
     """
     return logs.refusal(_log, "plugin_content_refused", exc, reason=reason)
 
 
-# Cópia de pasta local: sem metadado de VCS de topo (VCS aninhado é recusado antes,
-# em `_refuse_nested_vcs`) e sem lixo de SO (`files.JUNK_FILENAMES`), que fica fora
-# do hash. Bytecode e link simbólico não são ignorados: são recusados.
+# Copy of a local folder: without top-level VCS metadata (a nested VCS is refused before that,
+# in `_refuse_nested_vcs`) and without OS junk (`files.JUNK_FILENAMES`), which stays out
+# of the hash. Bytecode and symbolic links are not ignored: they are refused.
 _COPY_IGNORED = (".git", ".hg", ".svn", *sorted(JUNK_FILENAMES))
 
 
 def _copy_ignore(directory, names):
-    """`ignore=` do `shutil.copytree`: os nomes de `_COPY_IGNORED` (VCS de topo e lixo de SO)."""
+    """`ignore=` of `shutil.copytree`: the names in `_COPY_IGNORED` (top-level VCS and OS junk)."""
     return shutil.ignore_patterns(*_COPY_IGNORED)(directory, names)
 
 
-# Tamanho materializado que aceitamos sem confirmação extra: além de link
-# simbólico/submódulo recusado à parte, um plugin gigantesco (histórico git
-# inflado, pasta local errada) fica caro demais para copiar/ler às cegas.
-# Módulo-nível (não default de parâmetro) de propósito: o teste troca o valor
-# via `patch.object(materialize, "MAX_FILES", N)` e a função tem que enxergar isso
-# na hora, não um default já resolvido na definição.
+# Materialized size accepted without extra confirmation: besides a symbolic link or a
+# submodule, refused separately, a gigantic plugin (bloated git history, wrong local
+# folder) costs too much to copy/read blindly.
+# Module level (not a parameter default) on purpose: the test swaps the value with
+# `patch.object(materialize, "MAX_FILES", N)`, and the function has to see that
+# right away, not a default already resolved at definition time.
 MAX_FILES = 2000
 MAX_BYTES = 200 * 1024 * 1024
 
-# Entrada de `git ls-tree` que não é arquivo regular: 120000 é link simbólico
-# (o alvo pode apontar pra fora da pasta do plugin), 160000 é gitlink/submódulo
-# (aponta pra outro repositório, não é conteúdo que materializamos aqui).
-_REFUSED_TREE_MODES = {"120000": "link simbólico", "160000": "submódulo (gitlink)"}
+# An entry of `git ls-tree` that is not a regular file: 120000 is a symbolic link
+# (the target may point outside the plugin folder), 160000 is a gitlink/submodule
+# (it points to another repository; it is not content to materialize here).
+_REFUSED_TREE_MODES = {"120000": "a symbolic link", "160000": "a submodule (gitlink)"}
 _ALLOWED_TREE_MODES = {"100644", "100755"}
 
 
@@ -67,26 +67,26 @@ def _git(args, cwd=None, ssh=False):
 
 
 def _git_blob(dest, sha):
-    """Conteúdo bruto do blob `sha`, direto do banco de objetos — `cat-file` nunca
-    aplica filtro `clean`/`smudge` (ao contrário de um `checkout`)."""
+    """Raw content of the blob `sha`, straight from the object database: `cat-file` never
+    applies a `clean`/`smudge` filter (unlike a `checkout`)."""
     return _run_git(["cat-file", "blob", sha], cwd=dest, binary=True)
 
 
 def _refuse_links_and_bytecode(folder, tolerated=frozenset()):
-    """Link simbólico ou junction do NTFS (conteúdo fora do hash) e
-    bytecode (roda no lugar da fonte revisada) nunca entram em `plugins/` — o loader
-    marcaria a pasta `invalid`. `tolerated`: o bytecode do instalador num exemplo do pacote."""
+    """A symbolic link or an NTFS junction (content outside the hash) and
+    bytecode (it runs in place of the reviewed source) never go into `plugins/`: the loader would
+    mark the folder `invalid`. `tolerated`: the installer's bytecode in an example of the package."""
     problem = loader.content_problem(folder, tolerated)
     if problem is not None:
-        raise _refused(problem[0], ValueError(loader.content_reason(problem, "rode a prévia de novo")))
+        raise _refused(problem[0], ValueError(loader.content_reason(problem, "run the preview again")))
 
 
 def _tree_entries(dest, treeish):
-    """(modo, sha, caminho, tamanho) de cada entrada de `git ls-tree -r -l <treeish>` —
-    inclui todo blob recursivamente e as entradas de submódulo (que `-r` não
-    expande). `-l` traz o tamanho declarado do objeto (`-` para submódulo), o que
-    deixa checar o tamanho ANTES de pedir o conteúdo (`cat-file blob`) — um blob
-    gigante nunca chega a ser lido só para descobrirmos que ele estoura o teto."""
+    """(mode, sha, path, size) of each entry of `git ls-tree -r -l <treeish>`, which
+    includes every blob, recursively, and the submodule entries (which `-r` does not
+    expand). `-l` brings the declared size of the object (`-` for a submodule), so the
+    size can be checked BEFORE asking for the content (`cat-file blob`): a giant blob
+    is never read just to find out that it is over the limit."""
     raw = _git(["ls-tree", "-r", "-l", "-z", treeish], cwd=dest)
     for record in raw.split("\0"):
         if not record:
@@ -100,21 +100,19 @@ def _tree_entries(dest, treeish):
         yield mode, sha, path, size
 
 
-# Nomes curtos 8.3 que o NTFS pode resolver como alias de uma pasta de VCS.
+# 8.3 short names that NTFS may resolve as an alias of a VCS folder.
 _VCS_SHORT_ALIASES = frozenset({"git~1", "hg~1", "svn~1"})
 
 
 def _refuse_non_nfc(path, where):
-    """Nome de arquivo fora da forma NFC (ex.: acento decomposto, comum em pasta
-    criada no HFS+) ou que não era UTF-8 (vira U+FFFD na leitura) é recusado: o
-    mesmo nome viraria bytes diferentes em outro sistema, e o sha256 do pin
-    deixaria de ser o mesmo entre macOS, Linux e Windows."""
+    """A file name outside the NFC form (for example, a decomposed accent, common in a folder
+    created on HFS+) or that was not UTF-8 (it becomes U+FFFD when read) is refused: the
+    same name would become different bytes on another system, and the sha256 of the pin
+    would no longer be the same on macOS, Linux and Windows."""
     if "\ufffd" in path or not unicodedata.is_normalized("NFC", path):
         raise _refused(
             "non_nfc",
-            ValueError(
-                f"Nome de arquivo fora da forma Unicode NFC (ou que não é UTF-8) {where}: {path!r}; renomeie o arquivo."
-            ),
+            ValueError(f"File name not in the Unicode NFC form (or not in UTF-8) {where}: {path!r}. Rename the file."),
         )
 
 
@@ -123,37 +121,36 @@ def _refuse_lfs_pointer(path, content):
         raise _refused(
             "lfs_pointer",
             ValueError(
-                f"O plugin tem um ponteiro do Git LFS em {path!r}, não o arquivo de verdade; o install não roda o "
-                "Git LFS. Commite o arquivo sem LFS (ou tire-o do plugin)."
+                f"The plugin has a Git LFS pointer at {path!r}, not the real file, and install does not run Git LFS. "
+                "Commit the file without LFS (or remove it from the plugin)."
             ),
         )
 
 
 def _refuse_git_path_component(path):
-    """Recusa qualquer entrada cujo caminho tenha um componente de VCS — `.git`,
-    `.hg` ou `.svn` — em qualquer maiúsc./minúsc.; com ponto(s)/espaço(s) sobrando
-    à direita (`.git.`, `.hg `, `.SVN. `), porque o Windows apaga ponto e espaço à
-    direita do nome ao gravar em disco, então essas variantes viram a pasta de
-    verdade sem bater numa comparação exata; ou o nome curto 8.3 (`GIT~1`, `HG~1`,
-    `SVN~1`), que o NTFS pode resolver como alias. Também recusa `:` e `\\` em
-    qualquer componente: `:` abre fluxo alternativo NTFS (`.git::$INDEX_ALLOCATION`)
-    e `\\` vira separador de pasta no Windows. `.hg`/`.svn` materializados de um
-    histórico git ficariam fora do hash do pin; nenhum deles é conteúdo de
-    plugin — na melhor das hipóteses é lixo, na pior é metadado plantado que outra
-    ferramenta trataria como especial mais adiante."""
-    _refuse_non_nfc(path, "no histórico git")
+    """Refuse any entry whose path has a VCS component (`.git`,
+    `.hg` or `.svn`) in any letter case; with extra period(s)/space(s) at the
+    end (`.git.`, `.hg `, `.SVN. `), because Windows removes a period and a space at the
+    end of the name when it writes to disk, so these variants become the real folder
+    without matching an exact comparison; or the 8.3 short name (`GIT~1`, `HG~1`,
+    `SVN~1`), which NTFS may resolve as an alias. It also refuses `:` and `\\` in
+    any component: `:` opens an NTFS alternate stream (`.git::$INDEX_ALLOCATION`)
+    and `\\` becomes a folder separator on Windows. `.hg`/`.svn` materialized from a
+    git history would stay out of the hash of the pin; none of them is plugin
+    content: at best it is junk, at worst it is planted metadata that another
+    tool would treat as special later on."""
+    _refuse_non_nfc(path, "in the git history")
     for part in path.split("/"):
         if ":" in part or "\\" in part:
             raise _refused(
-                "path_chars", ValueError(f"Caminho com ':' ou '\\' no histórico git não é aceito: {path!r}.")
+                "path_chars", ValueError(f"A path with ':' or '\\' in the git history is not accepted: {path!r}.")
             )
         folded = part.casefold()
         if folded.rstrip(". ") in loader.VCS_DIRNAMES or folded in _VCS_SHORT_ALIASES:
             raise _refused(
                 "vcs_path",
                 ValueError(
-                    "Caminho não pode ter um componente de controle de versão (.git, .hg, .svn) no histórico git: "
-                    f"{path!r}."
+                    f"A path cannot have a version control component (.git, .hg, .svn) in the git history: {path!r}."
                 ),
             )
 
@@ -164,8 +161,8 @@ def _refuse_bytecode_path(path):
         raise _refused(
             "bytecode",
             ValueError(
-                f"O plugin tem bytecode Python ({path!r}) no histórico git; o Python pode rodá-lo no lugar da "
-                "fonte revisada. Tire __pycache__/.pyc/.pyo do repositório."
+                f"The plugin has Python bytecode ({path!r}) in the git history; Python can run it in place of the "
+                "reviewed source. Remove __pycache__/.pyc/.pyo from the repository."
             ),
         )
 
@@ -178,54 +175,57 @@ def _refuse_oversized_blob(path, size):
     if size is not None and size > MAX_BYTES:
         raise _refused(
             "oversized_blob",
-            ValueError(f"O plugin tem um arquivo de mais de {MAX_BYTES // (1024 * 1024)} MB ({path!r}); recusado."),
+            ValueError(
+                f"The plugin has a file of more than {MAX_BYTES // (1024 * 1024)} MB ({path!r}), so it was refused."
+            ),
         )
 
 
 def _casefold_path(path):
-    """A chave de colisão de `path`: cada componente sem diferença de caixa e sem o ponto
-    ou espaço do fim, que o Windows apaga ao gravar (`plugin.py.` vira `plugin.py`)."""
+    """The collision key of `path`: each component without letter case and without the period
+    or space at the end, which Windows removes when it writes (`plugin.py.` becomes `plugin.py`)."""
     return "/".join(part.casefold().rstrip(". ") for part in path.split("/"))
 
 
 def _refuse_windows_name(path):
-    """Componente que o Windows não grava com o mesmo nome é recusado, em arquivo ou pasta:
-    nome reservado (`CON`, `aux.txt`, `Nul.json`, `CONIN$`, `COM¹`: o radical antes do
-    primeiro ponto, sem diferença de caixa) não vira arquivo lá, e ponto ou espaço no fim
-    (`LEIAME.md.`) some ao gravar. O plugin chegaria diferente do que a prévia mostrou, e o
-    sha256 do conteúdo mudaria só no Windows."""
+    """A component that Windows does not write with the same name is refused, in a file or a folder:
+    a reserved name (`CON`, `aux.txt`, `Nul.json`, `CONIN$`, `COM¹`: the stem before the
+    first period, in any letter case) does not become a file there, and a period or space at the end
+    (`README.md.`) disappears on write. The plugin would arrive different from what the preview
+    showed, and the sha256 of the content would change only on Windows."""
     for part in path.split("/"):
         if part.split(".", 1)[0].rstrip(" ").upper() in RESERVED_STEMS:
             raise _refused(
                 "reserved_name",
                 ValueError(
-                    f"O plugin tem um nome reservado do Windows ({path!r}: CON, PRN, AUX, NUL, CONIN$, CONOUT$, "
-                    "COM0-9 ou LPT0-9, também com ¹ ² ³, com ou sem extensão); renomeie o arquivo ou a pasta."
+                    f"The plugin has a name reserved by Windows ({path!r}: CON, PRN, AUX, NUL, CONIN$, CONOUT$, "
+                    "COM0-9 or LPT0-9, also with ¹ ² ³, with or without an extension). Rename the file or the folder."
                 ),
             )
         if part.endswith((".", " ")):
             raise _refused(
                 "trailing_dot",
                 ValueError(
-                    f"O plugin tem um nome com ponto ou espaço no fim ({path!r}), que o Windows apaga ao gravar: "
-                    "lá o plugin chegaria com outro nome; renomeie o arquivo ou a pasta."
+                    f"The plugin has a name with a period or a space at the end ({path!r}), which Windows removes when "
+                    "it writes the file: there the plugin would arrive with another name. Rename the file or the "
+                    "folder."
                 ),
             )
 
 
 def _refuse_tree_collisions(paths):
-    """Detecta, só a partir da lista de caminhos (do `git ls-tree` ou da pasta comum) — nunca do
-    disco de destino —, duas entradas que colidiriam num sistema de arquivos
-    que não distingue maiúsc./minúsc. ou que apaga ponto/espaço do fim do nome
-    (o Windows): arquivo × arquivo (`plugin.py` e `Plugin.py`, `plugin.py` e
-    `plugin.py.`) ou arquivo × pasta (`Config` e `config/extra.py`). Depois da colisão
-    (que nomeia os dois caminhos), recusa o nome que o Windows não grava igual
-    (`_refuse_windows_name`). Roda ANTES
-    de qualquer escrita e não depende do disco real distinguir caixa ou não —
-    um disco case-sensitive (comum em CI Linux) materializaria as duas
-    entradas sem erro nenhum, escondendo o problema até outra ferramenta
-    (`git checkout` de verdade, Windows, um zip/tar que alguém abra depois)
-    tratar os dois caminhos como o mesmo."""
+    """Detect, only from the list of paths (from `git ls-tree` or from the plain folder) and never
+    from the destination disk, two entries that would collide in a file system that
+    does not tell uppercase from lowercase or that removes a period/space at the end of a
+    name (Windows): file x file (`plugin.py` and `Plugin.py`, `plugin.py` and
+    `plugin.py.`) or file x folder (`Config` and `config/extra.py`). After the collision
+    check (which names both paths), it refuses the name that Windows does not write the same
+    (`_refuse_windows_name`). It runs BEFORE
+    any write and does not depend on whether the real disk tells letter case apart:
+    a case-sensitive disk (common in Linux CI) would materialize both entries
+    with no error at all, hiding the problem until another tool
+    (a real `git checkout`, Windows, a zip/tar that someone opens later)
+    treated the two paths as the same one."""
     seen_files = {}
     seen_dir_prefixes = {}
     for path in paths:
@@ -234,14 +234,14 @@ def _refuse_tree_collisions(paths):
             raise _refused(
                 "path_collision",
                 ValueError(
-                    f"Caminhos do plugin colidem (maiúsc./minúsc. ou ponto/espaço no fim): "
-                    f"{seen_files[folded]!r} e {path!r}."
+                    f"Paths of the plugin collide (uppercase/lowercase, or a period/space at the end): "
+                    f"{seen_files[folded]!r} and {path!r}."
                 ),
             )
         if folded in seen_dir_prefixes:
             raise _refused(
                 "path_collision",
-                ValueError(f"Caminhos do plugin colidem (arquivo x pasta): {seen_dir_prefixes[folded]!r} e {path!r}."),
+                ValueError(f"Paths of the plugin collide (file x folder): {seen_dir_prefixes[folded]!r} and {path!r}."),
             )
         parts = folded.split("/")
         for i in range(1, len(parts)):
@@ -249,7 +249,7 @@ def _refuse_tree_collisions(paths):
             if prefix in seen_files:
                 raise _refused(
                     "path_collision",
-                    ValueError(f"Caminhos do plugin colidem (pasta x arquivo): {seen_files[prefix]!r} e {path!r}."),
+                    ValueError(f"Paths of the plugin collide (folder x file): {seen_files[prefix]!r} and {path!r}."),
                 )
             seen_dir_prefixes.setdefault(prefix, path)
         seen_files[folded] = path
@@ -257,14 +257,14 @@ def _refuse_tree_collisions(paths):
 
 
 def _write_tree_entry(dest, root, path, mode, content):
-    """Escreve `content` em `dest/path`. `_refuse_tree_collisions` já recusou
-    qualquer colisão de maiúsc./minúsc. antes de chegar aqui; este
-    `try/except` é só defesa em profundidade pra qualquer outro `OSError` de
-    sistema de arquivos (disco cheio, permissão), convertido num `ValueError`
-    com o caminho e o motivo em vez de deixar o traceback cru vazar."""
+    """Write `content` to `dest/path`. `_refuse_tree_collisions` already refused
+    any letter case collision before this point; this
+    `try/except` is only defense in depth for any other `OSError` of the file
+    system (full disk, permission), converted into a `ValueError` with the
+    path and the reason instead of letting the raw traceback leak."""
     target = (dest / path).resolve()
     if root not in target.parents:
-        raise _refused("outside_folder", ValueError(f"Caminho fora da pasta do plugin no histórico git: {path!r}."))
+        raise _refused("outside_folder", ValueError(f"Path outside the plugin folder in the git history: {path!r}."))
     try:
         effects.mkdir(target.parent, parents=True, exist_ok=True)
         effects.write_bytes(target, content)
@@ -272,28 +272,28 @@ def _write_tree_entry(dest, root, path, mode, content):
             target.chmod(target.stat().st_mode | 0o111)
     except OSError as exc:
         raise _refused(
-            "write_failed", ValueError(f"Não consegui gravar {path!r} do histórico git ({type(exc).__name__}).")
+            "write_failed", ValueError(f"Could not write {path!r} from the git history ({type(exc).__name__}).")
         ) from exc
 
 
 def _materialize_tree(clone, dest, treeish, paths_only=None):
-    """Escreve o conteúdo de `treeish` de `clone` (só o banco de objetos, sem checkout) em `dest`
-    — uma pasta de staging SEPARADA do clone, então nenhuma entrada da árvore
-    consegue alcançar o `.git` do clone —, um blob por vez, sem jamais
-    passar por um `checkout` — por isso sem filtro/smudge/hook. Recusa qualquer
-    modo que não seja arquivo regular, qualquer caminho com componente de VCS ou com
-    `:`/`\\`, e qualquer blob (mesmo na passada cedo) maior que `MAX_BYTES` — tudo
-    isso ANTES de pedir o conteúdo do blob. Na passada completa (`paths_only=None`)
-    também limita o total de arquivos/bytes a `MAX_FILES`/`MAX_BYTES`.
+    """Write the content of `treeish` of `clone` (only the object database, no checkout) to `dest`
+    (a staging folder SEPARATE from the clone, so no entry of the tree can
+    reach the clone's `.git`), one blob at a time, without ever going
+    through a `checkout`, and therefore without filter/smudge/hook. It refuses any
+    mode that is not a regular file, any path with a VCS component or with
+    `:`/`\\`, and any blob (even in the early pass) larger than `MAX_BYTES`, all
+    of that BEFORE asking for the content of the blob. In the full pass (`paths_only=None`)
+    it also limits the total of files/bytes to `MAX_FILES`/`MAX_BYTES`.
 
-    `paths_only`, quando dado, materializa só esses caminhos exatos — usado pela
-    validação cedo do manifesto, que não passa pelo teto de total (são no
-    máximo dois arquivos pequenos: o manifesto e o `entry`), mas passa pelo teto
-    por-blob do jeito que qualquer outra entrada passa."""
+    `paths_only`, when given, materializes only those exact paths. It is used by the
+    early validation of the manifest, which does not go through the limit on the total (they
+    are at most two small files: the manifest and the `entry`), but goes through the per-blob
+    limit like any other entry."""
     effects.mkdir(dest, exist_ok=True)
     root = dest.resolve()
-    # Lixo de SO (`.DS_Store`...) fica fora do hash e da lista da prévia: nunca é
-    # gravado, senão o arquivo que roda poderia mudar sem mudar o sha256.
+    # OS junk (`.DS_Store`...) stays out of the hash and of the preview list: it is never
+    # written, otherwise the file that runs could change without changing the sha256.
     entries = [
         entry
         for entry in _tree_entries(clone, treeish)
@@ -304,10 +304,10 @@ def _materialize_tree(clone, dest, treeish, paths_only=None):
     total_bytes = 0
     for mode, sha, path, size in entries:
         if mode not in _ALLOWED_TREE_MODES:
-            reason = _REFUSED_TREE_MODES.get(mode, f"modo {mode}")
+            reason = _REFUSED_TREE_MODES.get(mode, f"an entry of mode {mode}")
             raise _refused(
                 "submodule" if mode == "160000" else "link" if mode == "120000" else "tree_mode",
-                ValueError(f"O plugin tem {reason} em {path!r} no histórico git; isso não é aceito."),
+                ValueError(f"The plugin has {reason} at {path!r} in the git history; that is not accepted."),
             )
         _refuse_git_path_component(path)
         _refuse_bytecode_path(path)
@@ -315,27 +315,32 @@ def _materialize_tree(clone, dest, treeish, paths_only=None):
         if paths_only is None:
             total_files += 1
             if total_files > MAX_FILES:
-                raise _refused("too_many_files", ValueError(f"O plugin tem mais de {MAX_FILES} arquivos; recusado."))
+                raise _refused(
+                    "too_many_files", ValueError(f"The plugin has more than {MAX_FILES} files, so it was refused.")
+                )
             total_bytes += size or 0
             if total_bytes > MAX_BYTES:
-                raise _refused("too_large", ValueError(f"O plugin passa de {MAX_BYTES // (1024 * 1024)} MB; recusado."))
+                raise _refused(
+                    "too_large",
+                    ValueError(f"The plugin is over the limit of {MAX_BYTES // (1024 * 1024)} MB, so it was refused."),
+                )
         content = _git_blob(clone, sha)
         _refuse_lfs_pointer(path, content)
         _write_tree_entry(dest, root, path, mode, content)
 
 
 def _peek_entry_name(dest):
-    """Nome do arquivo `entry` do manifesto já materializado em `dest`, só pra
-    saber qual outro arquivo trazer cedo junto — `read_manifest` exige o
-    `entry` presente em disco, então validar o manifesto sozinho sempre falharia.
-    Não é validação de verdade (isso é `_checked_manifest`/`read_manifest`
-    logo a seguir): um manifesto ilegível aqui só significa que não dá pra
-    adiantar o `entry`, e a validação de verdade falha do jeito certo depois."""
+    """Name of the `entry` file of the manifest already materialized in `dest`, only to
+    know which other file to bring early along with it: `read_manifest` requires the
+    `entry` to be on disk, so validating the manifest alone would always fail.
+    This is not real validation (that is `_checked_manifest`/`read_manifest`
+    right after): an unreadable manifest here only means that the `entry` cannot
+    be brought early, and the real validation fails the right way afterwards."""
     try:
         path = dest / MANIFEST_NAME
         if path.stat().st_size > MANIFEST_MAX_BYTES:
             return None
-        raw = json.loads(path.read_text(encoding="utf-8"))
+        raw = json.loads(path.read_text(encoding="utf-8-sig"))
     # lenient: optional entry preview: the real manifest check right after raises
     except (OSError, UnicodeDecodeError, ValueError, RecursionError, MemoryError):
         return None
@@ -344,9 +349,9 @@ def _peek_entry_name(dest):
 
 
 def _validate_manifest_early(clone, dest, treeish, compat=True):
-    """Materializa e valida o manifesto (e o `entry` que ele declara) antes
-    de trazer o resto — potencialmente grande — da árvore; falha cedo, sem gastar
-    tempo/disco com um plugin incompatível ou inválido."""
+    """Materialize and validate the manifest (and the `entry` that it declares) before
+    bringing the rest of the tree, which may be large; fail early, without spending
+    time/disk on an incompatible or invalid plugin."""
     _materialize_tree(clone, dest, treeish, paths_only={MANIFEST_NAME})
     entry = _peek_entry_name(dest)
     if entry:
@@ -355,9 +360,9 @@ def _validate_manifest_early(clone, dest, treeish, compat=True):
 
 
 def _from_git(spec, dest, compat=True):
-    """Busca o commit de `spec` numa pasta de staging própria (sem checkout),
-    materializa a árvore (de `spec.subdir`, quando há) em `dest` (outra pasta) e
-    apaga o clone; devolve o commit."""
+    """Fetch the commit of `spec` into a staging folder of its own (no checkout),
+    materialize the tree (of `spec.subdir`, when there is one) in `dest` (another folder) and
+    delete the clone; return the commit."""
     clone = dest.with_name(_new_install_staging_name())
     try:
         commit = git_source.fetch(spec, clone)
@@ -371,61 +376,68 @@ def _from_git(spec, dest, compat=True):
 
 
 def _refuse_nested_vcs(folder):
-    """Pasta de VCS (`.git`, `.hg`, `.svn`) fora do topo da pasta do plugin é
-    recusada: o hash do pin só deixa de fora o `.git` de topo, e uma pasta
-    aninhada dessas seria conteúdo que o plugin lê/executa sem ser metadado de nada."""
+    """A VCS folder (`.git`, `.hg`, `.svn`) below the top of the plugin folder is
+    refused: the hash of the pin leaves out only the top-level `.git`, and a nested folder
+    like that would be content that the plugin reads/runs without being metadata of anything."""
     nested = loader.nested_vcs(folder)
     if nested is not None:
         raise _refused(
             "nested_vcs",
-            ValueError(f"O plugin tem uma pasta de controle de versão aninhada ({nested}); tire-a antes de instalar."),
+            ValueError(f"The plugin has a nested version control folder ({nested}). Remove it before you install."),
         )
 
 
 def _guard_folder_cap(folder):
-    """Teto de árvore antes de copiar, no caminho de pasta comum: mesmo recorte de `folder_digest`
-    (`files.counted_files`), então o que conta aqui é exatamente o que seria
-    materializado por `shutil.copytree` com `_copy_ignore`. Recusa também, como no
-    caminho git, nome fora de NFC e ponteiro do Git LFS."""
+    """Tree limit before copying, on the plain folder path: the same selection as `folder_digest`
+    (`files.counted_files`), so what counts here is exactly what would be
+    materialized by `shutil.copytree` with `_copy_ignore`. As on the git path, it also
+    refuses a name outside NFC and a Git LFS pointer."""
     total_bytes = 0
     for total_files, (rel, path) in enumerate(counted_files(folder), start=1):
         if total_files > MAX_FILES:
-            raise _refused("too_many_files", ValueError(f"O plugin tem mais de {MAX_FILES} arquivos; recusado."))
-        _refuse_non_nfc(rel.as_posix(), "na pasta")
+            raise _refused(
+                "too_many_files", ValueError(f"The plugin has more than {MAX_FILES} files, so it was refused.")
+            )
+        _refuse_non_nfc(rel.as_posix(), "in the folder")
         size = path.stat().st_size
         total_bytes += size
         if total_bytes > MAX_BYTES:
-            raise _refused("too_large", ValueError(f"O plugin passa de {MAX_BYTES // (1024 * 1024)} MB; recusado."))
+            raise _refused(
+                "too_large",
+                ValueError(f"The plugin is over the limit of {MAX_BYTES // (1024 * 1024)} MB, so it was refused."),
+            )
         if size <= LFS_POINTER_MAX_BYTES:
             _refuse_lfs_pointer(rel.as_posix(), path.read_bytes())
 
 
 def _subdir_tree(clone, commit, subdir):
-    """`<commit>:<subdir>` conferido como pasta (`tree`) no commit; sem `subdir`, o próprio commit."""
+    """`<commit>:<subdir>` checked as a folder (`tree`) at the commit; without `subdir`, the commit itself."""
     if not subdir:
         return commit
     entry = git_source.tree_entry(clone, commit, subdir)
     if entry is None:
-        raise _refused("subdir_missing", ValueError(f"--subdir {subdir!r} não existe no commit {commit[:12]}."))
+        raise _refused("subdir_missing", ValueError(f"--subdir {subdir!r} does not exist at the commit {commit[:12]}."))
     if entry[1] != "tree" or entry[0] != "040000":
         raise _refused(
             "subdir_not_folder",
-            ValueError(f"--subdir {subdir!r} não é uma pasta no commit {commit[:12]}; aponte para a pasta do plugin."),
+            ValueError(
+                f"--subdir {subdir!r} is not a folder at the commit {commit[:12]}. Point it to the plugin folder."
+            ),
         )
     return f"{commit}:{subdir}"
 
 
 def local_repository_warning(commit, ref):
-    """Aviso da prévia quando a origem é uma pasta local que é repositório git."""
+    """Warning of the preview when the origin is a local folder that is a git repository."""
     return (
-        f"A pasta é um repositório git: entra o commit {commit[:12]} ({ref or 'HEAD'}), não a árvore de "
-        "trabalho; o que não foi commitado fica de fora."
+        f"The folder is a git repository: the commit {commit[:12]} ({ref or 'HEAD'}) is what goes in, not the "
+        "working tree. What was not committed is left out."
     )
 
 
 def _copy_folder(folder, dest, compat=True):
-    """Copia a pasta comum `folder` para `dest`, com as mesmas recusas do caminho git. O bytecode que o
-    instalador compilou num exemplo do pacote (`loader.shipped_bytecode`) não é copiado."""
+    """Copy the plain folder `folder` to `dest`, with the same refusals as the git path. The bytecode that the
+    installer compiled in an example of the package (`loader.shipped_bytecode`) is not copied."""
     _checked_manifest(folder, compat)
     _refuse_nested_vcs(folder)
     shipped = loader.shipped_bytecode(folder)
@@ -436,29 +448,27 @@ def _copy_folder(folder, dest, compat=True):
     try:
         effects.copytree(folder, dest, symlinks=True, ignore=ignored)
     except OSError as exc:
-        raise _refused(
-            "copy_failed", ValueError(f"Não consegui copiar a pasta do plugin ({type(exc).__name__}).")
-        ) from exc
+        raise _refused("copy_failed", ValueError(f"Could not copy the plugin folder ({type(exc).__name__}).")) from exc
     _refuse_links_and_bytecode(dest)
 
 
 def _materialize(spec, dest, compat=True):
-    """Traz `spec` (`git_source.Source`) para `dest` (que não existe) e devolve
-    `(origem, avisos)`; a origem é o que o `plugins.json` grava em `sources`.
+    """Bring `spec` (`git_source.Source`) to `dest` (which does not exist) and return
+    `(origin, warnings)`; the origin is what `plugins.json` keeps in `sources`.
 
-    Repositório (pasta com `.git` ou URL) nunca é `checkout`ado (ver o docstring do
-    módulo); pasta comum com link ou bytecode é recusada, e a cópia (links
-    copiados como links, `symlinks=True`, sem `.git` nem lixo de SO) é
-    conferida de novo — checar o resultado materializado, não só a origem,
-    fecha a corrida entre "olhar" e "copiar"."""
+    A repository (a folder with `.git` or a URL) is never checked out (see the docstring of
+    the module); a plain folder with a link or bytecode is refused, and the copy (links
+    copied as links, `symlinks=True`, without `.git` or OS junk) is checked
+    again: checking the materialized result, not only the origin,
+    closes the race between "look" and "copy"."""
     if isinstance(spec, git_source.FolderSource):
         _copy_folder(Path(spec.path), dest, compat)
         return {"source": spec.path, "commit": None}, []
     commit = _from_git(spec, dest, compat)
-    # Só para a pasta local sem --commit: quem fixou o commit (ou o índice) já sabe o que entra.
+    # Only for a local folder without --commit: whoever pinned the commit (or the index) already knows what goes in.
     plain_local = not git_source.is_remote(spec.repo) and spec.commit is None
     warnings = [local_repository_warning(commit, spec.ref)] if plain_local else []
-    # Commit fixado E ref dada: o commit tem que ser a ponta dela, senão pode vir de um fork.
+    # Pinned commit AND a given ref: the commit must be the tip of that ref, otherwise it may come from a fork.
     tip = git_source.tip_warning(spec, commit) if spec.commit is not None else None
     if tip:
         warnings.append(tip)
@@ -466,7 +476,7 @@ def _materialize(spec, dest, compat=True):
 
 
 def _checked_manifest(folder, compat=True):
-    """Manifesto de `folder`; com `compat`, também compatível com esta instalação."""
+    """Manifest of `folder`; with `compat`, also compatible with this installation."""
     manifest = read_manifest(folder, require_folder_match=False)
     problem = compatibility_problem(manifest) if compat else None
     if problem:
@@ -475,12 +485,12 @@ def _checked_manifest(folder, compat=True):
 
 
 def fetch_file(source, path, max_bytes):
-    """`(commit, bytes)` do arquivo `path` (relativo a `source.subdir`, quando há) no
-    commit de `source`, sem checkout: recusa o que não é arquivo regular e o que
-    passa de `max_bytes` antes de ler o conteúdo."""
+    """`(commit, bytes)` of the file `path` (relative to `source.subdir`, when there is one) at the
+    commit of `source`, without a checkout: it refuses what is not a regular file and what
+    goes over `max_bytes` before reading the content."""
     if not isinstance(source, git_source.GitSource):
-        raise _refused("not_git", ValueError("fetch_file só lê de um repositório git."))
-    git_source.validate_repo_path(path, "caminho")
+        raise _refused("not_git", ValueError("fetch_file only reads from a git repository."))
+    git_source.validate_repo_path(path, "path")
     full = f"{source.subdir}/{path}" if source.subdir else path
     tmp = Path(effects.mkdtemp(prefix="gb-fetch-"))
     try:
@@ -489,12 +499,14 @@ def fetch_file(source, path, max_bytes):
         entry = git_source.tree_entry(clone, commit, full)
         if entry is None or entry[0] not in _ALLOWED_TREE_MODES:
             raise _refused(
-                "not_regular_file", ValueError(f"{full!r} não é um arquivo regular no commit {commit[:12]}.")
+                "not_regular_file", ValueError(f"{full!r} is not a regular file at the commit {commit[:12]}.")
             )
         if entry[3] is None or entry[3] > max_bytes:
             raise _refused(
                 "file_too_large",
-                ValueError(f"{full!r} passa de {max_bytes} bytes no commit {commit[:12]}; recusado."),
+                ValueError(
+                    f"{full!r} is over the limit of {max_bytes} bytes at the commit {commit[:12]}, so it was refused."
+                ),
             )
         return commit, _git_blob(clone, entry[2])
     finally:

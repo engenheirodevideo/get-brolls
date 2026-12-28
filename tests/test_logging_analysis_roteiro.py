@@ -1,8 +1,8 @@
-"""Eventos de log da análise de mídia e do roteiro.
+"""Log events of the media analysis and of the script (`roteiro`).
 
-Os comandos de projeto escrevem em `brolls/getbrolls.log`; os que só leem (`roteiro check` e `plan`)
-aparecem no espelho do stderr (`GB_LOG_STDERR=1`). Cada teste confere o evento e que nada sensível
-chegou à linha: caminho da máquina, caminho de mídia, tema, fala do roteiro ou texto do erro.
+The project commands write to `brolls/getbrolls.log`; the ones that only read (`roteiro check` and `plan`)
+show up in the stderr mirror (`GB_LOG_STDERR=1`). Each test checks the event and that nothing sensitive
+reached the line: machine path, media path, topic, script line or error text.
 """
 
 import argparse
@@ -15,8 +15,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _logs import LogCase, events
 from _paths import CLI_ARGV
 from _symlink import needs_symlink
@@ -35,7 +35,7 @@ def project_log(project):
 
 
 def mirrored(*args, project=None, env=None):
-    """Roda a CLI com o espelho do stderr ligado; devolve `(processo, linhas de log antes do envelope)`."""
+    """Runs the CLI with the stderr mirror on; returns `(process, log lines before the envelope)`."""
     cmd = [*CLI_ARGV, *map(str, args)]
     if project is not None:
         cmd += ["--project", str(project)]
@@ -94,12 +94,12 @@ class AnalysisLogTests(StoreTestCase, LogCase):
         with self.captured() as cm:
             analysis.write_markers(
                 self.project,
-                {"tool": "marcador", "model": None, "version": None},
+                {"tool": "marker_tool", "model": None, "version": None},
                 [marker("m_0123456789abcdef", media_id)],
             )
         row = self.rows(cm).one("analysis_markers")
         self.assertEqual(
-            {"plugin": "marcador", "markers": "1", "total": "1"},
+            {"plugin": "marker_tool", "markers": "1", "total": "1"},
             {key: row[key] for key in ("plugin", "markers", "total")},
         )
 
@@ -124,28 +124,28 @@ class AnalysisLogTests(StoreTestCase, LogCase):
         self.assert_clean(rows, "transcript.json", self.project)
 
     def test_media_refusals_have_their_reasons_and_the_error_code(self):
-        (self.project / "aroll" / "nota.txt").write_text("não é mídia", encoding="utf-8")
-        (self.project / "solta").mkdir()
-        (self.project / "solta" / "c02.mp4").write_bytes(b"sem papel")
+        (self.project / "aroll" / "note.txt").write_text("not media", encoding="utf-8")
+        (self.project / "loose").mkdir()
+        (self.project / "loose" / "c02.mp4").write_bytes(b"no role")
         cases = (
-            (lambda: analysis.ensure_media(self.project, "aroll/nota.txt", probe=False), "not_media"),
-            (lambda: analysis.ensure_media(self.project, "aroll/nao-existe.mp4", probe=False), "media_missing"),
-            (lambda: analysis.ensure_media(self.project, "../fora.mp4", probe=False), "bad_path"),
-            (lambda: analysis.ensure_media(self.project, "solta/c02.mp4", probe=False), "no_role"),
-            (lambda: analysis.ensure_media(self.project, "aroll/c01.mp4", "inventado", probe=False), "unknown_role"),
+            (lambda: analysis.ensure_media(self.project, "aroll/note.txt", probe=False), "not_media"),
+            (lambda: analysis.ensure_media(self.project, "aroll/does-not-exist.mp4", probe=False), "media_missing"),
+            (lambda: analysis.ensure_media(self.project, "../outside.mp4", probe=False), "bad_path"),
+            (lambda: analysis.ensure_media(self.project, "loose/c02.mp4", probe=False), "no_role"),
+            (lambda: analysis.ensure_media(self.project, "aroll/c01.mp4", "invented", probe=False), "unknown_role"),
         )
         for call, reason in cases:
             with self.subTest(reason=reason), self.captured() as cm, self.assertRaises(ValueError):
                 call()
             rows = self.rows(cm)
             self.assertEqual("INVALID_DATA", rows.one("analysis_refused", reason=reason)["error_code"])
-            self.assert_clean(rows, "nota.txt", "c02.mp4", "nao-existe", "inventado", self.project)
+            self.assert_clean(rows, "note.txt", "c02.mp4", "does-not-exist", "invented", self.project)
 
     def test_the_same_bytes_in_two_places_and_the_component_rules_are_refused_by_reason(self):
         media_id = self.register()["media_id"]
-        shutil.copyfile(self.clip, self.project / "aroll" / "c01-copia.mp4")
+        shutil.copyfile(self.clip, self.project / "aroll" / "c01-copy.mp4")
         with self.captured() as cm, self.assertRaises(ValueError):
-            self.register("aroll/c01-copia.mp4")
+            self.register("aroll/c01-copy.mp4")
         self.rows(cm).one("analysis_refused", reason="twin_exists")
         cases = (
             (
@@ -153,7 +153,7 @@ class AnalysisLogTests(StoreTestCase, LogCase):
                 "core_component",
             ),
             (
-                lambda: analysis.write_component(self.project, media_id, "inventado", {}, producer=PRODUCER),
+                lambda: analysis.write_component(self.project, media_id, "invented", {}, producer=PRODUCER),
                 "unknown_component",
             ),
             (
@@ -161,7 +161,7 @@ class AnalysisLogTests(StoreTestCase, LogCase):
                 "media_not_indexed",
             ),
             (
-                lambda: analysis.write_component(self.project, "curto", "transcript", transcript(), producer=PRODUCER),
+                lambda: analysis.write_component(self.project, "short", "transcript", transcript(), producer=PRODUCER),
                 "bad_media_id",
             ),
         )
@@ -182,8 +182,8 @@ class AnalysisLogTests(StoreTestCase, LogCase):
     @needs_symlink
     def test_a_linked_analysis_folder_is_refused_as_a_link(self):
         if not _can_symlink(self.tmp):
-            self.skipTest("sem permissão para criar link")
-        outside = self.tmp / "fora"
+            self.skipTest("no permission to create a link")
+        outside = self.tmp / "outside"
         outside.mkdir()
         (self.project / "analysis").symlink_to(outside, target_is_directory=True)
         with self.captured() as cm, self.assertRaises(ValueError):
@@ -207,42 +207,42 @@ class AnalysisLogTests(StoreTestCase, LogCase):
 class RoteiroSkeletonLogTests(LogCase):
     def test_a_genre_that_does_not_exist_and_a_multiline_theme_are_refused_with_their_reasons(self):
         with self.captured() as cm, self.assertRaises(ValueError):
-            roteiro_commands.skeleton("inventado", "TEMA-SECRETO-XYZ")
+            roteiro_commands.skeleton("invented", "SECRET-TOPIC-XYZ")
         rows = self.rows(cm)
         self.assertEqual(
             "INVALID_DATA", rows.one("roteiro_refused", action="new", reason="genre_unknown")["error_code"]
         )
-        self.assert_clean(rows, "TEMA-SECRETO-XYZ")
+        self.assert_clean(rows, "SECRET-TOPIC-XYZ")
         with self.captured() as cm, self.assertRaises(ValueError):
-            roteiro_commands.skeleton("reels", "linha um\nlinha dois")
+            roteiro_commands.skeleton("reels", "line one\nline two")
         self.rows(cm).one("roteiro_refused", action="new", reason="tema_invalid")
 
 
 class RoteiroLogTests(CliCase):
-    TEMA = "TEMA-SECRETO-XYZ"
+    TOPIC = "SECRET-TOPIC-XYZ"
 
     def log(self):
         return project_log(self.project)
 
     def setup_project(self):
         self.cli("init-rules", "--format", "reels")
-        self.cli("roteiro", "--action", "new", "--genero", "reels", "--tema", self.TEMA)
+        self.cli("roteiro", "--action", "new", "--genero", "reels", "--tema", self.TOPIC)
 
     def test_new_logs_the_genre_and_the_scene_count_but_never_the_theme(self):
         self.cli("init-rules", "--format", "reels")
-        self.cli("roteiro", "--action", "new", "--genero", "reels", "--tema", self.TEMA)
+        self.cli("roteiro", "--action", "new", "--genero", "reels", "--tema", self.TOPIC)
         row = events(self.log(), "roteiro_new")[0]
         self.assertEqual(
             {"genero": "reels", "scenes": "4", "backup": "False", "rules_seeded": "False"},
             {key: row[key] for key in ("genero", "scenes", "backup", "rules_seeded")},
         )
         text = "\n".join(self.log())
-        for sentinel in (self.TEMA, str(self.project)):
+        for sentinel in (self.TOPIC, str(self.project)):
             self.assertNotIn(sentinel, text)
 
     def test_new_over_an_existing_roteiro_and_a_bad_genre_are_refused_with_reasons(self):
         self.setup_project()
-        self.cli("roteiro", "--action", "new", "--genero", "reels", "--tema", self.TEMA, expect=1)
+        self.cli("roteiro", "--action", "new", "--genero", "reels", "--tema", self.TOPIC, expect=1)
         rows = events(self.log(), "roteiro_refused")
         self.assertEqual(
             {"action": "new", "reason": "exists", "error_code": "INVALID_DATA"},
@@ -258,7 +258,9 @@ class RoteiroLogTests(CliCase):
             {"scenes": "4", "skeleton_scenes": "4", "reviewed": "False"},
             {key: row[key] for key in ("scenes", "skeleton_scenes", "reviewed")},
         )
-        self.assertEqual([], [line for line in self.log() if "event=roteiro_check" in line], "check não grava o log")
+        self.assertEqual(
+            [], [line for line in self.log() if "event=roteiro_check" in line], "check does not write the log"
+        )
         self.fill_skeleton()
         self.write_brief()
         self.review()
@@ -287,12 +289,12 @@ class RoteiroLogTests(CliCase):
         self.cli("roteiro", "--action", "sync", expect=1)
         self.assertEqual("review_missing", events(self.log(), "roteiro_refused")[-1]["reason"])
         text = "\n".join(self.log())
-        for sentinel in (REVIEW[1], REVIEW[3], "timeline cheia", "o que a pessoa vê"):
+        for sentinel in (REVIEW[1], REVIEW[3], "full timeline", "what the person sees"):
             self.assertNotIn(sentinel, text)
 
     def test_a_roteiro_the_parser_refuses_is_logged_with_a_count_and_not_its_lines(self):
         self.setup_project()
-        self.edit("## ", "<div hidden>Texto escondido</div>\n## ")
+        self.edit("## ", "<div hidden>Hidden text</div>\n## ")
         done, logged = mirrored("roteiro", "--action", "check", project=self.project)
         self.assertEqual(1, done.returncode, done.stderr)
         row = events(logged, "roteiro_refused")[0]
@@ -301,7 +303,7 @@ class RoteiroLogTests(CliCase):
             {key: row[key] for key in ("action", "reason", "error_code")},
         )
         self.assertGreaterEqual(int(row["problems"]), 1)
-        self.assertNotIn("Texto escondido", "\n".join(logged))
+        self.assertNotIn("Hidden text", "\n".join(logged))
 
     def test_a_project_without_a_roteiro_is_refused_as_missing(self):
         done, logged = mirrored("roteiro", "--action", "check", project=self.project)
@@ -311,7 +313,7 @@ class RoteiroLogTests(CliCase):
     def test_an_unreadable_state_file_is_refused_by_reason(self):
         self.setup_project()
         (self.project / "brolls").mkdir(exist_ok=True)
-        (self.project / "brolls" / "roteiro-state.json").write_text("{nao json", encoding="utf-8")
+        (self.project / "brolls" / "roteiro-state.json").write_text("{not json", encoding="utf-8")
         self.fill_skeleton()
         self.write_brief()
         self.review()

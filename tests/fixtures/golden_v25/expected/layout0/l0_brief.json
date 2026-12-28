@@ -23,7 +23,7 @@
      "commands": {
       "inspect": "<PYNAME> \"<CODE>/scripts/gb.py\" inspect --project <T>/work/layout0/proj --candidate ID --query 'Cole aqui a fala exata deste trecho, ou deixe null.'",
       "preview": "<PYNAME> \"<CODE>/scripts/gb.py\" preview --project <T>/work/layout0/proj --candidate ID --narration 'Cole aqui a fala exata deste trecho, ou deixe null.'",
-      "resolve": "<PYNAME> \"<CODE>/scripts/gb.py\" resolve --project <T>/work/layout0/proj --url URL_PUBLICA --shot abertura",
+      "resolve": "<PYNAME> \"<CODE>/scripts/gb.py\" resolve --project <T>/work/layout0/proj --url PUBLIC_URL --shot abertura",
       "search": "<PYNAME> \"<CODE>/scripts/gb.py\" search --project <T>/work/layout0/proj --provider youtube --query 'precisa aparecer tela neste trecho' --intent literal --shot abertura"
      },
      "id": "abertura",
@@ -69,13 +69,13 @@
     "stock_allowed": false
    },
    "summary": {
-    "line": "Brief de \"Troque pelo nome real do vídeo\": 1 beat, 1 com candidato e 0 sem.",
-    "next": "Fluxo completo: todos os trechos aprovados estão coletados, permitidos, conferidos e organizados em `entrega/`.",
+    "line": "Brief for \"Troque pelo nome real do vídeo\": 1 beat, 1 with a candidate and 0 without.",
+    "next": "All done: every approved shot is collected, permitted, checked and organized in `entrega/`.",
     "problems": [
-     "video.title ainda está com o texto de exemplo do modelo: troque pelo real.",
-     "video.objective ainda está com o texto de exemplo do modelo: troque pelo real.",
-     "O beat \"abertura\" ainda está com o narration de exemplo do modelo: troque pelo real.",
-     "O beat \"abertura\" ainda está com o target de exemplo do modelo: troque pelo real."
+     "video.title still has the example text of the template: replace it with the real one.",
+     "video.objective still has the example text of the template: replace it with the real one.",
+     "The beat \"abertura\" still has the example narration of the template: replace it with the real one.",
+     "The beat \"abertura\" still has the example target of the template: replace it with the real one."
     ]
    },
    "video": {

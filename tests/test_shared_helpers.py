@@ -1,4 +1,4 @@
-"""Teste próprio dos helpers `_paths`, `_cli` e `_media` (código novo, sem uso ainda)."""
+"""Tests of the helpers `_paths`, `_cli` and `_media` themselves."""
 
 import ast
 import os
@@ -8,8 +8,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 import _paths
 from _cli import run_cli
 from _media import skip_unless_ffmpeg, synth_audio, synth_image, synth_video
@@ -88,7 +88,7 @@ class SynthMediaTests(unittest.TestCase):
     @skip_unless_ffmpeg
     def test_synth_image_produces_a_decodable_image(self):
         with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "foto.png"
+            path = Path(tmp) / "photo.png"
             synth_image(path)
             self.assertTrue(path.is_file())
             probe = subprocess.run(
@@ -119,12 +119,12 @@ if __name__ == "__main__":
 
 
 def _import_paths_with(**env):
-    """Importa `_paths` num processo limpo com `env` por cima, para ver o modo escolhido."""
+    """Imports `_paths` in a clean process with `env` on top, to see which mode is chosen."""
     environment = {k: v for k, v in os.environ.items() if not k.startswith("GB_TEST_")}
     environment.update(env)
     environment["PYTHONPATH"] = str(ROOT / "tests")
-    # O erro do `_paths` tem acento e sai pelo stderr padrão do Python, que num pipe do
-    # Windows é cp1252: o filho escreve em UTF-8 para o `encoding="utf-8"` daqui.
+    # The error of `_paths` can have accents and goes out through Python's default stderr, which in a
+    # Windows pipe is cp1252: the child writes in UTF-8 for the `encoding="utf-8"` used here.
     environment["PYTHONIOENCODING"] = "utf-8"
     return subprocess.run(
         [sys.executable, "-c", "import _paths; print(_paths.MODE, _paths.CLI_ARGV)"],
@@ -172,7 +172,7 @@ class CliArgvTests(unittest.TestCase):
     def test_cli_helper_prefixes_the_argv_and_stringifies_arguments(self):
         self.assertEqual([*CLI_ARGV, "status", "3"], cli("status", 3))
 
-    @unittest.skipIf(WHEEL_MODE, "modo wheel usa o pacote instalado")
+    @unittest.skipIf(WHEEL_MODE, "wheel mode uses the installed package")
     def test_cli_argv_defaults_to_the_checkout_script(self):
         self.assertEqual((sys.executable, str(CLI)), CLI_ARGV)
 
@@ -187,8 +187,8 @@ class CliArgvTests(unittest.TestCase):
         self.assertIn("GB_TEST_WHEEL_PYTHON", done.stderr)
 
     def test_wheel_origin_reads_the_reported_data_origin(self):
-        self.assertEqual("wheel", wheel_origin("getbrolls 2.6.0 (dados: wheel)"))
-        self.assertEqual("checkout", wheel_origin("getbrolls 2.6.0 (dados: checkout)"))
+        self.assertEqual("wheel", wheel_origin("getbrolls 2.6.0 (data: wheel)"))
+        self.assertEqual("checkout", wheel_origin("getbrolls 2.6.0 (data: checkout)"))
         self.assertIsNone(wheel_origin("getbrolls 2.6.0"))
 
     def test_wheel_mode_runs_the_installed_package_isolated_from_the_checkout(self):
@@ -220,7 +220,7 @@ def _starts_with_executable_and_cli(node):
     return is_executable and any(isinstance(n, ast.Name) and n.id in {"CLI", "cli"} for n in ast.walk(second))
 
 
-@unittest.skipUnless(WHEEL_MODE, "só no modo wheel")
+@unittest.skipUnless(WHEEL_MODE, "only in wheel mode")
 class WheelModeTests(unittest.TestCase):
     def setUp(self):
         version = subprocess.run(
@@ -228,7 +228,7 @@ class WheelModeTests(unittest.TestCase):
         )
         origin = wheel_origin(version.stdout + version.stderr)
         if origin is None:
-            self.skipTest("a CLI instalada ainda não informa a origem dos dados em --version")
+            self.skipTest("the installed CLI does not report the origin of the data in --version yet")
         self.assertEqual("wheel", origin)
 
     def test_the_installed_package_lives_outside_the_repository(self):

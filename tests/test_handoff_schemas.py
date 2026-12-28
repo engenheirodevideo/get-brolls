@@ -1,7 +1,7 @@
-"""Rascunho, pacote de entrega e volta: `getbrolls.draft/1`, `getbrolls.handoff/1` e `getbrolls.handoff_return/1`.
+"""Draft, handoff package and return: `getbrolls.draft/1`, `getbrolls.handoff/1` and `getbrolls.handoff_return/1`.
 
-Os três formatos estão publicados em schemas/ e na pasta de dados do pacote; quem os grava chega depois
-(rascunho e entrega). Os exemplos daqui são os da spec, com sha256 de mentira.
+The three formats are published in schemas/ and in the data folder of the package; what writes them comes later
+(draft and handoff). The examples here are the ones in the spec, with a made-up sha256.
 """
 
 import copy
@@ -9,7 +9,7 @@ import json
 import unittest
 from typing import Any
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _paths import ROOT
 from _schemas import close, example_plan, strict
 from _schemas import published as export_plan_schema
@@ -23,9 +23,9 @@ AT = "2026-10-20T14:02:11Z"
 NAMES = ("draft", "handoff", "handoff_return")
 MEDIA_ID = "clip:commons:6739626:shot:c01"
 MISSING = [
-    {"scene": "c02", "item": "c02.broll.1", "do": {"line": "Falta o b-roll da cena c02.", "command": None, "needs": []}}
+    {"scene": "c02", "item": "c02.broll.1", "do": {"line": "Scene c02 has no B-roll.", "command": None, "needs": []}}
 ]
-CHECKS = [{"code": "LICENCE_PENDING", "status": "warn", "line": "A licença do whoosh está pendente."}]
+CHECKS = [{"code": "LICENCE_PENDING", "status": "warn", "line": "The license of whoosh is pending."}]
 PLAN = {
     "export_version": 2,
     "exporter": "hyperframes",
@@ -65,7 +65,7 @@ HANDOFF = {
             "licence_ref": {"tier": "project", "sidecar_sha256": SHA},
         }
     },
-    "files": [{"path": "RASCUNHO.md", "sha256": SHA}],
+    "files": [{"path": "DRAFT.md", "sha256": SHA}],
     "bridge": {**BRIDGE, "files": ["hyperframes/BRIEF.md", "hyperframes/LEIA-ME.md"]},
     "speech": None,
     "env_detail": {"entry": "index.html"},
@@ -84,7 +84,7 @@ RETURN = {
     "scenes": {"total": 5, "seen": None, "method": "count"},
     "package_intact": True,
     "problems": [],
-    "untrusted_text": {"origin": "hyperframes", "body": "Projeto criado com 5 cenas."},
+    "untrusted_text": {"origin": "hyperframes", "body": "Project created with 5 scenes."},
     "env_detail": {"project_dir": "project/", "entry": "index.html", "has_hyperframes_json": True},
 }
 EXAMPLES = {"draft": DRAFT, "handoff": HANDOFF, "handoff_return": RETURN}
@@ -111,9 +111,10 @@ class PublishedTests(unittest.TestCase):
                 self.assertEqual([], jsonschema.errors(doc, close(schemas.load(name))))
 
     def test_a_real_export_plan_fits_the_plan_node_open_and_closed(self):
-        # O plano real tem as 12 chaves de schemas/export_plan.schema.json e é válido nele, com o out_dir de
-        # exportação (exports/) e com o de pacote de entrega (handoffs/); o nó `plan` não fecha o resto das chaves
-        # (a conferência fina é em código). close() fecha só nó com `properties`; o nó `plan` se mantém aberto.
+        # The real plan has the 12 keys of schemas/export_plan.schema.json and is valid in it, with the out_dir of an
+        # export (exports/) and with that of a handoff package (handoffs/); the `plan` node does not close the other
+        # keys (the detailed check is in code). close() closes only a node with `properties`; the `plan` node stays
+        # open.
         published = export_plan_schema()
         for out_dir in ("exports/hyperframes/001", "handoffs/hyperframes/002"):
             real = example_plan()
@@ -159,22 +160,22 @@ class PublishedTests(unittest.TestCase):
             ("handoff", ("id",), "2"),
             ("handoff", ("env",), "Hyper"),
             ("handoff", ("review", "channel"), "email"),
-            ("handoff", ("timeline", "canvas_source"), "chute"),
+            ("handoff", ("timeline", "canvas_source"), "guess"),
             ("handoff", ("media_files", MEDIA_ID, "file"), "/abs/c01.mp4"),
             ("handoff", ("media_files", MEDIA_ID, "file"), "c01.mp4"),
             ("handoff", ("media_files", MEDIA_ID, "file"), "../assets/c01.mp4"),
-            ("handoff", ("files", 0, "path"), "../fora.md"),
-            ("handoff", ("files", 0, "path"), "a/../fora.md"),
-            ("handoff", ("bridge", "files"), ["hyperframes/../fora.md"]),
+            ("handoff", ("files", 0, "path"), "../outside.md"),
+            ("handoff", ("files", 0, "path"), "a/../outside.md"),
+            ("handoff", ("bridge", "files"), ["hyperframes/../outside.md"]),
             ("handoff", ("previous",), {"id": "1"}),
             ("handoff", ("bridge", "origin"), "local"),
             ("handoff", ("bridge", "sha256"), "abc"),
             ("handoff", ("bridge", "version"), "2.6"),
-            ("handoff", ("files", 0, "path"), "/abs/RASCUNHO.md"),
+            ("handoff", ("files", 0, "path"), "/abs/DRAFT.md"),
             ("handoff", ("files", 0, "path"), "project/x.json"),
             ("handoff", ("files", 0, "path"), "return/read-001.json"),
             ("handoff", ("files", 0, "path"), "handoff.json"),
-            ("handoff", ("review", "statement"), "a frase dita"),
+            ("handoff", ("review", "statement"), "the words said"),
             ("handoff", ("speech",), {"media_id": "aroll:x"}),
             ("handoff", ("speech",), {"media_id": "aroll:x", "sha256": "abc"}),
             ("handoff", ("env_detail",), []),
@@ -198,7 +199,7 @@ class PublishedTests(unittest.TestCase):
                 self.assertNotEqual([], jsonschema.errors(doc, schemas.load(name)))
 
     def test_a_second_handoff_points_to_the_previous_one(self):
-        # O segundo pacote é um NNN novo que aponta o anterior (a anterior fica intacta); a primeira entrega leva null.
+        # The second package is a new NNN that points to the previous one (which stays intact); the first one has null.
         doc = copy.deepcopy(HANDOFF)
         doc["previous"] = {"id": "001"}
         self.assertEqual([], jsonschema.errors(doc, schemas.load("handoff")))
@@ -207,7 +208,7 @@ class PublishedTests(unittest.TestCase):
         self.assertEqual([], jsonschema.errors(doc, schemas.load("handoff")))
 
     def test_the_return_counts_scenes_and_no_schema_requires_the_speech_text(self):
-        # A fala do A-ROLL viaja como áudio e sha256 (media_files, apontado por speech); o retorno só conta cenas.
+        # The A-ROLL speech travels as audio and sha256 (media_files, named by speech); the return only counts scenes.
         method = schemas.load("handoff_return")["properties"]["scenes"]["properties"]["method"]
         self.assertEqual(["count"], method["enum"])
         for name in NAMES:
@@ -230,7 +231,7 @@ class PublishedTests(unittest.TestCase):
 
     def test_the_environment_detail_is_an_open_object_on_both_sides(self):
         doc = copy.deepcopy(HANDOFF)
-        doc["env_detail"] = {"qualquer": [1, {"x": None}]}
+        doc["env_detail"] = {"anything": [1, {"x": None}]}
         self.assertEqual([], jsonschema.errors(doc, schemas.load("handoff")))
         self.assertNotIn("env_detail", schemas.load("handoff")["required"])
 
@@ -252,11 +253,11 @@ class PublishedTests(unittest.TestCase):
             for value in good:
                 with self.subTest(name=name, path=path, value=value, good=True):
                     self.assertEqual([], self._errors_at(name, path, template.format(value)))
-        # a pasta é um artefato válido (`project/`): só ela aceita a barra no fim
+        # the folder is a valid artifact (`project/`): only it accepts the slash at the end
         self.assertEqual([], self._errors_at("handoff_return", ("artifacts", 0, "path"), "project/"))
         for name, path in (("handoff", ("files", 0, "path")), ("handoff_return", ("renders", 0, "path"))):
             self.assertNotEqual([], self._errors_at(name, path, "project/x/"))
-        # arquivo da ponte: sempre dentro da pasta do ambiente; arquivo de mídia: um nível sob assets/
+        # bridge file: always inside the folder of the environment; media file: one level under assets/
         for value in ("hyperframes/a.md", "hyperframes/sub/a..b.md"):
             self.assertEqual([], self._errors_at("handoff", ("bridge", "files"), [value]), value)
         tails = ("../a.md", "a/../b.md", "a/..", "./a.md", "a/./b.md", "a/.", "a//b.md", "a\\b.md", "a:b.md")
@@ -343,14 +344,14 @@ class PublishedTests(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertNotIn("hyperframes", text.replace('"hyperframes"', ""))
         description = schemas.load("handoff")["description"]
-        for part in ("handoffs/<ambiente>/<NNN>/", "handoff.json", "project/", "return/", "<ambiente>/"):
+        for part in ("handoffs/<bridge>/<NNN>/", "handoff.json", "project/", "return/", "<bridge>/"):
             self.assertIn(part, description)
 
     def test_review_never_carries_the_spoken_sentence(self):
         review = schemas.load("handoff")["properties"]["review"]
         self.assertIs(False, review["additionalProperties"])
         doc = copy.deepcopy(HANDOFF)
-        doc["review"]["statement"] = "a frase dita"
+        doc["review"]["statement"] = "the words said"
         self.assertNotEqual([], jsonschema.errors(doc, schemas.load("handoff")))
 
     def test_the_return_names_the_handoff_it_read_by_hash(self):
@@ -360,7 +361,7 @@ class PublishedTests(unittest.TestCase):
         self.assertNotEqual([], jsonschema.errors(doc, schemas.load("handoff_return")))
 
     def test_untrusted_text_is_bounded_in_characters_and_the_writer_bounds_bytes(self):
-        # maxLength conta caracteres; o limite de 4 KiB em bytes é do writer (o schema diz isso).
+        # maxLength counts characters; the limit of 4 KiB in bytes belongs to the writer (the schema says so).
         body = schemas.load("handoff_return")["properties"]["untrusted_text"]["properties"]["body"]
         self.assertIn("bytes", body["description"])
         doc = copy.deepcopy(RETURN)
@@ -371,13 +372,13 @@ class PublishedTests(unittest.TestCase):
         self.assertNotEqual([], jsonschema.errors(doc, schemas.load("handoff_return")))
 
     def test_the_gaps_the_subset_cannot_express_are_documented_as_checked_in_code(self):
-        # Este subconjunto de JSON Schema não tem $ref, propertyNames, if/then nem not: o que ele não diz o
-        # schema diz em texto, e quem grava confere em código.
+        # This subset of JSON Schema has no $ref, propertyNames, if/then or not: what it cannot say, the schema
+        # says in text, and the writer checks in code.
         handoff = schemas.load("handoff")
         self.assertIn("canvas", handoff["properties"]["timeline"]["description"])
         self.assertIn("null", handoff["properties"]["timeline"]["properties"]["fps"]["description"])
         self.assertIn(
-            "pendente",
+            "pending",
             handoff["properties"]["media_files"]["additionalProperties"]["properties"]["licence_ref"]["description"],
         )
         self.assertIn("media_id", handoff["properties"]["media_files"]["description"])

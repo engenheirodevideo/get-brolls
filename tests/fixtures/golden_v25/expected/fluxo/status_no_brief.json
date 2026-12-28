@@ -15,6 +15,7 @@
  "stderr": null,
  "stdout": {
   "json": {
+   "change_requests": [],
    "counts": {
     "approved": 0,
     "candidates": 1,
@@ -30,7 +31,7 @@
     {
      "approval": "pending",
      "format_pending": false,
-     "id": "local:f6c96bb15a4f7e25:shot:abertura",
+     "id": "local:f6c96bb15a4f7e25:shot:opening",
      "output": null,
      "preview": false,
      "provider": "local",
@@ -50,7 +51,7 @@
     "events": 1,
     "last": {
      "at": "<TS>",
-     "id": "local:f6c96bb15a4f7e25:shot:abertura",
+     "id": "local:f6c96bb15a4f7e25:shot:opening",
      "operation": "resolve",
      "revision": 0,
      "state": "candidate",
@@ -80,7 +81,7 @@
    "stages": {
     "approved": [],
     "candidates": [
-     "local:f6c96bb15a4f7e25:shot:abertura"
+     "local:f6c96bb15a4f7e25:shot:opening"
     ],
     "delivered": [],
     "pending": [],
@@ -94,55 +95,55 @@
     "do": {
      "blocking_human": false,
      "command": "<PYNAME> \"<CODE>/scripts/gb.py\" init-brief --project <T>/work/proj",
-     "for_human": "O projeto já tem candidatos, mas ainda não tem o plano do vídeo (BRIEF.md) dizendo o que cada trecho precisa mostrar: rode `/get-brolls:get-brolls-brief` para eu te fazer as perguntas, ou `init-brief` para criar o modelo e preencher à mão.",
+     "for_human": "The project already has candidates, but it does not have the plan of the video (BRIEF.md) yet, which says what each shot must show. Run `/get-brolls:get-brolls-brief` and I will ask you the questions, or run `init-brief` to create the template and fill it in by hand.",
      "step": "init-brief",
      "url": null,
-     "why": "O projeto ainda não tem BRIEF.md, então nada define o que buscar."
+     "why": "The project does not have a BRIEF.md yet, so nothing defines what to search for."
     },
-    "line": "Resumi o projeto: 1 candidato encontrado, 0 prévias geradas, 0 decisões pendentes, 0 decisões aprovadas, 0 decisões rejeitadas, 0 itens com permit registrado, 0 itens entregues, 0 itens verificados.",
-    "next": "O projeto ainda não tem BRIEF.md, então nada define o que buscar.",
+    "line": "Summarized the project: 1 candidate found, 0 previews generated, 0 decisions pending, 0 decisions approved, 0 decisions rejected, 0 items with a recorded permit, 0 items delivered, 0 items verified.",
+    "next": "The project does not have a BRIEF.md yet, so nothing defines what to search for.",
     "stages": [
      {
       "count": 1,
       "items": [
-       "local:f6c96bb15a4f7e25:shot:abertura"
+       "local:f6c96bb15a4f7e25:shot:opening"
       ],
-      "stage": "candidatos encontrados"
+      "stage": "candidates found"
      },
      {
       "count": 0,
       "items": [],
-      "stage": "prévias geradas"
+      "stage": "previews generated"
      },
      {
       "count": 0,
       "items": [],
-      "stage": "decisões pendentes"
+      "stage": "decisions pending"
      },
      {
       "count": 0,
       "items": [],
-      "stage": "decisões aprovadas"
+      "stage": "decisions approved"
      },
      {
       "count": 0,
       "items": [],
-      "stage": "decisões rejeitadas"
+      "stage": "decisions rejected"
      },
      {
       "count": 0,
       "items": [],
-      "stage": "itens com permit registrado"
+      "stage": "items with a recorded permit"
      },
      {
       "count": 0,
       "items": [],
-      "stage": "itens entregues"
+      "stage": "items delivered"
      },
      {
       "count": 0,
       "items": [],
-      "stage": "itens verificados"
+      "stage": "items verified"
      }
     ],
     "warnings": []

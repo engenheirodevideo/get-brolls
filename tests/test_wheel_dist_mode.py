@@ -1,9 +1,9 @@
-"""`GB_TEST_WHEEL_DIST`: o smoke do wheel testa os arquivos recebidos, sem montar outros.
+"""`GB_TEST_WHEEL_DIST`: the wheel smoke test checks the files it received and builds no others.
 
-Monta um sdist e um wheel uma vez, entrega a pasta a `test_wheel_install.py` num subprocesso
-e confere, por um `uv` que anota as próprias chamadas, que nenhum build acontece: a pasta
-completa passa; um wheel sem um arquivo de dados obrigatório, uma pasta vazia ou com um
-arquivo a mais falham, mesmo sem `GB_REQUIRE_WHEEL_TESTS`.
+Builds an sdist and a wheel once, hands the folder to `test_wheel_install.py` in a subprocess
+and checks, through a `uv` that records its own calls, that no build happens: the complete
+folder passes; a wheel without a required data file, an empty folder or a folder with an
+extra file fail, even without `GB_REQUIRE_WHEEL_TESTS`.
 """
 
 import os
@@ -15,10 +15,10 @@ import unittest
 import zipfile
 from pathlib import Path
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _paths import ROOT
-from test_wheel_install import BUILD_TIMEOUT, _export_tracked_tree, _tail, _unavailable
+from test_wheel_install import BUILD_PINS, BUILD_TIMEOUT, _export_tracked_tree, _tail, _unavailable
 
 from getbrolls import __version__
 
@@ -26,7 +26,7 @@ REMOVED = "getbrolls/_data/docs/RULES.md"
 
 
 def _without(source: Path, target: Path, member: str) -> None:
-    """Copia o wheel sem `member` (e sem a linha dele no RECORD): um wheel válido, mas incompleto."""
+    """Copies the wheel without `member` (and without its line in RECORD): a valid wheel, but an incomplete one."""
     with zipfile.ZipFile(source) as original, zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as copy:
         for info in original.infolist():
             if info.filename == member:
@@ -38,7 +38,7 @@ def _without(source: Path, target: Path, member: str) -> None:
             copy.writestr(info, data)
 
 
-@unittest.skipIf(os.name == "nt", "o uv que anota as chamadas é um script sh")
+@unittest.skipIf(os.name == "nt", "the uv that records the calls is an sh script")
 class SuppliedDistTests(unittest.TestCase):
     tmp: Path
     good: Path
@@ -49,13 +49,13 @@ class SuppliedDistTests(unittest.TestCase):
     def setUpClass(cls):
         uv = shutil.which("uv")
         if not uv:
-            _unavailable("uv ausente no PATH")
+            _unavailable("uv is not in PATH")
         cls.tmp = Path(tempfile.mkdtemp(prefix="gb-wheel-dist-"))
         try:
             source, cls.good = cls.tmp / "src", cls.tmp / "good"
             _export_tracked_tree(source)
             built = subprocess.run(
-                [uv, "build", "-o", str(cls.good), str(source)],
+                [uv, "build", *BUILD_PINS, "-o", str(cls.good), str(source)],
                 capture_output=True,
                 text=True,
                 encoding="utf-8",
@@ -63,7 +63,7 @@ class SuppliedDistTests(unittest.TestCase):
                 check=False,
             )
             if built.returncode != 0:
-                _unavailable(f"uv build falhou (offline sem hatchling?): {_tail(built)}")
+                _unavailable(f"uv build failed (offline without hatchling?): {_tail(built)}")
             cls.uv_bin, cls.uv_log = cls.tmp / "bin", cls.tmp / "uv-calls.log"
             cls.uv_bin.mkdir()
             wrapper = cls.uv_bin / "uv"
@@ -78,7 +78,7 @@ class SuppliedDistTests(unittest.TestCase):
         shutil.rmtree(cls.tmp, ignore_errors=True)
 
     def smoke(self, dist: Path, *, release=False) -> subprocess.CompletedProcess:
-        """Roda `test_wheel_install.py` com a pasta `dist`, sem exigir os testes do wheel."""
+        """Runs `test_wheel_install.py` with the folder `dist`, without requiring the wheel tests."""
         self.uv_log.unlink(missing_ok=True)
         env = {key: value for key, value in os.environ.items() if key != "GB_REQUIRE_WHEEL_TESTS"}
         env["GB_TEST_WHEEL_DIST"] = str(dist)
@@ -109,7 +109,7 @@ class SuppliedDistTests(unittest.TestCase):
         before = {path.name: path.read_bytes() for path in dist.iterdir()}
         done = self.smoke(dist)
         self.assertEqual(0, done.returncode, _tail(done))
-        # Fora do job de release, só a conferência do runtime real pula; nenhum teste do wheel passa sem rodar.
+        # Outside the release job, only the check of the real runtime is skipped; no wheel test passes without running.
         self.assertIn("OK (skipped=1)", done.stderr)
         self.assertRegex(
             done.stderr, r"test_release_wheel_finds_the_installed_runtime \([^)]*\)(\n[^\n]*)? \.\.\. skipped "
@@ -120,15 +120,15 @@ class SuppliedDistTests(unittest.TestCase):
         installs = [call for call in calls if call.startswith("pip install")]
         self.assertTrue(installs)
         self.assertTrue(all(call.endswith(str(wheel)) for call in installs), installs)
-        # Os arquivos recebidos saem como entraram: são eles que o workflow atesta e envia.
+        # The received files come out as they came in: they are what the workflow attests and uploads.
         self.assertEqual(before, {path.name: path.read_bytes() for path in dist.iterdir()})
 
     def test_release_refuses_a_missing_runtime_even_with_the_offline_ytdlp_pin(self):
         done = self.smoke(self.copy_of_good("missing-runtime-dist"), release=True)
         self.assertEqual(1, done.returncode, _tail(done))
         self.assertIn("FAIL: test_release_wheel_finds_the_installed_runtime", done.stderr)
-        # A falha é o `doctor` do wheel saindo com 4 (falta o runtime), não um erro qualquer.
-        self.assertIn("doctor saiu com 4:", done.stderr)
+        # The failure is the `doctor` of the wheel exiting with 4 (the runtime is missing), not just any error.
+        self.assertIn("doctor exited with 4:", done.stderr)
 
     def test_wheel_missing_a_required_data_file_fails_without_building(self):
         dist = self.copy_of_good("incomplete")

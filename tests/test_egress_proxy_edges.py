@@ -1,14 +1,14 @@
-"""Ramos de erro do proxy de saída conferida: cabeçalho ruim, conexão que falha, túnel parado e erro interno.
+"""Error branches of the guarded egress proxy: bad head, failed connection, idle tunnel and internal error.
 
-Tudo offline: sockets locais (`socketpair` e 127.0.0.1) e dublês com `recv`/`connect` que falham.
+All offline: local sockets (`socketpair` and 127.0.0.1) and stand-ins whose `recv`/`connect` fail.
 """
 
 import socket
 import unittest
 from unittest.mock import MagicMock, patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 from test_egress_proxy import answer_for, dial, exchange
 
 from getbrolls import egress_proxy
@@ -17,7 +17,7 @@ CONNECT = b"CONNECT cdn.videos.example:443 HTTP/1.1\r\nHost: cdn.videos.example:
 
 
 class _Feed:
-    """Um cliente falso para `_read_head`: cada `recv` devolve o próximo item ou levanta a exceção dele."""
+    """A fake client for `_read_head`: each `recv` returns the next item, or raises it when it is an exception."""
 
     def __init__(self, *items):
         self.items = list(items)
@@ -42,14 +42,14 @@ class ReadHeadTests(unittest.TestCase):
 
     def test_a_head_past_the_size_cap_is_refused_before_reading_more(self):
         block = b"X" * 4096
-        sock = _Feed(block, block, block, AssertionError("leu além do teto"))
+        sock = _Feed(block, block, block, AssertionError("read past the limit"))
         self.assert_refused(sock, "head_too_large")
         self.assertEqual(1, len(sock.items))
 
     def test_a_head_past_the_total_deadline_is_refused_without_another_recv(self):
         clock = MagicMock()
         clock.monotonic.side_effect = [0.0, 1.0, egress_proxy.HEAD_TIMEOUT_S + 1.0]
-        sock = _Feed(b"CONNECT cdn", AssertionError("leu depois do prazo"))
+        sock = _Feed(b"CONNECT cdn", AssertionError("read after the deadline"))
         with patch.object(egress_proxy, "time", clock):
             self.assert_refused(sock, "head_timeout")
         self.assertEqual([egress_proxy.HEAD_TIMEOUT_S - 1.0], sock.timeouts)
@@ -70,7 +70,7 @@ class ReadHeadTests(unittest.TestCase):
 
 
 class _Upstream:
-    """Um socket de destino falso: `connect` falha com `error` (ou conecta, sem `error`)."""
+    """A fake destination socket: `connect` fails with `error` (or connects, without `error`)."""
 
     def __init__(self, error=None):
         self.error = error
@@ -115,12 +115,12 @@ class ConnectTests(unittest.TestCase):
 
     def test_no_address_at_all_is_an_os_error_without_any_socket(self):
         with self.assertRaises(OSError) as caught:
-            self.connect_with([AssertionError("abriu socket sem endereço")], [])
-        self.assertEqual("sem endereço", str(caught.exception))
+            self.connect_with([AssertionError("opened a socket without an address")], [])
+        self.assertEqual("no address", str(caught.exception))
 
 
 class _Wrapped:
-    """Um lado do túnel com `fileno` real (para o seletor) e `recv`/`sendall` controlados no teste."""
+    """One side of the tunnel with a real `fileno` (for the selector) and `recv`/`sendall` controlled by the test."""
 
     def __init__(self, sock, recv_error=None):
         self.sock = sock
@@ -156,7 +156,7 @@ class RelayTests(unittest.TestCase):
     def test_a_read_error_on_either_side_ends_the_tunnel(self):
         client_near, client_far = self.pair()
         upstream_near, _ = self.pair()
-        client_far.sendall(b"dados")
+        client_far.sendall(b"data")
         client = _Wrapped(client_near, recv_error=ConnectionResetError())
         upstream = _Wrapped(upstream_near)
         with patch.object(egress_proxy, "IDLE_TIMEOUT_S", 5):
@@ -166,16 +166,16 @@ class RelayTests(unittest.TestCase):
     def test_bytes_from_one_side_reach_the_other_until_it_closes(self):
         client_near, client_far = self.pair()
         upstream_near, _ = self.pair()
-        client_far.sendall(b"dados")
+        client_far.sendall(b"data")
         client_far.shutdown(socket.SHUT_WR)
         upstream = _Wrapped(upstream_near)
         with patch.object(egress_proxy, "IDLE_TIMEOUT_S", 5):
             egress_proxy._relay(client_near, upstream)  # pylint: disable=protected-access
-        self.assertEqual(b"dados", b"".join(upstream.sent))
+        self.assertEqual(b"data", b"".join(upstream.sent))
 
 
 def _closed_port():
-    """Uma porta de 127.0.0.1 sem ninguém escutando (pega e solta na hora)."""
+    """A port of 127.0.0.1 with nobody listening (taken and released at once)."""
     # effect-exempt: loopback probe that only finds a free port, nothing is sent
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
         probe.bind(("127.0.0.1", 0))

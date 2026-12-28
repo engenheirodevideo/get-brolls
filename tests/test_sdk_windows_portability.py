@@ -1,10 +1,10 @@
-"""Portabilidade para o job Windows do CI.
+"""Portability for the Windows CI job.
 
-O Git para Windows grava objetos como somente-leitura, e `shutil.rmtree(...,
-ignore_errors=True)` deixa esses arquivos para trás em silêncio — um `.git` ficava
-dentro do plugin instalado e `.install-*` se acumulavam. `force_rmtree` limpa o bit
-de somente-leitura e tenta de novo; aqui o mesmo efeito é reproduzido também em
-POSIX com uma pasta sem permissão de escrita.
+Git for Windows writes objects as read-only, and `shutil.rmtree(...,
+ignore_errors=True)` leaves those files behind in silence: a `.git` stayed
+inside the installed plugin and `.install-*` folders piled up. `force_rmtree` clears the
+read-only bit and tries again; here the same effect is also reproduced on
+POSIX with a folder without write permission.
 """
 
 import os
@@ -16,7 +16,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _posix import effective_uid
 from test_sdk_install import HAS_GIT, InstallTestCase, _git_test_env, git, write_plugin
 from test_sdk_loader import PLUGIN_CODE
@@ -29,8 +29,8 @@ IS_ROOT = hasattr(os, "geteuid") and effective_uid() == 0
 
 
 def add_blob(repo, path, content):
-    """Commita `content` em `path` só pelo índice. `core.protectNTFS=false`: o git para Windows
-    recusaria no `update-index` o nome que o teste quer pôr no histórico (`CON`, `x.py.`)."""
+    """Commit `content` at `path` through the index only. `core.protectNTFS=false`: git for Windows
+    would refuse, in `update-index`, the name that the test wants in the history (`CON`, `x.py.`)."""
     blob = subprocess.run(
         ["git", "hash-object", "-w", "--stdin"],
         cwd=repo,
@@ -51,8 +51,8 @@ def add_blob(repo, path, content):
 
 
 def _read_only_tree(base):
-    """Pasta com um arquivo somente-leitura dentro de uma subpasta sem escrita — o
-    equivalente POSIX (e Windows, pelo atributo do arquivo) de um objeto git."""
+    """A folder with a read-only file inside a subfolder without write permission: the
+    POSIX equivalent (and the Windows one, by the file attribute) of a git object."""
     sub = base / "objects" / "ab"
     sub.mkdir(parents=True)
     obj = sub / "cdef"
@@ -63,7 +63,7 @@ def _read_only_tree(base):
 
 
 class ForceRmtreeTests(unittest.TestCase):
-    @unittest.skipIf(IS_ROOT, "root ignora permissão de escrita")
+    @unittest.skipIf(IS_ROOT, "root ignores write permission")
     def test_read_only_entries_are_removed(self):
         base = Path(tempfile.mkdtemp(prefix="gb-ro-"))
         sub = _read_only_tree(base)
@@ -72,14 +72,14 @@ class ForceRmtreeTests(unittest.TestCase):
         runtime.force_rmtree(base)
         self.assertFalse(base.exists())
 
-    @unittest.skipIf(IS_ROOT, "root ignora permissão de escrita")
-    @unittest.skipIf(os.name == "nt", "fd-based rmtree walk (func=os.open) é POSIX-only")
+    @unittest.skipIf(IS_ROOT, "root ignores write permission")
+    @unittest.skipIf(os.name == "nt", "the fd-based rmtree walk (func=os.open) is POSIX-only")
     def test_dirs_without_read_or_execute_permission_are_fully_removed(self):
-        """Numa subpasta sem leitura/execução (0 ou só escrita), o walk por fd
-        do shutil.rmtree chama a retentativa com func=os.open, não
-        os.unlink/os.rmdir/os.remove. Chamar `func(failed)` sem flags levantava
-        TypeError, que escapava do antigo `suppress(OSError)` e violava o "nunca
-        levanta" do docstring — cada retry deixava a árvore para trás."""
+        """In a subfolder without read/execute permission (0 or write only), the fd-based
+        walk of shutil.rmtree calls the retry with func=os.open, not
+        os.unlink/os.rmdir/os.remove. Calling `func(failed)` without flags raised
+        TypeError, which escaped the old `suppress(OSError)` and broke the "never
+        raises" of the docstring: each retry left the tree behind."""
         base = Path(tempfile.mkdtemp(prefix="gb-b2-"))
         self.addCleanup(shutil.rmtree, base, ignore_errors=True)
 
@@ -99,7 +99,7 @@ class ForceRmtreeTests(unittest.TestCase):
         self.assertFalse(base.exists())
 
     def test_missing_folder_is_fine(self):
-        runtime.force_rmtree(Path(tempfile.gettempdir()) / "gb-nao-existe-mesmo-xyz")
+        runtime.force_rmtree(Path(tempfile.gettempdir()) / "gb-really-does-not-exist-xyz")
 
 
 @unittest.skipUnless(HAS_GIT, "git required")
@@ -124,22 +124,22 @@ class GitCleanupTests(InstallTestCase):
             preview = install_mod.install(str(repo), confirm=False)
             install_mod.install(str(repo), confirm=True, expect=preview["plugin"]["sha256"])
         self.assertTrue(all(name.startswith(".install-") for name in removed), removed)
-        self.assertGreaterEqual(len(removed), 4)  # clone + staging, em cada uma das duas chamadas
+        self.assertGreaterEqual(len(removed), 4)  # clone + staging, in each of the two calls
         self.assertEqual([], self.leftover_staging())
         self.assertFalse((self.home / "plugins" / "demo" / ".git").exists())
 
     def test_git_config_written_by_tests_uses_forward_slashes(self):
-        # `.gitconfig` com caminho do Windows (`C:\\Users\\...`) quebra o parser
-        # do git ("bad config line"); o teste do smudge grava o caminho em forma POSIX.
+        # A `.gitconfig` with a Windows path (`C:\\Users\\...`) breaks the parser
+        # of git ("bad config line"); the smudge test writes the path in POSIX form.
         source = Path(__file__).with_name("test_sdk_install.py").read_text(encoding="utf-8")
         self.assertIn('touch "{marker.as_posix()}"', source)
 
 
 @unittest.skipUnless(HAS_GIT, "git required")
 class WindowsNameTests(InstallTestCase):
-    """O Windows apaga ponto e espaço do fim do nome e não grava nome reservado (`CON`,
-    `aux.txt`). `plugin.py.` cairia em cima do `plugin.py` revisado; os dois entram só pelo
-    índice do git, sem passar pelo disco, para o teste valer também no job Windows."""
+    """Windows drops periods and spaces at the end of a name and does not write a reserved name (`CON`,
+    `aux.txt`). `plugin.py.` would land on top of the reviewed `plugin.py`; both go in only through the
+    git index, without touching the disk, so that the test is also valid in the Windows job."""
 
     def repo_with(self, path, content):
         repo = write_plugin(self.work / f"repo_{len(list(self.work.iterdir()))}")
@@ -150,13 +150,13 @@ class WindowsNameTests(InstallTestCase):
         return repo
 
     def test_trailing_dot_and_reserved_names_are_refused(self):
-        evil = (PLUGIN_CODE + "\n# variante que sobrescreveria plugin.py no Windows\n").encode("utf-8")
+        evil = (PLUGIN_CODE + "\n# variant that would overwrite plugin.py on Windows\n").encode("utf-8")
         cases = (
             ("plugin.py.", evil, "plugin.py."),
             ("plugin.py ", evil, "plugin.py "),
-            ("CON", b"x", "reservado"),
-            ("aux.txt", b"x", "reservado"),
-            ("dados/Nul.json", b"{}", "reservado"),
+            ("CON", b"x", "reserved by Windows"),
+            ("aux.txt", b"x", "reserved by Windows"),
+            ("data/Nul.json", b"{}", "reserved by Windows"),
         )
         for path, content, expected in cases:
             with self.subTest(path=path):
@@ -168,18 +168,18 @@ class WindowsNameTests(InstallTestCase):
                 self.assertFalse((self.home / "plugins" / "demo").exists())
 
     def test_a_lone_trailing_dot_or_space_and_the_other_device_names_are_refused(self):
-        """Sem irmão com que colidir, `LEIAME.md.` ainda chegaria no Windows como `LEIAME.md`, com
-        outro sha256 (o install pelo marketplace falharia só lá). `CONIN$`, `CONOUT$`, `COM¹`–`COM³`
-        e `LPT¹`–`LPT³` também são dispositivos no Windows, em arquivo ou em pasta."""
+        """With no sibling to collide with, `README.md.` would still reach Windows as `README.md`, with
+        another sha256 (the install from the marketplace would fail only there). `CONIN$`, `CONOUT$`, `COM¹`–`COM³`
+        and `LPT¹`–`LPT³` are also devices on Windows, as a file or as a folder."""
         cases = (
-            ("LEIAME.md.", "ponto ou espaço no fim"),
-            ("dados./x.json", "ponto ou espaço no fim"),
-            ("notas /a.txt", "ponto ou espaço no fim"),
-            ("CONIN$", "reservado"),
-            ("conout$.txt", "reservado"),
-            ("COM¹.txt", "reservado"),
-            ("lpt³/x.py", "reservado"),
-            ("dados/aux/x.py", "reservado"),
+            ("README.md.", "a period or a space at the end"),
+            ("data./x.json", "a period or a space at the end"),
+            ("notes /a.txt", "a period or a space at the end"),
+            ("CONIN$", "reserved by Windows"),
+            ("conout$.txt", "reserved by Windows"),
+            ("COM¹.txt", "reserved by Windows"),
+            ("lpt³/x.py", "reserved by Windows"),
+            ("data/aux/x.py", "reserved by Windows"),
         )
         for path, expected in cases:
             with self.subTest(path=path):
@@ -187,34 +187,34 @@ class WindowsNameTests(InstallTestCase):
                 with self.assertRaises(ValueError) as caught:
                     install_mod.install(str(repo), confirm=False)
                 self.assertIn(expected, str(caught.exception))
-                self.assertIn("renomeie o arquivo ou a pasta", str(caught.exception))
+                self.assertIn("Rename the file or the folder", str(caught.exception))
                 self.assertEqual([], self.leftover_staging())
                 self.assertFalse((self.home / "plugins" / "demo").exists())
-        materialize._refuse_tree_collisions(["a.b/c.py", ".oculto/x.txt", "com10.txt", "lpt.txt", "conin.txt"])
+        materialize._refuse_tree_collisions(["a.b/c.py", ".hidden/x.txt", "com10.txt", "lpt.txt", "conin.txt"])
 
     def test_collision_key_drops_trailing_dots_and_spaces(self):
-        for pair in (["plugin.py", "plugin.py."], ["Dados/x.py", "dados. /x.py"], ["a.txt", "A.TXT .."]):
+        for pair in (["plugin.py", "plugin.py."], ["Data/x.py", "data. /x.py"], ["a.txt", "A.TXT .."]):
             with self.subTest(pair=pair):
                 with self.assertRaises(ValueError) as caught:
                     materialize._refuse_tree_collisions(pair)
-                self.assertIn("colidem", str(caught.exception))
-        materialize._refuse_tree_collisions(["plugin.py", "plugin.pyc.txt", "console.py", "auxiliar/x.py"])
+                self.assertIn("collide", str(caught.exception))
+        materialize._refuse_tree_collisions(["plugin.py", "plugin.pyc.txt", "console.py", "auxiliary/x.py"])
 
 
-@unittest.skipUnless(os.name == "nt", "junction do NTFS só existe no Windows")
+@unittest.skipUnless(os.name == "nt", "an NTFS junction only exists on Windows")
 class NtfsJunctionTests(InstallTestCase):
-    """Junction não é `is_symlink()`, mas aponta para conteúdo fora do hash do pin
-    como um link: o loader marca a pasta `invalid` e o install recusa."""
+    """A junction is not `is_symlink()`, but it points to content outside the hash of the pin,
+    as a link does: the loader marks the folder `invalid` and the install refuses it."""
 
     def plugin_with_junction(self, folder):
-        # _winapi só existe no Windows; a classe inteira já é pulada fora dele.
+        # _winapi only exists on Windows; the whole class is already skipped elsewhere.
         import _winapi  # pylint: disable=import-outside-toplevel,import-error
 
         write_plugin(folder)
-        outside = self.work / "fora"
+        outside = self.work / "outside"
         outside.mkdir()
-        (outside / "segredo.py").write_text("x = 1\n", encoding="utf-8")
-        _winapi.CreateJunction(str(outside), str(folder / "vendor"))  # type: ignore[attr-defined] - só no Windows
+        (outside / "secret.py").write_text("x = 1\n", encoding="utf-8")
+        _winapi.CreateJunction(str(outside), str(folder / "vendor"))  # type: ignore[attr-defined] - only on Windows
         return folder
 
     def test_loader_marks_a_folder_with_a_junction_invalid(self):
@@ -232,10 +232,10 @@ class NtfsJunctionTests(InstallTestCase):
 
 
 class ReparseTagTests(unittest.TestCase):
-    """Só reparse point de "name surrogate" (junction, link do NTFS) conta como link.
-    Arquivo sob demanda do OneDrive e deduplicação também são reparse points, mas
-    guardam o próprio conteúdo: uma pasta sincronizada não pode ficar `invalid`.
-    A lógica do Windows roda em qualquer sistema com um `lstat` falso."""
+    """Only a "name surrogate" reparse point (a junction, an NTFS link) counts as a link.
+    OneDrive files on demand and deduplication are reparse points too, but
+    they hold their own content: a synced folder must not become `invalid`.
+    The Windows logic runs on any system with a fake `lstat`."""
 
     CLOUD = 0x9000001A  # IO_REPARSE_TAG_CLOUD (OneDrive Files On-Demand)
     DEDUP = 0x80000013  # IO_REPARSE_TAG_DEDUP
@@ -245,7 +245,7 @@ class ReparseTagTests(unittest.TestCase):
     def is_link_with_tag(self, tag, windows=True):
 
         with tempfile.TemporaryDirectory() as tmp:
-            folder = Path(tmp) / "pasta"
+            folder = Path(tmp) / "folder"
             folder.mkdir()
             real = os.lstat(folder)
             fake = type("FakeStat", (), {"st_mode": real.st_mode, "st_reparse_tag": tag})()
@@ -263,7 +263,7 @@ class ReparseTagTests(unittest.TestCase):
                 self.assertFalse(self.is_link_with_tag(tag))
 
     def test_posix_ignores_the_reparse_tag(self):
-        # No POSIX só `is_symlink()` decide; a tag (que lá nem existe) não é lida.
+        # On POSIX only `is_symlink()` decides; the tag (which does not even exist there) is not read.
         self.assertFalse(self.is_link_with_tag(self.MOUNT_POINT, windows=False))
 
 

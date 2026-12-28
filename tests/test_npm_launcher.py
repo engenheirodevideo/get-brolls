@@ -1,4 +1,4 @@
-"""O lançador npm: manifesto enxuto, a mesma versão do pacote Python e o comportamento com `uvx`/`pipx` de mentira."""
+"""The npm launcher: lean manifest, the same version as the Python package and behavior with fake `uvx`/`pipx`."""
 
 import json
 import os
@@ -14,7 +14,7 @@ import zipfile
 from pathlib import Path
 from unittest import mock
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _paths import ROOT
 
 from getbrolls import __version__
@@ -22,9 +22,9 @@ from getbrolls import __version__
 NPM = ROOT / "packaging" / "npm"
 BIN = NPM / "bin" / "getbrolls.js"
 NODE = shutil.which("node")
-POSIX_ONLY = unittest.skipIf(os.name == "nt", "os executáveis de mentira são scripts sh")
-NEEDS_NODE = unittest.skipUnless(NODE, "node ausente no PATH")
-# Cada executável de mentira grava o argv (separado por NUL) e o que leu da entrada, e sai com `FAKE_EXIT`.
+POSIX_ONLY = unittest.skipIf(os.name == "nt", "the fake executables are sh scripts")
+NEEDS_NODE = unittest.skipUnless(NODE, "node is not on PATH")
+# Each fake executable writes its argv (separated by NUL) and what it read from stdin, and exits with `FAKE_EXIT`.
 FAKE = """#!/bin/sh
 printf '%s\\0' "$@" > "$FAKE_LOG/$(basename "$0").argv"
 cat > "$FAKE_LOG/$(basename "$0").stdin"
@@ -32,7 +32,7 @@ exit "${FAKE_EXIT:-0}"
 """
 
 
-# Um `uvx` de mentira que conta cada SIGINT/SIGQUIT/SIGHUP recebido e fica vivo tempo suficiente para um segundo chegar.
+# A fake `uvx` that counts each SIGINT/SIGQUIT/SIGHUP received and stays alive long enough for a second one to arrive.
 COUNTER = """#!{node}
 'use strict';
 const fs = require('node:fs');
@@ -44,13 +44,13 @@ setTimeout(() => process.exit(0), 2500);
 """
 
 
-# Variáveis de sistema do Windows sem as quais o Node não inicializa o gerador aleatório
-# e o shim `npm.cmd` não resolve o interpretador de comandos.
+# Windows system variables without which Node does not start its random generator
+# and the `npm.cmd` shim does not find the command interpreter.
 WINDOWS_SYSTEM_VARIABLES = ("SystemRoot", "SYSTEMROOT", "windir", "ComSpec", "PATHEXT", "TEMP", "TMP")
 
 
 def _isolated_npm_env(home: str) -> dict:
-    """Ambiente mínimo para o npm: perfil e cache dentro de `home`, mais as variáveis de sistema do Windows."""
+    """Minimal environment for npm: profile and cache inside `home`, plus the Windows system variables."""
     env = {
         "PATH": os.environ.get("PATH", ""),
         "HOME": home,
@@ -137,7 +137,7 @@ class ManifestTests(unittest.TestCase):
     def test_the_npm_packlist_is_exactly_the_launcher_files(self):
         npm = shutil.which("npm")
         if not npm:
-            self.skipTest("npm ausente no PATH")
+            self.skipTest("npm is not on PATH")
         with tempfile.TemporaryDirectory(prefix="gb-npm-pack-") as home:
             done = subprocess.run(
                 [npm, "pack", "--dry-run", "--json", "--ignore-scripts"],
@@ -158,7 +158,7 @@ class ManifestTests(unittest.TestCase):
 
     def test_the_unit_tests_of_the_launcher_pass(self):
         if not NODE:
-            self.skipTest("node ausente no PATH")
+            self.skipTest("node is not on PATH")
         done = subprocess.run(
             [NODE, "--test", str(NPM / "test" / "launcher.test.js")],
             capture_output=True,
@@ -174,7 +174,7 @@ class ManifestTests(unittest.TestCase):
 @NEEDS_NODE
 @POSIX_ONLY
 class LauncherProcessTests(unittest.TestCase):
-    """O `bin/getbrolls.js` de verdade, com `uvx` e `pipx` de mentira à frente do PATH (o resto é o do sistema)."""
+    """The real `bin/getbrolls.js`, with fake `uvx` and `pipx` first on PATH (the rest comes from the system)."""
 
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="gb-npm-"))
@@ -217,10 +217,10 @@ class LauncherProcessTests(unittest.TestCase):
     def test_uvx_runs_exactly_this_version_with_the_arguments_untouched(self):
         self.fake("uvx")
         args = ["review", "--project", "/tmp/a b", "$(touch pwned)", "*", "", "--", "--x=1"]
-        done = self.run_launcher(*args, stdin="entrada\n")
+        done = self.run_launcher(*args, stdin="input\n")
         self.assertEqual(0, done.returncode, done.stderr)
         self.assertEqual(["--isolated", "--python", "3.13", f"getbrolls=={__version__}", *args], self.argv("uvx"))
-        self.assertEqual("entrada\n", (self.log / "uvx.stdin").read_text(encoding="utf-8"))
+        self.assertEqual("input\n", (self.log / "uvx.stdin").read_text(encoding="utf-8"))
         self.assertFalse((Path.cwd() / "pwned").exists())
 
     def test_the_exit_code_of_the_runner_is_the_exit_code_of_the_launcher(self):
@@ -258,7 +258,7 @@ class LauncherProcessTests(unittest.TestCase):
                 self.assertFalse(marker.exists())
 
     def test_without_uvx_or_pipx_it_says_how_to_install_uv_and_fails(self):
-        # Um PATH só com uma pasta vazia: nenhum `uvx` ou `pipx` do sistema pode aparecer.
+        # A PATH with only an empty folder: no `uvx` or `pipx` of the system can show up.
         done = self.run_launcher("doctor", path=str(self.empty))
         self.assertEqual(127, done.returncode)
         self.assertEqual("", done.stdout)
@@ -281,16 +281,16 @@ class LauncherProcessTests(unittest.TestCase):
         deadline = time.monotonic() + 30
         while not (self.log / name).exists() and time.monotonic() < deadline:
             time.sleep(0.05)
-        self.assertTrue((self.log / name).exists(), f"{name} não apareceu")
+        self.assertTrue((self.log / name).exists(), f"{name} did not appear")
 
     def received(self):
         path = self.log / "signals"
         return path.read_text(encoding="utf-8").split() if path.exists() else []
 
     def signal_when_ready(self, argv, action, *, parent_closes=(), **popen):
-        """Sobe `argv`, espera o arquivo `ready` do executável de mentira, chama `action(process)` e devolve a saída.
+        """Starts `argv`, waits for the `ready` file of the fake, calls `action(process)` and returns the exit code.
 
-        `parent_closes`: descritores que só o filho deve manter abertos (a ponta escrava do terminal de mentira)."""
+        `parent_closes`: descriptors that only the child must keep open (the child end of the fake terminal)."""
         with subprocess.Popen(argv, env=self.env(), **popen) as process:
             for descriptor in parent_closes:
                 os.close(descriptor)
@@ -318,10 +318,10 @@ class LauncherProcessTests(unittest.TestCase):
         self.assertEqual("got\n", (self.log / "got").read_text(encoding="utf-8"))
 
     def test_ctrl_c_on_a_terminal_reaches_the_program_once(self):
-        """O grupo em primeiro plano já recebe o SIGINT do terminal: o lançador espera e não repassa de novo."""
+        """The foreground group already gets the terminal's SIGINT: the launcher waits and does not forward it again."""
         if sys.platform == "win32":
-            self.skipTest("o terminal de mentira (pty) só existe em POSIX")
-        import pty  # pylint: disable=import-outside-toplevel  # só existe em POSIX
+            self.skipTest("the fake terminal (pty) exists only on POSIX")
+        import pty  # pylint: disable=import-outside-toplevel  # exists only on POSIX
 
         self.counter()
         main_fd, tty_fd = pty.openpty()
@@ -379,7 +379,7 @@ UV = shutil.which("uv")
 
 
 def _wheel_with_entry_point(folder: Path, version: str) -> None:
-    """Uma roda mínima chamada `getbrolls`: o comando imprime os argumentos e sai com `WHEEL_EXIT`."""
+    """A minimal wheel named `getbrolls`: the command prints the arguments and exits with `WHEEL_EXIT`."""
     dist_info = f"getbrolls-{version}.dist-info"
     files = {
         "getbrolls/__init__.py": "",
@@ -400,9 +400,9 @@ def _wheel_with_entry_point(folder: Path, version: str) -> None:
 
 
 @NEEDS_NODE
-@unittest.skipUnless(UVX and UV, "uv/uvx ausente no PATH: o teste com o uvx de verdade precisa dele")
+@unittest.skipUnless(UVX and UV, "uv/uvx is not on PATH: the test with the real uvx needs it")
 class RealUvxTests(unittest.TestCase):
-    """O lançador com o `uvx` de verdade, contra uma roda local no lugar do PyPI (sem rede)."""
+    """The launcher with the real `uvx`, against a local wheel in place of PyPI (no network)."""
 
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="gb-uvx-"))
@@ -417,13 +417,17 @@ class RealUvxTests(unittest.TestCase):
             "UV_CACHE_DIR": str(self.tmp / "cache"),
             "UV_TOOL_DIR": str(self.tmp / "tools"),
             "UV_PYTHON_DOWNLOADS": "never",
+            # Only the wheel of `links`; an older uv does not know `UV_NO_INDEX`.
             "UV_NO_INDEX": "1",
+            "UV_OFFLINE": "1",
             "UV_NO_CONFIG": "1",
             "UV_FIND_LINKS": str(self.links),
             "SYSTEMROOT": os.environ.get("SYSTEMROOT", ""),
+            "PATHEXT": os.environ.get("PATHEXT", ""),
         }
+        # `--system`: `uvx` does not use the Python of a virtual environment, even of the one that runs this suite.
         found = subprocess.run(
-            [UV or "uv", "python", "find", "3.13"],
+            [UV or "uv", "python", "find", "--system", "3.13"],
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -432,7 +436,7 @@ class RealUvxTests(unittest.TestCase):
             check=False,
         )
         if found.returncode != 0:
-            self.skipTest("o uv não acha um Python 3.13 instalado e não pode baixar um")
+            self.skipTest("uv does not find an installed Python 3.13 and cannot download one")
 
     def run_launcher(self, *args, **extra):
         return subprocess.run(

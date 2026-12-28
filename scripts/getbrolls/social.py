@@ -1,10 +1,10 @@
 """Social acquisition using the existing yt-dlp/FFmpeg engine, without API keys."""
 
 # pylint: disable=invalid-name,missing-function-docstring,global-statement,too-many-locals,cyclic-import
-# Legado: ocorrências pré-existentes (corpo idêntico ao código anterior à 2.6.0); `_sleep_logged`
-# é módulo-privado (guarda de log único por processo), não uma constante real. O
-# ciclo (getbrolls.providers <-> getbrolls.social) já existia antes da 2.6.0: quem
-# quebra o ciclo em tempo de execução é o import tardio em `providers._youtube`.
+# Legacy: occurrences that already existed (body identical to the code before 2.6.0); `_sleep_logged`
+# is private to the module (guard for a single log per process), not a real constant. The
+# cycle (getbrolls.providers <-> getbrolls.social) already existed before 2.6.0: what
+# breaks the cycle at run time is the late import in `providers._youtube`.
 
 import contextlib
 import contextvars
@@ -19,39 +19,42 @@ import subprocess
 import time
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from . import _paths, effects, egress_proxy, labels, logs
-from .config import executable_override, venv_override
+from .config import PinError, executable_override, venv_override
 from .errors import PrerequisiteError
 from .http import ProviderError, public_url
 from .runtime import REDACT_LIMIT, record_warning, redact, stderr_tail
 
 _log = logs.get("social")
 
-# O proxy de saída conferida (`egress_proxy`) desta chamada ao yt-dlp, quando a fonte é um link aberto, e a
-# pasta vazia que o yt-dlp recebe como `--ffmpeg-location`. Uma variável de contexto, não um argumento de
-# `run`: quem troca `run` nos testes segue com a mesma assinatura.
+# The checked egress proxy (`egress_proxy`) of this call to yt-dlp, when the source is an open link, and the
+# empty folder that yt-dlp receives as `--ffmpeg-location`. A context variable, not an argument of
+# `run`: whoever replaces `run` in the tests keeps the same signature.
 _EGRESS: contextvars.ContextVar[tuple[str, str] | None] = contextvars.ContextVar("getbrolls_egress", default=None)
 
-# O proxy só vê HTTP e `CONNECT`. Os protocolos `rtmp`, `rtmps`, `ftp` ignoram `http_proxy`/`https_proxy`, e o
-# HLS do FFmpeg aceita segmento e chave `httpproxy://HOST:PORTA/...`, que abre TCP direto em `HOST:PORTA`.
-# Por isso, na rota aberta, o seletor só aceita formato `https` ou HLS (`HTTP_PROTOCOL_FILTER`, ancorado nas duas
-# pontas com `\A` e `\Z`: o `~=` do yt-dlp é `re.search`, e `$` casaria antes de um `\n` final; nunca `http` em
-# claro nem segmento DASH, que a rota não usa), sem juntar
-# faixas, e o yt-dlp roda sem FFmpeg nenhum: baixa com o downloader nativo (cada fragmento e a chave passam
-# pelo proxy, e esquema desconhecido falha). O corte é depois, local (`cut_local`), com `LOCAL_PROTOCOLS`
-# e `LOCAL_FORMATS`: o FFmpeg não abre rede nem lê playlist.
+# The proxy only sees HTTP and `CONNECT`. The `rtmp`, `rtmps` and `ftp` protocols ignore `http_proxy`/`https_proxy`,
+# and FFmpeg's HLS accepts a segment and a key at `httpproxy://HOST:PORT/...`, which opens direct TCP to `HOST:PORT`.
+# That is why, on the open route, the selector only accepts an `https` or HLS format (`HTTP_PROTOCOL_FILTER`,
+# anchored at both ends with `\A` and `\Z`: yt-dlp's `~=` is `re.search`, and `$` would match before a final `\n`;
+# never plain-text `http` and never a DASH segment, which the route does not use), without joining
+# tracks, and yt-dlp runs without any FFmpeg: it downloads with the native downloader (each fragment and the key go
+# through the proxy, and an unknown scheme fails). The cut comes later, local (`cut_local`), with `LOCAL_PROTOCOLS`
+# and `LOCAL_FORMATS`: FFmpeg does not open the network or read a playlist.
 HTTP_PROTOCOL_FILTER = r"[protocol~='\A(https|m3u8_native|m3u8)\Z']"
-OPEN_WEB_FORMAT = "/".join(
-    part + HTTP_PROTOCOL_FILTER
-    for part in ("b[height<=1080][ext=mp4]", "b[height<=1080]", "b", "bv*[height<=1080]", "bv*")
-)
+OPEN_WEB_FORMAT = "/".join(part + HTTP_PROTOCOL_FILTER for part in ("b[ext=mp4]", "b", "bv*"))
 LOCAL_PROTOCOLS = "file"
 LOCAL_FORMATS = "mov,mp4,m4a,3gp,3g2,mj2,mpegts,matroska,webm"
-# O link aberto baixa o vídeo inteiro antes do corte: mais prazo que a chamada comum do yt-dlp.
+# The open link downloads the whole video before the cut: a longer time limit than the usual yt-dlp call.
 OPEN_WEB_TIMEOUT_S = 900
-CUT_SEEK_MARGIN_S = 30.0
-SEGMENT_FORMAT = "bv*[height<=1080][ext=mp4]+ba[ext=m4a]/b[height<=1080][ext=mp4]/b"
+SEGMENT_FORMAT = "bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]/b"
+# The size limit is in the order (`-S`), not in the selectors: `[height<=1080]` measures the long side of a vertical
+# video and refuses its 1080x1920. yt-dlp's `res` is the short side: `res:1080` takes the largest up to 1080, or the
+# smallest above it when the source has only larger ones. `lang` stays first, as in the default order of yt-dlp: a
+# dubbed version never wins by its size. `hdr:SDR` comes last: with the same size in both, SDR wins (the previews and
+# the cut do not convert HDR colors), and a source that exists only in HDR still comes.
+FORMAT_SORT = "lang,res:1080,hdr:SDR"
 
 LAYOUTS = ("Scripts/yt-dlp.exe", "Scripts/yt-dlp", "bin/yt-dlp")
 # Pauses between yt-dlp requests: (--sleep-requests, --sleep-interval, --max-sleep-interval).
@@ -71,14 +74,14 @@ def sleep_settings():
         values = tuple(int(part.strip()) for part in parts)
     except ValueError:
         values = ()
-    bad_count = len(values) != 3  # noqa: PLR2004 - "requests,min,max": exatamente 3 campos
+    bad_count = len(values) != 3  # noqa: PLR2004 - "requests,min,max": exactly 3 fields
     if bad_count or any(v < 0 for v in values) or values[1] > values[2]:
-        raise ValueError('GB_YTDLP_SLEEP: use "requests,min,max" em segundos inteiros, com min <= max.')
+        raise ValueError('GB_YTDLP_SLEEP: use "requests,min,max" in whole seconds, with min <= max.')
     return values
 
 
 class MissingToolError(ProviderError, PrerequisiteError):
-    """Ferramenta externa ausente (yt-dlp): é falha de provedor e falta de pré-requisito ao mesmo tempo."""
+    """External tool missing (yt-dlp): it is a provider failure and a missing prerequisite at the same time."""
 
 
 def _from_checkout():
@@ -88,26 +91,26 @@ def _from_checkout():
 def _ytdlp_missing_text():
     if _from_checkout():
         return (
-            "yt-dlp ausente: execute bash scripts/install.sh (ou install.ps1) na raiz da skill/plugin "
-            f"({_paths.cli_hint('setup')} faz o mesmo); o runtime fica em $GB_HOME/runtime e sobrevive "
-            f"ao /plugin update. Confira com {_paths.cli_hint('doctor')}."
+            "yt-dlp is missing: run bash scripts/install.sh (or install.ps1) in the root of the skill/plugin "
+            f"({_paths.cli_hint('setup')} does the same); the runtime lives in $GB_HOME/runtime and survives "
+            f"a /plugin update. Check with {_paths.cli_hint('doctor')}."
         )
-    return f"yt-dlp ausente: {_paths.installer_hint()}. Confira com {_paths.cli_hint('doctor')}."
+    return f"yt-dlp is missing: {_paths.installer_hint()}. Check with {_paths.cli_hint('doctor')}."
 
 
 def _tool_not_found_text(name):
     if _from_checkout():
-        return f"{name} não encontrado: execute bash scripts/install.sh (ou install.ps1) na raiz da skill/plugin."
-    return f"{name} não encontrado: {_paths.installer_hint()}."
+        return f"{name} not found: run bash scripts/install.sh (or install.ps1) in the root of the skill/plugin."
+    return f"{name} not found: {_paths.installer_hint()}."
 
 
 def _instagram_pairs_command():
-    """O coletor de pares: o script no checkout; no pacote, pelo mesmo Python que roda a CLI."""
+    """The pair collector: the script in the checkout; in the package, through the same Python that runs the CLI."""
     if _from_checkout():
         return "scripts/getbrolls/instagram_pairs.py"
     return (
-        "Use o Python indicado em install.cli.argv[0] entre aspas, seguido de "
-        "-P -m getbrolls.instagram_pairs (no PowerShell, comece com &)."
+        "Use the Python given in install.cli.argv[0], in quotes, followed by "
+        "-P -m getbrolls.instagram_pairs (in PowerShell, start with &)."
     )
 
 
@@ -125,12 +128,10 @@ def local_ytdlp(root=None):
         if candidate.is_file():
             return candidate
     if explicit:
-        # Pin explícito é promessa: sem yt-dlp dentro, nada de voltar ao PATH.
-        raise ValueError(
-            f"GB_VENV_PATH: {base} não contém yt-dlp (procurado em "
-            + ", ".join(LAYOUTS)
-            + "). Instale o yt-dlp nessa venv ou remova a variável."
-        )
+        # An explicit pin is a promise: without yt-dlp in it, there is no falling back to PATH.
+        looked = ", ".join(LAYOUTS)
+        reason = f"does not contain yt-dlp (looked in {looked}). Install yt-dlp in that venv or remove the variable."
+        raise PinError("GB_VENV_PATH", base, reason)
     return None
 
 
@@ -148,11 +149,11 @@ def _log_sleep_settings_once(requests, low, high):
 
 
 def ytdlp_in_use():
-    """O yt-dlp que `command()` usa e de onde veio: `(Path, "env" | "venv" | "path")`.
+    """The yt-dlp that `command()` uses and where it came from: `(Path, "env" | "venv" | "path")`.
 
-    Ordem única: o pin `GB_YTDLP_PATH` (`env`), a venv do runtime ou de `GB_VENV_PATH`
-    (`venv`), o `PATH` (`path`); `(None, None)` sem nenhum. Pin quebrado levanta
-    `ValueError`. `doctor` e `setup --check` julgam este mesmo executável.
+    A single order: the pin `GB_YTDLP_PATH` (`env`), the venv of the runtime or of `GB_VENV_PATH`
+    (`venv`), the `PATH` (`path`); `(None, None)` without any. A broken pin raises
+    `ValueError`. `doctor` and `setup --check` judge this same executable.
     """
     pinned = executable_override("GB_YTDLP_PATH")
     if pinned:
@@ -160,7 +161,7 @@ def ytdlp_in_use():
     local = local_ytdlp()
     if local:
         return Path(local), "venv"
-    found = shutil.which("yt-dlp")
+    found = _paths.which("yt-dlp")
     return (Path(found), "path") if found else (None, None)
 
 
@@ -191,54 +192,156 @@ def command():
         "--max-sleep-interval",
         str(high),
     ]
-    if shutil.which("deno"):
-        args += ["--js-runtimes", "deno"]
-    elif shutil.which("node"):
+    # yt-dlp enables Deno by default and prefers it when it supports that version; Node has to be enabled.
+    if _paths.which("node"):
         args += ["--js-runtimes", "node"]
     return args
 
 
+# yt-dlp paints part of its text even when nobody reads it in a terminal (the stack of its JavaScript runtime).
+_ANSI_RE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
+# YouTube hands every player a JavaScript puzzle (yt-dlp says "n challenge"), and only a current yt-dlp solves it.
+_PUZZLE_RE = re.compile(r"\b(?:n|sig) challenge\b", re.IGNORECASE)
+# What yt-dlp advises to whoever runs it by hand, never passed on: this skill does not hand the person's session or
+# password to a program, does not go around a region block, and updates yt-dlp by its own command (`_update_advice`).
+_ADVICE_RE = re.compile(
+    r"cookie|--(?:username|password|netrc|twofactor|video-password|proxy)\b|\bvpn\b|report this issue|yt-dlp -U\b",
+    re.IGNORECASE,
+)
+_SENTENCE_END = re.compile(r"(?<=[.;!?])\s+")
+
+
+def _without_advice(line):
+    """`line` without the sentences of `_ADVICE_RE`; empty when nothing else is left in it."""
+    if not _ADVICE_RE.search(line):
+        return line
+    kept = " ".join(part for part in _SENTENCE_END.split(line) if not _ADVICE_RE.search(part)).rstrip(" ;")
+    return "" if kept.upper() in ("ERROR:", "WARNING:") else kept
+
+
+def _own_words(stderr):
+    """What yt-dlp says about the failure: no color code, no secret, no stack of the puzzle and no advice of its own.
+
+    Redacted whole before any cut: a sentence that goes away must not leave half a secret behind."""
+    lines, stack = [], False
+    for line in redact(_ANSI_RE.sub("", stderr or ""), limit=None).splitlines():
+        if stack and line[:1].isspace():
+            continue
+        stack = line.startswith("WARNING") and _PUZZLE_RE.search(line) is not None
+        if not stack:
+            lines.append(_without_advice(line))
+    return "\n".join(lines)
+
+
 def _with_tail(message, stderr):
-    tail = stderr_tail(stderr)
+    tail = stderr_tail(_own_words(stderr))
     return f"{message}; stderr: {tail}" if tail else message
 
 
+def _update_advice():
+    """How to update the yt-dlp in use, as an instruction. `setup --upgrade` only reaches the one that `setup` made."""
+    pinned = False
+    try:
+        _exe, source = ytdlp_in_use()
+        pinned = venv_override() is not None
+    except ValueError:
+        source = None  # a pin that points nowhere: whoever runs yt-dlp already says so
+    if source == "env":
+        return "update the yt-dlp that GB_YTDLP_PATH points to"
+    if source == "path":
+        return (
+            "update the yt-dlp of your PATH the way you installed it, "
+            f"or run `{_paths.cli_hint('setup')}` to install the one of getbrolls"
+        )
+    if pinned:
+        return "update the yt-dlp of the venv in GB_VENV_PATH"
+    return f"run `{_paths.cli_hint('setup', '--upgrade', 'ytdlp')}`"
+
+
+def _puzzle_text():
+    """yt-dlp did not solve YouTube's puzzle: why that matters, and what makes it solve the next one."""
+    if not (_paths.which("deno") or _paths.which("node")):
+        fix = "it needs a JavaScript runtime: install Node.js 22 or newer"
+    else:
+        fix = f"it is probably out of date: {_update_advice()}"
+    return f"yt-dlp could not run YouTube's player code, so formats may be missing or refused; {fix}."
+
+
+# The page of the login itself, before the rate limit: "redirected to the login page. You have exceeded the
+# rate-limit for accessing posts anonymously" is a wall, and waiting does not open it.
+_LOGIN_PAGE_RE = re.compile(r"redirected to the login page", re.IGNORECASE)
 # "login"/"sign in" alone is too broad (matches unrelated text); only these phrases mean auth is required.
-_LOGIN_RE = re.compile(r"sign in to confirm|login required", re.IGNORECASE)
+_LOGIN_RE = re.compile(
+    r"sign in to confirm|please sign in|login required|requir(?:es|ing) login|\blog in (?:to|for)\b|"
+    r"\blog into an account\b|without being logged.in|only available (?:for|to) registered users|"
+    r"\brestricted video\b|join this channel to get access",
+    re.IGNORECASE,
+)
+# yt-dlp closes the error of any other login wall with this advice (a warning may have it too, and is no wall).
+_LOGIN_ADVICE_RE = re.compile(r"^ERROR.*--cookies", re.IGNORECASE | re.MULTILINE)
 # Anchored to real HTTP 429 context, not any standalone "429" (e.g. an ffmpeg "fps= 429" counter).
 _RATE_RE = re.compile(r"http error 429|429[:\s]+too many requests|rate.?limit", re.IGNORECASE)
-# "\bremoved\b" alone also matched yt-dlp's own "removed temporary file" cleanup message;
-# require it to describe the video itself, not an unrelated file operation.
-_UNAVAILABLE_RE = re.compile(r"\bprivate\b|\bunavailable\b|\bvideo (?:has been |was )?removed\b", re.IGNORECASE)
+_GEO_RE = re.compile(r"available (?:in|from) your (?:country|location)|geo.?restrict", re.IGNORECASE)
+_FORBIDDEN_RE = re.compile(r"http error 403|\b403[:\s]+forbidden", re.IGNORECASE)
+# Sentences about the post itself: the bare words are also in a path (macOS has a `/private` folder), in "Service
+# Unavailable" and in yt-dlp's own "removed temporary file".
+_UNAVAILABLE_RE = re.compile(
+    r"\bprivate video\b|\b(?:video|post|account|content) (?:(?:is|was|has been|currently) )*"
+    r"(?:private|unavailable|not available|no longer available|removed|deleted)\b",
+    re.IGNORECASE,
+)
+LOGIN_REQUIRED = (
+    "The source requires a signed-in session, and getbrolls stops there. What you can do by hand: open the post in "
+    "your own browser to see if it still exists; bring your own copy of it with `resolve --file FILE --source-url URL "
+    "--creator NAME`; or choose another post or another source."
+)
 
 
-def _classify_ytdlp_error(exc):
-    stderr = exc.stderr or ""
+def _classify_ytdlp_error(exc):  # noqa: C901, PLR0912 - one branch per kind of failure, in order of precedence
+    # pylint: disable=too-many-branches
+    stderr = _ANSI_RE.sub("", exc.stderr or "")
     detail = stderr.lower()
-    if _RATE_RE.search(detail):
+    if _LOGIN_PAGE_RE.search(detail):
+        category, message = "login_required", LOGIN_REQUIRED
+    elif _RATE_RE.search(detail):
         category = "rate_limit"
-        message = "limite de requisições da fonte (429); aguarde e tente de novo"
+        message = "the source's request limit (429); wait and try again"
     elif "ip address is blocked" in detail:
         category = "ip_blocked"
-        message = "A fonte bloqueou o IP desta rede para esse post; download não concluído."
-    elif "not available in your country" in detail:
+        message = "The source blocked the IP of this network for this post; the download did not finish."
+    elif _GEO_RE.search(detail):
         category = "geo_block"
-        message = "Vídeo bloqueado geograficamente (geo-block) para esta região."
-    elif "requested format is not available" in detail:
-        category = "format_unavailable"
-        message = "Formato solicitado não está disponível para esta fonte."
+        message = "The video is blocked in this region (geo-block)."
     elif "unsupported url" in detail:
         category = "unsupported_url"
-        message = "URL não suportada por yt-dlp."
+        message = "yt-dlp does not support this URL."
     elif _LOGIN_RE.search(detail):
-        category = "login_required"
-        message = "A fonte exige uma sessão de acesso. Use o navegador autorizado conforme o guia da plataforma."
+        category, message = "login_required", LOGIN_REQUIRED
     elif _UNAVAILABLE_RE.search(detail):
         category = "unavailable"
-        message = "Vídeo indisponível, privado ou removido."
+        message = "The video is not available, is private or was removed."
+    elif _LOGIN_ADVICE_RE.search(stderr):
+        category, message = "login_required", LOGIN_REQUIRED
+    elif _PUZZLE_RE.search(detail):
+        category = "outdated"
+        message = f"The download did not finish: {_puzzle_text()} Then try again."
+    elif _FORBIDDEN_RE.search(detail):
+        category = "forbidden"
+        message = (
+            "The source refused the download (HTTP 403). With a public video, this usually means that yt-dlp is out "
+            f"of date: {_update_advice()} and try once more. If it is refused again, choose another video."
+        )
+    elif "requested format is not available" in detail:
+        category = "format_unavailable"
+        message = "The requested format is not available for this source."
     else:
         category = "unknown"
-        message = "yt-dlp não concluiu a extração; confira disponibilidade do post e siga o guia da plataforma."
+        message = (
+            "yt-dlp did not finish the extraction; check that the post is available "
+            "and follow the guide for this platform."
+        )
+        if "yt-dlp -u" in detail:  # its closing line for a page that it no longer knows how to read
+            message += f" If the post opens in your browser, yt-dlp may be out of date: {_update_advice()}."
     error = ProviderError(_with_tail(message, stderr))
     # Category returned alongside the error (not attached to it — ProviderError is owned
     # by http.py) so `run()` can log it as `class=` without re-parsing stderr or changing
@@ -247,16 +350,24 @@ def _classify_ytdlp_error(exc):
 
 
 def _extract_warnings(stderr):
-    """WARNING lines, with indented continuation lines folded into the warning they wrap."""
+    """WARNING lines, with indented continuation lines folded into the warning they wrap.
+
+    The ones about YouTube's puzzle (up to 2 KB of JavaScript stack each) become a single line with the way out."""
     warnings = []
-    for raw_line in (stderr or "").splitlines():
+    for raw_line in _ANSI_RE.sub("", stderr or "").splitlines():
         if raw_line.strip().upper().startswith("WARNING"):
             warnings.append(raw_line.strip())
         elif raw_line[:1].isspace() and raw_line.strip() and warnings:
             # An indented line with no "WARNING" prefix of its own is a continuation of
             # the previous warning (yt-dlp wraps long warnings this way), not a new one.
             warnings[-1] = f"{warnings[-1]} {raw_line.strip()}"
-    return [labels.for_log(redact(w, limit=None), REDACT_LIMIT) for w in warnings]  # redact and label, then cut
+    kept = []
+    for w in warnings:
+        # Redact and label the whole text, then cut.
+        text = _puzzle_text() if _PUZZLE_RE.search(w) else labels.for_log(_without_advice(redact(w, limit=None)))
+        if text and text not in kept:
+            kept.append(text)
+    return [text[:REDACT_LIMIT] for text in kept]
 
 
 def _log_subprocess(op, started, *, status, exit_code):
@@ -277,18 +388,18 @@ def run(arguments, timeout=180, *, op=None):
     "metadata") used only for the `event=subprocess` log line; omitting it changes
     nothing about how the command runs."""
     egress = _EGRESS.get()
-    # Link aberto: toda conexão do yt-dlp passa pelo proxy que confere o destino, e ele não acha FFmpeg
-    # (a pasta vazia), então nenhum FFmpeg lê playlist ou segmento remoto (`HTTP_PROTOCOL_FILTER`).
+    # Open link: every connection of yt-dlp goes through the proxy that checks the destination, and it finds no FFmpeg
+    # (the empty folder), so no FFmpeg reads a remote playlist or segment (`HTTP_PROTOCOL_FILTER`).
     guarded = ["--proxy", egress[0], "--ffmpeg-location", egress[1]] if egress else []
     cmd = command() + guarded + arguments
-    # Sem proxy, a chamada de sempre (o ambiente do processo); com ele, o mesmo ambiente apontando para o proxy.
+    # Without a proxy, the usual call (the process environment); with it, the same environment pointing to the proxy.
     env: dict[str, Any] = {"env": egress_proxy.environment(os.environ, egress[0])} if egress else {}
     started = time.monotonic()
     try:
         proc = effects.run(cmd, check=True, timeout=timeout, **effects.TEXT_OUTPUT, **env)
     except subprocess.TimeoutExpired as exc:
         _log_subprocess(op, started, status="error", exit_code=None)
-        raise ProviderError(f"yt-dlp excedeu {timeout}s; a fonte pode estar lenta ou bloqueando.") from exc
+        raise ProviderError(f"yt-dlp took more than {timeout} s; the source may be slow or blocking.") from exc
     except subprocess.CalledProcessError as exc:
         classified, category = _classify_ytdlp_error(exc)
         logs.event(
@@ -307,12 +418,12 @@ def run(arguments, timeout=180, *, op=None):
     except PermissionError as exc:
         _log_subprocess(op, started, status="error", exit_code=None)
         name = exc.filename or (cmd[0] if cmd else "yt-dlp")
-        raise ProviderError(f"Permissão negada ao executar {name}.") from exc
+        raise ProviderError(f"Permission denied while running {name}.") from exc
     except (subprocess.SubprocessError, OSError) as exc:
         _log_subprocess(op, started, status="error", exit_code=None)
         raise ProviderError(
-            "yt-dlp não concluiu: confira dependências, disponibilidade do vídeo e sessão exigida "
-            "pela fonte. Para Instagram, use o fluxo navegador → pares CDN descrito em docs/GUIDE.md."
+            "yt-dlp did not finish: check the dependencies, the availability of the video and the session that "
+            "the source requires. For Instagram, use the browser → CDN pairs flow described in docs/GUIDE.md."
         ) from exc
     _log_subprocess(op, started, status="ok", exit_code=proc.returncode)
     return proc.stdout, _extract_warnings(proc.stderr)
@@ -326,7 +437,7 @@ def search(query, limit):
         data = json.loads(raw)
         return [r for r in data.get("entries", []) if isinstance(r, dict)]
     except (ValueError, AttributeError):
-        raise ProviderError("yt-dlp retornou metadados inválidos.") from None
+        raise ProviderError("yt-dlp returned metadata that is not valid.") from None
 
 
 SUBTITLE_LANGS = ("pt", "en")
@@ -335,20 +446,20 @@ SUBTITLE_LANGS = ("pt", "en")
 def _language_from(name):
     """`probe.pt.vtt` → `pt`; `probe.pt-BR.vtt` → `pt-BR`."""
     parts = Path(name).name.split(".")
-    # "nome.idioma.vtt": pelo menos 3 partes (ver exemplo acima)
+    # "name.language.vtt": at least 3 parts (see the example above)
     return parts[-2] if len(parts) >= 3 else "und"  # noqa: PLR2004
 
 
-# Teto da lista de idiomas na resposta: o YouTube anuncia centenas de traduções
-# automáticas, e despejar tudo isso afoga a informação que interessa.
+# Limit of the language list in the answer: YouTube announces hundreds of automatic
+# translations, and dumping all of that drowns the information that matters.
 MAX_SUBTITLE_LANGS = 10
 
 
 def _write_private(path, text):
-    """Cria o VTT já com 0600 e sem sobrescrever nada: `O_CREAT|O_EXCL`, como na biblioteca.
+    """Create the VTT with 0600 from the start and without overwriting anything: `O_CREAT|O_EXCL`, as in the library.
 
-    Escrever e só depois chamar `chmod` deixaria uma janela de leitura pública, e
-    escreveria através de um arquivo (ou link) plantado com esse nome.
+    Writing first and calling `chmod` only later would leave a moment when anyone could read it, and
+    would write through a file (or link) planted with that name.
     """
     path = Path(path)
     effects.mkdir(path.parent, parents=True, exist_ok=True)
@@ -367,7 +478,7 @@ def _write_private(path, text):
 
 
 def _original_language(data):
-    """Idioma falado de fato: o que o yt-dlp marca como "(Original)" ou `<code>-orig`."""
+    """The language really spoken: the one that yt-dlp marks as "(Original)" or `<code>-orig`."""
     automatic = data.get("automatic_captions") or {}
     for code in automatic:
         if str(code).endswith("-orig"):
@@ -380,11 +491,11 @@ def _original_language(data):
 
 
 def relevant_langs(data, langs):
-    """Idiomas que valem listar, e quantos a fonte anuncia ao todo.
+    """Languages worth listing, and how many the source announces in total.
 
-    Os pedidos em `langs` mais o original; nunca as centenas de traduções automáticas
-    que o YouTube gera sob demanda. Sem nenhum desses, os primeiros da lista servem
-    de amostra, para ninguém achar que a fonte não tem legenda.
+    The ones asked for in `langs` plus the original; never the hundreds of automatic translations
+    that YouTube generates on demand. Without any of those, the first ones of the list serve
+    as a sample, so that nobody thinks that the source has no captions.
     """
     manual = set(data.get("subtitles") or {})
     automatic = set(data.get("automatic_captions") or {})
@@ -398,20 +509,51 @@ def relevant_langs(data, langs):
     return listed[:MAX_SUBTITLE_LANGS], len(every)
 
 
-def metadata(url):
-    """Título, autoria e duração da página, num pedido só e sem baixar mídia.
+def page_creator(data):
+    """Who posted, `{name, handle, url}`, from the metadata of yt-dlp; what the page does not say is `None`.
 
-    É o mínimo que o C2 precisa para listar canal e duração, e `probe_remote` seria
-    caro demais aqui: ele ainda escreve as legendas em disco. Falhar não é erro — a
-    URL continua registrável —, então o chamador recebe `{}` e segue.
+    YouTube gives the `@handle` in `uploader_id`. There, TikTok and Instagram give the number of the account: the
+    handle is the `uploader` of TikTok and the `channel` of Instagram, which comes without an address."""
+    # A list or an object in one of these fields is not a name; a number may be the one of the account.
+    data = {field: str(value) for field, value in data.items() if value and isinstance(value, (str, int))}
+    source = (data.get("extractor_key") or data.get("extractor") or "").lower()
+    url = data.get("uploader_url") or data.get("channel_url")
+    handle = data.get("uploader_id") or data.get("channel_id") or ""
+    if handle.isdigit():
+        account = data.get("channel" if source.startswith("instagram") else "uploader") or ""
+        handle = f"@{account}" if re.fullmatch(r"[.-]*\w[\w.-]*", account) else ""
+        if handle and source.startswith("instagram"):
+            url = url or f"https://www.instagram.com/{account}/"
+    name = (data.get("uploader") or data.get("channel") or "").strip()
+    return {"name": name or None, "handle": handle or None, "url": public_url(url)}
+
+
+def _sound_only(data):
+    """The page has media and none of it has a picture: a photo post of TikTok gives only its music."""
+    formats = [v for v in data.get("formats") or [] if isinstance(v, dict)]
+    return any(v.get("acodec") not in (None, "none") for v in formats) and all(
+        v.get("vcodec") == "none" for v in formats
+    )
+
+
+# A post without a picture: `resolve` warns, `preview` refuses.
+SOUND_ONLY = "This post has only sound, without a video track, so there is nothing to preview or cut."
+
+
+def metadata(url):
+    """Title, creator and duration of the page, in a single request and without downloading media.
+
+    It is the minimum that C2 needs to list the channel and the duration, and `probe_remote` would be
+    too expensive here: it also writes the captions to disk. A failure is not an error (the
+    URL can still be recorded), so the caller gets `{}` and goes on.
     """
-    # Só páginas reconhecidas, nunca uma URL qualquer vinda do chat; link aberto conferido e atrás do proxy.
+    # Only recognized pages, never just any URL that came from the chat; an open link is checked and behind the proxy.
     target, open_web = _ytdlp_target(url)
     try:
         with _egress(open_web):
             raw, warnings = run(["--dump-single-json", "--skip-download", "--", target], timeout=60, op="metadata")
     except (ProviderError, OSError) as exc:
-        record_warning("YTDLP_WARNING", f"metadados não vieram desta página: {exc}")
+        record_warning("YTDLP_WARNING", f"no metadata came from this page: {exc}")
         return {}
     for w in warnings:
         record_warning("YTDLP_WARNING", w)
@@ -420,39 +562,41 @@ def metadata(url):
     except ValueError:
         data = None
     if not isinstance(data, dict):
-        record_warning("YTDLP_WARNING", "metadados não vieram desta página: o yt-dlp devolveu metadados inválidos.")
+        record_warning("YTDLP_WARNING", "no metadata came from this page: yt-dlp returned metadata that is not valid.")
         return {}
+    # Without the player code, yt-dlp may list only part of the formats: that says nothing about the post.
+    if _sound_only(data) and _puzzle_text() not in warnings:
+        record_warning("POST_WITHOUT_VIDEO", f"{SOUND_ONLY} Choose another post.")
     duration = data.get("duration")
-    # `uploader_id` do TikTok já vem como `@handle`; o do YouTube é o id do canal.
-    handle = data.get("uploader_id") or data.get("channel_id")
+    creator = page_creator(data)
     return {
         "title": data.get("title") or data.get("fulltitle") or None,
-        "creator": data.get("uploader") or data.get("channel") or None,
-        "handle": str(handle) if handle else None,
-        "creator_url": data.get("uploader_url") or data.get("channel_url") or None,
+        "creator": creator["name"],
+        "handle": creator["handle"],
+        "creator_url": creator["url"],
         "duration_s": float(duration) if isinstance(duration, (int, float)) else None,
     }
 
 
 def _referer_args(referer):
-    """`--referer PÁGINA` para o yt-dlp, só com página HTTPS pública; vazio sem referer."""
+    """`--referer PAGE` for yt-dlp, only with a public HTTPS page; empty without a referer."""
     if referer is None:
         return []
     if not public_url(referer):
-        raise ProviderError("A página de origem do vídeo precisa ser HTTPS pública, sem credenciais.")
+        raise ProviderError("The page the video comes from must be public HTTPS, without credentials.")
     return ["--referer", referer]
 
 
-# Fontes abertas (link direto e página com player embutido): o que o yt-dlp busca é conferido antes (`stream_check`).
+# Open sources (direct link and page with an embedded player): what yt-dlp fetches is checked first (`stream_check`).
 OPEN_WEB_PROVIDERS = ("direct_stream", "embedded_player")
 
 
 def _ytdlp_target(url):
-    """`(url, link_aberto)`: a URL que o yt-dlp recebe, só de fonte reconhecida, e se ela é link aberto.
+    """`(url, open_link)`: the URL that yt-dlp receives, only from a recognized source, and whether it is an open link.
 
-    YouTube, TikTok e Instagram seguem como vieram. Link direto (`.m3u8`/`.mp4`) passa por
-    `stream_check.vet`, que lê a playlist e confere cada endereço; o yt-dlp recebe a URL final e
-    roda atrás do proxy de saída conferida (`_egress`). Página não é aberta aqui (`read_pages=False`).
+    YouTube, TikTok and Instagram go on as they came. A direct link (`.m3u8`/`.mp4`) goes through
+    `stream_check.vet`, which reads the playlist and checks each address; yt-dlp receives the final URL and
+    runs behind the checked egress proxy (`_egress`). A page is not opened here (`read_pages=False`).
     """
     from .providers import resolve
 
@@ -465,7 +609,7 @@ def _ytdlp_target(url):
 
 @contextlib.contextmanager
 def _egress(open_web):
-    """Com `open_web`, o proxy de saída conferida no ar e uma pasta vazia (sem FFmpeg) para as chamadas de `run`."""
+    """With `open_web`, the checked egress proxy up and an empty folder (without FFmpeg) for the calls of `run`."""
     if not open_web:
         yield
         return
@@ -480,13 +624,13 @@ def _egress(open_web):
 def probe_remote(  # noqa: C901 - existing size; one branch per cache/retry/subtitle-language outcome
     url, langs=SUBTITLE_LANGS, cache=None, referer=None
 ):
-    """O que a fonte conta sobre si: duração, capítulos, legendas e descrição.
+    """What the source says about itself: duration, chapters, captions and description.
 
-    Um único pedido ao yt-dlp, sem baixar vídeo, com as mesmas pausas de
-    `GB_YTDLP_SLEEP` do resto da skill. O VTT das legendas fica na pasta privada
-    `.getbrolls-sources/` com 0600, nunca dentro de `brolls/`.
+    A single request to yt-dlp, without downloading video, with the same `GB_YTDLP_SLEEP` pauses
+    as the rest of the skill. The VTT of the captions stays in the private folder
+    `.getbrolls-sources/` with 0600, never inside `brolls/`.
     """
-    # Só páginas reconhecidas, nunca uma URL qualquer vinda do chat.
+    # Only recognized pages, never just any URL that came from the chat.
     via = _referer_args(referer)
     target, open_web = _ytdlp_target(url)
     cache = Path(cache) if cache is not None else None
@@ -496,16 +640,16 @@ def probe_remote(  # noqa: C901 - existing size; one branch per cache/retry/subt
     subtitles = {}
     with effects.temp_dir(folder=str(cache) if cache else None) as work, _egress(open_web):
         info = Path(work) / "probe.info.json"
-        # `--dump-single-json` implicaria `--simulate`, e em modo simulado o yt-dlp não
-        # escreve arquivo nenhum: os `.vtt` nunca chegavam ao disco e o `inspect` voltava
-        # sem uma única fala, por mais legendas que a fonte anunciasse. Com `--no-simulate`
-        # os arquivos aparecem e o stdout deixa de trazer JSON, então os metadados vêm do
-        # `.info.json` escrito ao lado das legendas.
+        # `--dump-single-json` would imply `--simulate`, and in simulated mode yt-dlp does not
+        # write any file: the `.vtt` files never reached the disk and `inspect` came back
+        # without a single line, no matter how many captions the source announced. With `--no-simulate`
+        # the files show up and stdout no longer has JSON, so the metadata comes from the
+        # `.info.json` written next to the captions.
         _, warnings = run(
             [
-                # Uma faixa que falha (429 num idioma só, tradução que sumiu) não pode
-                # derrubar a análise inteira: sem isto, o `pt` já baixado ia para o lixo
-                # junto com o erro do `en`. O que falta é tratado logo abaixo.
+                # A track that fails (429 in one language only, a translation that disappeared) cannot
+                # bring down the whole analysis: without this, the `pt` already downloaded was thrown away
+                # together with the error of `en`. What is missing is handled right below.
                 "--ignore-errors",
                 "--no-simulate",
                 "--skip-download",
@@ -535,30 +679,30 @@ def probe_remote(  # noqa: C901 - existing size; one branch per cache/retry/subt
         if info.is_file():
             raw = info.read_text(encoding="utf-8", errors="replace")
         else:
-            # `--ignore-errors` engole o motivo junto com o erro. Um segundo pedido, só
-            # de metadados (simulado, sem escrever arquivo nenhum), devolve a
-            # classificação de sempre — vídeo privado, 429, sessão exigida — em vez de um
-            # "metadados inválidos" genérico, e ainda salva título, duração e capítulos.
+            # `--ignore-errors` swallows the reason together with the error. A second request, only
+            # for metadata (simulated, without writing any file), returns the usual
+            # classification (private video, 429, session required) instead of a generic
+            # "metadata that is not valid", and still saves title, duration and chapters.
             raw, more = run(["--dump-single-json", "--skip-download", *via, "--", target], timeout=60, op="metadata")
             for w in more:
                 record_warning("YTDLP_WARNING", w)
         try:
             data = json.loads(raw)
         except ValueError:
-            raise ProviderError("yt-dlp retornou metadados inválidos.") from None
+            raise ProviderError("yt-dlp returned metadata that is not valid.") from None
         if not isinstance(data, dict):
-            raise ProviderError("yt-dlp retornou metadados inválidos.")
+            raise ProviderError("yt-dlp returned metadata that is not valid.")
         found = {_language_from(v.name): v for v in sorted(Path(work).glob("*.vtt"))}
-        # Na ordem pedida em `langs`: o primeiro idioma é o preferido quando dois
-        # trazem os mesmos tempos, e é essa ordem que `candidate_windows` respeita.
+        # In the order asked for in `langs`: the first language is the preferred one when two
+        # have the same times, and that is the order that `candidate_windows` respects.
         ordered = [found.pop(code) for code in langs if code in found]
         ordered += [found[code] for code in sorted(found)]
         for vtt in ordered:
             from .inspecting import parse_vtt, parse_vtt_language
 
             text = vtt.read_text(encoding="utf-8", errors="replace")
-            # O cabeçalho `Language:` do próprio arquivo vale mais que o sufixo do
-            # nome quando o sufixo não diz nada.
+            # The `Language:` header of the file itself is worth more than the suffix of the
+            # name when the suffix says nothing.
             language = _language_from(vtt.name)
             if language == "und":
                 language = parse_vtt_language(text) or language
@@ -592,9 +736,9 @@ def probe_remote(  # noqa: C901 - existing size; one branch per cache/retry/subt
             }
         )
     listed, total = relevant_langs(data, langs)
-    # Qual faixa é a fala de verdade. As outras são tradução automática do YouTube, e
-    # comparar a `--query` com uma delas invertia o aviso de idioma: uma fonte em
-    # inglês com faixa `pt` traduzida respondia "legenda em PT" para uma query em EN.
+    # Which track is what is really spoken. The others are automatic translations by YouTube, and
+    # comparing `--query` with one of them reversed the language warning: a source in
+    # English with a translated `pt` track answered "captions in PT" to a query in EN.
     original = _original_language(data) or data.get("language")
     return {
         "url": url,
@@ -603,26 +747,29 @@ def probe_remote(  # noqa: C901 - existing size; one branch per cache/retry/subt
         "duration_s": float(duration) if isinstance(duration, (int, float)) else None,
         "chapters": chapters,
         "subtitle_langs": listed,
-        # Quantas faixas a fonte anuncia ao todo; `subtitle_langs` mostra só as úteis.
+        # How many tracks the source announces in total; `subtitle_langs` shows only the useful ones.
         "subtitle_langs_total": total,
         "description": data.get("description") or "",
-        # Só o que a fonte declara: serve para avisar sobre 360°/VR antes da prévia.
+        # Only what the source declares: it is used to warn about 360°/VR before the preview.
         "tags": [str(tag) for tag in (data.get("tags") or []) if tag],
         "subtitles": subtitles,
     }
 
 
 def segment_arguments(start, end, output, open_web=False):
-    """Os argumentos do yt-dlp para baixar `[start, end]` em `output`.
+    """The yt-dlp arguments to download `[start, end]` to `output`.
 
-    No link aberto, o vídeo inteiro, num formato HTTP/HLS de arquivo único, pelo downloader nativo e sem
-    correção do FFmpeg: o corte de `[start, end]` é local, depois (`cut_local`).
+    For an open link, the whole video, in a single-file HTTP/HLS format, by the native downloader and without
+    an FFmpeg fixup: the cut of `[start, end]` is local, later (`cut_local`).
     """
     if open_web:
-        return ["-f", OPEN_WEB_FORMAT, "--downloader", "native", "--fixup", "never", "-o", str(output)]
+        picked = ["-f", OPEN_WEB_FORMAT, "-S", FORMAT_SORT]
+        return [*picked, "--downloader", "native", "--fixup", "never", "-o", str(output)]
     return [
         "-f",
         SEGMENT_FORMAT,
+        "-S",
+        FORMAT_SORT,
         "--download-sections",
         f"*{start}-{end}",
         "--force-keyframes-at-cuts",
@@ -636,57 +783,90 @@ def segment_arguments(start, end, output, open_web=False):
 
 
 def _local_input(path):
-    """`-i path` para o FFmpeg só com arquivo local e formato de vídeo: nada de rede nem de playlist."""
+    """`-i path` for FFmpeg only with a local file and a video format: no network and no playlist."""
     return ["-protocol_whitelist", LOCAL_PROTOCOLS, "-format_whitelist", LOCAL_FORMATS, "-i", str(path)]
 
 
 def cut_local(source, output, start, end):
-    """Corta `[start, end]` do vídeo baixado `source` em `output` (MP4 H.264/AAC), sem rede, e confere a leitura."""
+    """Cut `[start, end]` of the downloaded video `source` to `output` (MP4 H.264/AAC) offline, and check it decodes."""
+    from .media import check_picture, checking, encode_range
     from .media import run as media_run
 
-    # O HLS baixado é MPEG-TS, onde o salto na entrada cai depois do quadro-chave: salta até
-    # `CUT_SEEK_MARGIN_S` antes e decodifica o resto até `start`, preciso no quadro.
-    coarse = max(0.0, start - CUT_SEEK_MARGIN_S)
-    media_run(
-        [
-            *("ffmpeg", "-v", "error", "-ss", str(coarse)),
-            *_local_input(source),
-            *("-ss", str(start - coarse), "-t", str(end - start), "-map", "0:v:0", "-map", "0:a?"),
-            *("-c:v", "libx264", "-preset", "fast", "-pix_fmt", "yuv420p", "-c:a", "aac"),
-            *("-movflags", "+faststart", str(output)),
-        ],
-        op="open_web_cut",
-    )
+    # Every program that reads the file gets the same limits: a playlist in disguise opens nothing.
+    limits = _local_input(source)[:-2]
+    window = encode_range(source, output, start, end, limits=limits, whole=False, op="open_web_cut")
+    with checking(source, start, end, window, limits):
+        check_picture(output, window, limits)
     media_run(["ffmpeg", "-v", "error", *_local_input(output), "-f", "null", "-"], op="decode_check")
 
 
-def download_segment(url, target, start, end, referer=None):
-    """Baixa `[start, end]` de uma página social para `target` (sem sobrescrever).
+def _written_metadata(folder):
+    """The metadata that yt-dlp wrote next to the video (`--write-info-json`); empty when it cannot be read."""
+    for path in sorted(Path(folder).glob("*.info.json")):
+        with contextlib.suppress(OSError, ValueError):
+            data = json.loads(path.read_text(encoding="utf-8", errors="replace"))
+            if isinstance(data, dict):
+                return data
+    return {}
 
-    A duração entregue não é conferida aqui: quem chama (`acquisition`) aplica a mesma
-    regra de intervalo das outras fontes, inclusive o `tolerant` da varredura."""
+
+# YouTube puts each visit in experiments of its own, and in some of them a link of the video answers 403 at once, with a
+# current yt-dlp. The next visit usually falls in others; a video that is refused in all of these is really refused.
+YOUTUBE_VISITS = 3
+
+
+def _refused(error):
+    """Whether `run` failed because the source refused the download (HTTP 403), and for no other reason."""
+    cause = error.__cause__
+    return isinstance(cause, subprocess.CalledProcessError) and _classify_ytdlp_error(cause)[1] == "forbidden"
+
+
+def _run_segment(arguments, source, **extra):
+    """`run` for the download of `source`; what YouTube refuses is asked again, up to `YOUTUBE_VISITS` in all."""
+    from .providers import YOUTUBE_HOSTS
+
+    left = YOUTUBE_VISITS if urlsplit(source).hostname in YOUTUBE_HOSTS else 1
+    while True:
+        left -= 1
+        try:
+            return run([*arguments, "--", source], op="segment", **extra)
+        except ProviderError as exc:
+            if not left or not _refused(exc):
+                raise
+
+
+def download_segment(url, target, start, end, referer=None, *, creator=None):  # noqa: PLR0913  # pylint: disable=too-many-arguments
+    """Download `[start, end]` of a social page to `target` (without overwriting).
+
+    `creator`, an empty dictionary, receives what the page says about who posted (`page_creator`), read in the same
+    visit as the video.
+
+    The delivered duration is not checked here: the caller (`acquisition`) applies the same
+    range rule as for the other sources, including the `tolerant` of the scan."""
     from .media import run as media_run
 
     # Only recognized social pages, never a user-provided command or arbitrary URL.
     via = _referer_args(referer)
+    if creator is not None:
+        via += ["--write-info-json", "--no-write-playlist-metafiles"]
     source, open_web = _ytdlp_target(url)
     if not all(math.isfinite(v) for v in (start, end)) or start < 0 or end <= start:
-        raise ProviderError("Intervalo inválido para download social.")
+        raise ProviderError("The range is not valid for a social download.")
     target = Path(target)
     if _paths.strict_exists(target):
-        raise ProviderError("Destino existente; não foi sobrescrito.")
+        raise ProviderError("The destination already exists; it was not overwritten.")
     effects.mkdir(target.parent, parents=True, exist_ok=True)
     with effects.temp_dir(folder=target.parent) as folder:
         output = Path(folder) / "source.mp4"
-        # Link aberto: o vídeo inteiro em `full.mp4`, e o corte local dele em `output`.
+        # Open link: the whole video in `full.mp4`, and its local cut in `output`.
         fetched = Path(folder) / "full.mp4" if open_web else output
         extra = {"timeout": OPEN_WEB_TIMEOUT_S} if open_web else {}
         with _egress(open_web):
-            _, warnings = run(
-                [*segment_arguments(start, end, fetched, open_web), *via, "--", source], op="segment", **extra
-            )
+            _, warnings = _run_segment([*segment_arguments(start, end, fetched, open_web), *via], source, **extra)
         for w in warnings:
             record_warning("YTDLP_WARNING", w)
+        if creator is not None:
+            creator.update(page_creator(_written_metadata(folder)))
         if open_web:
             cut_local(fetched, output, start, end)
         else:
@@ -712,8 +892,8 @@ def doctor():
         "installed": exe is not None,
         "executable": str(exe) if exe is not None else None,
         "source": source,
-        "javascript_runtime": "deno" if shutil.which("deno") else "node" if shutil.which("node") else None,
+        "javascript_runtime": "deno" if _paths.which("deno") else "node" if _paths.which("node") else None,
         "youtube_api_key_required": False,
-        "instagram": "Navegador/Playwright → configs vídeo+áudio → " + _instagram_pairs_command(),
-        "scope": "Disponibilidade de executáveis; não comprova extração ao vivo nem versão/runtime EJS.",
+        "instagram": "Browser/Playwright → video+audio configs → " + _instagram_pairs_command(),
+        "scope": "Availability of the executables; it does not prove a live extraction or the EJS version/runtime.",
     }

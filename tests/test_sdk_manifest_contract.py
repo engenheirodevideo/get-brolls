@@ -1,5 +1,5 @@
-"""Contrato congelado do manifesto em `sdk_api` 1: campos opcionais, `metadata`,
-`requires`, `platforms`, `permissions.project_write` e `engines` aposentado."""
+"""Frozen contract of the manifest in `sdk_api` 1: optional fields, `metadata`,
+`requires`, `platforms`, `permissions.project_write` and the retired `engines`."""
 
 import json
 import shutil
@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _paths import ROOT
 from test_sdk_loader import MANIFEST, LoaderTestCase
 from test_sdk_manifest import BASE, write_plugin
@@ -22,8 +22,8 @@ FULL = {
     **BASE,
     "homepage": "https://example.com/acme",
     "license": "MIT OR Apache-2.0",
-    "author": "Acme Filmes",
-    "keywords": ["acervo", "stock-video"],
+    "author": "Acme Films",
+    "keywords": ["archive", "stock-video"],
     "platforms": ["linux", "darwin"],
     "requires": {
         "python": ["psycopg[binary]>=3.1", "requests"],
@@ -82,7 +82,7 @@ class FrozenFieldsTests(unittest.TestCase):
     def test_unknown_top_level_field_is_still_an_error(self):
         with self.assertRaises(ManifestError) as caught:
             _read({**BASE, "icon": "x.png"})
-        self.assertIn("campo desconhecido no manifesto: icon", str(caught.exception))
+        self.assertIn("unknown field in the manifest: icon", str(caught.exception))
 
 
 class OptionalFieldsTests(unittest.TestCase):
@@ -90,8 +90,8 @@ class OptionalFieldsTests(unittest.TestCase):
         data = _read(FULL)
         self.assertEqual("https://example.com/acme", data["homepage"])
         self.assertEqual("MIT OR Apache-2.0", data["license"])
-        self.assertEqual("Acme Filmes", data["author"])
-        self.assertEqual(["acervo", "stock-video"], data["keywords"])
+        self.assertEqual("Acme Films", data["author"])
+        self.assertEqual(["archive", "stock-video"], data["keywords"])
         self.assertEqual(["darwin", "linux"], data["platforms"])
         self.assertEqual(
             {
@@ -109,7 +109,7 @@ class OptionalFieldsTests(unittest.TestCase):
         self.assertIsNone(data["license"])
         self.assertIsNone(data["author"])
         self.assertEqual([], data["keywords"])
-        self.assertIsNone(data["platforms"])  # ausente: todas as plataformas
+        self.assertIsNone(data["platforms"])  # absent: every platform
         self.assertEqual({"python": [], "binaries": [], "runtimes": {}, "services": []}, data["requires"])
         self.assertEqual([], data["permissions"]["project_write"])
 
@@ -122,12 +122,13 @@ class OptionalFieldsTests(unittest.TestCase):
         for bad in ([], "x", 1, None):
             with self.subTest(bad=bad), self.assertRaises(ManifestError) as caught:
                 _read({**BASE, "metadata": bad})
-            self.assertIn("metadata tem que ser um objeto", str(caught.exception))
+            self.assertIn("metadata must be a JSON object", str(caught.exception))
 
     def test_engines_with_content_points_to_requires(self):
         with self.assertRaises(ManifestError) as caught:
             _read({**BASE, "engines": {"hyperframes": ">=0.8"}})
-        self.assertIn("engines foi substituído por requires (requires.runtimes)", str(caught.exception))
+        self.assertIn("engines was replaced by requires (requires.runtimes)", str(caught.exception))
+        self.assertIn("docs/SDK.md#manifest.", str(caught.exception))
         self.assertEqual("acme_drive", _read({**BASE, "engines": {}})["id"])
 
     def test_homepage_refuses_http_and_credentials(self):
@@ -153,10 +154,10 @@ class OptionalFieldsTests(unittest.TestCase):
             ("author", ""),
             ("author", "a" * 121),
             ("author", ["Acme"]),
-            ("keywords", ["Maiuscula"]),
+            ("keywords", ["Uppercase"]),
             ("keywords", ["dup", "dup"]),
             ("keywords", [f"k{i}" for i in range(11)]),
-            ("keywords", "acervo"),
+            ("keywords", "archive"),
         )
         for field, bad in cases:
             with self.subTest(field=field, bad=bad), self.assertRaises(ManifestError) as caught:
@@ -241,7 +242,7 @@ class ProjectWriteTests(unittest.TestCase):
     def test_unknown_permission_key_is_refused(self):
         with self.assertRaises(ManifestError) as caught:
             _read({**BASE, "permissions": {"network": [], "write": ["x"]}})
-        self.assertIn("permissions só aceita network, env, paths e project_write", str(caught.exception))
+        self.assertIn("permissions only accepts network, env, paths and project_write", str(caught.exception))
 
 
 class WrongPlatformTests(LoaderTestCase):
@@ -267,7 +268,7 @@ class WrongPlatformTests(LoaderTestCase):
 
 class DuplicateKeyTests(unittest.TestCase):
     def test_a_repeated_key_is_refused_even_when_the_last_one_is_valid(self):
-        # `json.loads` guarda a última: `{"id": "hyperframes", ..., "id": "acme_drive"}` passaria como acme_drive.
+        # `json.loads` keeps the last one: `{"id": "hyperframes", ..., "id": "acme_drive"}` would pass as acme_drive.
         for text in (
             '{"id": "hyperframes", "name": "A", "id": "acme_drive"}',
             '{"name": "A", "name": "B", "permissions": {"network": [], "network": []}}',
@@ -280,7 +281,7 @@ class DuplicateKeyTests(unittest.TestCase):
                 folder = write_plugin(tmp, BASE)
                 (folder / "getbrolls-plugin.json").write_text(text, encoding="utf-8")
                 read_manifest(folder)
-            self.assertIn("chave repetida", str(caught.exception))
+            self.assertIn("repeated key", str(caught.exception))
 
 
 class ExampleManifestTests(unittest.TestCase):

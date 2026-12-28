@@ -1,4 +1,4 @@
-"""Runtime compartilhado: uma versão por parte, marcador de pronto e destino da instalação."""
+"""Shared runtime: one version per part, the ready marker and the target of the installation."""
 
 import json
 import os
@@ -8,8 +8,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-import _paths  # noqa: F401  (efeito de import: põe scripts/ no sys.path)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+import _paths  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 from getbrolls import _paths as paths
 from getbrolls import bootstrap, runtime_parts, venv_state
@@ -23,14 +23,14 @@ def _touch(path, text=""):
 
 
 def _fake_wheel(base):
-    """Pacote instalado com os arquivos de dependência do runtime."""
+    """An installed package with the dependency files of the runtime."""
     pkg = base / "site" / "getbrolls"
     data = pkg / "_data"
     _touch(data / "MANIFEST", "")
     _touch(data / "requirements-bootstrap.txt", "pip==1\n")
     _touch(data / "requirements.txt", "yt-dlp==1\n")
-    _touch(data / "package.json", '{"name": "t"}\n')
-    _touch(data / "package-lock.json", "{}\n")
+    _touch(data / "assets/playwright/package.json", '{"name": "t"}\n')
+    _touch(data / "assets/playwright/package-lock.json", "{}\n")
     return paths.detect(pkg)
 
 
@@ -40,8 +40,8 @@ def _fake_checkout(base):
         _touch(root / sentinel)
     _touch(root / "requirements-bootstrap.txt", "pip==1\n")
     _touch(root / "requirements.txt", "yt-dlp==1\n")
-    _touch(root / "package.json", "{}\n")
-    _touch(root / "package-lock.json", "{}\n")
+    _touch(root / "assets/playwright/package.json", "{}\n")
+    _touch(root / "assets/playwright/package-lock.json", "{}\n")
     pkg = root / "scripts" / "getbrolls"
     pkg.mkdir(parents=True)
     return paths.detect(pkg)
@@ -55,7 +55,7 @@ def _clean_env(**values):
 
 
 def _build_venv(root, home=None):
-    """`.venv` mínima: o `pyvenv.cfg` e o Python da venv que o `part_ready` confere."""
+    """A minimal `.venv`: the `pyvenv.cfg` and the Python of the venv that `part_ready` checks."""
     home = home if home is not None else Path(sys.executable).parent
     _touch(root / ".venv" / "pyvenv.cfg", f"home = {home}\nversion = 3\n")
     _touch(paths.venv_python(root / ".venv"))
@@ -63,7 +63,7 @@ def _build_venv(root, home=None):
 
 class _Layout(unittest.TestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with  # limpo no addCleanup
+        tmp = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with  # cleaned in addCleanup
         self.addCleanup(tmp.cleanup)
         self.base = Path(tmp.name)
         self.home = self.base / "home"
@@ -92,21 +92,21 @@ class ShaTests(_Layout):
         self.assertNotEqual(venv, paths.part_sha("venv"))
         self.assertEqual(tools, paths.part_sha("tools"))
         venv = paths.part_sha("venv")
-        _touch(self.data / "package-lock.json", '{"lockfileVersion": 3}\n')
+        _touch(self.data / "assets/playwright/package-lock.json", '{"lockfileVersion": 3}\n')
         self.assertEqual(venv, paths.part_sha("venv"))
         self.assertNotEqual(tools, paths.part_sha("tools"))
         tools = paths.part_sha("tools")
-        _touch(self.data / "package.json", '{"name": "other"}\n')
+        _touch(self.data / "assets/playwright/package.json", '{"name": "other"}\n')
         self.assertNotEqual(tools, paths.part_sha("tools"))
 
     def test_part_sha_is_none_without_the_files(self):
-        (self.data / "package.json").unlink()
+        (self.data / "assets/playwright/package.json").unlink()
         self.assertIsNone(paths.part_sha("tools"))
         self.assertIsNotNone(paths.part_sha("venv"))
 
     def test_part_sha_is_cached_until_a_file_changes(self):
         first = paths.part_sha("venv")
-        with patch.object(paths.hashlib, "sha256", side_effect=AssertionError("recalculou")):
+        with patch.object(paths.hashlib, "sha256", side_effect=AssertionError("computed again")):
             self.assertEqual(first, paths.part_sha("venv"))
         _touch(self.data / "requirements.txt", "yt-dlp==333\n")
         self.assertNotEqual(first, paths.part_sha("venv"))
@@ -144,7 +144,7 @@ class ReadyMarkerTests(_Layout):
 
     def test_venv_whose_base_python_is_gone_is_not_ready(self):
         root = self.base / "explicit"
-        _build_venv(root, home=self.base / "python-removido")
+        _build_venv(root, home=self.base / "python-removed")
         runtime_parts.write_marker("venv", root, "ready")
         self.assertFalse(paths.part_ready("venv", root))
         (root / ".venv" / "pyvenv.cfg").unlink()
@@ -177,13 +177,13 @@ class ReadyMarkerTests(_Layout):
 
     def test_write_marker_refuses_an_unknown_status(self):
         with self.assertRaises(ValueError):
-            runtime_parts.write_marker("venv", self.base, "quase")
+            runtime_parts.write_marker("venv", self.base, "almost")
 
     def test_read_marker_never_raises(self):
         root = self.base / "explicit"
         self.assertIsNone(paths.read_marker("venv", root))
         marker = paths.marker_path("venv", root)
-        _touch(marker, "{nao é json")
+        _touch(marker, "{not json")
         self.assertIsNone(paths.read_marker("venv", root))
         _touch(marker, "[1, 2]")
         self.assertIsNone(paths.read_marker("venv", root))
@@ -223,7 +223,7 @@ class TargetTests(_Layout):
             self.assertTrue(paths.from_profile("GB_RUNTIME_DIR"))
             self.assertEqual((Path(explicit), "profile"), paths.runtime_root("venv"))
             self.assertEqual("profile", paths.venv_dir().source)
-        with patch.dict(os.environ, {"GB_RUNTIME_DIR": str(self.base / "outra")}):
+        with patch.dict(os.environ, {"GB_RUNTIME_DIR": str(self.base / "other")}):
             self.assertFalse(paths.from_profile("GB_RUNTIME_DIR"))
             self.assertEqual("GB_RUNTIME_DIR", paths.venv_dir().source)
 
@@ -240,7 +240,7 @@ class ConflictTests(_Layout):
             message = paths.runtime_conflict("venv")
             assert message is not None
             self.assertIn("GB_RUNTIME_DIR", message)
-            self.assertIn("outra versão", message)
+            self.assertIn("another version", message)
             self.assertNotIn(str(self.base), message)
             self.assertEqual(message, paths.runtime_info()["venv"]["conflict"])
             self.assertIsNone(paths.runtime_conflict("tools"))
@@ -260,7 +260,7 @@ class ConflictTests(_Layout):
 
 
 def _newer_marker(part, root, status="ready"):
-    """Marcador da versão atual da parte, mas com o `schema` de uma versão mais nova do getbrolls."""
+    """A marker of the current version of the part, but with the `schema` of a newer version of getbrolls."""
     path = runtime_parts.write_marker(part, root, status)
     marker = json.loads(path.read_text(encoding="utf-8"))
     marker["schema"] = paths.MARKER_SCHEMA_VERSION + 1
@@ -269,12 +269,12 @@ def _newer_marker(part, root, status="ready"):
 
 
 class NewerMarkerTests(_Layout):
-    """Um marcador mais novo é "não pronto e não é desta versão": nunca "ausente, monte por cima"."""
+    """A newer marker means "not ready and not of this version", never "absent, build over it"."""
 
     def test_only_this_version_or_an_unversioned_marker_is_supported(self):
         current = paths.MARKER_SCHEMA_VERSION
         self.assertTrue(paths.marker_supported({"schema": current}))
-        self.assertTrue(paths.marker_supported({"status": "ready"}))  # sem o campo: vale 1
+        self.assertTrue(paths.marker_supported({"status": "ready"}))  # without the field: counts as 1
         for value in (current + 1, 0, True, "1", 1.0, None):
             with self.subTest(value=value):
                 self.assertFalse(paths.marker_supported({"schema": value}))
@@ -309,10 +309,10 @@ class NewerMarkerTests(_Layout):
         self.assertFalse(paths.part_ready("venv", root))
         message = paths.runtime_conflict("venv")
         assert message is not None
-        self.assertIn("versão mais nova", message)
+        self.assertIn("newer version", message)
         self.assertNotIn(str(self.base), message)
         self.assertEqual(message, paths.runtime_info()["venv"]["conflict"])
-        # A decisão sob a trava da raiz: o `setup` público pararia antes, no `runtime_conflict` acima.
+        # The decision under the lock of the root: the public `setup` would stop before it, at `runtime_conflict` above.
         with self.assertRaises(UsageError) as caught:
             bootstrap._part_state("venv", root)  # pylint: disable=protected-access
         self.assertEqual(message, str(caught.exception))

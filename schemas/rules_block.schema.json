@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "getbrolls rules block v1",
-  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.5/schemas/rules_block.schema.json",
-  "description": "O bloco ```json de um RULES.md (o modelo da instalação, o global em $GB_HOME, o de GB_RULES_FILE e o do projeto), depois de fundir as camadas. A pessoa edita o arquivo; init-rules e o seed do projeto gravam a partir do modelo. O código (scripts/getbrolls/rules.py) é a autoridade das mensagens e confere também o que este schema não expressa: fontes conhecidas em preferred_providers, domínios em minúsculas, os campos do modo user_declaration e o bloco de ritmo. version ausente vale 1; um número maior que o suportado é recusado com a frase padrão. Objeto aberto: chave desconhecida é ignorada (como na 2.5).",
+  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.6/schemas/rules_block.schema.json",
+  "description": "The ```json block of a RULES.md (the template of the installation, the global one in $GB_HOME, the one from GB_RULES_FILE and the one of the project), after the layers are merged. The person edits the file; init-rules and the project seed write it from the template. The code (scripts/getbrolls/rules.py) is the authority for the messages and also checks what this schema does not express: known sources in preferred_providers, domains in lowercase, the fields of the user_declaration mode and the pacing block. An absent version counts as 1; a number higher than the supported one is refused with the standard sentence. Open object: an unknown key is ignored (as in 2.5).",
   "type": "object",
   "properties": {
     "version": {

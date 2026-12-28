@@ -20,10 +20,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _media import skip_unless_ffmpeg, synth_audio, synth_video
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 from getbrolls import instagram_media, logs, social
 from getbrolls import instagram_pairs as ig
@@ -32,11 +32,11 @@ from getbrolls.http import ProviderError
 PUBLIC_DNS = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443))]
 
 # Fake secrets/identifiers used only to assert they never reach a log line.
-FAKE_COOKIE = "Cookie: session=SEGREDO-COOKIE-9Q2"
-FAKE_HEADER = "Authorization: Bearer SEGREDO-TOKEN-7X1"
-FAKE_URL = "https://cdn.example.test/reel/VIDEO-SECRETPATH.mp4?Signature=SEGREDO-SIG"
-FAKE_TITLE = "Meu Titulo Bem Secreto"
-FAKE_QUERY = "receita de bolo de cenoura caseiro"
+FAKE_COOKIE = "Cookie: session=SECRET-COOKIE-9Q2"
+FAKE_HEADER = "Authorization: Bearer SECRET-TOKEN-7X1"
+FAKE_URL = "https://cdn.example.test/reel/VIDEO-SECRETPATH.mp4?Signature=SECRET-SIG"
+FAKE_TITLE = "My Very Secret Title"
+FAKE_QUERY = "homemade carrot cake recipe"
 
 
 def _joined(cm):
@@ -245,11 +245,11 @@ class InstagramPairsMediaUrlRefusedTests(unittest.TestCase):
 
     def test_credentials_in_url_logs_reason_without_the_password(self):
         with self.assertLogs("getbrolls.instagram_pairs", "WARNING") as cm, self.assertRaises(ig.CollectError):
-            ig.validate_media_url("https://user:SEGREDO-SENHA@example.org/media", Path("cfg.conf"))
+            ig.validate_media_url("https://user:SECRET-PASSWORD@example.org/media", Path("cfg.conf"))
         joined = _joined(cm)
         self.assertIn("event=media_url_refused", joined)
         self.assertIn("reason=credentials_in_url", joined)
-        self.assertNotIn("SEGREDO-SENHA", joined)
+        self.assertNotIn("SECRET-PASSWORD", joined)
 
     def test_local_host_logs_reason(self):
         with self.assertLogs("getbrolls.instagram_pairs", "WARNING") as cm, self.assertRaises(ig.CollectError):
@@ -318,7 +318,7 @@ class InstagramPairsBlockedLoggingTests(unittest.TestCase):
             self.assertEqual("403", exc.http_status)
 
     def test_record_failure_logs_blocked_with_http_status_and_recorded_flag(self):
-        exc = ig.CollectError("CDN recusou o config x com HTTP 429; pare o lote", cooldown=True)
+        exc = ig.CollectError("The CDN refused the config x with HTTP 429; stop the batch", cooldown=True)
         exc.http_status = "429"
 
         class Args:
@@ -388,6 +388,7 @@ class InstagramPairsBatchIntegrationTests(unittest.TestCase):
             max_per_run = 25
             summary_json = None
             continue_on_error = False
+            fail_on_duplicate_audio = False
             project = None
 
         pairs = [("creatorname_01_ABCDEF", Path("v.conf"), Path("a.conf"))]

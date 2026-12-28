@@ -1,4 +1,4 @@
-"""`plugins --action new` + `getbrolls.sdk.testing`: o plugin gerado passa no próprio teste e no check."""
+"""`plugins --action new` + `getbrolls.sdk.testing`: the generated plugin passes its own test and the check."""
 
 import copy
 import importlib.util
@@ -11,10 +11,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-# Any só aparece citado em cast("Any", ...); o pyright resolve a string, o pylint não.
+# Any appears only quoted in cast("Any", ...); pyright resolves the string, pylint does not.
 from typing import Any, cast  # pylint: disable=unused-import
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
 from _paths import ROOT
 from test_sdk_loader import LoaderTestCase
@@ -24,7 +24,7 @@ from getbrolls.sdk.exporters import validate_export_result
 
 
 def _load_plugin(folder):
-    """Importa o `plugin.py` gerado sem registrar nada (só para chamar a função pura)."""
+    """Import the generated `plugin.py` without registering anything (only to call the pure function)."""
     spec = importlib.util.spec_from_file_location(f"gb_scaffold_{folder.name}", folder / "plugin.py")
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
@@ -58,10 +58,10 @@ class ContractCheckTests(unittest.TestCase):
     def test_good_contributions_pass(self):
         testing.check_provider(_Provider())
         testing.check_route(_Route())
-        testing.check_command(CommandSpec("ola", "Diz olá", lambda args, ctx: {}))
+        testing.check_command(CommandSpec("hello", "Says hello", lambda args, ctx: {}))
 
     def test_each_break_has_a_clear_message(self):
-        class SemRefresh:
+        class WithoutRefresh:
             name = "demo"
             capabilities = ProviderCapabilities(search=True)
 
@@ -71,21 +71,21 @@ class ContractCheckTests(unittest.TestCase):
             def resolve(self, url):
                 return None
 
-        class EstagioErrado(_Route):
-            stage = "sempre"
+        class WrongStage(_Route):
+            stage = "always"
 
-        class PrepareCurto(_Route):
-            # Assinatura curta de propósito: é o próprio contrato quebrado que o
-            # teste espera que check_route detecte.
+        class ShortPrepare(_Route):
+            # A short signature on purpose: it is the broken contract itself that the
+            # test expects check_route to detect.
             def prepare(self, item):  # pylint: disable=arguments-differ
                 return None
 
         cases = (
-            (testing.check_provider, SemRefresh(), "refresh"),
-            (testing.check_route, EstagioErrado(), "stage"),
-            (testing.check_route, PrepareCurto(), "prepare(item, workdir)"),
-            (testing.check_command, CommandSpec("ola", "Diz olá", cast("Any", lambda args: {})), "(args, ctx)"),
-            (testing.check_command, CommandSpec("Ola Mundo", "x", lambda args, ctx: {}), "name"),
+            (testing.check_provider, WithoutRefresh(), "refresh"),
+            (testing.check_route, WrongStage(), "stage"),
+            (testing.check_route, ShortPrepare(), "prepare(item, workdir)"),
+            (testing.check_command, CommandSpec("hello", "Says hello", cast("Any", lambda args: {})), "(args, ctx)"),
+            (testing.check_command, CommandSpec("Hello World", "x", lambda args, ctx: {}), "name"),
             (testing.check_command, object(), "api.command"),
         )
         for check, val, fragment in cases:
@@ -109,7 +109,7 @@ class ScaffoldTests(LoaderTestCase):
             "GB_HOME": str(self.home),
             "PYTHONPATH": str(ROOT / "scripts"),
             "PYTHONDONTWRITEBYTECODE": "1",
-            # A saída é lida como UTF-8: no Windows, sem isto o filho escreve em cp1252.
+            # The output is read as UTF-8: on Windows, without this the child writes in cp1252.
             "PYTHONIOENCODING": "utf-8",
         }
         return subprocess.run(
@@ -123,7 +123,7 @@ class ScaffoldTests(LoaderTestCase):
 
     def test_every_kind_passes_its_own_test_and_the_check(self):
         for kind in ("provider", "route", "command"):
-            plugin_id = f"meu_{kind}"
+            plugin_id = f"my_{kind}"
             with self.subTest(kind=kind):
                 out = run_cli(
                     "plugins",
@@ -154,7 +154,7 @@ class ScaffoldTests(LoaderTestCase):
             "--action",
             "new",
             "--id",
-            "meu_export",
+            "my_export",
             "--kind",
             "exporter",
             "--path",
@@ -164,7 +164,7 @@ class ScaffoldTests(LoaderTestCase):
         folder = Path(out["created"])
         self.assertEqual("exporter", out["kind"])
         manifest = json.loads((folder / "getbrolls-plugin.json").read_text(encoding="utf-8"))
-        self.assertEqual({"exporters": ["meu_export"]}, manifest["contributes"])
+        self.assertEqual({"exporters": ["my_export"]}, manifest["contributes"])
         self.assertEqual({"network": [], "env": [], "paths": []}, manifest["permissions"])
         done = self.run_generated_test(folder)
         self.assertEqual(0, done.returncode, done.stderr)
@@ -172,26 +172,26 @@ class ScaffoldTests(LoaderTestCase):
         self.assertFalse(list(folder.rglob("__pycache__")))
         checked = run_cli("plugins", "--action", "check", "--path", folder, env=self.env())
         self.assertTrue(checked["ok"])
-        self.assertEqual(["meu_export"], checked["contracts"]["exporters"])
+        self.assertEqual(["my_export"], checked["contracts"]["exporters"])
 
     def test_new_exporter_output_is_escaped_and_deterministic(self):
-        out = scaffold.new("meu_html", "exporter", self.parent)
+        out = scaffold.new("my_html", "exporter", self.parent)
         module = _load_plugin(Path(out["created"]))
         plan = copy.deepcopy(exporters.sample_plan())
-        plan["meta"]["tema"] = 'Tema <script>alert("x")</script> & cia'
-        plan["scenes"][0]["title"] = "<b>Cena</b>"
-        first = module.exporta(copy.deepcopy(plan), {"args": {}})
-        second = module.exporta(copy.deepcopy(plan), {"args": {}})
+        plan["meta"]["tema"] = 'Topic <script>alert("x")</script> & co'
+        plan["scenes"][0]["title"] = "<b>Scene</b>"
+        first = module.export_plan(copy.deepcopy(plan), {"args": {}})
+        second = module.export_plan(copy.deepcopy(plan), {"args": {}})
         self.assertEqual(first, second)
         html = first.files["index.html"]
         self.assertNotIn("<script>", html)
-        self.assertNotIn("<b>Cena</b>", html)
+        self.assertNotIn("<b>Scene</b>", html)
         self.assertIn("&lt;script&gt;", html)
-        self.assertIn("&amp; cia", html)
+        self.assertIn("&amp; co", html)
         self.assertEqual([], list(first.media))
         validate_export_result(first)
         with self.assertRaises(PluginError) as caught:
-            module.exporta({**plan, "export_version": 3}, {"args": {}})
+            module.export_plan({**plan, "export_version": 3}, {"args": {}})
         self.assertIn("export_version 3", str(caught.exception))
 
     def test_unknown_kind_lists_all_four(self):
@@ -204,7 +204,7 @@ class ScaffoldTests(LoaderTestCase):
 
     def test_generated_plugin_installs_and_its_command_runs(self):
         out = run_cli(
-            "plugins", "--action", "new", "--id", "meu_cmd", "--kind", "command", "--path", self.parent, env=self.env()
+            "plugins", "--action", "new", "--id", "my_cmd", "--kind", "command", "--path", self.parent, env=self.env()
         )
         preview = run_cli("plugins", "--action", "install", "--source", out["created"], env=self.env())
         run_cli(
@@ -218,13 +218,13 @@ class ScaffoldTests(LoaderTestCase):
             preview["plugin"]["sha256"],
             env=self.env(),
         )
-        result = run_cli("x", "meu_cmd", "resumo", env=self.env())
-        self.assertEqual({"plugin": "meu_cmd", "candidatos": 0, "args": {}}, result["result"])
+        result = run_cli("x", "my_cmd", "summary", env=self.env())
+        self.assertEqual({"plugin": "my_cmd", "candidates": 0, "args": {}}, result["result"])
 
     def test_bad_input_and_existing_folder_are_refused(self):
-        run_cli("plugins", "--action", "new", "--id", "Ruim", "--kind", "provider", expect=2, env=self.env())
+        run_cli("plugins", "--action", "new", "--id", "Bad", "--kind", "provider", expect=2, env=self.env())
         run_cli("plugins", "--action", "new", "--id", "core", "--kind", "provider", expect=1, env=self.env())
-        run_cli("plugins", "--action", "new", "--id", "sem_tipo", expect=2, env=self.env())
+        run_cli("plugins", "--action", "new", "--id", "no_kind", expect=2, env=self.env())
         run_cli("plugins", "--action", "new", "--id", "dup", "--kind", "command", "--path", self.parent, env=self.env())
         err = run_cli(
             "plugins",
@@ -239,11 +239,11 @@ class ScaffoldTests(LoaderTestCase):
             expect=1,
             env=self.env(),
         )
-        self.assertIn("já existe", err["error"])
+        self.assertIn("already exists", err["error"])
 
     def test_check_reports_a_broken_contract_as_a_plugin_error(self):
         out = run_cli(
-            "plugins", "--action", "new", "--id", "meu_route", "--kind", "route", "--path", self.parent, env=self.env()
+            "plugins", "--action", "new", "--id", "my_route", "--kind", "route", "--path", self.parent, env=self.env()
         )
         plugin = Path(out["created"]) / "plugin.py"
         plugin.write_text(
@@ -251,7 +251,7 @@ class ScaffoldTests(LoaderTestCase):
             encoding="utf-8",
         )
         err = run_cli("plugins", "--action", "check", "--path", out["created"], expect=1, env=self.env())
-        self.assertIn("Plugin meu_route: contrato", err["error"])
+        self.assertIn("Plugin my_route: contract", err["error"])
         self.assertIn("prepare(item, workdir)", err["error"])
 
 

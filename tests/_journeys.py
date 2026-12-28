@@ -1,10 +1,10 @@
-"""Base dos testes de jornada: o produto inteiro pela CLI real, sem rede e sem tocar a pasta pessoal.
+"""Base of the journey tests: the whole product through the real CLI, with no network and without touching ~/.getbrolls.
 
-Cada teste de jornada ganha uma pasta pessoal (`GB_HOME`), um projeto e um vídeo sintético só dele.
-A fonte de busca é um plugin `demo` local (provider + rota de prévia que copia o vídeo sintético):
-o caminho `brief → search → preview → approve → permit → fetch → deliver` roda de verdade, com FFmpeg
-real, e a única coisa que falta é a internet. Tudo passa por subprocesso (`_cli.run_cli`), como a pessoa
-ou o agente usariam, então código de saída, JSON de sucesso (stdout) e JSON de erro (stderr) são os reais.
+Each journey test gets its own personal folder (`GB_HOME`), project and synthetic video.
+The search source is a local `demo` plugin (a provider plus a preview route that copies the synthetic video):
+the path `brief → search → preview → approve → permit → fetch → deliver` runs for real, with the real FFmpeg,
+and the only thing missing is the internet. Everything goes through a subprocess (`_cli.run_cli`), as the person
+or the agent would use it, so the exit code, the success JSON (stdout) and the error JSON (stderr) are the real ones.
 """
 
 import copy
@@ -16,23 +16,25 @@ import tempfile
 import unittest
 from pathlib import Path
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
 from _media import synth_video
 from _paths import CLI_ARGV
 
 from getbrolls.ledger import Ledger
 
-EVIDENCE = "Material próprio de teste sintético."
-APPROVAL = "Aprovo este trecho para o vídeo."
+EVIDENCE = "Own synthetic test material."
+APPROVAL = "I approve this shot for the video."
 
+# The beats are in Portuguese on purpose: a brief can be in Portuguese, and its accents go through the whole
+# journey. The journey tests quote their ids and queries.
 BRIEF = {
     "version": 1,
     "video": {
-        "title": "Reels sobre o mar",
-        "objective": "Mostrar o mar calmo antes da tempestade",
-        "audience": "Quem edita vídeo",
+        "title": "Reel about the sea",
+        "objective": "Show the calm sea before the storm",
+        "audience": "People who edit video",
         "delivery": {"format": "native", "duration_s": 30, "platform": "instagram"},
     },
     "rights": {"posture": "per_item_evidence", "stock_allowed": False, "notes": None},
@@ -53,8 +55,8 @@ BRIEF = {
     ],
 }
 
-# Fonte de mentira: duas respostas por busca (ids 1 e 2), nenhuma para a palavra "nada". A rota de prévia
-# copia o vídeo sintético que o teste aponta em DEMO_SOURCE e anota cada chamada em DEMO_CALLS.
+# Fake source: two answers per search (ids 1 and 2), none for the word "nada". The preview route copies the
+# synthetic video that the test points to in DEMO_SOURCE and writes down each call in DEMO_CALLS.
 PLUGIN_CODE = """
 import os
 import shutil
@@ -63,7 +65,7 @@ from pathlib import Path
 from getbrolls.sdk import ProviderCapabilities, RouteResult
 
 
-class Fonte:
+class Source:
     name = "demo"
     capabilities = ProviderCapabilities(search=True, route="demo")
 
@@ -89,7 +91,7 @@ class Fonte:
         return item
 
 
-class Copia:
+class Copy:
     name = "demo"
     stage = "preview"
 
@@ -102,8 +104,8 @@ class Copia:
 
 
 def register(api):
-    api.provider(Fonte(api))
-    api.route(Copia())
+    api.provider(Source(api))
+    api.route(Copy())
 """
 PLUGIN_MANIFEST = {
     "id": "demo",
@@ -118,7 +120,7 @@ PLUGIN_MANIFEST = {
 
 
 def write_brief(project, data=None):
-    """BRIEF.md com um único bloco JSON (o formato que o `brief` lê)."""
+    """BRIEF.md with a single JSON block (the format that `brief` reads)."""
     body = json.dumps(BRIEF if data is None else data, ensure_ascii=False, indent=2)
     path = Path(project) / "BRIEF.md"
     path.write_text("---\ntype: brief\n---\n\n# Brief\n\n```json\n" + body + "\n```\n", encoding="utf-8")
@@ -126,14 +128,14 @@ def write_brief(project, data=None):
 
 
 def brief_with(**changes):
-    """Cópia do BRIEF de jornada com `changes` na raiz."""
+    """Copy of the journey BRIEF with `changes` at the root."""
     data = copy.deepcopy(BRIEF)
     data.update(changes)
     return data
 
 
 def install_plugin(home, manifest, code):
-    """Escreve um plugin em `<home>/plugins/<id>` (ainda desligado)."""
+    """Writes a plugin to `<home>/plugins/<id>` (still off)."""
     folder = Path(home) / "plugins" / manifest["id"]
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "getbrolls-plugin.json").write_text(json.dumps(manifest), encoding="utf-8")
@@ -142,7 +144,7 @@ def install_plugin(home, manifest, code):
 
 
 class JourneyCase(unittest.TestCase):
-    """Pasta pessoal, projeto e vídeo sintético por teste; `gb(...)` roda a CLI real contra eles."""
+    """A personal folder, a project and a synthetic video per test; `gb(...)` runs the real CLI against them."""
 
     def setUp(self):
         base = Path(tempfile.mkdtemp(prefix="gb-journey-")).resolve()
@@ -151,7 +153,7 @@ class JourneyCase(unittest.TestCase):
         self.project = base / "project"
         self.project.mkdir()
         self.calls = base / "calls.txt"
-        self.source = base / "fonte.mp4"
+        self.source = base / "source.mp4"
         synth_video(self.source, size="160x90", duration=6, rate=10)
         self.env = {
             "GB_HOME": str(self.home),
@@ -163,11 +165,11 @@ class JourneyCase(unittest.TestCase):
         }
 
     def gb(self, *args, expect=0, project=True):
-        """Roda `gb.py <args> --project <projeto>`; devolve o JSON de stdout (expect=0) ou o de stderr."""
+        """Runs `gb.py <args> --project <project>`; returns the JSON of stdout (expect=0) or of stderr."""
         return run_cli(*args, project=self.project if project else None, expect=expect, env=self.env)
 
     def raw(self, *args):
-        """O subprocesso cru (para o que não sai em JSON, como o uso do argparse)."""
+        """The raw subprocess (for what does not come out as JSON, such as the argparse usage)."""
         return subprocess.run(
             [*CLI_ARGV, *map(str, args), "--project", str(self.project)],
             capture_output=True,
@@ -178,7 +180,7 @@ class JourneyCase(unittest.TestCase):
         )
 
     def enable_demo(self):
-        """Instala e liga o plugin `demo` pela CLI, como a pessoa faria (`plugins --action enable --yes`)."""
+        """Installs and turns on the `demo` plugin through the CLI, like a person (`plugins --action enable --yes`)."""
         install_plugin(self.home, PLUGIN_MANIFEST, PLUGIN_CODE)
         done = self.gb("plugins", "--action", "enable", "--id", "demo", "--yes", project=False)
         self.assertTrue(done["enabled"], done)
@@ -193,7 +195,7 @@ class JourneyCase(unittest.TestCase):
         return next(row for row in self.manifest()["items"] if row["id"] == ident)
 
     def ledger_bytes(self):
-        """O manifest como está no disco: prova de que uma recusa não gravou nada."""
+        """The manifest as it is on disk: proof that a refusal wrote nothing."""
         return (self.project / "brolls" / "manifest.json").read_bytes()
 
     def approve(self, ident, expect=0):
@@ -203,7 +205,7 @@ class JourneyCase(unittest.TestCase):
         return self.gb("permit", "--candidate", ident, "--evidence", EVIDENCE, expect=expect)
 
     def collect(self, ident, start=0, end=2):
-        """preview → approve → permit → fetch de um candidato; devolve o JSON do fetch."""
+        """preview → approve → permit → fetch of one candidate; returns the JSON of the fetch."""
         self.gb("preview", "--candidate", ident, "--start", start, "--end", end)
         self.approve(ident)
         self.permit(ident)

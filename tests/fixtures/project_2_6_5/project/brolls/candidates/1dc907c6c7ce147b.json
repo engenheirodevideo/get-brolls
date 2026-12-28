@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "id": "direct_stream:aed936d9896cd22e:shot:encerramento",
+  "provider": "direct_stream",
+  "source_id": "aed936d9896cd22e",
+  "source_url": "https://videos.example.com/garrafa-termica.mp4",
+  "title": "Vídeo direto · videos.example.com",
+  "creator": {
+    "name": null,
+    "url": null
+  },
+  "query": null,
+  "collected_at": "2026-12-27T09:18:07.635758+00:00",
+  "match": {
+    "kind": "literal",
+    "reason": null
+  },
+  "media": {
+    "duration_s": null,
+    "width": null,
+    "height": null,
+    "fps": null,
+    "kind": "video"
+  },
+  "preview": {
+    "embed_url": null,
+    "seek_mode": "unknown",
+    "warning": "Somente referência estática; o trecho animado requer original local autorizado."
+  },
+  "segment": {
+    "start_s": 1.0,
+    "end_s": 3.0,
+    "revision": 1
+  },
+  "rights": {
+    "status": "unknown",
+    "license_name": null,
+    "license_url": null,
+    "evidence": [],
+    "attribution": null
+  },
+  "acquisition": {
+    "status": "available",
+    "method": "yt-dlp",
+    "evidence": []
+  },
+  "approval": {
+    "status": "approved",
+    "by": "reviewer",
+    "at": "2026-12-27T09:18:12.542488+00:00",
+    "revision": 1,
+    "channel": "storyboard",
+    "statement": null,
+    "signature": "a5c67b0b19e4f8a3e941e4eb90058a86df0dab57d03430e58f773c1e627ee8ef"
+  },
+  "output": {
+    "path": null,
+    "sha256": null,
+    "verified": false
+  },
+  "state": "approved",
+  "errors": [],
+  "shot": "encerramento",
+  "format": {
+    "target": "reels",
+    "source_width": null,
+    "source_height": null,
+    "fit": "unknown",
+    "transform": "preserve_native"
+  },
+  "review": {
+    "state": "approved",
+    "comment": "",
+    "suggestion": "",
+    "by": "reviewer",
+    "at": "2026-12-27T09:18:12.542467+00:00",
+    "signature": "a5c67b0b19e4f8a3e941e4eb90058a86df0dab57d03430e58f773c1e627ee8ef"
+  }
+}

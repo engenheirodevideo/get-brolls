@@ -1,0 +1,104 @@
+{
+  "schema_version": 1,
+  "id": "local:18a686f55b360d9b:shot:c02",
+  "provider": "local",
+  "source_id": "18a686f55b360d9b",
+  "source_url": null,
+  "title": "pia.mp4",
+  "creator": {
+    "name": null,
+    "url": null
+  },
+  "query": null,
+  "collected_at": "2026-12-27T09:18:06.742754+00:00",
+  "match": {
+    "kind": "literal",
+    "reason": null
+  },
+  "media": {
+    "duration_s": 3.0,
+    "width": 90,
+    "height": 160,
+    "fps": 10.0,
+    "kind": "video"
+  },
+  "preview": {
+    "embed_url": null,
+    "seek_mode": "local",
+    "poster_path": "previews/51913feafa77767c-r1-ff8e3a2b-poster.jpg",
+    "contact_sheet_path": "previews/51913feafa77767c-r1-ff8e3a2b-sheet.jpg",
+    "gif_path": "previews/51913feafa77767c-r1-ff8e3a2b.gif",
+    "frame_times_s": [
+      0.0
+    ],
+    "sheet_grid": [
+      1,
+      1
+    ],
+    "sheet_labels": false,
+    "config": {
+      "scope": "broll",
+      "mode": "gif",
+      "width": 360,
+      "fps": 4,
+      "colors": 32,
+      "max_mb": 5,
+      "max_seconds": 10,
+      "frames": 1,
+      "scan_max_seconds": 900
+    },
+    "warning": null,
+    "gif_bytes": 2662,
+    "scope": "broll"
+  },
+  "segment": {
+    "start_s": 0.0,
+    "end_s": 2.0,
+    "revision": 1
+  },
+  "rights": {
+    "status": "unknown",
+    "license_name": null,
+    "license_url": null,
+    "evidence": [],
+    "attribution": null
+  },
+  "acquisition": {
+    "status": "available",
+    "method": "local",
+    "evidence": []
+  },
+  "approval": {
+    "status": "rejected",
+    "by": "reviewer",
+    "at": "2026-12-27T09:18:12.542404+00:00",
+    "revision": null
+  },
+  "output": {
+    "path": null,
+    "sha256": null,
+    "verified": false
+  },
+  "state": "rejected",
+  "errors": [],
+  "local_path": "<PROJECT>/material/pia.mp4",
+  "local_sha256": "18a686f55b360d9b474a5cc6485d94e0a8bc3d4535d1cafb645a282551d0d370",
+  "asset_type": "video",
+  "shot": "c02",
+  "format": {
+    "target": "reels",
+    "source_width": 90,
+    "source_height": 160,
+    "fit": "matches",
+    "transform": "preserve_native"
+  },
+  "preview_scope": "broll",
+  "review": {
+    "state": "rejected",
+    "comment": "Não parece uma cozinha de casa.",
+    "suggestion": "",
+    "by": "reviewer",
+    "at": "2026-12-27T09:18:12.542398+00:00",
+    "signature": "4813cfd874ad75f8fc92e9115eadaccc644f629d90142b8424c0dfa135c0ec86"
+  }
+}

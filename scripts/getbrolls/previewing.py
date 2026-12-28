@@ -1,26 +1,55 @@
 """Choose the existing B-roll or supplied composition for the review preview."""
 
 # pylint: disable=missing-function-docstring
-# Legado: ocorrências pré-existentes (corpo idêntico ao código anterior à 2.6.0).
+# Legacy: occurrences that already existed (body identical to the code before 2.6.0).
 
 import hashlib
 import json
 
+from .file_type import refuse_photo_as_video
 from .ledger import digest
 from .media import image_preview, review_preview
 from .models import id_stem
 
 
-def prepare_preview(  # noqa: C901 - existing size; validates staleness/scope then dispatches by media kind
-    ledger, c, start, end, config
-):
+def original_digest(c):
+    """The hash of the working file of `c`; when the file is gone, the error says how to bring it back."""
     src = c["local_path"]
-    if digest(src) != c["local_sha256"]:
-        raise ValueError("Original local mudou: importe novamente.")
-    for name in ("context_image", "full_preview"):
-        if c.get(name + "_path") and digest(c[name + "_path"]) != c[name + "_sha256"]:
-            raise ValueError("Arquivo de contexto/composição mudou. Importe com outro --shot e revise novamente.")
+    try:
+        return digest(src)
+    except FileNotFoundError as exc:
+        fix = (
+            "if you moved it, run `resolve --file` with the new path and the same options as the first time, such as "
+            "--shot and --source-url; if the file has a new name and had no --title, add --title with the old name"
+            if c["provider"] == "local"
+            else "run `preview` again to bring the working copy back"
+        )
+        raise FileNotFoundError(exc.errno, f"the file is no longer there; {fix}", src) from exc
+
+
+def _check_auxiliary_files(c):
+    """Refuse the frame of the person or the composition of `c` when it is gone or changed since `resolve`."""
+    for name, option in (("context_image", "--context-image"), ("full_preview", "--full-preview-file")):
+        if not c.get(name + "_path"):
+            continue
+        try:
+            changed = digest(c[name + "_path"]) != c[name + "_sha256"]
+        except FileNotFoundError as error:
+            raise ValueError(
+                f"The file given with {option} is no longer where it was. "
+                "Put it back, or run `resolve` again with the new path and the same options as the first time."
+            ) from error
+        if changed:
+            raise ValueError("The context/composition file changed. Import it with another --shot and review it again.")
+
+
+def prepare_preview(ledger, c, start, end, config):
+    src = c["local_path"]
+    if original_digest(c) != c["local_sha256"]:
+        raise ValueError("The local original changed: import it again.")
+    _check_auxiliary_files(c)
     if c.get("media", {}).get("kind") != "image":
+        refuse_photo_as_video(c, src)
         start -= c.get("local_start_s", 0)
         end -= c.get("local_start_s", 0)
     scope = config["scope"]
@@ -29,13 +58,13 @@ def prepare_preview(  # noqa: C901 - existing size; validates staleness/scope th
     if scope == "full":
         if not c.get("full_preview_path"):
             raise ValueError(
-                "GB_GIF_SCOPE=full exige --full-preview-file com a composição do insert. "
-                "Forneça esse arquivo ou use GB_GIF_SCOPE=broll."
+                "GB_GIF_SCOPE=full needs --full-preview-file with the composition of the insert. "
+                "Give that file or use GB_GIF_SCOPE=broll."
             )
         duration = c["full_preview_media"]["duration_s"]
         gap = abs(duration - (end - start))
         if gap > 0.25:  # noqa: PLR2004 - 0.25 s tolerance vs. the segment length
-            raise ValueError("A composição deve conter apenas o mesmo insert e ter a duração do trecho selecionado.")
+            raise ValueError("The composition must contain only the same insert and be as long as the selected range.")
         src = c["full_preview_path"]
         start = 0
         end = duration
@@ -52,7 +81,7 @@ def prepare_preview(  # noqa: C901 - existing size; validates staleness/scope th
             start,
             end,
             config,
-            # Rótulos e tempos de célula em tempo da fonte, não do arquivo de trabalho.
+            # Labels and cell times in source time, not in the time of the working file.
             label={
                 "title": c.get("title"),
                 "id": c["id"],

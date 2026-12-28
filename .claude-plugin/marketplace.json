@@ -1,7 +1,7 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "engenheirodevideo",
-  "description": "Engenheiro de Vídeo plugins for Claude Code: get-brolls, B-roll planning and sourcing with human review and provenance.",
+  "description": "Engenheiro de Vídeo plugins for Claude Code: get-brolls, the video engineer's AI video editing tool that finds the exact B-roll for each line of a script.",
   "owner": {
     "name": "Bruno Moreira — Engenheiro de Vídeo"
   },
@@ -9,12 +9,12 @@
     {
       "name": "get-brolls",
       "source": "./",
-      "version": "2.6.5",
+      "version": "2.6.6",
       "author": {
         "name": "Bruno Moreira — Engenheiro de Vídeo",
         "url": "https://www.instagram.com/zbrunomoreira/"
       },
-      "description": "B-roll planning and sourcing from YouTube, Instagram, TikTok and stock providers, with Storyboard human review and licensed delivery with provenance."
+      "description": "The video engineer's AI video editing tool for AI agents: finds the exact B-roll for each line of your script on YouTube, Instagram, TikTok and more, with Storyboard review, source and credits."
     }
   ]
 }

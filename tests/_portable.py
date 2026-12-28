@@ -1,17 +1,18 @@
-"""Mecânica de teste que muda de sistema para sistema, num lugar só."""
+"""Test mechanics that differ between operating systems, in one place."""
 
 import os
 import stat
 from pathlib import Path
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import side effect: defines GB_HOME)  # pylint: disable=unused-import
 
 
 def unlink_frozen(path):
-    """Apaga um arquivo que a entrega congelou (somente leitura), como a pessoa o apagaria.
+    """Delete a file that the delivery froze (read-only), the way the person would delete it.
 
-    No POSIX o bit de escrita do arquivo não impede apagar o nome; no Windows o atributo somente-leitura
-    impede, e o hardlink da entrega o compartilha com o clipe de `brolls/`. Lá a escrita volta antes."""
+    On POSIX a file without the write bit can still be deleted; on Windows the read-only attribute prevents it,
+    and the hardlink of the delivery shares it with the clip in `brolls/`. So on Windows the write permission
+    is restored first."""
     path = Path(path)
     if os.name == "nt":
         path.chmod(stat.S_IWRITE | stat.S_IREAD)

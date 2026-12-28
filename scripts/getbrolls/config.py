@@ -1,11 +1,11 @@
 """Explicit .env loading: no interpolation, evaluation or secret output."""
 
 # pylint: disable=missing-function-docstring,cyclic-import
-# Legado: ocorrência pré-existente em `settings` (corpo idêntico ao código anterior à 2.6.0).
-# `cyclic-import` vem do ciclo getbrolls.config <-> getbrolls.env_loader: o `env_loader` importa este módulo, e
-# uma função-ponte (`installed_env`) o procura de volta com import tardio, dentro de função, de propósito; o
-# pylint só permite suprimir R0401 no
-# módulo (a mensagem é reportada uma vez por todo o projeto, não por linha).
+# Legacy: an occurrence in `settings` that was already there (same body as the code before 2.6.0).
+# `cyclic-import` comes from the cycle getbrolls.config <-> getbrolls.env_loader: `env_loader` imports this module,
+# and a bridge function (`installed_env`) looks it up from here with a late import, inside a function, on purpose;
+# pylint only allows R0401 to be suppressed in the module (the message is reported once for the whole project, not per
+# line).
 
 import os
 from pathlib import Path
@@ -14,22 +14,22 @@ from . import labels
 from ._paths import strict_exists, strict_is_dir, strict_is_file
 from .errors import EnvReadError, UsageError
 
-# Folga de ponto flutuante ao comparar um intervalo com o teto de prévia. `16.1 - 6.1`
-# dá 10.000000000000002 em binário: sem a folga, o `--end` que o próprio `inspect`
-# sugere seria recusado pelo `preview` logo depois. Um intervalo igual ao teto vale.
+# Floating point slack for comparing a range with the preview limit. `16.1 - 6.1` gives 10.000000000000002 in binary:
+# without the slack, the `--end` that `inspect` itself suggests would be refused by `preview` right after. A range
+# equal to the limit is valid.
 CAP_EPSILON = 1e-6
 
 KEYS = {
     "GB_GIF_SCOPE",
     "GB_RULES_FILE",
-    # Caminho alternativo do BRIEF.md do projeto; padrão `<projeto>/BRIEF.md`.
+    # Alternative path of the project's BRIEF.md; default `<project>/BRIEF.md`.
     "GB_BRIEF_FILE",
-    # Pasta pessoal da skill (RULES.md global e biblioteca); padrão ~/.getbrolls.
+    # Personal folder of the skill (global RULES.md and library); default ~/.getbrolls.
     "GB_HOME",
-    # `off` desliga leitura e escrita da biblioteca global.
+    # `off` turns off reading and writing the global library.
     "GB_LIBRARY",
-    # Lista de ids de plugin separados por vírgula: só filtra os habilitados com
-    # pin válido em plugins.json (nunca carrega sem pin). `off` desliga todos.
+    # List of plugin ids separated by commas: it only filters the enabled ones with a valid pin in plugins.json (it
+    # never loads one without a pin). `off` turns all of them off.
     "GB_PLUGINS",
     "PEXELS_API_KEY",
     "PIXABAY_API_KEY",
@@ -40,57 +40,56 @@ KEYS = {
     "GB_GIF_COLORS",
     "GB_GIF_MAX_MB",
     "GB_PREVIEW_MAX_SECONDS",
-    # Teto da varredura do vídeo inteiro em `preview --scan`, em segundos.
+    # Limit of the scan of the whole video in `preview --scan`, in seconds.
     "GB_SCAN_MAX_SECONDS",
     "GB_STATIC_FRAMES",
     "GB_YTDLP_PATH",
     "GB_VENV_PATH",
-    # Pasta com `.venv/` (yt-dlp) e `.tools/` (Playwright); padrão
-    # `$GB_HOME/runtime/<versão das dependências>/`, e o checkout usa os da própria pasta.
+    # Folder with `.venv/` (yt-dlp) and `.tools/` (Playwright); default
+    # `$GB_HOME/runtime/<version of the dependencies>/`, and the checkout uses the ones in its own folder.
     "GB_RUNTIME_DIR",
     "GB_FFMPEG_PATH",
     "GB_FFPROBE_PATH",
-    # Fonte TrueType para rotular o contact sheet (CLI e helpers Bash de YouTube).
+    # TrueType font that labels the contact sheet (CLI and Bash helpers for YouTube).
     "GB_FONT_FILE",
-    # Ritmo da fila social (`queue`): intervalo e tetos por provedor.
+    # Pacing of the social queue (`queue`): the pause between items and the limits per provider.
     "GB_PACE_MIN_S",
     "GB_PACE_MAX_S",
     "GB_MAX_PER_HOUR",
     "GB_MAX_PER_DAY",
-    # Pausas do yt-dlp entre pedidos: "requests,min,max" em segundos.
+    # Pauses of yt-dlp between requests: "requests,min,max" in seconds.
     "GB_YTDLP_SLEEP",
-    # Segundos que um comando espera o projeto ocupado por outro antes de `LOCKED`; padrão 0 (recusa na hora).
+    # Seconds that a command waits for a project held by another one before `LOCKED`; default 0 (refuses at once).
     "GB_LOCK_WAIT_S",
-    # `1` faz `deliver` copiar em vez de hardlinkar: cópias independentes, editáveis.
+    # `1` makes `deliver` copy instead of hardlinking: independent copies, safe to edit.
     "GB_DELIVERY_COPY",
-    # Pasta do cache local (drawtext, respostas HTTP); padrão ~/.cache/getbrolls.
-    # GETBROLLS_CACHE_DIR (nome antigo) continua funcionando via ambiente real, mas
-    # só o nome novo é aceito em `.env`.
+    # Folder of the local cache (drawtext, HTTP responses); default ~/.cache/getbrolls. GETBROLLS_CACHE_DIR (old name)
+    # still works from the real environment, but only the new name is accepted in `.env`.
     "GB_CACHE_DIR",
-    # Nível do getbrolls.log: DEBUG, INFO, WARNING, ERROR ou off. Padrão INFO.
+    # Level of getbrolls.log: DEBUG, INFO, WARNING, ERROR or off. Default INFO.
     "GB_LOG_LEVEL",
-    # `1` espelha as linhas do getbrolls.log em stderr, antes do envelope JSON.
+    # `1` mirrors the lines of getbrolls.log to stderr, before the JSON envelope.
     "GB_LOG_STDERR",
-    # `json` força a saída de máquina; hoje toda saída já é JSON, e outro valor não muda nada.
+    # `json` forces the machine output; today every output is already JSON, and any other value changes nothing.
     "GB_OUTPUT",
 }
 
-# Só do ambiente do processo; nunca num .env. `GB_PROFILE` (caminho do getbrolls.toml ou
-# `off`) e `GB_PROFILE_SHA256` (o sha que o processo pai conferiu) passam o perfil já
-# ativado aos filhos: vindos de um .env, forjariam a confiança no perfil.
+# Only from the process environment; never in a .env. `GB_PROFILE` (path of the getbrolls.toml or `off`) and
+# `GB_PROFILE_SHA256` (the sha that the parent process checked) pass the profile already activated to the children:
+# from a .env, they would forge the trust in the profile.
 PROCESS_ONLY_KEYS = frozenset({"GB_ENV_FILE", "GB_PROFILE", "GB_PROFILE_SHA256"})
 
-# Sufixos que marcam uma variável como segredo: nenhuma delas tem por que alcançar um
-# processo filho que nunca fala com um provedor.
+# Suffixes that mark a variable as a secret: none of them has a reason to reach a child process that never talks to a
+# provider.
 SECRET_ENV_SUFFIXES = ("_API_KEY", "_TOKEN", "_SECRET")
 
-# Quem sobe o servidor de fundo (`serve.start_background`) põe isto no ambiente do filho, já sem os segredos
-# (`SECRET_ENV_SUFFIXES`). O filho também lê o `.env` ao subir; com o marcador, o comando `serve` não traz de volta as
-# chaves de segredo que o pai tirou (`load_environment`). As demais configurações do `.env` valem como em qualquer
-# processo. O valor é uma senha de uso interno, conferida por igualdade: a variável exportada à mão (`=0`, `=1`) não
-# faz nenhum outro comando perder as chaves.
+# Whoever starts the background server (`serve.start_background`) puts this in the child's environment, already
+# without the secrets (`SECRET_ENV_SUFFIXES`). The child also reads the `.env` when it starts; with the marker, the
+# `serve` command does not bring back the secret keys that the parent removed (`load_environment`). The other settings
+# of the `.env` apply as in any process. The value is a token for internal use, checked for equality: the variable
+# exported by hand (`=0`, `=1`) does not make any other command lose its keys.
 SERVE_CHILD_ENV = "GETBROLLS_SERVE_LOG_FILTER"
-SERVE_CHILD_TOKEN = "serve-child"  # noqa: S105 - marcador interno, não é senha
+SERVE_CHILD_TOKEN = "serve-child"  # noqa: S105 - internal marker, not a password
 
 LOG_LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR")
 
@@ -103,17 +102,16 @@ TOOL_PATH_KEYS = {
 PATH_KEYS = (*TOOL_PATH_KEYS.values(), "GB_VENV_PATH")
 
 
-# Um plugin só pode receber do `.env` variáveis do próprio espaço de nomes,
-# `<ID_EM_MAIÚSCULAS>_...` (ex.: `BANCO_HTTP_TOKEN` do plugin `banco_http`), nunca uma do
-# core (`KEYS`, `GB_*`). E essas variáveis NUNCA vão para `os.environ`: ficam num mapa do
-# core (`_PLUGIN_ENV`) que só `api.env` do plugin dono lê, por `plugin_env_value`. Subprocessos (ffmpeg, yt-dlp,
-# git, playwright), OpenSSL e o `ssl` do Python não enxergam valor de `.env` de plugin —
-# o que tira do caminho toda a classe `GIT_SSH_COMMAND`/`XDG_CONFIG_HOME`/`OPENSSL_CONF`,
-# não só uma lista de nomes.
+# A plugin can only receive from the `.env` variables of its own namespace, `<ID_IN_UPPERCASE>_...` (example:
+# `BANCO_HTTP_TOKEN` of the plugin `banco_http`), never one of the core (`KEYS`, `GB_*`). And these variables NEVER go
+# to `os.environ`: they stay in a map of the core (`_PLUGIN_ENV`) that only the `api.env` of the plugin that owns them
+# reads, through `plugin_env_value`. Subprocesses (ffmpeg, yt-dlp, git, playwright), OpenSSL and Python's `ssl` do not
+# see a value from a plugin's `.env`, which removes the whole class of
+# `GIT_SSH_COMMAND`/`XDG_CONFIG_HOME`/`OPENSSL_CONF`, not just a list of names.
 _PLUGIN_ENV: dict[str, tuple[str, str]] = {}
 
-# Variáveis que ferramentas do sistema leem. Não são mais recusadas (o valor nunca chega
-# ao ambiente); só geram aviso na prévia de enable/install/check e ao ler o `.env`.
+# Variables that system tools read. They are no longer refused (the value never reaches the environment); they only
+# give a warning in the preview of enable/install/check and when the `.env` is read.
 TOOLCHAIN_ENV_PREFIXES = (
     "LD_",
     "DYLD_",
@@ -175,34 +173,33 @@ TOOLCHAIN_ENV_KEYS = frozenset(
 
 
 def core_env_key(key):
-    """Variável reconhecida pelo core (`GB_*` ou listada em `KEYS`)."""
+    """Variable recognized by the core (`GB_*` or listed in `KEYS`)."""
     return key in KEYS or key.startswith("GB_")
 
 
 def toolchain_env_key(key):
-    """Variável que uma ferramenta do sistema lê (`GIT_SSH_COMMAND`, `XDG_CONFIG_HOME`,
-    `OPENSSL_CONF`, `HTTPS_PROXY`...). Só gera aviso: vinda do `.env` de um plugin ela
-    nunca chega ao ambiente, então não muda o comportamento de ferramenta nenhuma."""
+    """Variable that a system tool reads (`GIT_SSH_COMMAND`, `XDG_CONFIG_HOME`, `OPENSSL_CONF`, `HTTPS_PROXY`...). It
+    only gives a warning: from a plugin's `.env` it never reaches the environment, so it does not change the behavior
+    of any tool."""
     return key in TOOLCHAIN_ENV_KEYS or key.startswith(TOOLCHAIN_ENV_PREFIXES)
 
 
 def plugin_env_value(plugin_id, key):
-    """Valor que o `.env` guardou para `key`, só se `plugin_id` for o dono; senão `None`."""
+    """Value that the `.env` kept for `key`, only if `plugin_id` is its owner; otherwise `None`."""
     owner, value = _PLUGIN_ENV.get(key, (None, None))
     return value if owner == plugin_id else None
 
 
 def env_is_set(key, owner=None):
-    """A variável da fonte tem valor? Para `doctor`/`providers`/BRIEF dizerem se uma
-    fonte está configurada. Vale o ambiente do processo; o `.env` de plugin só conta
-    quando `owner` (o dono da fonte que declara `key`) é o mesmo plugin dono do valor
-    — um plugin que declara como `env_key` uma variável do espaço de nomes de outro
-    não aparece "configurado" com o segredo alheio."""
+    """Does the variable of the source have a value? For `doctor`/`providers`/BRIEF to say whether a source is
+    configured. The process environment counts; a plugin's `.env` only counts when `owner` (the owner of the source
+    that declares `key`) is the same plugin that owns the value: a plugin that declares as its `env_key` a variable
+    from the namespace of another one does not appear as "configured" with someone else's secret."""
     return bool(os.environ.get(key)) or (owner is not None and bool(plugin_env_value(owner, key)))
 
 
 def env_namespace_owner(key, plugin_ids):
-    """Id do plugin cujo prefixo `<ID>_` contém `key` (o mais longo vence), ou `None`."""
+    """Id of the plugin whose prefix `<ID>_` contains `key` (the longest one wins), or `None`."""
     owner = None
     for plugin_id in plugin_ids:
         if key.startswith(plugin_id.upper() + "_") and (owner is None or len(plugin_id) > len(owner)):
@@ -211,7 +208,7 @@ def env_namespace_owner(key, plugin_ids):
 
 
 def _typed_env(source, path):
-    """O `.env` como a pessoa o escreveu (`--env-file`, `GB_ENV_FILE`), ou `None` quando foi o getbrolls que o achou."""
+    """The `.env` path as the person typed it (`--env-file`, `GB_ENV_FILE`), or `None` when getbrolls found it."""
     if source == "GB_ENV_FILE":
         return os.environ.get("GB_ENV_FILE") or str(path)
     return str(path) if source == "flag" else None
@@ -222,20 +219,20 @@ def _env_shown(path, typed):
 
 
 def _read_env_text(path, typed=None):
-    """Texto do `.env` em UTF-8, com ou sem BOM (o "UTF-8 com BOM" do Bloco de Notas).
+    """Text of the `.env` in UTF-8, with or without a BOM (the "UTF-8 with BOM" of Notepad).
 
-    Outra codificação (UTF-16, cp1252 com acento) é erro de uso em português, com o motivo
-    `env_encoding`, em vez do erro de codec do Python. O arquivo que existe mas não abre é
-    `EnvReadError`, com o caminho dele."""
+    Another encoding (UTF-16, cp1252 with accents) is a usage error with a readable message and the reason
+    `env_encoding`, instead of Python's codec error. A file that exists but does not open is `EnvReadError`, with its
+    path."""
     try:
         return path.read_text(encoding="utf-8-sig")
     except OSError as exc:
         error = EnvReadError(exc.errno, exc.strerror, str(path))
-        error.shown = _env_shown(path, typed)  # a mensagem do IO_ERROR nomeia o arquivo assim
+        error.shown = _env_shown(path, typed)  # the IO_ERROR message names the file this way
         raise error from None
     except UnicodeDecodeError:
         raise UsageError(
-            f".env: {_env_shown(path, typed)} não está em UTF-8. Salve o arquivo como UTF-8 e repita.",
+            f".env: {_env_shown(path, typed)} is not in UTF-8. Save the file as UTF-8 and try again.",
             reason="env_encoding",
         ) from None
 
@@ -246,33 +243,33 @@ def _parse_env(path, typed=None):
         if not line or line.startswith("#"):
             continue
         if "=" not in line:
-            raise ValueError(f".env: linha {number} inválida.")
+            raise ValueError(f".env: line {number} is not valid.")
         key, value = line.split("=", 1)
         key = key.strip()
         value = value.strip()
         if value[:1] in ('"', "'"):
             if len(value) < 2 or value[-1] != value[0]:  # noqa: PLR2004 - a pair of quotes: opening + closing
-                raise ValueError(f".env: aspas inválidas na linha {number}.")
+                raise ValueError(f".env: the quotes on line {number} are not valid.")
             value = value[1:-1]
         yield number, key, value
 
 
 def cache_dir_alias_in_use():
-    """`GETBROLLS_CACHE_DIR` é quem decide a pasta do cache (`GB_CACHE_DIR` ausente ou vazia)."""
+    """`GETBROLLS_CACHE_DIR` is what decides the cache folder (`GB_CACHE_DIR` missing or empty)."""
     return not os.environ.get("GB_CACHE_DIR") and bool(os.environ.get("GETBROLLS_CACHE_DIR"))
 
 
-# Chave do core → valor que um `.env` pôs no ambiente deste processo (nunca o que já estava lá).
+# Core key → value that a `.env` put in the environment of this process (never what was already there).
 _ENV_APPLIED: dict[str, str] = {}
 
 
 def _is_home_env(path, gb_home_value):
-    """O arquivo é o `.env` da pasta pessoal: a atual ou a que a própria linha `GB_HOME` apontaria.
+    """The file is the `.env` of the personal folder: the current one, or the one its `GB_HOME` line would set.
 
-    Compara caminhos resolvidos, não a rota que trouxe o arquivo: `$GB_HOME/.env` lido por
-    `GB_ENV_FILE` ou `--env-file` continua sendo o `.env` de `$GB_HOME`.
+    It compares resolved paths, not the route that brought the file: `$GB_HOME/.env` read through `GB_ENV_FILE` or
+    `--env-file` is still the `.env` of `$GB_HOME`.
     """
-    from . import _paths  # tardio: o `_paths` importa este módulo dentro de funções
+    from . import _paths  # late import: `_paths` imports this module inside functions
 
     target = Path(path).resolve()
     homes = (_paths.gb_home(), Path(gb_home_value).expanduser()) if gb_home_value else (_paths.gb_home(),)
@@ -280,33 +277,33 @@ def _is_home_env(path, gb_home_value):
 
 
 def _refuse_env_entries(entries, source, path=None):
-    """Recusa, antes de exportar qualquer coisa, chaves que um `.env` não pode definir."""
+    """Refuse, before anything is exported, the keys that a `.env` cannot set."""
     for number, key, value in entries:
         if key in PROCESS_ONLY_KEYS:
             raise UsageError(
-                f".env: {key} (linha {number}) só vale no ambiente do processo; tire a linha do .env.",
+                f".env: {key} (line {number}) only works in the process environment; remove the line from .env.",
                 reason="env_process_only_key",
             )
         if key == "GB_HOME" and (source == "gb_home" or (path is not None and _is_home_env(path, value))):
             raise UsageError(
-                f".env de $GB_HOME: GB_HOME (linha {number}) não pode ser definido aqui; a pasta pessoal vem "
-                "do ambiente do processo ou do padrão ~/.getbrolls. Tire a linha.",
+                f".env in $GB_HOME: GB_HOME (line {number}) cannot be set here; the personal folder comes "
+                "from the process environment or from the default ~/.getbrolls. Remove the line.",
                 reason="env_gb_home",
             )
 
 
 def is_serve_child(args):
-    """Este processo é o servidor de fundo: o comando é `serve` e o pai pôs a senha do marcador no ambiente."""
+    """This is the background server: command `serve`, with the marker token put in the environment by the parent."""
     return getattr(args, "command", None) == "serve" and os.environ.get(SERVE_CHILD_ENV) == SERVE_CHILD_TOKEN
 
 
-# O que o carregamento do `.env` precisa do perfil, do carregador de plugins e do runtime mora em `env_loader`
-# (camada acima). `installed_env` segue respondendo aqui para o carregador de plugins (`sdk.loader`, abaixo do
-# `env_loader`), que a lê em `config`; só repassa a chamada: o `env_loader` importa este módulo, então o caminho de
-# volta é uma busca tardia, dentro de função.
+# What loading the `.env` needs from the profile, the plugin loader and the runtime lives in `env_loader` (a layer
+# above). `installed_env` still answers here for the plugin loader (`sdk.loader`, below `env_loader`), which reads it
+# from `config`; it only passes the call on: `env_loader` imports this module, so the way back is a late lookup,
+# inside a function.
 def installed_env():
-    """Repassa a chamada para `env_loader.installed_env`."""
-    from . import env_loader  # tardio: o `env_loader` importa este módulo
+    """Pass the call on to `env_loader.installed_env`."""
+    from . import env_loader  # late import: `env_loader` imports this module
 
     return env_loader.installed_env()
 
@@ -316,19 +313,31 @@ def _pinned(key):
     return (os.environ.get(key) or "").strip() or None
 
 
+class PinError(ValueError):
+    """A `GB_*_PATH` variable that points to the wrong place.
+
+    The message hides the path here, and not later: in a whole sentence nothing says where a path with spaces ends, and
+    the rest of the sentence went away with it. `note` has the path in full, for `doctor`, which shows the real ones."""
+
+    def __init__(self, key, value, reason):
+        super().__init__(f"{key}: {labels.for_log(value)} {reason}")
+        self.key = key
+        self.note = f"{key}: {value} {reason}"
+
+
 def executable_override(key):
     """Executable pinned by key, resolved to an absolute path; None when unset."""
     value = _pinned(key)
     if value is None:
         return None
-    # Absoluto antes de validar: o pin não pode depender da pasta atual.
+    # Absolute before it is validated: the pin cannot depend on the current folder.
     path = Path(value).expanduser().resolve()
     if not strict_is_file(path):
-        detail = "não é um arquivo executável" if strict_exists(path) else "não existe"
-        raise ValueError(f"{key}: {value} {detail}. Aponte para o executável correto ou remova a variável.")
-    # No Windows a executabilidade vem da extensão; os.access(X_OK) aceita qualquer legível.
+        detail = "is not an executable file" if strict_exists(path) else "does not exist"
+        raise PinError(key, value, f"{detail}. Point it to the right executable or remove the variable.")
+    # On Windows, whether a file is executable comes from the extension; os.access(X_OK) accepts any readable one.
     if os.name != "nt" and not os.access(path, os.X_OK):
-        raise ValueError(f"{key}: {value} não é executável. Ajuste as permissões ou remova a variável.")
+        raise PinError(key, value, "is not executable. Fix the permissions or remove the variable.")
     return str(path)
 
 
@@ -339,9 +348,8 @@ def venv_override():
         return None
     path = Path(value).expanduser().resolve()
     if not strict_is_dir(path):
-        raise ValueError(
-            f"GB_VENV_PATH: {value} não é um diretório existente. Aponte para a pasta .venv ou remova a variável."
-        )
+        reason = "is not an existing folder. Point it to the .venv folder or remove the variable."
+        raise PinError("GB_VENV_PATH", value, reason)
     return path
 
 
@@ -365,11 +373,10 @@ def active_overrides():
 
 
 def cache_root():
-    """Pasta do cache local: GB_CACHE_DIR vence; GETBROLLS_CACHE_DIR é o fallback antigo.
+    """Folder of the local cache: GB_CACHE_DIR wins; GETBROLLS_CACHE_DIR is the old fallback.
 
-    Uma string vazia conta como "não definida" (o `or` cai para o nome antigo,
-    e depois para o padrão) — isso é proposital: uma variável exportada vazia
-    não deve forçar o cache para a raiz.
+    An empty string counts as "not set" (the `or` falls to the old name, and then to the default). This is on purpose:
+    a variable exported empty must not force the cache to the root.
     """
     value = os.environ.get("GB_CACHE_DIR") or os.environ.get("GETBROLLS_CACHE_DIR")
     return Path(value) if value else Path.home() / ".cache" / "getbrolls"
@@ -385,15 +392,15 @@ def log_level():
     if value == "OFF":
         return "OFF"
     if value not in LOG_LEVELS:
-        raise ValueError("GB_LOG_LEVEL: use DEBUG, INFO, WARNING, ERROR ou off.")
+        raise ValueError("GB_LOG_LEVEL: use DEBUG, INFO, WARNING, ERROR or off.")
     return value
 
 
 def _setting(key, default):
-    """Valor de uma configuração de prévia; vazia (ou só espaços) vale o padrão.
+    """Value of a preview setting; empty (or only spaces) means the default.
 
-    `GB_GIF_WIDTH=` num `.env` é "não definida", como já era para `GB_LOG_LEVEL` e
-    `GB_CACHE_DIR`: nunca um erro que derruba todo comando."""
+    `GB_GIF_WIDTH=` in a `.env` is "not set", as it already was for `GB_LOG_LEVEL` and `GB_CACHE_DIR`: never an error
+    that brings down every command."""
     return (os.getenv(key) or "").strip() or default
 
 
@@ -408,9 +415,9 @@ def lock_wait_s():
     try:
         value = float(text)
     except ValueError:
-        raise ValueError("GB_LOCK_WAIT_S: use um número de segundos.") from None
+        raise ValueError("GB_LOCK_WAIT_S: use a number of seconds.") from None
     if not 0 <= value <= LOCK_WAIT_MAX_S:
-        raise ValueError(f"GB_LOCK_WAIT_S: intervalo permitido 0–{int(LOCK_WAIT_MAX_S)} segundos.")
+        raise ValueError(f"GB_LOCK_WAIT_S: allowed range 0–{int(LOCK_WAIT_MAX_S)} seconds.")
     return value
 
 
@@ -419,9 +426,9 @@ def settings():
         try:
             value = int(_setting(key, str(default)))
         except ValueError:
-            raise ValueError(key + ": use um inteiro.") from None
+            raise ValueError(key + ": use a whole number.") from None
         if not lo <= value <= hi:
-            raise ValueError(f"{key}: intervalo permitido {lo}–{hi}.")
+            raise ValueError(f"{key}: allowed range {lo}–{hi}.")
         return value
 
     # Validated here too, like every other setting, so a bad GB_LOG_LEVEL fails
@@ -431,10 +438,10 @@ def settings():
     log_level()
     mode = _setting("GB_PREVIEW_MODE", "gif")
     if mode not in ("gif", "static"):
-        raise ValueError("GB_PREVIEW_MODE: use gif ou static.")
+        raise ValueError("GB_PREVIEW_MODE: use gif or static.")
     scope = _setting("GB_GIF_SCOPE", "broll")
     if scope not in ("broll", "full"):
-        raise ValueError("GB_GIF_SCOPE: use broll ou full.")
+        raise ValueError("GB_GIF_SCOPE: use broll or full.")
     return {
         "scope": scope,
         "mode": mode,

@@ -1,13 +1,13 @@
-"""Leitura do `marketplaces.json`: conteúdo ruim é dado inválido, arquivo que não dá para ler é E/S.
+"""Reading `marketplaces.json`: bad content is invalid data, a file that cannot be read is I/O.
 
-- JSON quebrado, com `NaN`, aninhado demais, grande demais ou fora do schema continua `ValueError`
-  (`INVALID_DATA`), com a dica de corrigir ou apagar;
-- pasta, FIFO ou arquivo sem permissão no lugar do `marketplaces.json` é `OSError` (`IO_ERROR`), sem
-  travar e sem mandar apagar;
-- um `marketplaces.json` válido lê igual;
-- `doctor` e `capabilities` continuam relatando, com `marketplaces_error` de E/S no lugar de parar;
-- um plugin instalado de um marketplace continua listado (`doctor`, `plugins --action list`), com o
-  `marketplace_notice` de E/S no lugar de derrubar o inventário.
+- broken JSON, or JSON with `NaN`, nested too deep, too large or outside the schema is still `ValueError`
+  (`INVALID_DATA`), with the hint to fix or delete it;
+- a folder, a FIFO or a file without permission in the place of `marketplaces.json` is `OSError` (`IO_ERROR`),
+  without hanging and without telling the person to delete it;
+- a valid `marketplaces.json` reads the same;
+- `doctor` and `capabilities` still report, with an I/O `marketplaces_error` instead of stopping;
+- a plugin installed from a marketplace is still listed (`doctor`, `plugins --action list`), with an
+  I/O `marketplace_notice` instead of losing the inventory.
 """
 
 import errno
@@ -21,7 +21,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import NOT_READY
 from _paths import CLI_ARGV
 from _posix import POSIX_OS, effective_uid
@@ -30,22 +30,22 @@ from getbrolls.sdk import marketplace, plugin_state, schemas
 
 WINDOWS = sys.platform == "win32"
 ROOT_USER = not WINDOWS and effective_uid() == 0
-# Um FIFO sem escritor travava a leitura para sempre: o teste falha no prazo em vez de esperar.
+# A FIFO with no writer used to hang the read forever: the test fails at the time limit instead of waiting.
 CLI_TIMEOUT = 60
-INVALID = "marketplaces.json inválido em $GB_HOME/marketplaces.json"
+INVALID = "marketplaces.json is not valid at $GB_HOME/marketplaces.json"
 
 
 def valid_state():
-    """Um `marketplaces.json` válido, com um marketplace fixado (o cache dele não existe)."""
+    """A valid `marketplaces.json`, with one pinned marketplace (its cache does not exist)."""
     record = {
-        "source": "https://example.com/exemplo.git",
+        "source": "https://example.com/example.git",
         "ref": None,
         "commit": "a" * 40,
         "index_sha256": "b" * 64,
         "added_at": "2026-10-01T00:00:00+00:00",
         "updated_at": "2026-10-01T00:00:00+00:00",
     }
-    return {"schema": f"getbrolls.marketplaces/{schemas.version('marketplaces')}", "marketplaces": {"exemplo": record}}
+    return {"schema": f"getbrolls.marketplaces/{schemas.version('marketplaces')}", "marketplaces": {"example": record}}
 
 
 def folder(path):
@@ -57,8 +57,8 @@ def fifo(path):
 
 
 def link_to_folder(path):
-    """Um symlink para uma pasta: o alvo é seguido e também não é um arquivo comum."""
-    target = path.with_name("alvo-pasta")
+    """A symlink to a folder: the target is followed and it is not a regular file either."""
+    target = path.with_name("target-folder")
     target.mkdir()
     path.symlink_to(target, target_is_directory=True)
 
@@ -70,14 +70,14 @@ def unreadable(test, path):
 
 
 def fresh_home(test):
-    """Um `$GB_HOME` novo por caso."""
+    """A new `$GB_HOME` for each case."""
     home = Path(tempfile.mkdtemp(prefix="gb-home-"))
     test.addCleanup(shutil.rmtree, home, ignore_errors=True)
     return home
 
 
 def run_gb(*args, home):
-    """Roda a CLI com prazo: um FIFO que trava a leitura vira falha do teste, não espera eterna."""
+    """Run the CLI with a time limit: a FIFO that hangs the read fails the test, it does not wait forever."""
     environment = {**os.environ, "GB_HOME": str(home)}
     return subprocess.run(
         [*CLI_ARGV, *args],
@@ -90,31 +90,31 @@ def run_gb(*args, home):
     )
 
 
-PLUGIN_ID = "exemplo-plugin"
+PLUGIN_ID = "example-plugin"
 
 
 def install_marketplace_plugin(home):
-    """Um plugin instalado do marketplace `exemplo`: a pasta em `plugins/` e a origem em `sources`."""
+    """A plugin installed from the marketplace `example`: the folder in `plugins/` and the origin in `sources`."""
     folder = home / "plugins" / PLUGIN_ID
     folder.mkdir(parents=True)
     manifest = {
         "id": PLUGIN_ID,
-        "name": "Exemplo",
+        "name": "Example",
         "version": "0.1.0",
         "sdk_api": 1,
         "requires_getbrolls": ">=2.5,<2.7",
         "entry": "plugin.py",
-        "contributes": {"presets": ["exemplo"]},
+        "contributes": {"presets": ["example"]},
         "permissions": {},
     }
     (folder / "getbrolls-plugin.json").write_text(json.dumps(manifest), encoding="utf-8")
     (folder / "plugin.py").write_text("def register(api):\n    pass\n", encoding="utf-8")
     origin = {
-        "source": "https://example.com/exemplo.git",
+        "source": "https://example.com/example.git",
         "commit": "a" * 40,
         "ref": None,
         "subdir": f"plugins/{PLUGIN_ID}",
-        "marketplace": "exemplo",
+        "marketplace": "example",
         "tier": "community",
         "index_commit": "a" * 40,
     }
@@ -127,7 +127,7 @@ def install_marketplace_plugin(home):
 
 
 class MarketplaceStateReadTests(unittest.TestCase):
-    """Em processo; o FIFO fica nos testes da CLI, que rodam com prazo e não travam a suíte."""
+    """In process; the FIFO stays in the CLI tests, which run with a time limit and do not hang the suite."""
 
     def setUp(self):
         self.home = fresh_home(self)
@@ -142,13 +142,13 @@ class MarketplaceStateReadTests(unittest.TestCase):
         self.assertNotIsInstance(caught.exception, ValueError)
         self.assertEqual(expected_errno, caught.exception.errno)
         self.assertEqual(str(self.path), str(caught.exception.filename))
-        self.assertNotIn("apague", str(caught.exception))
+        self.assertNotIn("delete", str(caught.exception))
 
     def test_a_folder_at_marketplaces_json_is_an_io_refusal(self):
         folder(self.path)
         self.assert_io_refusal(errno.EINVAL)
 
-    @unittest.skipIf(WINDOWS or ROOT_USER, "chmod 000 não barra o root nem vale no Windows")
+    @unittest.skipIf(WINDOWS or ROOT_USER, "chmod 000 does not stop root and does not apply on Windows")
     def test_an_unreadable_marketplaces_json_is_an_io_refusal(self):
         unreadable(self, self.path)
         self.assert_io_refusal(errno.EACCES)
@@ -158,18 +158,18 @@ class MarketplaceStateReadTests(unittest.TestCase):
         with self.assertRaises(ValueError) as caught:
             marketplace.read_state()
         self.assertEqual(
-            f"{INVALID}. Corrija ou apague o arquivo para recomeçar sem marketplaces.", str(caught.exception)
+            f"{INVALID}. Fix or delete the file to start again without marketplaces.", str(caught.exception)
         )
 
     def test_bad_content_is_still_the_invalid_state_refusal(self):
         too_large = b'{"schema": "x", "marketplaces": {}}' + b" " * (marketplace.STATE_MAX_BYTES + 1)
         cases = {
-            "sintaxe": b"{",
+            "syntax": b"{",
             "NaN": b'{"schema": "getbrolls.marketplaces/1", "marketplaces": NaN}',
-            "aninhado demais": b"[" * 200 + b"]" * 200,
-            "grande demais": too_large,
-            "forma": b'{"marketplaces": {}}',
-            "versão mais nova": b'{"schema": "getbrolls.marketplaces/999", "marketplaces": {}}',
+            "nested too deep": b"[" * 200 + b"]" * 200,
+            "too large": too_large,
+            "shape": b'{"marketplaces": {}}',
+            "newer version": b'{"schema": "getbrolls.marketplaces/999", "marketplaces": {}}',
         }
         for label, raw in cases.items():
             with self.subTest(case=label):
@@ -186,14 +186,14 @@ class MarketplaceStateReadTests(unittest.TestCase):
     def test_no_file_is_still_no_marketplaces(self):
         self.assertEqual({}, marketplace.read_state()["marketplaces"])
 
-    @unittest.skipIf(WINDOWS, "symlink exige privilégio no Windows")
+    @unittest.skipIf(WINDOWS, "a symlink needs a privilege on Windows")
     def test_a_symlink_to_a_folder_is_an_io_refusal(self):
         link_to_folder(self.path)
         self.assert_io_refusal(errno.EINVAL)
 
-    @unittest.skipIf(WINDOWS, "symlink exige privilégio e /dev não existe no Windows")
+    @unittest.skipIf(WINDOWS, "a symlink needs a privilege and /dev does not exist on Windows")
     def test_a_symlink_to_a_device_is_an_io_refusal_without_reading_it(self):
-        # `/dev/zero` nunca termina: ler sem checar o tipo esgotava a memória.
+        # `/dev/zero` never ends: reading it without checking the type used to exhaust the memory.
         for device in ("/dev/null", "/dev/zero"):
             with self.subTest(device=device):
                 self.path.symlink_to(device)
@@ -204,24 +204,24 @@ class MarketplaceStateReadTests(unittest.TestCase):
 
     def test_an_unreadable_state_is_not_the_official_index(self):
         folder(self.path)
-        self.assertFalse(marketplace.official_marketplace("exemplo"))
+        self.assertFalse(marketplace.official_marketplace("example"))
 
 
 class UnreadableCases:
-    """Os casos de arquivo que não dá para ler, conforme o sistema e o usuário permitem."""
+    """The cases of a file that cannot be read, as far as the system and the user allow them."""
 
     def unreadable_cases(self):
-        cases = [("pasta", folder)]
+        cases = [("folder", folder)]
         if not WINDOWS:
             cases.append(("FIFO", fifo))
-            cases.append(("symlink para pasta", link_to_folder))
+            cases.append(("symlink to a folder", link_to_folder))
         if not (WINDOWS or ROOT_USER):
             cases.append(("chmod 000", lambda path: unreadable(self, path)))
         return cases
 
 
 class MarketplaceStateCliTests(UnreadableCases, unittest.TestCase):
-    """A CLI relata pasta, FIFO ou arquivo sem permissão como `IO_ERROR` (saída 1), sem mandar apagar."""
+    """The CLI reports a folder, a FIFO or a file without permission as `IO_ERROR` (exit 1), never "delete it"."""
 
     def test_marketplace_list_still_reports_malformed_content_as_invalid_data(self):
         home = fresh_home(self)
@@ -242,12 +242,12 @@ class MarketplaceStateCliTests(UnreadableCases, unittest.TestCase):
                 error = json.loads(done.stderr)
                 self.assertEqual("IO_ERROR", error["error_code"])
                 self.assertIn("$GB_HOME/marketplaces.json", error["error"])
-                self.assertNotIn("apague", error["error"])
+                self.assertNotIn("delete", error["error"])
                 self.assertNotIn(str(home), error["error"])
 
 
 class MarketplaceStateDiagnosticsTests(UnreadableCases, unittest.TestCase):
-    """`doctor` e `capabilities` não param nem travam: relatam `marketplaces_error` e o resto do relatório."""
+    """`doctor` and `capabilities` do not stop or hang: they report `marketplaces_error` and the rest of the report."""
 
     def each_case(self, command, ok_exits):
         for label, make in self.unreadable_cases():
@@ -259,8 +259,8 @@ class MarketplaceStateDiagnosticsTests(UnreadableCases, unittest.TestCase):
                 payload = json.loads(done.stdout)
                 error = payload["marketplaces_error"]
                 self.assertIn("$GB_HOME/marketplaces.json", error)
-                self.assertNotIn("apague", error)
-                self.assertNotIn("inválido", error)
+                self.assertNotIn("delete", error)
+                self.assertNotIn("not valid", error)
                 self.assertNotIn(str(home), error)
                 self.assertNotIn(str(home.resolve()), error)
                 yield payload
@@ -285,14 +285,14 @@ class MarketplaceStateDiagnosticsTests(UnreadableCases, unittest.TestCase):
         manifest = json.loads(first.stdout)
         self.assertNotIn("marketplaces_error", manifest)
         rows = manifest["marketplaces"]
-        self.assertEqual(["exemplo"], [row["name"] for row in rows])
+        self.assertEqual(["example"], [row["name"] for row in rows])
         self.assertEqual("a" * 40, rows[0]["commit"])
         self.assertIsNone(rows[0]["plugins"])
         self.assertIsNotNone(rows[0]["problem"])
 
 
 class MarketplaceNoticeTests(UnreadableCases, unittest.TestCase):
-    """Plugin instalado de marketplace com `marketplaces.json` ilegível: o inventário fica, o aviso é de E/S."""
+    """A marketplace plugin with an unreadable `marketplaces.json`: the inventory stays, the notice is about I/O."""
 
     def each_case(self, *args, ok_exits):
         for label, make in self.unreadable_cases():
@@ -307,17 +307,17 @@ class MarketplaceNoticeTests(UnreadableCases, unittest.TestCase):
     def assert_io_notice(self, home, row):
         notice = row["origin"]["marketplace_notice"]
         self.assertIn("$GB_HOME/marketplaces.json", notice)
-        self.assertNotIn("apague", notice)
-        self.assertNotIn("inválido", notice)
+        self.assertNotIn("delete", notice)
+        self.assertNotIn("not valid", notice)
         self.assertNotIn(str(home), notice)
         self.assertNotIn(str(home.resolve()), notice)
-        self.assertEqual("exemplo", row["origin"]["marketplace"])
+        self.assertEqual("example", row["origin"]["marketplace"])
 
     def test_doctor_keeps_the_plugin_inventory(self):
         for home, doctor in self.each_case("doctor", ok_exits=(0, NOT_READY)):
             self.assertIsNone(doctor.get("plugins_error"))
             self.assertIn("$GB_HOME/marketplaces.json", doctor["marketplaces_error"])
-            self.assertNotIn("apague", doctor["marketplaces_error"])
+            self.assertNotIn("delete", doctor["marketplaces_error"])
             rows = {row["id"]: row for row in doctor["plugins"]}
             self.assertIn(PLUGIN_ID, rows)
             self.assert_io_notice(home, rows[PLUGIN_ID])
@@ -345,10 +345,10 @@ class MarketplaceNoticeTests(UnreadableCases, unittest.TestCase):
                 self.assertEqual(["manual-plugin"], preview["outside_marketplace"])
                 self.assertEqual([PLUGIN_ID], [row["id"] for row in preview["skipped"]])
                 row = preview["skipped"][0]
-                self.assertEqual("exemplo", row["marketplace"])
+                self.assertEqual("example", row["marketplace"])
                 self.assertIn("$GB_HOME/marketplaces.json", row["reason"])
-                self.assertNotIn("apague", row["reason"])
-                self.assertNotIn("inválido", row["reason"])
+                self.assertNotIn("delete", row["reason"])
+                self.assertNotIn("not valid", row["reason"])
                 self.assertNotIn(str(home), row["reason"])
                 self.assertNotIn(str(home.resolve()), row["reason"])
 

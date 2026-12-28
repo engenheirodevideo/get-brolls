@@ -1,9 +1,9 @@
-"""Checagens de contrato para quem escreve plugin — as mesmas que `plugins --action check` roda.
+"""Contract checks for plugin authors: the same ones that `plugins --action check` runs.
 
-Cada `check_*` levanta `AssertionError` com uma frase que diz o que corrigir; use
-direto no `unittest` do seu plugin, ou `check_plugin(pasta)` para conferir tudo o
-que o `register(api)` registra, sem instalar nada. `command_context` monta o mesmo
-`CommandContext` que o `x` entrega ao handler, sobre uma pasta de projeto de teste.
+Each `check_*` raises `AssertionError` with a sentence that says what to fix; use them
+directly in the `unittest` of your plugin, or `check_plugin(folder)` to check everything
+that `register(api)` registers, without installing anything. `command_context` builds the same
+`CommandContext` that `x` gives to the handler, over a test project folder.
 """
 
 import inspect
@@ -30,15 +30,15 @@ if TYPE_CHECKING:
 def command_context(
     plugin_id: str, project: str | os.PathLike[str] | None = None, *, project_write: tuple | list = ()
 ) -> CommandContext:
-    """O `CommandContext` que `x <plugin> <comando>` entregaria, para testar um handler.
+    """The `CommandContext` that `x <plugin> <command>` would give, to test a handler.
 
     Args:
-        plugin_id: id do plugin.
-        project: pasta do projeto de teste (um temporário), ou `None` como sem `--project`.
-        project_write: as áreas aprovadas no pin, como `["analysis"]`; vazio só lê.
+        plugin_id: id of the plugin.
+        project: folder of the test project (a temporary one), or `None`, as when `--project` is not passed.
+        project_write: the areas approved in the pin, such as `["analysis"]`; empty means it only reads.
 
     Returns:
-        O contexto, com `ctx.analysis` gravando de verdade em `<project>/analysis/`.
+        The context, with `ctx.analysis` really writing to `<project>/analysis/`.
     """
     root = Path(project).expanduser().resolve() if project is not None else None
     return CommandContext(plugin_id, root, permissions={"project_write": list(project_write)})
@@ -54,121 +54,121 @@ def _accepts(fn, count):
     except TypeError:
         return False
     except ValueError:
-        return True  # built-in sem assinatura legível: o registro já conferiu que é chamável
+        return True  # built-in without a readable signature: the registry already checked that it is callable
     return True
 
 
 def _named(kind, obj):
     name = getattr(obj, "name", None)
     if not isinstance(name, str) or not NAME_RE.fullmatch(name):
-        _fail(f"{kind}: name tem que ter 2–32 caracteres a-z, 0-9 e _, começando por letra; veio {name!r}.")
+        _fail(f"{kind}: name must have 2–32 characters a-z, 0-9 and _, starting with a letter; got {name!r}.")
     return name
 
 
 def check_provider(provider: object) -> None:
-    """Confere nome, capabilities e os métodos `search`/`resolve`/`refresh` de uma fonte.
+    """Check the name, the capabilities and the `search`/`resolve`/`refresh` methods of a source.
 
     Args:
-        provider: a fonte que o plugin entrega a `api.provider` (ou a guardada no registro).
+        provider: the source that the plugin gives to `api.provider` (or the one kept in the registry).
 
     Raises:
-        AssertionError: com a frase do que corrigir.
+        AssertionError: with a sentence that says what to fix.
     """
     name = _named("Provider", provider)
     if not isinstance(getattr(provider, "capabilities", None), ProviderCapabilities):
-        _fail(f"Provider {name}: capabilities tem que ser ProviderCapabilities.")
+        _fail(f"Provider {name}: capabilities must be ProviderCapabilities.")
     from .registry import PluginProvider
 
     for method, count in (("search", 3), ("resolve", 1), ("refresh", 1)):
-        # No registro, o provider de plugin vira um `PluginProvider` (snapshot): o que
-        # se confere é o método do plugin capturado ali, não o repasse do snapshot.
+        # In the registry, a plugin provider becomes a `PluginProvider` (snapshot): what
+        # is checked is the plugin method captured there, not the forwarding of the snapshot.
         # lenient: dynamic getattr of a provider method name, not an existence check on a path
         fn = provider.bound(method) if isinstance(provider, PluginProvider) else getattr(provider, method, None)
         if not callable(fn) or not _accepts(fn, count):
-            _fail(f"Provider {name}: falta {method}() com {count} argumento(s) além de self.")
+            _fail(f"Provider {name}: the method {method}() with {count} argument(s) besides self is missing.")
 
 
 def check_route(route: object) -> None:
-    """Confere nome, estágio e o método `prepare(item, workdir)` de uma rota.
+    """Check the name, the stage and the `prepare(item, workdir)` method of a route.
 
     Args:
-        route: a rota que o plugin entrega a `api.route`.
+        route: the route that the plugin gives to `api.route`.
 
     Raises:
-        AssertionError: com a frase do que corrigir.
+        AssertionError: with a sentence that says what to fix.
     """
-    name = _named("Rota", route)
+    name = _named("Route", route)
     if getattr(route, "stage", None) not in ROUTE_STAGES:
-        _fail(f'Rota {name}: stage tem que ser "preview" ou "fetch".')
+        _fail(f'Route {name}: stage must be "preview" or "fetch".')
     prepare = getattr(route, "prepare", None)
     if not callable(prepare) or not _accepts(prepare, 2):
-        _fail(f"Rota {name}: falta prepare(item, workdir).")
+        _fail(f"Route {name}: the method prepare(item, workdir) is missing.")
 
 
 def check_command(spec: object) -> None:
-    """Confere nome, ajuda e `handler(args, ctx)` de um comando.
+    """Check the name, the help and the `handler(args, ctx)` of a command.
 
     Args:
-        spec: o `CommandSpec` guardado no registro por `api.command`.
+        spec: the `CommandSpec` kept in the registry by `api.command`.
 
     Raises:
-        AssertionError: com a frase do que corrigir.
+        AssertionError: with a sentence that says what to fix.
     """
     if not isinstance(spec, CommandSpec):
-        _fail("Comando: registre com api.command(nome, handler, help).")
-    _named("Comando", spec)
+        _fail("Command: register it with api.command(name, handler, help).")
+    _named("Command", spec)
     if not isinstance(spec.help, str) or not spec.help.strip():
-        _fail(f"Comando {spec.name}: help não pode ser vazio.")
+        _fail(f"Command {spec.name}: help cannot be empty.")
     if not callable(spec.handler) or not _accepts(spec.handler, 2):
-        _fail(f"Comando {spec.name}: o handler tem que aceitar (args, ctx).")
+        _fail(f"Command {spec.name}: the handler must accept (args, ctx).")
 
 
 def check_exporter(spec: object) -> None:
-    """Confere a forma do exportador e uma exportação de verdade com o plano de exemplo.
+    """Check the form of the exporter and a real export with the sample plan.
 
-    O plano é o de `exporters.sample_plan()`, e o resultado passa pelo MESMO
-    validador do core.
+    The plan is that of `exporters.sample_plan()`, and the result goes through the SAME
+    validator as the core.
 
     Args:
-        spec: o `ExporterSpec` guardado no registro por `api.exporter`.
+        spec: the `ExporterSpec` kept in the registry by `api.exporter`.
 
     Raises:
-        AssertionError: com a frase do que corrigir.
+        AssertionError: with a sentence that says what to fix.
     """
     from .exporters import ExportValidationError, sample_plan, validate_export_result
 
     if not isinstance(spec, ExporterSpec):
-        _fail("Exportador: registre com api.exporter(nome, export, description).")
-    _named("Exportador", spec)
+        _fail("Exporter: register it with api.exporter(name, export, description).")
+    _named("Exporter", spec)
     if not isinstance(spec.description, str) or not spec.description.strip():
-        _fail(f"Exportador {spec.name}: description não pode ser vazia.")
+        _fail(f"Exporter {spec.name}: description cannot be empty.")
     if not callable(spec.export) or not _accepts(spec.export, 2):
-        _fail(f"Exportador {spec.name}: export tem que aceitar (plan, options).")
+        _fail(f"Exporter {spec.name}: export must accept (plan, options).")
     plan = sample_plan()
     result = spec.export(plan, {"args": {}})
     try:
         validated = validate_export_result(result)
     except ExportValidationError as exc:
-        _fail(f"Exportador {spec.name}: com o plano de exemplo, {exc}")
+        _fail(f"Exporter {spec.name}: with the sample plan, {exc}")
     from ..export_folder import RESERVED_NAMES
 
     reserved = sorted(path for path in validated.files if path.casefold() in RESERVED_NAMES)
     if reserved:
-        _fail(f"Exportador {spec.name}: {', '.join(reserved)} é nome reservado do getbrolls na pasta do export.")
+        _fail(f"Exporter {spec.name}: uses a name reserved by getbrolls in the export folder: {', '.join(reserved)}.")
 
 
 def check_resolver(spec: object) -> None:
-    """Confere nome, tipos e `resolve(kind, name)` de um resolvedor.
+    """Check the name, the kinds and the `resolve(kind, name)` of a resolver.
 
     Args:
-        spec: o `ResolverSpec` guardado no registro por `api.resolver`.
+        spec: the `ResolverSpec` kept in the registry by `api.resolver`.
 
     Raises:
-        AssertionError: com a frase do que corrigir.
+        AssertionError: with a sentence that says what to fix.
     """
     if not isinstance(spec, ResolverSpec):
-        _fail("Resolvedor: registre com api.resolver(nome, resolve, kinds).")
-    _named("Resolvedor", spec)
+        _fail("Resolver: register it with api.resolver(name, resolve, kinds).")
+    _named("Resolver", spec)
     kinds = spec.kinds
     if (
         not kinds
@@ -177,26 +177,26 @@ def check_resolver(spec: object) -> None:
         or len(set(kinds)) != len(kinds)
     ):
         _fail(
-            f"Resolvedor {spec.name}: kinds tem que ser uma lista não vazia, sem repetição, "
-            f"de {', '.join(RESOLVER_KINDS)}."
+            f"Resolver {spec.name}: kinds must be a non-empty list, without repetition, "
+            f"of: {', '.join(RESOLVER_KINDS)}."
         )
     if not callable(spec.resolve) or not _accepts(spec.resolve, 2):
-        _fail(f"Resolvedor {spec.name}: resolve tem que aceitar (kind, name).")
+        _fail(f"Resolver {spec.name}: resolve must accept (kind, name).")
 
 
 def check_registry(registry: "Registry", owner: str) -> dict[str, list[str]]:
-    """Roda as checagens em tudo o que `owner` registrou.
+    """Run the checks on everything that `owner` registered.
 
     Args:
-        registry: o registro onde o plugin registrou suas extensões.
-        owner: id do plugin.
+        registry: the registry where the plugin registered its extensions.
+        owner: id of the plugin.
 
     Returns:
-        Os nomes conferidos, por tipo (`providers`, `presets`, `routes`, `commands`,
+        The names checked, by type (`providers`, `presets`, `routes`, `commands`,
         `exporters`, `resolvers`).
 
     Raises:
-        AssertionError: com a frase do que corrigir, na primeira checagem que falhar.
+        AssertionError: with a sentence that says what to fix, at the first check that fails.
     """
     owned = registry.owned_by(owner)
     for name in owned["provider"]:
@@ -214,8 +214,8 @@ def check_registry(registry: "Registry", owner: str) -> dict[str, list[str]]:
 
 
 def _checked_folder(folder):
-    """Manifesto de `folder`, recusando o que o `install` recusaria: plugin incompatível,
-    VCS aninhado, link simbólico e bytecode."""
+    """Manifest of `folder`, refusing what `install` would refuse: an incompatible plugin,
+    a nested VCS, a symbolic link and bytecode."""
     from . import loader
     from .manifest import compatibility_problem, read_manifest
 
@@ -225,15 +225,17 @@ def _checked_folder(folder):
         raise ValueError(f"Plugin {manifest['id']}: {problem}")
     nested = loader.nested_vcs(folder)
     if nested is not None:
-        raise ValueError(f"Plugin {manifest['id']}: pasta de controle de versão aninhada ({nested}); tire-a da pasta.")
+        raise ValueError(
+            f"Plugin {manifest['id']}: nested version control folder ({nested}); remove it from the folder."
+        )
     content = loader.content_problem(folder, loader.shipped_bytecode(folder))
     if content is not None:
-        raise ValueError(f"Plugin {manifest['id']}: {loader.content_reason(content, 'rode o check de novo')}")
+        raise ValueError(f"Plugin {manifest['id']}: {loader.content_reason(content, 'run the check again')}")
     return manifest
 
 
 def _builtins_registry():
-    """Registro descartável só com os built-ins, para pegar colisão de nome."""
+    """Disposable registry with only the built-ins, to catch a name collision."""
     from .. import presets, providers
     from .registry import Registry
 
@@ -244,25 +246,25 @@ def _builtins_registry():
 
 
 def check_plugin(folder: str | os.PathLike[str]) -> dict:
-    """Manifesto + `register(api)` num registro descartável + as checagens acima.
+    """Manifest + `register(api)` in a disposable registry + the checks above.
 
-    É o `plugins --action check`: valida o manifesto e executa o `register()` contra
-    um registro descartável com os built-ins, para pegar colisão de nome sem habilitar
-    nada.
+    This is `plugins --action check`: it validates the manifest and runs `register()` against
+    a disposable registry with the built-ins, to catch a name collision without enabling
+    anything.
 
     Args:
-        folder: pasta do plugin.
+        folder: folder of the plugin.
 
     Returns:
-        A prévia do plugin (manifesto, permissões, sha256, avisos) com `ok`,
-        `manifest_file`, os nomes conferidos em `contracts` e, em `requires`, o que
-        o `requires` do manifesto pede e o que falta nesta instalação
-        (`requirements.report`; não muda o `ok`).
+        The preview of the plugin (manifest, permissions, sha256, warnings) with `ok`,
+        `manifest_file`, the names checked in `contracts` and, in `requires`, what
+        the `requires` of the manifest asks for and what is missing in this installation
+        (`requirements.report`; it does not change `ok`).
 
     Raises:
-        ManifestError: manifesto ausente ou fora do formato.
-        ValueError: plugin incompatível, com conteúdo que o `install` recusaria, que
-            falhou no `register()` ou na checagem de contrato.
+        ManifestError: the manifest is absent or not in the format.
+        ValueError: the plugin is incompatible, has content that `install` would refuse, or
+            failed in `register()` or in the contract check.
     """
     from . import guard, loader, requirements
     from .manifest import MANIFEST_NAME
@@ -272,17 +274,17 @@ def check_plugin(folder: str | os.PathLike[str]) -> dict:
     registry = _builtins_registry()
     plugin_id = manifest["id"]
     loader.disable_bytecode()
-    # Mesmo isolamento do carregamento (BaseException, tipo seguro, sem cadeia). Aqui,
-    # e só aqui, o texto de um tipo embutido exato (RuntimeError('boom')) também aparece:
-    # `check` é a ferramenta de quem escreve o plugin, rodando a pasta que ele apontou.
+    # Same isolation as loading (BaseException, safe type, no chain). Here,
+    # and only here, the text of an exact built-in type (RuntimeError('boom')) also appears:
+    # `check` is the tool of the plugin author, running the folder they pointed to.
     failure = guard.attempt(plugin_id, loader.register_plugin, folder, manifest, registry, builtin_text=True).failure
     if failure is not None:
         detail = f": {guard.without_prefix(plugin_id, failure.text)}" if failure.text else "."
         raise ValueError(f"Plugin {plugin_id}: {failure.type_name}{detail}") from None
     checked = guard.attempt(plugin_id, check_registry, registry, plugin_id, builtin_text=True)
     if checked.failure is not None:
-        detail = checked.failure.text or f"a checagem falhou ({checked.failure.type_name})."
-        raise ValueError(f"Plugin {plugin_id}: contrato: {guard.without_prefix(plugin_id, detail)}") from None
+        detail = checked.failure.text or f"the check failed ({checked.failure.type_name})."
+        raise ValueError(f"Plugin {plugin_id}: contract: {guard.without_prefix(plugin_id, detail)}") from None
     return {
         "ok": True,
         **loader.plugin_preview(manifest, folder),

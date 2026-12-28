@@ -1,7 +1,7 @@
-"""Receitas: recusas e bordas da selagem, de `show` e de `list` e do `init --recipe` com o `recipe.lock.json`."""
+"""Recipes: refusals and edge cases of sealing, `show`, `list` and `init --recipe` with `recipe.lock.json`."""
 
-# too-many-lines: as bordas da selagem, de `show`, de `list` e do `init --recipe` com o lock moram juntas, porque
-# todas partem da mesma versão selada e quebram a integridade dela do mesmo jeito.
+# too-many-lines: the edge cases of sealing, `show`, `list` and `init --recipe` with the lock live together,
+# because they all start from the same sealed version and break its integrity in the same way.
 # pylint: disable=too-many-lines
 
 import errno
@@ -15,9 +15,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 from _posix import effective_uid
 from _symlink import needs_symlink
 from test_recipe_init import REF, RecipeInitCase
@@ -26,7 +26,7 @@ from test_recipe_store import OWNER, ROTEIRO, RecipeCase, reseal, rewrite_compon
 from getbrolls import layout, open_enums, recipe_init, recipes, runtime
 
 POSIX = os.name != "nt"
-NEEDS_EACCES = unittest.skipUnless(POSIX and effective_uid() != 0, "permissões POSIX, sem root")
+NEEDS_EACCES = unittest.skipUnless(POSIX and effective_uid() != 0, "POSIX permissions, not as root")
 
 
 def can_symlink(folder):
@@ -52,7 +52,10 @@ class SealEdgeTests(RecipeCase):
             {"title": 42},
             {"by": "\t"},
         ):
-            with self.subTest(kwargs=kwargs), self.assertRaisesRegex(ValueError, r"--(title|by) tem que ser texto"):
+            with (
+                self.subTest(kwargs=kwargs),
+                self.assertRaisesRegex(ValueError, r"--(title|by) must be one line of text"),
+            ):
                 recipes.seal_project(self.project, "reels-split", **kwargs)
         self.assertFalse(self.slug_dir().exists())
 
@@ -60,7 +63,7 @@ class SealEdgeTests(RecipeCase):
         self.assertEqual(1, recipes.next_version(OWNER, "reels-split"))
         self.seal()
         self.assertEqual(2, recipes.next_version(OWNER, "reels-split"))
-        self.assertEqual(1, recipes.next_version(OWNER, "outro-slug"))
+        self.assertEqual(1, recipes.next_version(OWNER, "other-slug"))
 
     def test_lettering_without_a_style_seals_no_component(self):
         (self.project / "ROTEIRO.md").write_text(
@@ -71,7 +74,7 @@ class SealEdgeTests(RecipeCase):
         self.assertEqual(["logo", "whoosh"], sorted(row["name"] for row in out["components"]))
 
     def test_component_cited_twice_is_sealed_once(self):
-        text = ROTEIRO + "\n## Outra\n[A-ROLL]\n[SFX: Whoosh]\nFala.\n"
+        text = ROTEIRO + "\n## Other\n[A-ROLL]\n[SFX: Whoosh]\nA line.\n"
         (self.project / "ROTEIRO.md").write_text(text, encoding="utf-8")
         out = self.seal()
         names = [row["name"] for row in out["components"]]
@@ -81,7 +84,7 @@ class SealEdgeTests(RecipeCase):
 
     def test_component_found_through_a_link_keeps_the_cited_name(self):
         if not can_symlink(self.tmp):
-            self.skipTest("sem permissão para criar link simbólico")
+            self.skipTest("no permission to create a symbolic link")
         sfx = self.project / "assets" / "sfx"
         (sfx / "whoosh.wav").rename(sfx / "original-whoosh.wav")
         (sfx / "whoosh.wav").symlink_to("original-whoosh.wav")
@@ -106,8 +109,8 @@ class SealEdgeTests(RecipeCase):
         def taken(staging, target, **kwargs):
             calls.append(Path(target).name)
             if len(calls) == 1:
-                Path(target).mkdir()  # a outra selagem chegou antes
-                raise OSError(errno.ENOTEMPTY, "diretório não vazio")
+                Path(target).mkdir()  # the other seal got there first
+                raise OSError(errno.ENOTEMPTY, "directory not empty")
             return real(staging, target, **kwargs)
 
         with patch.object(recipes.effects, "rename", side_effect=taken):
@@ -119,7 +122,7 @@ class SealEdgeTests(RecipeCase):
 
     def test_rename_that_fails_for_real_is_raised_and_cleans_the_staging(self):
         with (
-            patch.object(recipes.effects, "rename", side_effect=OSError(errno.EACCES, "negado")),
+            patch.object(recipes.effects, "rename", side_effect=OSError(errno.EACCES, "denied")),
             self.assertRaises(OSError) as raised,
         ):
             self.seal()
@@ -133,7 +136,7 @@ class SealEdgeTests(RecipeCase):
         before = tree_hash(self.slug_dir() / "1")
         with (
             patch.object(recipes, "next_version", return_value=1),
-            self.assertRaisesRegex(ValueError, "Não achei um número livre .* depois de 5 tentativas"),
+            self.assertRaisesRegex(ValueError, "Could not find a free number .* after 5 attempts"),
         ):
             self.seal()
         self.assertEqual([], staging_dirs(self.slug_dir()))
@@ -150,7 +153,7 @@ class SealEdgeTests(RecipeCase):
         self.assertTrue((self.slug_dir() / "5" / recipes.RECIPE_FILE).is_file())
         self.assertEqual([], staging_dirs(self.slug_dir()))
 
-    @unittest.skipIf(os.name == "nt", "modo POSIX")
+    @unittest.skipIf(os.name == "nt", "POSIX mode")
     def test_a_file_that_cannot_be_frozen_is_a_warning_not_an_error(self):
         denied = PermissionError(errno.EPERM, "Operation not permitted")
         with patch.object(Path, "chmod", side_effect=denied):
@@ -159,20 +162,20 @@ class SealEdgeTests(RecipeCase):
         frozen = [
             row["message"]
             for row in warnings
-            if row["code"] == "RECIPE_FREEZE" and row["message"].endswith("não consegui deixar somente leitura.")
+            if row["code"] == "RECIPE_FREEZE" and row["message"].endswith("could not make it read-only.")
         ]
         # six files, the version folder, `assets` and its three component folders
         self.assertEqual(11, len(frozen), warnings)
-        self.assertIn("components.json: não consegui deixar somente leitura.", frozen)
-        self.assertIn("assets/sfx: não consegui deixar somente leitura.", frozen)
-        self.assertIn("<versão>: não consegui deixar somente leitura.", frozen)
+        self.assertIn("components.json: could not make it read-only.", frozen)
+        self.assertIn("assets/sfx: could not make it read-only.", frozen)
+        self.assertIn("<version>: could not make it read-only.", frozen)
         self.assertTrue(os.access(self.slug_dir() / "1" / recipes.RECIPE_FILE, os.W_OK))
 
     def test_a_numbered_folder_with_a_leading_zero_or_too_many_digits_is_not_a_version(self):
         self.seal()
         for name in ("007", "0", "1000000000", "9" * 200, "٣", "x1"):
             (self.slug_dir() / name).mkdir()
-        (self.slug_dir() / "9").write_text("arquivo, não pasta", encoding="utf-8")
+        (self.slug_dir() / "9").write_text("a file, not a folder", encoding="utf-8")
         self.assertEqual(2, recipes.next_version(OWNER, "reels-split"))
         self.assertEqual(1, recipes.latest_version(OWNER, "reels-split"))
         self.assertEqual(2, self.seal()["version"])
@@ -186,13 +189,13 @@ class SealEdgeTests(RecipeCase):
         self.seal()
         (self.slug_dir() / "999999999").mkdir()
         self.assertEqual(999999999, recipes.latest_version(OWNER, "reels-split"))
-        with self.assertRaisesRegex(ValueError, "Referência inválida"):
+        with self.assertRaisesRegex(ValueError, "The reference .* is not valid"):
             self.seal()
         self.assertEqual([], staging_dirs(self.slug_dir()))
 
 
 class FrozenFolderTests(RecipeCase):
-    @unittest.skipIf(os.name == "nt", "modo POSIX")
+    @unittest.skipIf(os.name == "nt", "POSIX mode")
     def test_the_sealed_folders_are_read_only_too(self):
         self.seal()
         version = self.slug_dir() / "1"
@@ -211,7 +214,7 @@ class FrozenFolderTests(RecipeCase):
             with self.assertRaises(PermissionError):
                 (folder / ".DS_Store").write_bytes(b"x")
 
-    @unittest.skipIf(os.name == "nt", "modo POSIX")
+    @unittest.skipIf(os.name == "nt", "POSIX mode")
     def test_a_frozen_version_is_still_removable_and_the_next_one_still_seals(self):
         self.seal()
         self.assertEqual(2, self.seal()["version"])
@@ -220,7 +223,7 @@ class FrozenFolderTests(RecipeCase):
         self.assertTrue(recipes.show("reels-split@2", owner=OWNER)["intact"])
         self.assertEqual(3, self.seal()["version"])
 
-    @unittest.skipIf(os.name == "nt", "modo POSIX")
+    @unittest.skipIf(os.name == "nt", "POSIX mode")
     def test_a_failed_seal_still_removes_its_unfrozen_staging(self):
         with patch.object(recipes, "_publish", side_effect=ValueError("boom")), self.assertRaises(ValueError):
             self.seal()
@@ -271,27 +274,29 @@ class ClutterTests(RecipeCase):
 
     def test_every_other_extra_item_is_still_a_problem(self):
         sfx = self.folder / "assets" / "sfx"
-        (sfx / "._sem-dono.wav").write_bytes(b"x")  # AppleDouble of a file that is not listed
+        (sfx / "._no-owner.wav").write_bytes(b"x")  # AppleDouble of a file that is not listed
         (sfx / "._").write_bytes(b"x")
         (sfx / ".DS_Store.bak").write_bytes(b"x")
         (sfx / "x.DS_Store").write_bytes(b"x")  # ends with the clutter name but is not it
         (sfx / "foo.DS_Store").write_bytes(b"x")
         (self.folder / "assets" / "._sfx").write_bytes(b"x")  # AppleDouble of a folder, not of a listed file
-        (self.folder / "pasta" / ".DS_Store").mkdir(parents=True)
+        (self.folder / "stray" / ".DS_Store").mkdir(parents=True)
         shown, _ = self.show()
         self.assertFalse(shown["intact"])
         self.assertEqual([], shown["warnings"])
         for rel in (
-            "assets/sfx/._sem-dono.wav",
+            "assets/sfx/._no-owner.wav",
             "assets/sfx/._",
             "assets/sfx/.DS_Store.bak",
             "assets/sfx/x.DS_Store",
             "assets/sfx/foo.DS_Store",
             "assets/._sfx",
         ):
-            self.assertIn(f"{rel} é um arquivo a mais, que o {recipes.RECIPE_FILE} não lista.", shown["problems"])
-        self.assertIn(f"pasta é uma pasta a mais, que o {recipes.RECIPE_FILE} não lista.", shown["problems"])
-        self.assertIn(f"pasta/.DS_Store é uma pasta a mais, que o {recipes.RECIPE_FILE} não lista.", shown["problems"])
+            self.assertIn(f"{rel} is an extra file, which {recipes.RECIPE_FILE} does not list.", shown["problems"])
+        self.assertIn(f"stray is an extra folder, which {recipes.RECIPE_FILE} does not list.", shown["problems"])
+        self.assertIn(
+            f"stray/.DS_Store is an extra folder, which {recipes.RECIPE_FILE} does not list.", shown["problems"]
+        )
 
     def test_a_listed_clutter_name_is_a_listed_file_not_clutter(self):
         for name in (".DS_Store", "._whoosh.wav"):
@@ -307,7 +312,7 @@ class ClutterTests(RecipeCase):
                 shown, _ = self.show()
                 self.assertEqual([], shown["warnings"])
                 self.assertIn(
-                    f"{rel} está em files mas não é o {recipes.COMPONENTS_FILE} nem um componente.", shown["problems"]
+                    f"{rel} is in files but is neither {recipes.COMPONENTS_FILE} nor a component.", shown["problems"]
                 )
                 (self.folder / rel).unlink()
 
@@ -321,7 +326,7 @@ class ClutterTests(RecipeCase):
 
 
 class NormalizationTests(RecipeCase):
-    """Nomes em NFD no disco (HFS+, SMB, zip) e NFC no selo: a mesma versão, íntegra."""
+    """Names in NFD on the disk (HFS+, SMB, zip) and NFC in the seal: the same version, intact."""
 
     NAME = "Pão.wav"
 
@@ -337,7 +342,7 @@ class NormalizationTests(RecipeCase):
         sfx = self.folder / "assets" / "sfx"
         (sfx / self.NAME).rename(sfx / self.nfd)
         if self.nfd not in [entry.name for entry in sfx.iterdir()]:
-            self.skipTest("o sistema de arquivos normaliza os nomes")
+            self.skipTest("the file system normalizes the names")
 
     def test_a_decomposed_name_on_disk_is_the_sealed_file(self):
         shown = recipes.show("reels-split@1", owner=OWNER)
@@ -353,19 +358,20 @@ class NormalizationTests(RecipeCase):
         (self.folder / "assets" / "sfx" / "extra.wav").write_bytes(b"x")
         shown = recipes.show("reels-split@1", owner=OWNER)
         self.assertEqual(
-            [f"assets/sfx/extra.wav é um arquivo a mais, que o {recipes.RECIPE_FILE} não lista."], shown["problems"]
+            [f"assets/sfx/extra.wav is an extra file, which {recipes.RECIPE_FILE} does not list."], shown["problems"]
         )
 
     def test_a_changed_decomposed_file_is_still_caught(self):
-        (self.folder / "assets" / "sfx" / self.nfd).write_bytes(b"outro")
+        (self.folder / "assets" / "sfx" / self.nfd).write_bytes(b"other")
         shown = recipes.show("reels-split@1", owner=OWNER)
         self.assertIn(
-            f"assets/sfx/{self.NAME} mudou: o sha256 não bate com o {recipes.COMPONENTS_FILE}.", shown["problems"]
+            f"assets/sfx/{self.NAME} changed: its sha256 is not the one in {recipes.COMPONENTS_FILE}.",
+            shown["problems"],
         )
 
 
 class NfcCollisionTests(RecipeCase):
-    """Dois nomes que só diferem em NFC/NFD (ext4, zip): o APFS recusa os dois, então o disco é simulado."""
+    """Two names that differ only in NFC/NFD (ext4, zip): APFS refuses the pair, so the disk is simulated."""
 
     NAME = "Pão.wav"
 
@@ -390,7 +396,7 @@ class NfcCollisionTests(RecipeCase):
         with patch.object(recipes.os, "walk", walk):
             shown = recipes.show("reels-split@1", owner=OWNER)
         self.assertFalse(shown["intact"])
-        self.assertIn(f"dois nomes iguais em NFC: assets/sfx/{self.NAME}", shown["problems"])
+        self.assertIn(f"two names are equal in NFC: assets/sfx/{self.NAME}", shown["problems"])
         self.assertFalse([p for p in shown["problems"] if str(self.tmp) in p])
 
     def test_an_ambiguous_name_is_refused_never_picked(self):
@@ -407,7 +413,7 @@ class NfcCollisionTests(RecipeCase):
 
         with patch.object(recipes.Path, "iterdir", iterdir), self.assertRaises(ValueError) as ctx:
             recipes.component_path(self.folder, f"assets/sfx/{self.NAME}", "sfx")
-        self.assertIn("dois nomes iguais em NFC", str(ctx.exception))
+        self.assertIn("two names are equal in NFC", str(ctx.exception))
 
 
 class WalkRaceTests(RecipeCase):
@@ -417,7 +423,7 @@ class WalkRaceTests(RecipeCase):
         self.folder = self.slug_dir() / "1"
 
     def racing_walk(self, code):
-        """`os.walk` em que a pasta `assets/lettering` sumiu (ou falhou com `code`) no meio da varredura."""
+        """`os.walk` where the `assets/lettering` folder vanished (or failed with `code`) in the middle of the walk."""
         real = os.walk
         gone = str(self.folder / "assets" / "lettering")
 
@@ -436,7 +442,8 @@ class WalkRaceTests(RecipeCase):
                 shown = recipes.show("reels-split@1", owner=OWNER)
                 self.assertFalse(shown["intact"])
                 self.assertIn(
-                    "assets/lettering/titulo-grande.json está em files mas não existe na receita.", shown["problems"]
+                    "assets/lettering/titulo-grande.json is in files but does not exist in the recipe.",
+                    shown["problems"],
                 )
 
     def test_any_other_walk_error_is_still_an_io_error(self):
@@ -450,44 +457,44 @@ class WriteNewTests(unittest.TestCase):
     def test_an_existing_file_is_refused_and_keeps_its_bytes(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "a.json"
-            path.write_text("antigo", encoding="utf-8")
+            path.write_text("old", encoding="utf-8")
             with self.assertRaises(FileExistsError):
-                recipes.write_new(path, "novo")
-            self.assertEqual("antigo", path.read_text(encoding="utf-8"))
+                recipes.write_new(path, "new")
+            self.assertEqual("old", path.read_text(encoding="utf-8"))
 
 
 class CopyHashedTests(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="gb-copy-hashed-")).resolve()
         self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
-        self.source = self.tmp / "origem.bin"
-        self.source.write_bytes(b"conteudo da origem")
-        self.sha = hashlib.sha256(b"conteudo da origem").hexdigest()
+        self.source = self.tmp / "source.bin"
+        self.source.write_bytes(b"content of the source")
+        self.sha = hashlib.sha256(b"content of the source").hexdigest()
 
     def test_copy_returns_the_sha256_of_the_copied_bytes(self):
-        target = self.tmp / "copia.bin"
+        target = self.tmp / "copy.bin"
         self.assertEqual(self.sha, recipes.copy_hashed(self.source, target, expected=self.sha))
-        self.assertEqual(b"conteudo da origem", target.read_bytes())
+        self.assertEqual(b"content of the source", target.read_bytes())
 
     def test_existing_target_is_never_overwritten(self):
-        target = self.tmp / "copia.bin"
-        target.write_bytes(b"meu")
-        with self.assertRaisesRegex(ValueError, "já existe; nada foi sobrescrito"):
+        target = self.tmp / "copy.bin"
+        target.write_bytes(b"mine")
+        with self.assertRaisesRegex(ValueError, "already exists; nothing was overwritten"):
             recipes.copy_hashed(self.source, target)
-        self.assertEqual(b"meu", target.read_bytes())
+        self.assertEqual(b"mine", target.read_bytes())
 
     def test_other_sha256_than_expected_removes_the_copy(self):
-        target = self.tmp / "copia.bin"
-        with self.assertRaisesRegex(ValueError, "mudou durante a cópia"):
+        target = self.tmp / "copy.bin"
+        with self.assertRaisesRegex(ValueError, "changed during the copy"):
             recipes.copy_hashed(self.source, target, expected="0" * 64)
         self.assertFalse(target.exists())
 
     def test_failure_in_the_middle_removes_the_partial_copy(self):
-        target = self.tmp / "copia.bin"
+        target = self.tmp / "copy.bin"
 
         class Boom:
             def update(self, _chunk):
-                raise OSError(errno.EIO, "disco")
+                raise OSError(errno.EIO, "disk")
 
         with (
             patch.object(recipes.hashlib, "sha256", return_value=Boom()),
@@ -504,19 +511,19 @@ class SafeRelativeTests(unittest.TestCase):
 
     def test_unsafe_paths_are_refused(self):
         for rel, kind in (
-            ("../fora/a.wav", None),
+            ("../outside/a.wav", None),
             ("/abs/assets/sfx/a.wav", None),
             ("assets/sfx/a\\b.wav", None),
-            ("assets/sfx/.oculto.wav", None),
+            ("assets/sfx/.hidden.wav", None),
             ("assets/sfx/a.licenca.json", None),
             ("assets/sfx/A.LICENCA.JSON", None),
             ("assets/sfx/sub/a.wav", None),
             ("assets/Sfx/a.wav", None),
             ("components/sfx/a.wav", None),
             ("assets/sfx/a.wav", "marca"),
-            ("assets/sfx/a.wav", "desconhecido"),
+            ("assets/sfx/a.wav", "unknown"),
         ):
-            with self.subTest(rel=rel, kind=kind), self.assertRaisesRegex(ValueError, "inseguro"):
+            with self.subTest(rel=rel, kind=kind), self.assertRaisesRegex(ValueError, "is not safe"):
                 recipes.safe_relative(rel, kind)
 
 
@@ -524,16 +531,16 @@ class ValidationTests(unittest.TestCase):
     def test_recipe_components_and_lock_must_be_objects_that_fit_the_schema(self):
         for check in (recipes.validate_recipe, recipes.validate_components, recipe_init.validate_lock):
             with self.subTest(check=check.__name__):
-                with self.assertRaisesRegex(ValueError, "tem que ser um objeto JSON"):
+                with self.assertRaisesRegex(ValueError, "must be a JSON object"):
                     check([])
                 with self.assertRaises(ValueError):
                     check({})
-                with self.assertRaisesRegex(ValueError, "x.json tem que ser um objeto JSON"):
-                    check("texto", "x.json")
+                with self.assertRaisesRegex(ValueError, "x.json must be a JSON object"):
+                    check("text", "x.json")
 
 
 def rewrite_recipe(folder, change):
-    """Edita o getbrolls-recipe.json de uma versão e acerta o selo (adulteração coerente)."""
+    """Edits the getbrolls-recipe.json of a version and fixes the seal (consistent tampering)."""
     path = RecipeCase.writable(folder / recipes.RECIPE_FILE)
     doc = json.loads(path.read_text(encoding="utf-8"))
     change(doc)
@@ -542,15 +549,15 @@ def rewrite_recipe(folder, change):
 
 
 def make_unknown_kind(folder):
-    """Item 0 vira o tipo `transicao`, em `assets/transicao/` (um tipo novo do getbrolls); devolve o arquivo."""
+    """Item 0 becomes a `transition`, in `assets/transition/` (a kind from a newer getbrolls); returns the file."""
     old = json.loads((folder / recipes.COMPONENTS_FILE).read_text(encoding="utf-8"))["items"][0]["file"]
-    rel = f"assets/transicao/{old.rsplit('/', 1)[1]}"
-    (folder / "assets" / "transicao").mkdir()
+    rel = f"assets/transition/{old.rsplit('/', 1)[1]}"
+    (folder / "assets" / "transition").mkdir()
     old_folder = folder / "assets" / old.split("/")[1]
     old_folder.chmod(0o700)
     (folder / old).rename(folder / rel)
     old_folder.rmdir()
-    rewrite_components(folder, lambda doc: doc["items"][0].update(kind="transicao", file=rel))
+    rewrite_components(folder, lambda doc: doc["items"][0].update(kind="transition", file=rel))
     rewrite_recipe(folder, lambda doc: doc.update(files=[rel if f == old else f for f in doc["files"]]))
     return rel
 
@@ -578,39 +585,39 @@ class ShowEdgeTests(RecipeCase):
         (self.folder / recipes.RECIPE_FILE).mkdir()
         shown = self.show()
         self.assertFalse(shown["intact"])
-        self.assertIn(f"{recipes.RECIPE_FILE} não é um arquivo comum.", shown["problems"])
+        self.assertIn(f"{recipes.RECIPE_FILE} is not a regular file.", shown["problems"])
         self.assertEqual((None, None), (shown["recipe"], shown["recipe_sha256"]))
 
     def test_oversized_recipe_json_is_reported(self):
         with patch.object(recipes, "RECIPE_MAX", 10):
             shown = self.show()
         self.assertFalse(shown["intact"])
-        self.assertIn(f"{recipes.RECIPE_FILE} é grande demais.", shown["problems"])
+        self.assertIn(f"{recipes.RECIPE_FILE} is too large.", shown["problems"])
         self.assertIsNone(shown["recipe"])
 
     def test_non_finite_number_in_recipe_json_is_reported(self):
         self.writable(self.folder / recipes.RECIPE_FILE).write_text('{"version": NaN}', encoding="utf-8")
         shown = self.show()
         self.assertFalse(shown["intact"])
-        self.assertIn("NaN não é um número JSON válido.", shown["problems"])
+        self.assertIn("NaN is not a valid JSON number.", shown["problems"])
 
     def test_seal_bigger_than_the_limit_is_unreadable(self):
         self.writable(self.folder / recipes.SEAL_FILE).write_text("a" * (recipes.SEAL_MAX + 1), encoding="ascii")
         shown = self.show()
         self.assertFalse(shown["intact"])
         self.assertTrue(
-            any(p.startswith(f"{recipes.SEAL_FILE} ilegível") for p in shown["problems"]), shown["problems"]
+            any(p.startswith(f"{recipes.SEAL_FILE} is not readable") for p in shown["problems"]), shown["problems"]
         )
 
     def test_recipe_that_names_another_owner_or_slug_is_reported(self):
         def other(doc):
             doc["owner"] = "beta"
-            doc["slug"] = "outro-slug"
+            doc["slug"] = "other-slug"
 
         self.rewrite(other)
         problems = self.show()["problems"]
-        self.assertIn(f'{recipes.RECIPE_FILE} é do cliente "beta", não de "{OWNER}".', problems)
-        self.assertIn(f'{recipes.RECIPE_FILE} é da receita "outro-slug", não de "reels-split".', problems)
+        self.assertIn(f'{recipes.RECIPE_FILE} belongs to the client "beta", not to "{OWNER}".', problems)
+        self.assertIn(f'{recipes.RECIPE_FILE} belongs to the recipe "other-slug", not to "reels-split".', problems)
 
     def test_component_listed_twice_is_reported(self):
         path = self.writable(self.folder / recipes.COMPONENTS_FILE)
@@ -620,22 +627,20 @@ class ShowEdgeTests(RecipeCase):
         path.write_text(text, encoding="utf-8")
         self.rewrite(lambda recipe: recipe["components"].update(sha256=hashlib.sha256(text.encode()).hexdigest()))
         problems = self.show()["problems"]
-        self.assertTrue(
-            any(p.endswith(f"aparece duas vezes em {recipes.COMPONENTS_FILE}.") for p in problems), problems
-        )
+        self.assertTrue(any(p.endswith(f"appears twice in {recipes.COMPONENTS_FILE}.") for p in problems), problems)
 
     def test_component_missing_from_files_is_reported(self):
         self.rewrite(lambda doc: doc["files"].remove("assets/sfx/whoosh.wav"))
         problems = self.show()["problems"]
-        self.assertIn(f"assets/sfx/whoosh.wav não está na lista files do {recipes.RECIPE_FILE}.", problems)
+        self.assertIn(f"assets/sfx/whoosh.wav is not in the files list of {recipes.RECIPE_FILE}.", problems)
 
     def test_link_not_listed_inside_the_version_is_reported(self):
         if not can_symlink(self.tmp):
-            self.skipTest("sem permissão para criar link simbólico")
-        (self.folder / "atalho.txt").symlink_to(self.tmp)
+            self.skipTest("no permission to create a symbolic link")
+        (self.folder / "shortcut.txt").symlink_to(self.tmp)
         shown = self.show()
         self.assertFalse(shown["intact"])
-        self.assertIn("atalho.txt é um link dentro da receita.", shown["problems"])
+        self.assertIn("shortcut.txt is a link inside the recipe.", shown["problems"])
 
     def assert_problem(self, text):
         shown = self.show()
@@ -644,77 +649,77 @@ class ShowEdgeTests(RecipeCase):
         return shown
 
     def test_a_file_listed_in_files_but_missing_is_reported(self):
-        self.rewrite(lambda doc: doc["files"].append("nota.txt"))
-        self.assert_problem("nota.txt está em files mas não existe na receita.")
+        self.rewrite(lambda doc: doc["files"].append("note.txt"))
+        self.assert_problem("note.txt is in files but does not exist in the recipe.")
 
     def test_a_listed_file_that_is_neither_components_json_nor_a_component_is_reported(self):
-        (self.folder / "nota.txt").write_text("sem hash", encoding="utf-8")
-        self.rewrite(lambda doc: doc["files"].append("nota.txt"))
-        shown = self.assert_problem(f"nota.txt está em files mas não é o {recipes.COMPONENTS_FILE} nem um componente.")
-        self.assertNotIn("nota.txt é um arquivo a mais, que o getbrolls-recipe.json não lista.", shown["problems"])
+        (self.folder / "note.txt").write_text("no hash", encoding="utf-8")
+        self.rewrite(lambda doc: doc["files"].append("note.txt"))
+        shown = self.assert_problem(f"note.txt is in files but is neither {recipes.COMPONENTS_FILE} nor a component.")
+        self.assertNotIn("note.txt is an extra file, which getbrolls-recipe.json does not list.", shown["problems"])
 
     def test_a_file_that_is_not_listed_is_reported(self):
-        (self.folder / "nota.txt").write_text("sobra", encoding="utf-8")
-        self.assert_problem(f"nota.txt é um arquivo a mais, que o {recipes.RECIPE_FILE} não lista.")
+        (self.folder / "note.txt").write_text("leftover", encoding="utf-8")
+        self.assert_problem(f"note.txt is an extra file, which {recipes.RECIPE_FILE} does not list.")
 
     def test_the_recipe_json_listed_in_files_is_reported(self):
         self.rewrite(lambda doc: doc["files"].append(recipes.RECIPE_FILE))
         self.assert_problem(
-            f"{recipes.RECIPE_FILE} está em files mas não é o {recipes.COMPONENTS_FILE} nem um componente."
+            f"{recipes.RECIPE_FILE} is in files but is neither {recipes.COMPONENTS_FILE} nor a component."
         )
 
     def test_a_listed_link_is_reported_too(self):
         if not can_symlink(self.tmp):
-            self.skipTest("sem permissão para criar link simbólico")
-        (self.folder / "atalho.txt").symlink_to(self.tmp)
-        self.rewrite(lambda doc: doc["files"].append("atalho.txt"))
-        shown = self.assert_problem("atalho.txt é um link dentro da receita.")
-        self.assertNotIn("atalho.txt está em files mas não existe na receita.", shown["problems"])
+            self.skipTest("no permission to create a symbolic link")
+        (self.folder / "shortcut.txt").symlink_to(self.tmp)
+        self.rewrite(lambda doc: doc["files"].append("shortcut.txt"))
+        shown = self.assert_problem("shortcut.txt is a link inside the recipe.")
+        self.assertNotIn("shortcut.txt is in files but does not exist in the recipe.", shown["problems"])
 
     def test_a_link_to_a_folder_is_reported_listed_or_not(self):
         if not can_symlink(self.tmp):
-            self.skipTest("sem permissão para criar link simbólico")
-        (self.folder / "pasta-ligada").symlink_to(self.tmp, target_is_directory=True)
-        self.assert_problem("pasta-ligada é um link dentro da receita.")
-        self.rewrite(lambda doc: doc["files"].append("pasta-ligada"))
-        self.assert_problem("pasta-ligada é um link dentro da receita.")
+            self.skipTest("no permission to create a symbolic link")
+        (self.folder / "linked-folder").symlink_to(self.tmp, target_is_directory=True)
+        self.assert_problem("linked-folder is a link inside the recipe.")
+        self.rewrite(lambda doc: doc["files"].append("linked-folder"))
+        self.assert_problem("linked-folder is a link inside the recipe.")
 
     def test_a_link_inside_assets_is_reported_and_not_followed(self):
         if not can_symlink(self.tmp):
-            self.skipTest("sem permissão para criar link simbólico")
-        (self.folder / "assets" / "sfx" / "fora").symlink_to(self.tmp, target_is_directory=True)
-        shown = self.assert_problem("assets/sfx/fora é um link dentro da receita.")
-        self.assertEqual(1, len([p for p in shown["problems"] if "fora" in p]))
+            self.skipTest("no permission to create a symbolic link")
+        (self.folder / "assets" / "sfx" / "outside").symlink_to(self.tmp, target_is_directory=True)
+        shown = self.assert_problem("assets/sfx/outside is a link inside the recipe.")
+        self.assertEqual(1, len([p for p in shown["problems"] if "outside" in p]))
 
     def test_empty_extra_folders_are_reported(self):
         (self.folder / "zz").mkdir()
-        (self.folder / "assets" / "vazia").mkdir()
+        (self.folder / "assets" / "empty").mkdir()
         (self.folder / "assets" / "sfx" / "sub").mkdir()
         problems = self.show()["problems"]
-        for rel in ("zz", "assets/vazia", "assets/sfx/sub"):
-            self.assertIn(f"{rel} é uma pasta a mais, que o {recipes.RECIPE_FILE} não lista.", problems)
+        for rel in ("zz", "assets/empty", "assets/sfx/sub"):
+            self.assertIn(f"{rel} is an extra folder, which {recipes.RECIPE_FILE} does not list.", problems)
 
     def test_the_folders_of_the_listed_components_are_not_reported(self):
         shown = self.show()
-        self.assertEqual([], [p for p in shown["problems"] if "pasta" in p])
+        self.assertEqual([], [p for p in shown["problems"] if "folder" in p])
 
     def test_component_path_refuses_a_link_in_any_part_of_the_path(self):
         if not can_symlink(self.tmp):
-            self.skipTest("sem permissão para criar link simbólico")
+            self.skipTest("no permission to create a symbolic link")
         sfx = self.folder / "assets" / "sfx"
         real = self.tmp / "sfx-real"
         shutil.copytree(sfx, real)
         target = self.writable(sfx / "whoosh.wav")
         target.unlink()
         target.symlink_to(real / "whoosh.wav")
-        with self.assertRaisesRegex(ValueError, "é um link"):
+        with self.assertRaisesRegex(ValueError, "is a link"):
             recipes.component_path(self.folder, "assets/sfx/whoosh.wav", "sfx")
         target.unlink()
         shutil.copy(real / "whoosh.wav", target)
         self.assertEqual(target, recipes.component_path(self.folder, "assets/sfx/whoosh.wav", "sfx"))
         shutil.rmtree(sfx)
         sfx.symlink_to(real, target_is_directory=True)
-        with self.assertRaisesRegex(ValueError, "é um link"):
+        with self.assertRaisesRegex(ValueError, "is a link"):
             recipes.component_path(self.folder, "assets/sfx/whoosh.wav", "sfx")
 
     def test_an_unreadable_components_json_is_reported_without_a_flood_of_listed_files(self):
@@ -722,15 +727,15 @@ class ShowEdgeTests(RecipeCase):
         path.write_text("{", encoding="utf-8")
         shown = self.show()
         self.assertFalse(shown["intact"])
-        self.assertIn(f"{recipes.COMPONENTS_FILE} não é um JSON legível.", shown["problems"])
-        self.assertEqual([], [p for p in shown["problems"] if "nem um componente" in p], shown["problems"])
+        self.assertIn(f"{recipes.COMPONENTS_FILE} is not readable JSON.", shown["problems"])
+        self.assertEqual([], [p for p in shown["problems"] if "nor a component" in p], shown["problems"])
         self.assertEqual([], shown["components"])
 
     @NEEDS_EACCES
     def test_a_locked_extra_subfolder_is_an_io_error_on_every_python(self):
         locked = self.folder / "zz"
         locked.mkdir()
-        (locked / "escondido.txt").write_text("x", encoding="utf-8")
+        (locked / "hidden.txt").write_text("x", encoding="utf-8")
         locked.chmod(0)
         self.addCleanup(locked.chmod, 0o700)
         with self.assertRaises(PermissionError):
@@ -747,29 +752,29 @@ class ShowEdgeTests(RecipeCase):
     def test_a_ref_that_differs_while_owner_slug_and_version_match_is_reported(self):
         other = "cat:getbrolls/recipe/cliente-exemplo.reels-split@7"
         self.rewrite(lambda doc: doc.update(ref=other))
-        self.assert_problem(f"{recipes.RECIPE_FILE} traz a ref {other}, não cat:getbrolls/recipe/{self.ref}.")
+        self.assert_problem(f"{recipes.RECIPE_FILE} has the ref {other}, not cat:getbrolls/recipe/{self.ref}.")
 
     def test_a_seal_that_is_a_link_to_a_correct_seal_is_not_intact(self):
         if not can_symlink(self.tmp):
-            self.skipTest("sem permissão para criar link simbólico")
+            self.skipTest("no permission to create a symbolic link")
         seal = self.folder / recipes.SEAL_FILE
-        good = self.tmp / "selo-certo"
+        good = self.tmp / "good-seal"
         good.write_bytes(seal.read_bytes())
         self.writable(seal).unlink()
         seal.symlink_to(good)
         shown = self.show()
         self.assertFalse(shown["intact"])
-        self.assertTrue(any(p.startswith(f"{recipes.SEAL_FILE} não existe") for p in shown["problems"]), shown)
+        self.assertTrue(any(p.startswith(f"{recipes.SEAL_FILE} does not exist") for p in shown["problems"]), shown)
 
     def test_a_recipe_json_that_is_a_link_to_a_correct_file_is_not_read(self):
         if not can_symlink(self.tmp):
-            self.skipTest("sem permissão para criar link simbólico")
+            self.skipTest("no permission to create a symbolic link")
         path = self.folder / recipes.RECIPE_FILE
-        good = self.tmp / "receita-certa.json"
+        good = self.tmp / "good-recipe.json"
         good.write_bytes(path.read_bytes())
         self.writable(path).unlink()
         path.symlink_to(good)
-        shown = self.assert_problem(f"{recipes.RECIPE_FILE} não é um arquivo comum.")
+        shown = self.assert_problem(f"{recipes.RECIPE_FILE} is not a regular file.")
         self.assertEqual((None, None), (shown["recipe"], shown["recipe_sha256"]))
 
     def make_unknown_kind(self):
@@ -783,17 +788,17 @@ class ShowEdgeTests(RecipeCase):
         shown = self.show()
         self.assertIn("ENUM_UNKNOWN", [row["code"] for row in event["warnings"]])
         self.assertEqual(2, len(shown["components"]))
-        self.assertNotIn("transicao", [item["kind"] for item in shown["components"]])
+        self.assertNotIn("transition", [item["kind"] for item in shown["components"]])
         self.assertEqual((True, []), (shown["intact"], shown["problems"]))
 
     def test_the_bytes_of_an_unknown_component_kind_are_still_verified(self):
         rel = self.make_unknown_kind()
         target = self.writable(self.folder / rel)
-        target.write_bytes(target.read_bytes() + b"adulterado")
+        target.write_bytes(target.read_bytes() + b"tampered")
         shown = self.show()
         self.assertFalse(shown["intact"])
-        self.assertIn(f"{rel} mudou: o sha256 não bate com o {recipes.COMPONENTS_FILE}.", shown["problems"])
-        self.assertNotIn("transicao", [item["kind"] for item in shown["components"]])
+        self.assertIn(f"{rel} changed: its sha256 is not the one in {recipes.COMPONENTS_FILE}.", shown["problems"])
+        self.assertNotIn("transition", [item["kind"] for item in shown["components"]])
 
 
 class RecipesRootRaceTests(RecipeCase):
@@ -802,41 +807,41 @@ class RecipesRootRaceTests(RecipeCase):
         # from another process between them leaves no folder, and that is a refusal, not a bug.
         with (
             patch.object(recipes.clients, "client_root", return_value=None),
-            self.assertRaisesRegex(ValueError, f'O cliente "{OWNER}" não está registrado.'),
+            self.assertRaisesRegex(ValueError, f'The client "{OWNER}" is not registered.'),
         ):
             recipes.recipes_root(OWNER)
         self.assertEqual(self.client / "recipes", recipes.recipes_root(OWNER))
 
 
 class LabelTests(RecipeCase):
-    """A pasta numa mensagem da loja sai pela marca (`<cliente>/…`, `<projeto>/…`), nunca pelo caminho da máquina."""
+    """A message from the store names a folder by its label (`<client>/…`, `<project>/…`), never by the machine path."""
 
     @needs_symlink
     def test_a_recipes_folder_link_is_named_without_reading_the_registry(self):
-        # `_place` recebe a pasta do cliente de quem chama: uma mensagem de erro não lê o registro de novo.
+        # `_place` gets the client folder from its caller: an error message does not read the registry again.
         root = self.client / "recipes"
         shutil.rmtree(root, ignore_errors=True)
         root.symlink_to(self.tmp, target_is_directory=True)
         with (
-            patch.object(recipes.clients, "load_registry", side_effect=OSError("registro ilegível")),
+            patch.object(recipes.clients, "load_registry", side_effect=OSError("unreadable registry")),
             self.assertRaises(ValueError) as ctx,
         ):
             recipes.refuse_link(root, client_root=self.client)
         self.assertEqual(
-            "<cliente>/recipes é um link; o getbrolls não lê nem grava receitas através de links.", str(ctx.exception)
+            "<client>/recipes is a link; getbrolls does not read or write recipes through links.", str(ctx.exception)
         )
 
     def test_a_target_that_exists_is_named_by_its_label(self):
-        target = self.tmp / "p" / "copia.bin"
+        target = self.tmp / "p" / "copy.bin"
         target.parent.mkdir()
-        target.write_bytes(b"meu")
-        source = self.put(self.tmp, "origem.bin", b"x")
+        target.write_bytes(b"mine")
+        source = self.put(self.tmp, "source.bin", b"x")
         with self.assertRaises(ValueError) as ctx:
             recipes.copy_hashed(source, target, project=self.tmp / "p")
-        self.assertEqual("<projeto>/copia.bin já existe; nada foi sobrescrito.", str(ctx.exception))
+        self.assertEqual("<project>/copy.bin already exists; nothing was overwritten.", str(ctx.exception))
         with self.assertRaises(ValueError) as ctx:
             recipes.copy_hashed(source, target, client_root=self.tmp / "p")
-        self.assertEqual("<cliente>/copia.bin já existe; nada foi sobrescrito.", str(ctx.exception))
+        self.assertEqual("<client>/copy.bin already exists; nothing was overwritten.", str(ctx.exception))
 
 
 class ListEdgeTests(RecipeCase):
@@ -848,11 +853,11 @@ class ListEdgeTests(RecipeCase):
     def test_junk_in_the_recipes_folder_is_skipped(self):
         self.seal()
         root = self.client / "recipes"
-        (root / "Nome Inválido!").mkdir()
-        (root / "arquivo.txt").write_text("x", encoding="utf-8")
+        (root / "Invalid Name!").mkdir()
+        (root / "file.txt").write_text("x", encoding="utf-8")
         linked = can_symlink(self.tmp)
         if linked:
-            (root / "atalho").symlink_to(self.slug_dir(), target_is_directory=True)
+            (root / "shortcut").symlink_to(self.slug_dir(), target_is_directory=True)
             (self.slug_dir() / "2").symlink_to(self.slug_dir() / "1", target_is_directory=True)
         found = recipes.list_recipes()
         rows = found["recipes"]
@@ -876,7 +881,7 @@ class ListEdgeTests(RecipeCase):
         good, bad = rows[0], rows[1]
         self.assertIsNone(good["problem"])
         self.assertIsNone(bad["title"])
-        self.assertTrue(bad["problem"].startswith(f"{recipes.RECIPE_FILE} não pôde ser lido: "), bad["problem"])
+        self.assertTrue(bad["problem"].startswith(f"{recipes.RECIPE_FILE} could not be read: "), bad["problem"])
         self.assertNotIn(str(self.tmp), bad["problem"])
         with self.assertRaises(PermissionError):
             recipes.show("reels-split@2", owner=OWNER)
@@ -886,7 +891,7 @@ class ListEdgeTests(RecipeCase):
     def test_a_link_named_like_a_version_is_not_a_version(self):
         self.seal()
         if not can_symlink(self.tmp):
-            self.skipTest("sem permissão para criar link simbólico")
+            self.skipTest("no permission to create a symbolic link")
         (self.slug_dir() / "5").symlink_to(self.slug_dir() / "1", target_is_directory=True)
         self.assertEqual(1, recipes.latest_version(OWNER, "reels-split"))
         self.assertEqual(2, recipes.next_version(OWNER, "reels-split"))
@@ -920,21 +925,21 @@ class ListEdgeTests(RecipeCase):
             with self.subTest(error=error), patch.object(recipes, "_read_json", side_effect=error):
                 row = recipes.list_recipes()["recipes"][0]
                 self.assertEqual("io_error", row["problem_code"])
-                self.assertEqual(f"{recipes.RECIPE_FILE} não pôde ser lido: {error.strerror}.", row["problem"])
+                self.assertEqual(f"{recipes.RECIPE_FILE} could not be read: {error.strerror}.", row["problem"])
 
     @NEEDS_EACCES
     def test_a_locked_slug_folder_is_a_client_problem_and_never_takes_the_list_down(self):
         self.seal()
-        self.seal("outra")
+        self.seal("other")
         locked = self.slug_dir()
         locked.chmod(0)
         self.addCleanup(locked.chmod, 0o700)
         found = recipes.list_recipes()
-        self.assertEqual([("outra", 1)], [(row["slug"], row["version"]) for row in found["recipes"]])
+        self.assertEqual([("other", 1)], [(row["slug"], row["version"]) for row in found["recipes"]])
         self.assertEqual(1, len(found["clients_with_problems"]))
         entry = found["clients_with_problems"][0]
         self.assertEqual((OWNER, "io_error"), (entry["owner"], entry["problem_code"]))
-        self.assertEqual('A receita "reels-split" não pôde ser lida: Permission denied.', entry["problem"])
+        self.assertEqual('The recipe "reels-split" could not be read: Permission denied.', entry["problem"])
         self.assertNotIn(str(self.tmp), entry["problem"])
 
     @NEEDS_EACCES
@@ -948,7 +953,7 @@ class ListEdgeTests(RecipeCase):
         self.assertEqual(1, len(found["clients_with_problems"]))
         entry = found["clients_with_problems"][0]
         self.assertEqual((OWNER, "io_error"), (entry["owner"], entry["problem_code"]))
-        self.assertEqual("A pasta recipes não pôde ser lida: Permission denied.", entry["problem"])
+        self.assertEqual("The folder recipes could not be read: Permission denied.", entry["problem"])
 
     def test_any_os_error_scanning_the_folders_is_a_client_problem(self):
         self.seal()
@@ -958,7 +963,7 @@ class ListEdgeTests(RecipeCase):
         self.assertEqual([], found["recipes"])
         self.assertEqual("io_error", found["clients_with_problems"][0]["problem_code"])
         self.assertEqual(
-            'A receita "reels-split" não pôde ser lida: Input/output error.',
+            'The recipe "reels-split" could not be read: Input/output error.',
             found["clients_with_problems"][0]["problem"],
         )
         real = recipes.strict_is_dir
@@ -971,13 +976,13 @@ class ListEdgeTests(RecipeCase):
         with patch.object(recipes, "strict_is_dir", strict):
             found = recipes.list_recipes()
         self.assertEqual(
-            "A pasta recipes não pôde ser lida: Input/output error.", found["clients_with_problems"][0]["problem"]
+            "The folder recipes could not be read: Input/output error.", found["clients_with_problems"][0]["problem"]
         )
 
     @needs_symlink
     def test_a_client_problem_that_is_not_an_io_error_has_the_unavailable_code(self):
         if not can_symlink(self.tmp):
-            self.skipTest("sem permissão para criar link simbólico")
+            self.skipTest("no permission to create a symbolic link")
         shutil.rmtree(self.client / "recipes", ignore_errors=True)
         (self.client / "recipes").symlink_to(self.tmp, target_is_directory=True)
         entry = recipes.list_recipes()["clients_with_problems"][0]
@@ -985,7 +990,7 @@ class ListEdgeTests(RecipeCase):
 
     def test_recipes_folder_that_is_a_link_is_reported_per_client(self):
         if not can_symlink(self.tmp):
-            self.skipTest("sem permissão para criar link simbólico")
+            self.skipTest("no permission to create a symbolic link")
         elsewhere = self.tmp / "elsewhere"
         elsewhere.mkdir()
         shutil.rmtree(self.client / "recipes", ignore_errors=True)
@@ -994,23 +999,23 @@ class ListEdgeTests(RecipeCase):
         self.assertEqual([], found["recipes"])
         self.assertEqual([OWNER], [row["owner"] for row in found["clients_with_problems"]])
         problem = found["clients_with_problems"][0]["problem"]
-        self.assertTrue(problem.startswith("<cliente>/recipes é um link"), problem)
+        self.assertTrue(problem.startswith("<client>/recipes is a link"), problem)
         self.assertNotIn(str(self.tmp), problem.replace(str(elsewhere), ""))
         self.assertEqual([], list(elsewhere.iterdir()))
 
 
 class InitEdgeTests(RecipeInitCase):
     def test_project_path_that_is_a_file_is_refused_untouched(self):
-        self.new.write_text("sou um arquivo", encoding="utf-8")
+        self.new.write_text("I am a file", encoding="utf-8")
         refused = self.init(expect=1)
-        self.assertIn("existe e não é uma pasta", refused["error"])
-        self.assertEqual("sou um arquivo", self.new.read_text(encoding="utf-8"))
+        self.assertIn("exists and is not a folder", refused["error"])
+        self.assertEqual("I am a file", self.new.read_text(encoding="utf-8"))
 
     def test_folder_with_a_manifest_is_refused_and_nothing_is_added(self):
         (self.new / "brolls").mkdir(parents=True)
         (self.new / "brolls" / "manifest.json").write_text('{"items": []}', encoding="utf-8")
         refused = self.init(expect=1)
-        self.assertIn("já é um projeto do getbrolls", refused["error"])
+        self.assertIn("is already a getbrolls project", refused["error"])
         for name in ("project.json", "ROTEIRO.md", recipe_init.LOCK_FILE):
             self.assertFalse((self.new / name).exists(), name)
 
@@ -1024,27 +1029,27 @@ class InitEdgeTests(RecipeInitCase):
 
     def test_existing_rules_file_is_kept_and_not_reported_as_seeded(self):
         self.new.mkdir()
-        (self.new / "RULES.md").write_text("minhas regras\n", encoding="utf-8")
+        (self.new / "RULES.md").write_text("my rules\n", encoding="utf-8")
         out = self.init()
         self.assertIsNone(out["rules"])
-        self.assertEqual("minhas regras\n", (self.new / "RULES.md").read_text(encoding="utf-8"))
+        self.assertEqual("my rules\n", (self.new / "RULES.md").read_text(encoding="utf-8"))
         self.assertTrue((self.new / recipe_init.LOCK_FILE).is_file())
 
     def test_a_client_file_with_other_bytes_is_not_the_recipes_component_and_the_copy_is_made(self):
-        (self.client / "assets" / "marca" / "logo.svg").write_bytes(b"<svg>do cliente</svg>")
+        (self.client / "assets" / "marca" / "logo.svg").write_bytes(b"<svg>from the client</svg>")
         self.init()
         rows = {row["name"]: row for row in self.lock()["items"]}
         self.assertEqual(("project", "assets/marca/logo.svg"), (rows["logo"]["tier"], rows["logo"]["path"]))
         self.assertEqual(b"<svg/>", (self.new / "assets" / "marca" / "logo.svg").read_bytes())
-        self.assertEqual(b"<svg>do cliente</svg>", (self.client / "assets" / "marca" / "logo.svg").read_bytes())
+        self.assertEqual(b"<svg>from the client</svg>", (self.client / "assets" / "marca" / "logo.svg").read_bytes())
         self.assertEqual([], recipe_init.lock_warnings(self.new))
 
     def test_a_component_that_changes_between_show_and_the_copy_is_refused_and_nothing_is_left(self):
-        plan = recipe_init.plan_instance(self.new, REF, OWNER, "Novo")  # `show` saw the good bytes
-        self.writable(self.slug_dir() / "1" / "assets" / "sfx" / "whoosh.wav").write_bytes(b"trocado")
+        plan = recipe_init.plan_instance(self.new, REF, OWNER, "New")  # `show` saw the good bytes
+        self.writable(self.slug_dir() / "1" / "assets" / "sfx" / "whoosh.wav").write_bytes(b"changed")
         with self.assertRaises(ValueError) as ctx:
             recipe_init.write_instance(plan)
-        self.assertIn("whoosh.wav mudou durante a cópia", str(ctx.exception))
+        self.assertIn("whoosh.wav changed during the copy", str(ctx.exception))
         self.assertFalse(self.new.exists())
 
     def test_a_component_kind_this_version_does_not_know_is_not_copied_and_warns(self):
@@ -1056,8 +1061,8 @@ class InitEdgeTests(RecipeInitCase):
         self.assertIn("ENUM_UNKNOWN", [row["code"] for row in out["warnings"]])
         name = rel.rsplit("/", 1)[1]
         self.assertEqual([], [p for p in self.new.rglob("*") if p.name == name])
-        self.assertFalse((self.new / "assets" / "transicao").exists())
-        self.assertNotIn("transicao", [row["kind"] for row in self.lock()["items"]])
+        self.assertFalse((self.new / "assets" / "transition").exists())
+        self.assertNotIn("transition", [row["kind"] for row in self.lock()["items"]])
         self.assertEqual(len(out["items"]), len(self.lock()["items"]))
 
     def test_install_skips_an_item_of_an_unknown_kind_without_copying_it(self):
@@ -1065,7 +1070,7 @@ class InitEdgeTests(RecipeInitCase):
         folder = self.slug_dir() / "1"
         thaw(folder)
         rel = make_unknown_kind(folder)
-        item = {"kind": "transicao", "name": "x", "file": rel, "sha256": "0" * 64}
+        item = {"kind": "transition", "name": "x", "file": rel, "sha256": "0" * 64}
         event = {"warnings": []}
         token = runtime.ACTIVE.set(event)
         self.addCleanup(runtime.ACTIVE.reset, token)
@@ -1080,12 +1085,13 @@ class InitEdgeTests(RecipeInitCase):
 
     def test_an_existing_lock_file_is_refused_with_the_reason_and_left_alone(self):
         self.new.mkdir()
-        (self.new / recipe_init.LOCK_FILE).write_text("meu lock", encoding="utf-8")
+        (self.new / recipe_init.LOCK_FILE).write_text("my lock", encoding="utf-8")
         refused = self.init(expect=1)
         self.assertEqual(
-            f"{recipe_init.LOCK_FILE} já existe em {self.new}; init --recipe não sobrescreve nada.", refused["error"]
+            f"{recipe_init.LOCK_FILE} already exists in {self.new}; init --recipe does not overwrite anything.",
+            refused["error"],
         )
-        self.assertEqual("meu lock", (self.new / recipe_init.LOCK_FILE).read_text(encoding="utf-8"))
+        self.assertEqual("my lock", (self.new / recipe_init.LOCK_FILE).read_text(encoding="utf-8"))
         self.assertFalse((self.new / "project.json").exists())
 
 
@@ -1095,27 +1101,35 @@ class LockEdgeTests(RecipeInitCase):
         self.init()
         self.lock_path = self.new / recipe_init.LOCK_FILE
 
+    def test_the_reason_of_an_unreadable_lock_has_no_period_inside_the_brackets(self):
+        self.lock_path.write_text('{"schema": NaN}', encoding="utf-8")
+        warnings = recipe_init.lock_warnings(self.new)
+        self.assertEqual(1, len(warnings), warnings)
+        self.assertIn("(NaN is not a valid JSON number); the components", warnings[0])
+
     @needs_symlink
     def test_lock_that_is_too_big_or_a_link_is_unreadable(self):
         with patch.object(recipe_init, "LOCK_MAX", 5):
             warnings = recipe_init.lock_warnings(self.new)
         self.assertEqual(1, len(warnings), warnings)
-        self.assertIn(f"{recipe_init.LOCK_FILE} ilegível (não é um arquivo comum)", warnings[0])
+        self.assertIn(f"{recipe_init.LOCK_FILE} is not readable (not a regular file)", warnings[0])
         if can_symlink(self.tmp):
             real = self.tmp / "lock-real.json"
             self.lock_path.rename(real)
             self.lock_path.symlink_to(real)
             warnings = recipe_init.lock_warnings(self.new)
             self.assertEqual(1, len(warnings), warnings)
-            self.assertIn("não é um arquivo comum", warnings[0])
+            self.assertIn("not a regular file", warnings[0])
 
     def test_project_json_pointing_elsewhere_is_reported(self):
         path = self.new / "project.json"
         doc = json.loads(path.read_text(encoding="utf-8"))
-        doc["recipe"] = "cat:getbrolls/recipe/cliente-exemplo.outra@1"
+        doc["recipe"] = "cat:getbrolls/recipe/cliente-exemplo.other@1"
         path.write_text(json.dumps(doc), encoding="utf-8")
         warnings = recipe_init.lock_warnings(self.new)
-        self.assertEqual([f"{recipe_init.LOCK_FILE} é da receita {REF}, diferente do project.json."], warnings)
+        self.assertEqual(
+            [f"{recipe_init.LOCK_FILE} belongs to the recipe {REF}, not to the one in project.json."], warnings
+        )
 
     def test_a_project_json_with_a_problem_reports_only_the_mismatch_not_false_drift(self):
         path = self.new / "project.json"
@@ -1124,7 +1138,7 @@ class LockEdgeTests(RecipeInitCase):
         path.write_text(json.dumps(doc), encoding="utf-8")
         self.assertIsNotNone(layout.info(self.new).problem)
         self.assertEqual(
-            [f"{recipe_init.LOCK_FILE} é da receita {REF}, diferente do project.json."],
+            [f"{recipe_init.LOCK_FILE} belongs to the recipe {REF}, not to the one in project.json."],
             recipe_init.lock_warnings(self.new),
         )
         status = run_cli("status", project=self.new)
@@ -1134,20 +1148,20 @@ class LockEdgeTests(RecipeInitCase):
     def test_client_component_that_vanished_is_reported_as_gone(self):
         (self.client / "assets" / "marca" / "logo.svg").unlink()
         warnings = recipe_init.lock_warnings(self.new)
-        self.assertEqual([f'marca "logo" da receita {REF} sumiu desde o init.'], warnings)
+        self.assertEqual([f'marca "logo" of the recipe {REF} disappeared after init.'], warnings)
 
     def test_ambiguous_client_component_is_reported_with_the_cause(self):
         self.put(self.client / "assets" / "marca", "logo.png", b"png")
         warnings = recipe_init.lock_warnings(self.new)
         self.assertEqual(1, len(warnings), warnings)
-        self.assertTrue(warnings[0].startswith('marca "logo" da receita: '), warnings)
-        self.assertIn("ambíguo em <cliente>/assets/marca", warnings[0])
+        self.assertTrue(warnings[0].startswith('marca "logo" of the recipe: '), warnings)
+        self.assertIn("ambiguous in <client>/assets/marca", warnings[0])
         self.assertNotIn(str(self.tmp), warnings[0])
 
     def test_component_that_cannot_be_stat_ed_is_not_the_same_one(self):
         item = {"sha256": hashlib.sha256(b"x").hexdigest(), "size": 1, "mtime_ns": 1}
-        self.assertFalse(recipe_init._same_component(self.tmp / "sumiu.bin", item))  # pylint: disable=protected-access
-        present = self.put(self.tmp, "presente.bin", b"x")
+        self.assertFalse(recipe_init._same_component(self.tmp / "gone.bin", item))  # pylint: disable=protected-access
+        present = self.put(self.tmp, "present.bin", b"x")
         self.assertTrue(recipe_init._same_component(present, item))  # pylint: disable=protected-access
 
 

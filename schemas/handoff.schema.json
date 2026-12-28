@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "getbrolls handoff v1",
-  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.5/schemas/handoff.schema.json",
-  "description": "O handoff.json de um pacote de entrega. A raiz do pacote é handoffs/<ambiente>/<NNN>/ de um projeto de layout 1 e guarda handoff.json (este arquivo), os arquivos do core (mídia sob assets/), a pasta <ambiente>/ com os arquivos da ponte, project/ (criada pelo ambiente) e return/ (as voltas). Todo caminho é relativo à raiz do pacote; nenhum caminho absoluto, nome de pasta da máquina ou slug de cliente aparece aqui ou em outro arquivo do pacote. A mídia é citada por media_id no plano e por arquivo só em media_files (sempre sob assets/); licença nunca viaja, só licence_ref. A fala do A-ROLL viaja como áudio mais sha256 (um arquivo de media_files, apontado por speech), nunca como texto exigido no projeto do ambiente. bridge diz qual ponte escreveu a pasta <ambiente>/ e de onde ela veio (origin official; sha256 = o folder_digest da pasta do plugin oficial, o mesmo número do pin da instalação; version = a versão X.Y.Z do getbrolls). O sha256 deste arquivo fica em handoff.sha256, ao lado. Uma segunda entrega é um NNN novo que aponta a anterior em previous; nunca sobrescreve. O que é próprio de um ambiente vai em env_detail, aberto. Este subconjunto de JSON Schema não tem $ref, propertyNames, if/then nem not: o que ele não expressa é conferido em código por quem grava e por quem lê (o plano contra schemas/export_plan.schema.json; cada chave de media_files como media_id do plano, na gramática de media_id e sem dois media_id no mesmo arquivo; speech.media_id entre as chaves de media_files; files listando todo arquivo do core e da ponte fora de project/ e return/; canvas e canvas_source os dois nulos ou os dois preenchidos; o pacote sem storyboard). Objetos abertos, fora review: quem lê ignora chave desconhecida. A versão do arquivo mora em schema (getbrolls.handoff/<N>).",
+  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.6/schemas/handoff.schema.json",
+  "description": "The handoff.json of a delivery package. The root of the package is handoffs/<bridge>/<NNN>/ in a layout 1 project and holds handoff.json (this file), the files of the core (media under assets/), the <bridge>/ folder with the files of the bridge, project/ (created by the environment) and return/ (the returns). Every path is relative to the root of the package; no absolute path, folder name from the computer or client slug appears here or in any other file of the package. Media is mentioned by media_id in the plan and by file only in media_files (always under assets/); a license never travels, only licence_ref. What is said in the A-ROLL travels as audio plus sha256 (a file in media_files, pointed to by speech), never as text required in the environment's project. bridge says which bridge wrote the <bridge>/ folder and where it came from (origin official; sha256 = the folder_digest of the official plugin's folder, the same number as the pin of the installation; version = the X.Y.Z version of getbrolls). The sha256 of this file is in handoff.sha256, next to it. A second delivery is a new NNN that points to the earlier one in previous; it never overwrites. What is specific to one environment goes in env_detail, which is open. This subset of JSON Schema has no $ref, propertyNames, if/then or not: what it does not express is checked in code by the writer and by the reader (the plan against schemas/export_plan.schema.json; each key of media_files as a media_id of the plan, in the media_id grammar and without two media_id values on the same file; speech.media_id among the keys of media_files; files listing every file of the core and of the bridge outside project/ and return/; canvas and canvas_source both null or both filled in; the package without a storyboard). Open objects, except review: the reader ignores an unknown key. The version of the file lives in schema (getbrolls.handoff/<N>).",
   "type": "object",
   "required": ["schema", "id", "env", "created_at", "getbrolls_version", "project_id", "draft", "review", "recipe", "timeline", "plan", "missing", "checks", "media_files", "files", "bridge"],
   "properties": {
@@ -15,7 +15,7 @@
     "previous": {
       "type": ["object", "null"],
       "required": ["id"],
-      "description": "Opcional. A entrega anterior do mesmo ambiente, quando esta é uma segunda entrega (NNN novo; a anterior fica intacta). null ou ausente na primeira.",
+      "description": "Optional. The earlier delivery for the same environment, when this one is a second delivery (new NNN; the earlier one stays intact). null or absent in the first one.",
       "properties": {
         "id": { "type": "string", "pattern": "^[0-9]{3,9}$" }
       }
@@ -32,7 +32,7 @@
       "type": "object",
       "required": ["sha256", "by", "channel", "at"],
       "additionalProperties": false,
-      "description": "A última revisão válida do texto atual do roteiro. Fechado de propósito: a frase dita (statement) não viaja, e um campo a mais é recusado.",
+      "description": "The last valid review of the current text of the script. Closed on purpose: the exact words (statement) do not travel, and any extra field is refused.",
       "properties": {
         "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
         "by": { "type": "string", "minLength": 1, "maxLength": 200 },
@@ -51,21 +51,21 @@
     "timeline": {
       "type": "object",
       "required": ["fps", "canvas", "canvas_source", "duration_s"],
-      "description": "canvas e canvas_source são os dois nulos ou os dois preenchidos (conferido em código; este subconjunto não tem if/then).",
+      "description": "canvas and canvas_source are both null or both filled in (checked in code; this subset has no if/then).",
       "properties": {
         "fps": {
-          "description": "Fração num/den; null = desconhecido (o getbrolls ainda não produz fps).",
+          "description": "Fraction num/den; null = unknown (getbrolls does not produce fps yet).",
           "type": ["object", "null"],
           "required": ["num", "den"],
           "properties": { "num": { "type": "integer", "minimum": 1 }, "den": { "type": "integer", "minimum": 1 } }
         },
         "canvas": {
-          "description": "null quando nem o project.json nem o aspecto do roteiro dizem o tamanho.",
+          "description": "null when neither project.json nor the aspect ratio of the script gives the size.",
           "type": ["object", "null"],
           "required": ["width", "height"],
           "properties": { "width": { "type": "integer", "minimum": 1 }, "height": { "type": "integer", "minimum": 1 } }
         },
-        "canvas_source": { "enum": ["project", "aspecto", null], "description": "project: o canvas do project.json; aspecto: derivado do aspecto do roteiro." },
+        "canvas_source": { "enum": ["project", "aspecto", null], "description": "project: the canvas of project.json; aspecto: derived from the aspect ratio of the script." },
         "duration_s": { "type": "number", "minimum": 0 }
       }
     },
@@ -73,7 +73,7 @@
       "type": "object",
       "required": ["export_version", "exporter", "out_dir", "scenes", "media"],
       "additionalProperties": true,
-      "description": "Plano de export v2 inteiro (as chaves de schemas/export_plan.schema.json). Aberto aqui de propósito: quem grava confere o plano em código contra schemas/export_plan.schema.json; este nó confere o que o rascunho e a entrega leem (export_version, exporter, out_dir, scenes, media) e deixa o resto das chaves passar. out_dir é a gramática do export_plan: exports/<nome>/NNN na exportação, handoffs/<ambiente>/NNN no pacote.",
+      "description": "The whole export plan v2 (the keys of schemas/export_plan.schema.json). Open here on purpose: the writer checks the plan in code against schemas/export_plan.schema.json; this node checks what the draft and the delivery read (export_version, exporter, out_dir, scenes, media) and lets the other keys through. out_dir follows the export_plan grammar: exports/<name>/NNN in an export, handoffs/<bridge>/NNN in a package.",
       "properties": {
         "export_version": { "const": 2 },
         "exporter": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,31}$" },
@@ -111,14 +111,14 @@
         "required": ["code", "status", "line"],
         "properties": {
           "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{1,63}$" },
-          "status": { "type": "string", "pattern": "^[a-z]{2,16}$", "description": "Enum aberto: warn nesta versão." },
+          "status": { "type": "string", "pattern": "^[a-z]{2,16}$", "description": "Open enum: warn in this version." },
           "line": { "type": "string", "minLength": 1, "maxLength": 500 }
         }
       }
     },
     "media_files": {
       "type": "object",
-      "description": "media_id → arquivo do pacote. A chave é um media_id do plano: conferido em código (plano, gramática de media_id e dois media_id nunca no mesmo arquivo), porque este subconjunto de JSON Schema não tem propertyNames. O ambiente copia estes arquivos para dentro do projeto dele e o pacote os referencia só aqui, sempre um nível sob assets/.",
+      "description": "media_id → file of the package. The key is a media_id of the plan: checked in code (plan, media_id grammar and never two media_id values on the same file), because this subset of JSON Schema has no propertyNames. The environment copies these files into its own project and the package refers to them only here, always one level under assets/.",
       "additionalProperties": {
         "type": "object",
         "required": ["file", "sha256", "bytes", "licence_ref"],
@@ -127,7 +127,7 @@
           "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
           "bytes": { "type": "integer", "minimum": 0 },
           "licence_ref": {
-            "description": "null = sem arquivo de licença registrado; o pacote marca a mídia como pendente.",
+            "description": "null = no license file recorded; the package marks the media as pending.",
             "type": ["object", "null"],
             "required": ["tier", "sidecar_sha256"],
             "properties": {
@@ -157,19 +157,19 @@
         "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,31}$" },
         "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
         "origin": { "const": "official" },
-        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "folder_digest da pasta do plugin oficial da ponte: o mesmo número do pin que a instalação confere antes de rodá-la." },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "folder_digest of the folder of the bridge's official plugin: the same number as the pin that the installation checks before it runs the bridge." },
         "files": { "type": "array", "maxItems": 50, "items": { "type": "string", "pattern": "^(?!.*(?:^|/)\\.\\.?(?:/|(?![\\s\\S])))(?!.*//)(?!.*/(?![\\s\\S]))[a-z][a-z0-9_]{1,31}/[^\\\\:\\x00-\\x1f]{1,200}(?![\\s\\S])" } }
       }
     },
     "speech": {
       "type": ["object", "null"],
       "required": ["media_id", "sha256"],
-      "description": "Opcional. A fala do A-ROLL: o media_id de um arquivo de media_files (conferido em código) e o sha256 dele; null quando o projeto não tem A-ROLL.",
+      "description": "Optional. What is said in the A-ROLL: the media_id of a file in media_files (checked in code) and its sha256; null when the project has no A-ROLL.",
       "properties": {
         "media_id": { "type": "string", "minLength": 1, "maxLength": 200 },
         "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
       }
     },
-    "env_detail": { "type": "object", "description": "Opcional, aberto: o que é próprio do ambiente e a ponte quer deixar no pacote. O core não lê." }
+    "env_detail": { "type": "object", "description": "Optional, open: what is specific to the environment and that the bridge wants to leave in the package. The core does not read it." }
   }
 }

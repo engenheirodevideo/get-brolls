@@ -1,12 +1,12 @@
-"""Estado dos plugins e marketplaces sob concorrência, cache ruim e falha no meio.
+"""State of plugins and marketplaces under concurrency, with a bad cache and with a failure in the middle.
 
-- toda ação de `plugins` que grava segura `$GB_HOME/.plugins.lock` (`LOCKED` se outro
-  processo já segura) e as trocas atômicas usam um temporário com nome único;
-- um cache de índice adulterado não derruba o `search` dos outros marketplaces;
-- `marketplace-update` sem nome aplica o que der e relata o erro de cada um;
-- `marketplace-update` mostra a troca de commit/sha de uma entrada e só volta o índice
-  para um commit que não descende do fixado com `--allow-rollback`;
-- `remove` que não consegue apagar tudo diz o que ficou.
+- every `plugins` action that writes holds `$GB_HOME/.plugins.lock` (`LOCKED` when another
+  process already holds it), and the atomic swaps use a temporary file with a unique name;
+- a tampered index cache does not break the `search` of the other marketplaces;
+- `marketplace-update` without a name applies what it can and reports the error of each one;
+- `marketplace-update` shows the commit/sha change of an entry, and takes the index back
+  to a commit that does not descend from the pinned one only with `--allow-rollback`;
+- a `remove` that cannot delete everything says what was left.
 """
 
 import json
@@ -17,7 +17,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
 from _paths import ROOT
 from test_sdk_install import git, head, write_plugin
@@ -33,7 +33,7 @@ HOLD_LOCK = textwrap.dedent(
     import sys, time
     sys.path.insert(0, sys.argv[1])
     from getbrolls import runtime
-    with runtime.exclusive_lock(sys.argv[2], "ocupado"):
+    with runtime.exclusive_lock(sys.argv[2], "busy"):
         print("ok", flush=True)
         time.sleep(30)
     """
@@ -44,7 +44,7 @@ class LockTests(MarketplaceTestCase):
     def hold_lock(self):
         lock = self.home / ".plugins.lock"
         self.home.mkdir(parents=True, exist_ok=True)
-        holder = subprocess.Popen(  # pylint: disable=consider-using-with  # vive até o fim do teste
+        holder = subprocess.Popen(  # pylint: disable=consider-using-with  # lives until the end of the test
             [sys.executable, "-c", HOLD_LOCK, str(ROOT / "scripts"), str(lock)], stdout=subprocess.PIPE, text=True
         )
         self.addCleanup(holder.wait)
@@ -64,7 +64,7 @@ class LockTests(MarketplaceTestCase):
             ("--action", "remove", "--id", "demo"),
             ("--action", "marketplace-add", "--source", str(repo)),
             ("--action", "marketplace-update"),
-            ("--action", "marketplace-remove", "--marketplace", "exemplo"),
+            ("--action", "marketplace-remove", "--marketplace", "example"),
         ):
             with self.subTest(args=args):
                 err = run_cli("plugins", *args, expect=1, env=self.env())
@@ -93,45 +93,45 @@ class LockTests(MarketplaceTestCase):
 
 class SearchAndRefreshTests(MarketplaceTestCase):
     def test_one_bad_cache_does_not_break_search(self):
-        marketplace.add(str(self.index_repo(name="alfa", folder="a")))
+        marketplace.add(str(self.index_repo(name="alpha", folder="a")))
         marketplace.add(str(self.index_repo(name="beta", folder="b")))
-        cache = marketplace.cache_path("alfa")
+        cache = marketplace.cache_path("alpha")
         cache.write_bytes(cache.read_bytes() + b" ")
         found = marketplace.search("demo")
         self.assertEqual([("demo", "beta")], [(row["id"], row["marketplace"]) for row in found["results"]])
         self.assertEqual(["beta"], found["marketplaces"])
-        self.assertEqual(["alfa"], [row["marketplace"] for row in found["problems"]])
+        self.assertEqual(["alpha"], [row["marketplace"] for row in found["problems"]])
         self.assertIn("sha256", found["problems"][0]["problem"])
         with self.assertRaises(ValueError):
-            marketplace.search("demo", marketplace="alfa")
+            marketplace.search("demo", marketplace="alpha")
 
     def test_update_all_applies_what_works_and_reports_each_error(self):
-        alfa = self.index_repo(name="alfa", folder="a")
+        alpha = self.index_repo(name="alpha", folder="a")
         beta = self.index_repo(name="beta", folder="b")
-        marketplace.add(str(alfa))
+        marketplace.add(str(alpha))
         marketplace.add(str(beta))
-        self.commit_index(alfa, "outro-nome", [])
+        self.commit_index(alpha, "other-name", [])
         new_beta = self.commit_index(beta, "beta", [])
         done = marketplace.refresh()
         rows = {row["name"]: row for row in done["marketplaces"]}
-        self.assertIn("outro-nome", rows["alfa"]["error"])
-        self.assertFalse(rows["alfa"]["changed"])
+        self.assertIn("other-name", rows["alpha"]["error"])
+        self.assertFalse(rows["alpha"]["changed"])
         self.assertTrue(rows["beta"]["changed"])
-        self.assertEqual(["alfa"], done["failed"])
+        self.assertEqual(["alpha"], done["failed"])
         self.assertEqual(new_beta, marketplace.read_state()["marketplaces"]["beta"]["commit"])
         with self.assertRaises(ValueError):
-            marketplace.refresh("alfa")
+            marketplace.refresh("alpha")
 
     def test_update_shows_commit_and_sha_changes_of_an_entry(self):
         repo = self.index_repo()
         marketplace.add(str(repo))
-        old = marketplace.load_index("exemplo")[1]["plugins"][0]
-        (repo / "plugins" / "demo" / "LEIAME.md").write_text("novo\n", encoding="utf-8")
+        old = marketplace.load_index("example")[1]["plugins"][0]
+        (repo / "plugins" / "demo" / "README.md").write_text("new\n", encoding="utf-8")
         git(repo, "add", ".")
-        git(repo, "commit", "--quiet", "-m", "mesma versão, outro conteúdo")
+        git(repo, "commit", "--quiet", "-m", "same version, other content")
         entry = build_entry(repo, head(repo))
-        self.commit_index(repo, "exemplo", [entry])
-        diff = marketplace.refresh("exemplo")["marketplaces"][0]["diff"]
+        self.commit_index(repo, "example", [entry])
+        diff = marketplace.refresh("example")["marketplaces"][0]["diff"]
         self.assertEqual(
             [
                 {
@@ -147,32 +147,32 @@ class SearchAndRefreshTests(MarketplaceTestCase):
         repo = self.index_repo()
         first = head(repo)
         marketplace.add(str(repo))
-        self.commit_index(repo, "exemplo", [])
-        marketplace.refresh("exemplo")
+        self.commit_index(repo, "example", [])
+        marketplace.refresh("example")
         with self.assertRaises(UsageError) as context:
-            marketplace.refresh("exemplo", commit=first)
+            marketplace.refresh("example", commit=first)
         self.assertIn("--allow-rollback", str(context.exception))
-        self.assertNotEqual(first, marketplace.read_state()["marketplaces"]["exemplo"]["commit"])
+        self.assertNotEqual(first, marketplace.read_state()["marketplaces"]["example"]["commit"])
         err = run_cli(
-            "plugins", "--action", "marketplace-update", "--marketplace", "exemplo", "--commit", first,
+            "plugins", "--action", "marketplace-update", "--marketplace", "example", "--commit", first,
             expect=2, env=self.env(),
         )  # fmt: skip
         self.assertIn("--allow-rollback", err["error"])
         done = run_cli(
-            "plugins", "--action", "marketplace-update", "--marketplace", "exemplo", "--commit", first,
+            "plugins", "--action", "marketplace-update", "--marketplace", "example", "--commit", first,
             "--allow-rollback", env=self.env(),
         )  # fmt: skip
         self.assertTrue(done["marketplaces"][0]["rollback"])
-        self.assertEqual(first, marketplace.read_state()["marketplaces"]["exemplo"]["commit"])
+        self.assertEqual(first, marketplace.read_state()["marketplaces"]["example"]["commit"])
         run_cli("plugins", "--action", "list", "--allow-rollback", expect=2, env=self.env())
 
     def test_rewritten_history_counts_as_rollback(self):
         repo = self.index_repo()
         marketplace.add(str(repo))
-        git(repo, "commit", "--quiet", "--amend", "-m", "história reescrita")
+        git(repo, "commit", "--quiet", "--amend", "-m", "rewritten history")
         with self.assertRaises(UsageError):
-            marketplace.refresh("exemplo")
-        self.assertTrue(marketplace.refresh("exemplo", allow_rollback=True)["marketplaces"][0]["rollback"])
+            marketplace.refresh("example")
+        self.assertTrue(marketplace.refresh("example", allow_rollback=True)["marketplaces"][0]["rollback"])
 
 
 class RemoveLeftoverTests(MarketplaceTestCase):
@@ -184,7 +184,7 @@ class RemoveLeftoverTests(MarketplaceTestCase):
         self.assertTrue(done["removed"])
         self.assertIsNotNone(done["leftover"])
         self.assertTrue(done["leftover"].startswith(".removed-"))
-        self.assertIn("sobrou", done["note"])
+        self.assertIn("could not be fully deleted", done["note"])
         self.assertNotIn("demo", loader.read_state()["enabled"])
         self.assertFalse((loader.plugins_root() / "demo").exists())
 
@@ -193,7 +193,7 @@ class RemoveLeftoverTests(MarketplaceTestCase):
         install_mod.install(str(source), confirm=True, expect=install_mod.content_digest(str(source))[0])
         with patch.object(Path, "replace", side_effect=PermissionError("x")), self.assertRaises(ValueError) as context:
             remove.remove("demo", confirm=True)
-        self.assertIn("nada foi mudado", str(context.exception))
+        self.assertIn("nothing was changed", str(context.exception))
         self.assertIn("demo", loader.read_state()["enabled"])
         self.assertTrue((loader.plugins_root() / "demo").is_dir())
         self.assertEqual(json.loads((self.home / "plugins.json").read_text(encoding="utf-8")), loader.read_state())

@@ -1,14 +1,14 @@
-"""inspect_commands.py: origem das janelas, flags de --scan, teto das janelas e a preparação do trecho da varredura."""
+"""inspect_commands.py: where the windows come from, --scan flags, the window limit and the span the scan prepares."""
 
 import types
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  # pylint: disable=unused-import  # isola GB_HOME antes dos imports do getbrolls
-from _paths import ROOT  # noqa: F401  # pylint: disable=unused-import  # insere scripts/ em sys.path
+import _isolation  # noqa: F401  # pylint: disable=unused-import  # isolates GB_HOME before the getbrolls imports
+from _paths import ROOT  # noqa: F401  # pylint: disable=unused-import  # puts scripts/ on sys.path
 
-from getbrolls import acquisition, inspect_commands, social
+from getbrolls import acquisition, candidate_commands, inspect_commands, models, social
 
 CONFIG = {"scan_max_seconds": 900}
 
@@ -69,7 +69,7 @@ class ClampWindowsTests(unittest.TestCase):
 class MaxWindowsTests(unittest.TestCase):
     def test_a_count_outside_one_to_twenty_is_refused_before_anything_is_read(self):
         for count in (0, -1, 21):
-            with self.subTest(count=count), self.assertRaisesRegex(ValueError, "--max-windows entre 1 e 20"):
+            with self.subTest(count=count), self.assertRaisesRegex(ValueError, "--max-windows from 1 to 20"):
                 inspect_commands.inspect_source(None, types.SimpleNamespace(max_windows=count))
 
 
@@ -77,14 +77,14 @@ class InspectTargetTests(unittest.TestCase):
     def test_a_candidate_that_is_a_still_image_has_nothing_to_inspect(self):
         item = {"id": "img_1", "media": {"kind": "image"}, "source_url": "https://example.test/i.jpg"}
         ledger = types.SimpleNamespace(get=lambda _candidate: item)
-        with self.assertRaisesRegex(ValueError, "Imagem estática"):
+        with self.assertRaisesRegex(ValueError, "A still image"):
             inspect_commands._inspect_target(ledger, types.SimpleNamespace(candidate="img_1"))  # pylint: disable=protected-access
 
     def test_a_url_that_resolves_to_a_still_image_has_nothing_to_inspect(self):
         resolved = {"media": {"kind": "image"}}
         with (
             patch("getbrolls.providers.resolve", return_value=resolved),
-            self.assertRaisesRegex(ValueError, "imagem estática"),
+            self.assertRaisesRegex(ValueError, "is a still image"),
         ):
             inspect_commands._inspect_target(  # pylint: disable=protected-access
                 None, types.SimpleNamespace(candidate=None, url="https://example.test/i.jpg")
@@ -92,12 +92,16 @@ class InspectTargetTests(unittest.TestCase):
 
 
 class ScanDurationTests(unittest.TestCase):
-    def test_a_known_or_local_duration_is_returned_without_a_probe(self):
+    def test_a_known_duration_is_returned_without_a_probe_and_a_local_file_is_measured_here(self):
         known = _candidate(provider="youtube", media={"duration_s": 61.0})
-        local_unknown = _candidate()
-        with patch.object(social, "probe_remote") as remote:
+        local_known = _candidate(media={"duration_s": 7.0}, local_path="/p/a.webm")
+        local_unknown = _candidate(local_path="/p/a.webm")
+        measured = patch.object(inspect_commands, "probe", return_value={"duration_s": 40.0})
+        with patch.object(social, "probe_remote") as remote, measured as local:
             self.assertEqual(61.0, inspect_commands._scan_known_duration(None, known))  # pylint: disable=protected-access
-            self.assertIsNone(inspect_commands._scan_known_duration(None, local_unknown))  # pylint: disable=protected-access
+            self.assertEqual(7.0, inspect_commands._scan_known_duration(None, local_known))  # pylint: disable=protected-access
+            local.assert_not_called()
+            self.assertEqual(40.0, inspect_commands._scan_known_duration(None, local_unknown))  # pylint: disable=protected-access
         remote.assert_not_called()
 
     def test_a_remote_page_is_probed_and_the_duration_is_kept_on_the_candidate(self):
@@ -118,6 +122,31 @@ class ScanDurationTests(unittest.TestCase):
         direct.assert_called_once()
         self.assertEqual("scan", direct.call_args.kwargs["stage"])
         self.assertNotIn("duration_s", item["media"])
+
+
+class ReferenceNoteTests(unittest.TestCase):
+    """The warning of a still reference says how to get the real preview from the source of the candidate."""
+
+    @staticmethod
+    def _note(method, *, kind=None, **changes):
+        item = {**models.candidate("source", "one", "A title"), **changes}
+        item["acquisition"]["method"] = method
+        item["media"]["kind"] = kind
+        return candidate_commands._reference_note(item)  # pylint: disable=protected-access
+
+    def test_a_source_that_gives_the_file_names_the_command(self):
+        for method in ("yt-dlp", "https", "plugin:bank"):
+            with self.subTest(method=method):
+                self.assertIn("run `preview --candidate source:one --start START --end END`", self._note(method))
+                self.assertTrue(self._note(method, kind="image").endswith("run `preview --candidate source:one`."))
+
+    def test_a_source_that_gives_the_file_only_in_fetch_says_so(self):
+        note = self._note("plugin:bank", preview={"route_stage": "fetch"})
+        self.assertIn("only in `fetch`, after the approval and the permit", note)
+
+    def test_a_source_that_is_view_only_asks_for_the_original_until_it_has_one(self):
+        self.assertIn("needs an authorized local original", self._note(None))
+        self.assertIn("run `preview", self._note(None, local_path="/work/clip.mp4"))
 
 
 class ScanSpanTests(unittest.TestCase):
@@ -147,12 +176,12 @@ class ScanSpanTests(unittest.TestCase):
             self.assertEqual(60.0, self._span(_candidate())["span"])
 
     def test_a_source_without_working_media_is_refused(self):
-        with self.assertRaisesRegex(ValueError, "mídia de trabalho"):
+        with self.assertRaisesRegex(ValueError, "needs the working media"):
             self._span(_candidate(local_path=None))
 
     def test_a_working_file_without_frames_is_refused(self):
         for item in (_candidate(local_duration_s=1.0, local_start_s=-5), _candidate(local_duration_s=0.0)):
-            with self.subTest(item=item["local_duration_s"]), self.assertRaisesRegex(ValueError, "não tem quadros"):
+            with self.subTest(item=item["local_duration_s"]), self.assertRaisesRegex(ValueError, "has no frames"):
                 self._span(item, duration=0.0 if item["local_duration_s"] == 0.0 else 60.0)
 
 

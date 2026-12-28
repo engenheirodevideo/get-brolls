@@ -1,8 +1,8 @@
-"""Fim de linha LF em todo escritor de texto: o Windows grava os mesmos bytes que o POSIX.
+"""LF line endings in every text writer: Windows writes the same bytes as POSIX.
 
-Um arquivo aberto em modo texto para escrita (`open`, `Path.open`, `os.fdopen`, `write_text`) sem
-`newline="\\n"` grava CRLF no Windows e muda os bytes (e o hash) do que o POSIX grava. A varredura abaixo
-olha o código-fonte em vez de uma lista de arquivos: um escritor novo sem `newline=` falha aqui.
+A file opened in text mode for writing (`open`, `Path.open`, `os.fdopen`, `write_text`) without
+`newline="\\n"` writes CRLF on Windows and changes the bytes (and the hash) of what POSIX writes. The sweep below
+looks at the source code instead of a list of files: a new writer without `newline=` fails here.
 """
 
 import ast
@@ -16,7 +16,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _paths import ROOT
 
 from getbrolls import acquisition, effects, library, queue, rules
@@ -24,14 +24,14 @@ from getbrolls import acquisition, effects, library, queue, rules
 SOURCES = sorted([*(ROOT / "scripts").glob("*.py"), *(ROOT / "scripts" / "getbrolls").rglob("*.py")])
 _MODE = re.compile(r"[rwxa][bt+]*")
 
-# Aberturas de escrita em modo texto que ficam sem `newline=`, cada uma com o motivo. Vazia de propósito:
-# até o handle de trava (`a+`), onde quase nada é gravado, usa `newline="\\n"` como os demais.
+# Text-mode opens for writing that stay without `newline=`, each one with its reason. Empty on purpose:
+# even the lock handle (`a+`), where almost nothing is written, uses `newline="\\n"` like the others.
 EXCEPTIONS: dict[str, str] = {}
 _TEMPORARY_FILES = {"NamedTemporaryFile", "TemporaryFile", "SpooledTemporaryFile"}
 
 
 def _mode_of(call, position):
-    """O modo de abertura de `call` (texto) ou `None` quando não há modo constante."""
+    """The open mode of `call` (text) or `None` when there is no constant mode."""
     for keyword in call.keywords:
         if keyword.arg == "mode":
             node = keyword.value
@@ -46,15 +46,15 @@ def _mode_of(call, position):
 
 
 def _text_mode(mode):
-    """`mode` (texto, ou `None` quando não é constante) escreve em modo texto?"""
+    """Does `mode` (text, or `None` when it is not a constant) write in text mode?"""
     if mode is None:
         return True  # a mode it cannot read: look at it by hand
     return any(char in mode for char in "wax") and "b" not in mode
 
 
 def _module_writes_text(module, call):
-    """Escritores da biblioteca padrão fora de `open`: `io.open`, `gzip.open(..., "wt")`, `tempfile.*`.
-    Devolve `None` quando `call` não é um deles."""
+    """Writers of the standard library other than `open`: `io.open`, `gzip.open(..., "wt")`, `tempfile.*`.
+    Returns `None` when `call` is not one of them."""
     attr = call.func.attr
     if module == "io" and attr == "open":
         return _text_mode(_mode_of(call, 1))
@@ -68,7 +68,7 @@ def _module_writes_text(module, call):
 
 
 def _writes_text(call):
-    """`call` abre um arquivo em modo texto para escrever (ou é `Path.write_text`)?"""
+    """Does `call` open a file in text mode for writing (or is it `Path.write_text`)?"""
     func = call.func
     module = func.value.id if isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name) else None
     known = _module_writes_text(module, call) if module else None
@@ -109,7 +109,7 @@ class TextWritersTests(unittest.TestCase):
                 where = f"{path.relative_to(ROOT).as_posix()}:{node.lineno}"
                 if where not in EXCEPTIONS:
                     missing.append(where)
-        self.assertEqual([], missing, 'cada escritor de texto precisa de newline="\\n" (ou uma exceção com motivo)')
+        self.assertEqual([], missing, 'each text writer needs newline="\\n" (or an exception with a reason)')
 
     def test_the_sweep_sees_what_it_is_meant_to_see(self):
         def calls(source):
@@ -161,7 +161,7 @@ class TextWritersTests(unittest.TestCase):
             mock.patch.object(effects, "op"),
             self.assertRaises(StopIteration),
         ):
-            effects.write_text(ROOT / "nao-existe.txt", "a\nb\n", encoding="utf-8")
+            effects.write_text(ROOT / "missing.txt", "a\nb\n", encoding="utf-8")
         self.assertEqual("\n", seen["newline"])
         self.assertEqual("w", seen["mode"])
 

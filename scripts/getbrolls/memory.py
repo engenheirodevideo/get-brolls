@@ -1,45 +1,48 @@
 """Explicit editorial reference history, separate from media permission."""
 
 # pylint: disable=missing-function-docstring
-# Legado: ocorrência pré-existente (corpo idêntico ao código anterior à 2.6.0).
+# Legacy: pre-existing occurrence (body identical to the code before 2.6.0).
 
 import json
 
-from . import effects, versioning
+from . import effects, json_read, versioning
 from ._paths import strict_exists
 from .models import now, signature
 from .sdk import jsonschema, schemas
 
 REFERENCES_FILE = "references.json"
 
+INVALID_REFERENCES = f"{REFERENCES_FILE} is not valid or not compatible. Keep the file and restore a valid copy."
+
 
 def load_references(root):
-    """`references.json` de `root` (a pasta `brolls/`); ausente = `{"items": []}`. Só lê.
+    """`references.json` of `root` (the `brolls/` folder); absent = `{"items": []}`. Only reads.
 
-    Arquivo anterior ao `schema_version` carrega como versão 1; o de versão mais nova
-    é recusado, e o arquivo fica como está.
+    A file from before `schema_version` loads as version 1; one from a newer version
+    is refused, and the file stays as it is.
     """
     path = root / REFERENCES_FILE
     if not strict_exists(path):
         return {"items": []}
-    data = json.loads(path.read_text(encoding="utf-8"))
+    try:
+        data = json_read.read_document(path)
+    except json_read.JsonReadError:
+        raise ValueError(INVALID_REFERENCES) from None
     if not isinstance(data, dict):
-        raise ValueError(  # noqa: TRY004 - contrato da CLI: dado inválido é ValueError (INVALID_DATA)
-            f"{REFERENCES_FILE} é incompatível: esperado um objeto JSON."
-        )
-    versioning.read_version(data, REFERENCES_FILE, schemas.version("references"))
-    if jsonschema.errors(data, schemas.load("references")):
-        raise ValueError(f"{REFERENCES_FILE} é incompatível: o formato não segue o schema `references`.")
+        raise ValueError(INVALID_REFERENCES)  # noqa: TRY004 - CLI contract: invalid data is ValueError (INVALID_DATA)
+    versioning.read_version(data, REFERENCES_FILE, schemas.version("references"), invalid=INVALID_REFERENCES)
+    if not isinstance(data.get("items"), list) or jsonschema.errors(data, schemas.load("references")):
+        raise ValueError(INVALID_REFERENCES)
     return data
 
 
 def remember(ledger, c, decision, reason, by):
     if not reason.strip() or not by.strip():
-        raise ValueError("Referência exige motivo e responsável.")
+        raise ValueError("A reference needs a reason and the person responsible.")
     if decision == "approved" and (
         c["approval"]["status"] != "approved" or c["approval"].get("signature") != signature(c)
     ):
-        raise ValueError("Aprove este insert antes de guardá-lo como referência positiva.")
+        raise ValueError("Approve this shot before you keep it as a positive reference.")
     path = ledger.root / REFERENCES_FILE
     data = versioning.stamp(load_references(ledger.root), schemas.version("references"))
     entry = {

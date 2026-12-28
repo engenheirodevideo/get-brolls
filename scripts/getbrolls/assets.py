@@ -1,14 +1,14 @@
-"""Rotas de componentes: onde mora cada coisa que o roteiro cita.
+"""Component routes: where each thing that the script names lives.
 
-`[SFX: whoosh]` procura `whoosh.*` em `assets/sfx/` do projeto, depois, quando o
-`project.json` tem cliente registrado, em `<pasta do cliente>/assets/sfx/`, e por
-fim em `~/.getbrolls/assets/sfx/`. A-ROLL é só do projeto. Cliente do `project.json`
-que não está registrado gera o aviso `CLIENT_UNREGISTERED` e é pulado; pasta de
-componentes do cliente que é link também é pulada. Só o nível da pasta, sem recursão, só arquivo regular
-(symlink para arquivo vale se não sair da pasta). A decisão de ambiguidade sai da
-listagem da pasta (e não do sistema de arquivos), então dá o mesmo resultado em
-Linux, macOS e Windows. A biblioteca pessoal não transfere licença: cada arquivo
-carrega a própria, em `<nome>.licenca.json`.
+`[SFX: whoosh]` looks for `whoosh.*` in the project's `assets/sfx/`, then, when
+`project.json` has a registered client, in `<client folder>/assets/sfx/`, and
+finally in `~/.getbrolls/assets/sfx/`. A-ROLL is only from the project. A client in `project.json`
+that is not registered gives the `CLIENT_UNREGISTERED` warning and is skipped; a client's
+component folder that is a link is skipped too. Only the top level of the folder, no recursion, only regular files
+(a symlink to a file works if it does not leave the folder). The ambiguity decision comes from the
+listing of the folder (and not from the file system), so it gives the same result on
+Linux, macOS and Windows. The personal library does not transfer a license: each file
+carries its own, in `<name>.licenca.json`.
 """
 
 import json
@@ -24,9 +24,9 @@ from .rules import home_dir
 
 LICENSE_SUFFIX = ".licenca.json"
 LICENSE_FIELDS = ("origem", "licenca", "credito")
-# O `.licenca.json` é arquivo da pessoa, fora de `schemas/`: lê a versão 1 (campo opcional).
+# The `.licenca.json` is the person's own file, outside `schemas/`: version 1 is read (optional field).
 LICENSE_SUPPORTED = 1
-# Grafia antiga, em inglês: recusada com a chave em português (sem alias).
+# Old spelling, in English: refused, and the message gives the key in Portuguese (no alias).
 _ENGLISH_KEYS = {"source": "origem", "license_name": "licenca", "attribution": "credito"}
 _NAME = re.compile(r"^[\w][\w \-]{0,79}$")
 VIDEO = vocab.VIDEO_EXTENSIONS
@@ -36,7 +36,7 @@ IMAGE = vocab.IMAGE_EXTENSIONS
 
 @dataclass(frozen=True)
 class AssetKind:
-    """Tipo de componente: pasta onde mora, extensões aceitas e regras de licença/pessoal."""
+    """Component type: the folder where it lives, the accepted extensions and the license/personal rules."""
 
     name: str
     folder: str
@@ -55,18 +55,18 @@ ASSET_KINDS = {
     "composicao": AssetKind("composicao", "assets/composicao", (".html", ".json"), licensed=False, personal=True),
 }
 
-# Pastas antigas de `assets/` do projeto, que o código não lê.
+# Old folders of the project's `assets/`, which the code does not read.
 OLD_PROJECT_FOLDERS = {"composicao": "assets/composicoes"}
 
 
 def _kind(kind):
     if kind not in ASSET_KINDS:
-        raise ValueError(f'Tipo de componente desconhecido "{kind}"; use: {", ".join(ASSET_KINDS)}.')
+        raise ValueError(f'Unknown component type "{kind}"; use one of: {", ".join(ASSET_KINDS)}.')
     return ASSET_KINDS[kind]
 
 
 def valid_name(name):
-    """Nome de componente utilizável: letras, números, espaço, - ou _; nunca caminho."""
+    """Usable component name: letters, numbers, space, - or _; never a path."""
     if not isinstance(name, str):
         return False
     name = unicodedata.normalize("NFC", name).strip()
@@ -77,17 +77,17 @@ _WARNED_CLIENTS = set()
 
 
 def reset_client_warnings():
-    """Esquece quais clientes não registrados já foram avisados neste processo."""
+    """Forget which unregistered clients were already warned about in this process."""
     _WARNED_CLIENTS.clear()
 
 
 def project_client(project):
-    """`(slug, pasta registrada)` do cliente do `project.json`; `(None, None)` sem cliente utilizável.
+    """`(slug, registered folder)` of the client in `project.json`; `(None, None)` without a usable client.
 
-    Cliente fora do registro (ou com a pasta quebrada) vira o aviso `CLIENT_UNREGISTERED`,
-    uma vez por processo e cliente, e o projeto segue sem ele.
+    A client outside the registry (or with a broken folder) becomes the `CLIENT_UNREGISTERED` warning,
+    once per process and client, and the project goes on without it.
     """
-    from . import clients, labels, layout, runtime  # local: clients importa ledger e runtime
+    from . import clients, labels, layout, runtime  # local: clients imports ledger and runtime
 
     doc = layout.info(project).doc
     slug = doc.get("client") if doc else None
@@ -100,13 +100,15 @@ def project_client(project):
     except ValueError as exc:
         root, problem = None, str(exc)
     else:
-        problem = f'O cliente "{slug}" do project.json não está registrado'
+        problem = f'The client "{slug}" in project.json is not registered.'
     if root is None:
         if slug not in _WARNED_CLIENTS:
             _WARNED_CLIENTS.add(slug)
             runtime.record_warning(
                 "CLIENT_UNREGISTERED",
-                labels.text(f"{problem}; componentes do cliente ignorados (client --action add registra)."),
+                labels.text(
+                    f"{problem} The client's components were ignored (client --action add registers the client)."
+                ),
             )
         return slug, None
     clients.warn_old_shape(slug, root)
@@ -114,13 +116,13 @@ def project_client(project):
 
 
 def _client_folder(project, spec):
-    """`<pasta do cliente>/assets/<tipo>/` do cliente do projeto (ver `client_components`)."""
+    """`<client folder>/assets/<type>/` of the project's client (see `client_components`)."""
     _, root = project_client(project)
     return None if root is None else _components_of(root, spec)
 
 
 def client_components(slug, spec):
-    """`<pasta do cliente>/assets/<tipo>/` do cliente registrado `slug`, ou `None`."""
+    """`<client folder>/assets/<type>/` of the registered client `slug`, or `None`."""
     from . import clients
 
     try:
@@ -132,7 +134,7 @@ def client_components(slug, spec):
 
 
 def _components_of(root, spec):
-    """A pasta do tipo em `root/assets/`, quando existe e nenhuma pasta do caminho é link."""
+    """The folder of the type in `root/assets/`, when it exists and no folder of the path is a link."""
     from .sdk.files import is_link
 
     shelf = root / "assets"
@@ -143,13 +145,13 @@ def _components_of(root, spec):
 
 
 def component_roots(project, spec):
-    """(origem, pasta) onde um componente pode morar: projeto, cliente do projeto e pessoal, nessa ordem."""
+    """(origin, folder) where a component can live: project, the project's client and personal, in that order."""
     root = Path(project).expanduser().resolve()
     old = OLD_PROJECT_FOLDERS.get(spec.name)
     if old and strict_is_dir(root / old):
-        from . import renamed  # tardio: renamed só depende de logs e _paths
+        from . import renamed  # late: renamed only depends on logs and _paths
 
-        renamed.old_shape(f"{old}/ do projeto", f"Renomeie a pasta `{old}/` para `{spec.folder}/`.", where=str(root))
+        renamed.old_shape(f"{old}/ of the project", f"Rename the folder `{old}/` to `{spec.folder}/`.", where=str(root))
     yield "project", root / spec.folder
     if spec.personal:
         folder = _client_folder(project, spec)
@@ -159,10 +161,10 @@ def component_roots(project, spec):
 
 
 def component_entries(root, spec):
-    """Arquivos candidatos de uma pasta, agrupados pela chave de comparação.
+    """Candidate files of a folder, grouped by the comparison key.
 
-    Fica de fora: arquivo oculto (`.x`, `._x` do macOS), sidecar de licença,
-    extensão fora da tabela, pasta e symlink quebrado.
+    Left out: a hidden file (`.x`, `._x` from macOS), a license sidecar,
+    an extension outside the table, a folder and a broken symlink.
     """
     groups = {}
     if not strict_is_dir(root):
@@ -178,7 +180,7 @@ def component_entries(root, spec):
 
 
 def _license(path):
-    """(licença, erro): sem sidecar = (None, None); sidecar ruim = (None, motivo), nunca exceção."""
+    """(license, error): no sidecar = (None, None); bad sidecar = (None, reason), never an exception."""
     sidecar = path.with_name(path.stem + LICENSE_SUFFIX)
     # lenient: same folder as a component strict_is_file just stat'ed; documented never-raise
     if not sidecar.is_file():
@@ -186,18 +188,18 @@ def _license(path):
     try:
         data = json.loads(sidecar.read_text(encoding="utf-8-sig"))
     except OSError as exc:
-        from . import labels  # local, como em `_place`
+        from . import labels  # local, as in `_place`
 
-        return None, f"{sidecar.name} não pôde ser lido: {labels.reason(exc)}."
+        return None, f"{sidecar.name} could not be read: {labels.reason(exc)}."
     except (UnicodeDecodeError, json.JSONDecodeError):
-        return None, f"{sidecar.name} não é um JSON válido: conserte ou apague o arquivo."
+        return None, f"{sidecar.name} is not valid JSON: fix or delete the file."
     return _normalize_license(sidecar.name, data)
 
 
 def _normalize_license(name, data):
-    """(licença, erro): só as chaves em português; a grafia em inglês é recusada com a chave certa."""
+    """(license, error): only the keys in Portuguese; the English spelling is refused, naming the right key."""
     *first, last = LICENSE_FIELDS
-    missing = f"{name} precisa de {', '.join(first)} e {last} preenchidos, em texto."
+    missing = f"{name} needs {', '.join(first)} and {last} filled in, as text."
     if not isinstance(data, dict):
         return None, missing
     english = [
@@ -207,7 +209,7 @@ def _normalize_license(name, data):
         if key.casefold() == english_key
     ]
     if english:
-        return None, f"{name} usa chaves em inglês, que saíram; troque {', '.join(english)}."
+        return None, f"{name} uses keys in English, which were removed. Replace them: {', '.join(english)}."
     try:
         versioning.read_version(data, name, LICENSE_SUPPORTED)
     except ValueError as exc:
@@ -228,35 +230,35 @@ def _outside(path, root):
 
 
 def _place(project, origin, root):
-    """Pasta de componentes para uma mensagem: `<projeto>/…`, `<cliente>/…` ou `$GB_HOME/…`.
+    """Component folder for a message: `<project>/…`, `<client>/…` or `$GB_HOME/…`.
 
-    A origem diz de quem é a pasta (`component_roots`): a do cliente é `<cliente>/assets/<tipo>`,
-    sem consultar o cliente de novo; nada aqui lê arquivo nem troca o erro de quem chama."""
-    from . import labels  # local, como em `project_client`
+    The origin says whose folder it is (`component_roots`): the client's is `<client>/assets/<type>`,
+    without looking the client up again; nothing here reads a file or replaces the caller's error."""
+    from . import labels  # local, as in `project_client`
 
-    extra = [(root.parent.parent, "<cliente>")] if origin == "client" else []
+    extra = [(root.parent.parent, "<client>")] if origin == "client" else []
     return labels.shown(root, project=project, extra=extra)
 
 
 def resolve(project, kind, name):
-    """Acha o componente pelo nome, valida a licença e devolve o status ("found" ou "pending")."""
+    """Find the component by name, check the license and return the status ("found" or "pending")."""
     spec = _kind(kind)
     if not valid_name(name):
-        raise ValueError(f'Nome de componente inválido "{name}": use letras, números, espaço, - ou _.')
+        raise ValueError(f'The component name "{name}" is not valid: use letters, numbers, spaces, - or _.')
     key = fold(unicodedata.normalize("NFC", name))
     for origin, root in component_roots(project, spec):
         matches = component_entries(root, spec).get(key, [])
         if len(matches) > 1:
             listed = ", ".join(p.name for p in matches)
-            raise ValueError(f'"{name}" é ambíguo em {_place(project, origin, root)}: {listed}. Deixe só um.')
+            raise ValueError(f'"{name}" is ambiguous in {_place(project, origin, root)}: {listed}. Keep only one.')
         if matches:
             if _outside(matches[0], root):
                 where = _place(project, origin, root)
-                raise ValueError(f"{matches[0].name} aponta para fora de {where}: o componente tem que morar na pasta.")
+                raise ValueError(f"{matches[0].name} points outside {where}: the component must be in that folder.")
             info, problem = _license(matches[0])
             warnings = [problem] if problem else []
             if spec.licensed and info is None and problem is None:
-                warnings.append(f"{matches[0].name}: licença não registrada ({matches[0].stem}{LICENSE_SUFFIX})")
+                warnings.append(f"{matches[0].name}: license not recorded ({matches[0].stem}{LICENSE_SUFFIX})")
             return {
                 "kind": kind,
                 "name": name,
@@ -280,7 +282,7 @@ def resolve(project, kind, name):
 
 
 def _row(project, spec, key, path, found):
-    """Uma linha do inventário; `found` é o `(origem, pasta)` de `component_roots`."""
+    """One row of the inventory; `found` is the `(origin, folder)` of `component_roots`."""
     origin, root = found
     info, problem = _license(path)
     return {
@@ -290,12 +292,12 @@ def _row(project, spec, key, path, found):
         "origin": origin,
         "license": info,
         "license_error": problem,
-        "error": f"{path.name} aponta para fora de {_place(project, origin, root)}." if _outside(path, root) else None,
+        "error": f"{path.name} points outside {_place(project, origin, root)}." if _outside(path, root) else None,
     }
 
 
 def listing(project, kind=None):
-    """Inventário por tipo; um arquivo com problema vira linha com o erro, nunca derruba a lista."""
+    """Inventory by type; a file with a problem becomes a row with the error, it never breaks the list."""
     kinds = [_kind(kind)] if kind else list(ASSET_KINDS.values())
     rows = []
     for spec in kinds:

@@ -13,8 +13,8 @@ import json
 import os
 import re
 
-# Reimport com apelido só pra isolar o setup do teste que precisa dele
-# (mesmo motivo do redefined-outer-name em tests/pylintrc).
+# Reimported under an alias only to isolate the setup of the test that needs it
+# (same reason as redefined-outer-name in tests/pylintrc).
 import re as _re  # pylint: disable=reimported
 import subprocess
 import tempfile
@@ -38,10 +38,10 @@ from getbrolls.rendering import render
 DEBUG_ENV = {"GB_LOG_LEVEL": "DEBUG"}
 
 APPROVER_NAME = "reviewer"
-APPROVAL_STATEMENT = "Aprovo este trecho exatamente como está para o vídeo."
-FAKE_URL = "https://example.com/segredo-nunca-deveria-aparecer-no-log"
-EVIDENCE_TEXT = f"Material próprio, gravado por mim; contexto em {FAKE_URL}."
-REJECTION_REASON = "Não serve mais para este corte, mudamos de ideia sobre o trecho."
+APPROVAL_STATEMENT = "I approve this shot exactly as it is for the video."
+FAKE_URL = "https://example.com/secret-that-must-never-appear-in-the-log"
+EVIDENCE_TEXT = f"My own material, recorded by me; context at {FAKE_URL}."
+REJECTION_REASON = "It no longer works for this cut, we changed our minds about the shot."
 
 _KV = re.compile(r'(\w+)=("(?:[^"\\]|\\.)*"|-|\S+)')
 
@@ -250,7 +250,7 @@ class StdoutStaysOneJsonDocumentTests(unittest.TestCase):
                 APPROVAL_STATEMENT,
                 env=DEBUG_ENV,
             )
-            run_cli("permit", *cbase, "--evidence", "Material próprio de teste.", env=DEBUG_ENV)
+            run_cli("permit", *cbase, "--evidence", "My own test material.", env=DEBUG_ENV)
             fetched = run_cli("fetch", *cbase, env=DEBUG_ENV)
             self.assertTrue(fetched["output"]["path"])
 
@@ -267,10 +267,10 @@ class ApproveAllLoggingTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             ledger = Ledger(tmp)
-            one = candidate("local", "a", "Com prévia 1")
+            one = candidate("local", "a", "With preview 1")
             set_segment(one, 0, 1)
             one["preview"]["gif_path"] = "previews/a.gif"
-            two = candidate("local", "b", "Com prévia 2")
+            two = candidate("local", "b", "With preview 2")
             set_segment(two, 0, 2)
             two["preview"]["gif_path"] = "previews/b.gif"
             ledger.add(one)
@@ -314,6 +314,7 @@ class ImportReviewLoggingTests(unittest.TestCase):
             ledger = Ledger(tmp)
             item = candidate("local", "z", "Synthetic")
             set_segment(item, 0, 1)
+            item["preview"]["poster_path"] = "previews/shot.jpg"
             ledger.add(item)
             ledger.save("fixture")
 
@@ -357,7 +358,7 @@ class LibraryLoggingTests(unittest.TestCase):
             run_cli(
                 "learn",
                 "--query",
-                "praia ao entardecer",
+                "beach at dusk",
                 "--provider",
                 "pexels",
                 "--outcome",
@@ -365,10 +366,10 @@ class LibraryLoggingTests(unittest.TestCase):
                 project=tmp,
                 env=DEBUG_ENV,
             )
-            # `library --search` só consulta: não grava no getbrolls.log do projeto; a linha dele
-            # aparece no espelho do stderr.
+            # `library --search` only looks up: it does not write to the project's getbrolls.log; its line
+            # shows in the stderr mirror.
             search = subprocess.run(
-                [*CLI_ARGV, "library", "--search", "praia", "--project", tmp],
+                [*CLI_ARGV, "library", "--search", "beach", "--project", tmp],
                 capture_output=True,
                 text=True,
                 encoding="utf-8",
@@ -388,11 +389,11 @@ class WarningMirrorPrivacyTests(unittest.TestCase):
     def test_the_mirrored_warning_carries_the_code_and_not_the_message(self):
 
         with self.assertLogs("getbrolls.runtime", level="WARNING") as captured:
-            runtime.record_warning("APPROVE_ALL_WIDE", "aprovando tudo em nome de reviewer: confira a lista")
+            runtime.record_warning("APPROVE_ALL_WIDE", "approving everything in the name of reviewer: check the list")
         joined = "\n".join(captured.output)
         self.assertIn("code=APPROVE_ALL_WIDE", joined)
         self.assertNotIn("reviewer", joined)
-        self.assertNotIn("confira", joined)
+        self.assertNotIn("check the list", joined)
 
 
 if __name__ == "__main__":

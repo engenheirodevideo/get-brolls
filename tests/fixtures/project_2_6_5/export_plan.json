@@ -1,0 +1,390 @@
+{
+  "export_version": 2,
+  "exporter": "frozen_plan",
+  "out_dir": "exports/frozen_plan/001",
+  "generated_at": "2026-12-27T09:18:20Z",
+  "getbrolls_version": "2.6.5",
+  "plan_version": 3,
+  "meta": {
+    "aspecto": "9:16",
+    "legenda": true,
+    "duracao_alvo_s": null,
+    "genero": "reels",
+    "tema": "Café coado sem segredo",
+    "projeto_id": "216515cc-93fc-45d2-8750-c920f68dc4c3",
+    "cliente": null,
+    "estilo": null,
+    "fps": null,
+    "canvas": null
+  },
+  "total_s": 18.0,
+  "timing": "mixed",
+  "scenes": [
+    {
+      "id": "c01",
+      "title": "Gancho",
+      "line": 10,
+      "start_s": 0.0,
+      "duration_s": 4.0,
+      "duration_source": "aroll",
+      "estimate_s": 4.0,
+      "words": 10,
+      "layout": {
+        "kind": "A-ROLL",
+        "args": [],
+        "quoted": [],
+        "full_role": null,
+        "slots": [
+          {
+            "slot": "main",
+            "role": "presenter",
+            "text": "A-ROLL",
+            "beat_id": null,
+            "take": null,
+            "prompt": null,
+            "media_id": "aroll:c01",
+            "extra_media_ids": []
+          }
+        ]
+      },
+      "voice_media_ids": [
+        "aroll:c01"
+      ],
+      "words_source": "estimate",
+      "words_timed": null,
+      "layers": [],
+      "extensions": [],
+      "direction": [],
+      "speech_clean": "Você não precisa de máquina para tomar um café bom.",
+      "notes": [],
+      "content_hash": "8c36a5f896a677d45011cf1c23c8729e5cb1be31503fbb5a69eac3edee4b71d9"
+    },
+    {
+      "id": "c02",
+      "title": "Problema",
+      "line": 14,
+      "start_s": 4.0,
+      "duration_s": 4.0,
+      "duration_source": "estimate",
+      "estimate_s": 4.0,
+      "words": 10,
+      "layout": {
+        "kind": "BROLL",
+        "args": [
+          "cápsulas de café usadas numa pia"
+        ],
+        "quoted": [
+          false
+        ],
+        "full_role": null,
+        "slots": [
+          {
+            "slot": "main",
+            "role": "broll",
+            "text": "cápsulas de café usadas numa pia",
+            "beat_id": "c02",
+            "take": null,
+            "prompt": null,
+            "media_id": "clip:local:bbdecd2f2fecf3f0:shot:c02",
+            "extra_media_ids": []
+          }
+        ]
+      },
+      "voice_media_ids": [
+        "aroll:c02"
+      ],
+      "words_source": "estimate",
+      "words_timed": null,
+      "layers": [
+        {
+          "kind": "LETTERING",
+          "args": [
+            "R$ 3 por xícara"
+          ],
+          "quoted": [
+            true
+          ],
+          "line": 16,
+          "anchor": 0,
+          "word_offset": 0,
+          "at_s": 4.0,
+          "text": "R$ 3 por xícara",
+          "name": null,
+          "media_id": null,
+          "component_status": null,
+          "ref": null
+        }
+      ],
+      "extensions": [],
+      "direction": [],
+      "speech_clean": "Cada cápsula custa caro e vira lixo em trinta segundos.",
+      "notes": [],
+      "content_hash": "24c32a5dbce05e6547ca26df06c31614b337f6245be48af68244260e5f146690"
+    },
+    {
+      "id": "c03",
+      "title": "Prova",
+      "line": 19,
+      "start_s": 8.0,
+      "duration_s": 4.0,
+      "duration_source": "aroll",
+      "estimate_s": 4.0,
+      "words": 10,
+      "layout": {
+        "kind": "SPLIT",
+        "args": [
+          "água quente caindo no coador de pano",
+          "A-ROLL"
+        ],
+        "quoted": [
+          false,
+          false
+        ],
+        "full_role": null,
+        "slots": [
+          {
+            "slot": "a",
+            "role": "broll",
+            "text": "água quente caindo no coador de pano",
+            "beat_id": "c03-a",
+            "take": null,
+            "prompt": null,
+            "media_id": null,
+            "extra_media_ids": []
+          },
+          {
+            "slot": "b",
+            "role": "presenter",
+            "text": "A-ROLL",
+            "beat_id": null,
+            "take": null,
+            "prompt": null,
+            "media_id": "aroll:c03",
+            "extra_media_ids": []
+          }
+        ]
+      },
+      "voice_media_ids": [
+        "aroll:c03"
+      ],
+      "words_source": "estimate",
+      "words_timed": null,
+      "layers": [],
+      "extensions": [],
+      "direction": [],
+      "speech_clean": "Três minutos, água quase fervendo e pó moído na hora.",
+      "notes": [
+        "olha para a câmera"
+      ],
+      "content_hash": "5b4e9e1e88cd51f7b42f711d64acdf24223c7dac003b26a645c3cfb487216f03"
+    },
+    {
+      "id": "c04",
+      "title": "Resumo",
+      "line": 23,
+      "start_s": 12.0,
+      "duration_s": 3.2,
+      "duration_source": "estimate",
+      "estimate_s": 3.2,
+      "words": 8,
+      "layout": {
+        "kind": "FULL",
+        "args": [
+          "3 minutos, 1 coador"
+        ],
+        "quoted": [
+          true
+        ],
+        "full_role": "cartela",
+        "slots": [
+          {
+            "slot": "main",
+            "role": "card",
+            "text": "3 minutos, 1 coador",
+            "beat_id": null,
+            "take": null,
+            "prompt": null,
+            "media_id": null,
+            "extra_media_ids": []
+          }
+        ]
+      },
+      "voice_media_ids": [
+        "aroll:c04"
+      ],
+      "words_source": "estimate",
+      "words_timed": null,
+      "layers": [],
+      "extensions": [],
+      "direction": [],
+      "speech_clean": "Três minutos, um coador, um café de verdade.",
+      "notes": [],
+      "content_hash": "6fdb1a99a77d7fec042bb72f3f3b9acd42bc3bc45fd3a2f1e099e3108de1c572"
+    },
+    {
+      "id": "c05",
+      "title": "CTA",
+      "line": 27,
+      "start_s": 15.2,
+      "duration_s": 2.8,
+      "duration_source": "estimate",
+      "estimate_s": 2.8,
+      "words": 7,
+      "layout": {
+        "kind": "FULL",
+        "args": [
+          "logo"
+        ],
+        "quoted": [
+          false
+        ],
+        "full_role": "marca",
+        "slots": [
+          {
+            "slot": "main",
+            "role": "brand",
+            "text": "logo",
+            "beat_id": null,
+            "take": null,
+            "prompt": null,
+            "media_id": "asset:marca:logo",
+            "extra_media_ids": []
+          }
+        ]
+      },
+      "voice_media_ids": [
+        "aroll:c05"
+      ],
+      "words_source": "estimate",
+      "words_timed": null,
+      "layers": [],
+      "extensions": [],
+      "direction": [],
+      "speech_clean": "Salva este vídeo e testa amanhã cedo.",
+      "notes": [],
+      "content_hash": "b2dbf3615f1df9a124c3cd4e569f5688c75960b0df1b77cafa482918def383c7"
+    }
+  ],
+  "media": {
+    "clip:local:bbdecd2f2fecf3f0:shot:c02": {
+      "kind": "video",
+      "source": "clip",
+      "store": "getbrolls",
+      "origin": null,
+      "ext": ".mp4",
+      "available": true,
+      "problem": null,
+      "has_audio": null,
+      "sha256": "ca16e7c713a29d6ae7f9bac824a0860ede37a955cf7cba20e8c0a798cfad73f0",
+      "duration_s": 2.0,
+      "width": 90,
+      "height": 160,
+      "credit": "Cápsulas usadas na pia — local (original local)",
+      "expected": null
+    },
+    "aroll:c01": {
+      "kind": "video",
+      "source": "aroll",
+      "store": "getbrolls",
+      "origin": "project",
+      "ext": ".mp4",
+      "available": true,
+      "problem": null,
+      "has_audio": false,
+      "sha256": null,
+      "duration_s": 4.0,
+      "width": 90,
+      "height": 160,
+      "credit": null,
+      "expected": null
+    },
+    "aroll:c02": {
+      "kind": "video",
+      "source": "aroll",
+      "store": "getbrolls",
+      "origin": null,
+      "ext": null,
+      "available": false,
+      "problem": "missing",
+      "has_audio": null,
+      "sha256": null,
+      "duration_s": null,
+      "width": null,
+      "height": null,
+      "credit": null,
+      "expected": "aroll/c02.(mp4|mov|m4v)"
+    },
+    "aroll:c03": {
+      "kind": "video",
+      "source": "aroll",
+      "store": "getbrolls",
+      "origin": "project",
+      "ext": ".mp4",
+      "available": true,
+      "problem": null,
+      "has_audio": false,
+      "sha256": null,
+      "duration_s": 4.0,
+      "width": 90,
+      "height": 160,
+      "credit": null,
+      "expected": null
+    },
+    "aroll:c04": {
+      "kind": "video",
+      "source": "aroll",
+      "store": "getbrolls",
+      "origin": null,
+      "ext": null,
+      "available": false,
+      "problem": "missing",
+      "has_audio": null,
+      "sha256": null,
+      "duration_s": null,
+      "width": null,
+      "height": null,
+      "credit": null,
+      "expected": "aroll/c04.(mp4|mov|m4v)"
+    },
+    "asset:marca:logo": {
+      "kind": "image",
+      "source": "asset",
+      "store": "getbrolls",
+      "origin": "project",
+      "ext": ".png",
+      "available": true,
+      "problem": null,
+      "has_audio": null,
+      "sha256": null,
+      "duration_s": null,
+      "width": null,
+      "height": null,
+      "credit": "Marca do canal — Uso próprio (Arquivo próprio do canal)",
+      "expected": null
+    },
+    "aroll:c05": {
+      "kind": "video",
+      "source": "aroll",
+      "store": "getbrolls",
+      "origin": null,
+      "ext": null,
+      "available": false,
+      "problem": "missing",
+      "has_audio": null,
+      "sha256": null,
+      "duration_s": null,
+      "width": null,
+      "height": null,
+      "credit": null,
+      "expected": "aroll/c05.(mp4|mov|m4v)"
+    }
+  },
+  "warnings": [
+    "c01: aroll/c01.mp4 não tem trilha de áudio",
+    "c02: fala sem narração gravada (grave aroll/c02.mp4|mov|m4v)",
+    "c03: b-roll sem clipe coletado (beat c03-a)",
+    "c03: aroll/c03.mp4 não tem trilha de áudio",
+    "c04: fala sem narração gravada (grave aroll/c04.mp4|mov|m4v)",
+    "c05: fala sem narração gravada (grave aroll/c05.mp4|mov|m4v)"
+  ]
+}

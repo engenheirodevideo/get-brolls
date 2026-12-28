@@ -9,20 +9,20 @@ import tomllib
 import unicodedata
 import unittest
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _paths import ROOT
 
 from getbrolls import __version__, bootstrap
 
-# Caminho local de máquina: Unix (/Users, /home, com usuário maiúsculo ou não) e
-# Windows (C:\Users\...), mais a pasta temporária do macOS.
+# Local machine path: Unix (/Users, /home, with a user name in upper or lower case) and
+# Windows (C:\Users\...), plus the macOS temporary folder.
 LOCAL_PATH_PATTERN = re.compile(
     r"/Users/[A-Za-z0-9._-]+/|[A-Za-z]:\\Users\\[A-Za-z0-9._-]+|"
     r"/private/tmp/[A-Za-z0-9]|/home/[A-Za-z0-9._-]+/"
 )
 
-# Extensões varridas pela procura de caminho local dentro do conteúdo rastreado.
+# Extensions scanned when looking for a local path inside tracked content.
 LOCAL_PATH_SCAN_SUFFIXES = (
     ".md",
     ".py",
@@ -42,7 +42,7 @@ LOCAL_PATH_SCAN_SUFFIXES = (
     ".ini",
 )
 
-# Entradas de topo que o pacote rastreia. Uma pasta ou arquivo novo na raiz entra aqui de propósito.
+# Top-level entries that the package tracks. A new folder or file in the root is added here on purpose.
 TRACKED_TOP_LEVEL = frozenset(
     {
         ".claude-plugin",
@@ -51,7 +51,10 @@ TRACKED_TOP_LEVEL = frozenset(
         ".gitattributes",
         ".github",
         ".gitignore",
+        ".gitleaksignore",
         "AGENTS.md",
+        "CHANGELOG.md",
+        "CITATION.cff",
         "CLAUDE.md",
         "CODE_OF_CONDUCT.md",
         "CONTRIBUTING.md",
@@ -71,8 +74,7 @@ TRACKED_TOP_LEVEL = frozenset(
         "docs",
         "eval",
         "examples",
-        "package-lock.json",
-        "package.json",
+        "llms.txt",
         "packaging",
         "plugins",
         "pyproject.toml",
@@ -96,13 +98,12 @@ def github_slug(heading):
 
 
 def _logical_units(text):
-    """Linhas de bloco de código ```` ``` ```` ficam separadas (um comando por
-    linha); parágrafos de prosa têm a própria quebra de linha suave (o
-    `--yes`/`--expect` de uma frase que o autor embrulhou em três linhas)
-    juntada de volta numa unidade só — o mesmo jeito que o Markdown renderiza
-    um parágrafo. Sem isso, uma checagem "mesma linha" passaria por cima de
-    uma frase em prosa onde `--yes` caiu numa linha e `--expect` (ou a falta
-    dele) em outra."""
+    """Lines of a ```` ``` ```` code block stay separate (one command per line);
+    prose paragraphs have their own soft line breaks (the `--yes`/`--expect` of
+    a sentence that the author wrapped over three lines) joined back into one
+    unit, the same way Markdown renders a paragraph. Without this, a "same
+    line" check would miss a prose sentence where `--yes` landed on one line
+    and `--expect` (or its absence) on another."""
     units = []
     paragraph = []
     in_fence = False
@@ -128,7 +129,7 @@ def _logical_units(text):
     return units
 
 
-# Destinos que o hub de AGENTS.md precisa rotear: um por público/finalidade.
+# Destinations that the AGENTS.md hub must route to: one per audience or purpose.
 HUB_TARGETS = (
     "SKILL.md",
     "skills/get-brolls/SKILL.md",
@@ -141,12 +142,15 @@ HUB_TARGETS = (
     "docs/QUALITY.md",
     "docs/README.md",
     "CONTRIBUTING.md",
+    "docs/DEVELOPMENT.md",
+    "CHANGELOG.md",
+    "llms.txt",
     "docs/SECURITY.md",
     "README.md",
     "README.pt-BR.md",
 )
 
-# Acionamento por agente: o hub nomeia o comando real de cada instalação.
+# Invocation per agent: the hub names the real command of each installation.
 HUB_INVOCATIONS = (
     "$get-brolls",
     "/get-brolls",
@@ -162,9 +166,9 @@ class AgentsHubTests(unittest.TestCase):
         agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
         links = {raw.strip().strip("<>").partition("#")[0] for raw in re.findall(r"\[[^\]]+\]\(([^)]+)\)", agents)}
         missing = [target for target in HUB_TARGETS if target not in links]
-        self.assertEqual([], missing, "hub sem link para: " + ", ".join(missing))
+        self.assertEqual([], missing, "hub without a link to: " + ", ".join(missing))
         for marker in HUB_INVOCATIONS:
-            self.assertIn(marker, agents, f"hub sem o acionamento: {marker}")
+            self.assertIn(marker, agents, f"hub without the invocation: {marker}")
 
     def test_blind_test_eval_is_published_and_routed(self):
         for relative in (
@@ -172,20 +176,20 @@ class AgentsHubTests(unittest.TestCase):
             "eval/rubric.md",
             "eval/runs/TEMPLATE.md",
         ):
-            self.assertTrue((ROOT / relative).is_file(), f"ausente: {relative}")
+            self.assertTrue((ROOT / relative).is_file(), f"missing: {relative}")
         agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
         links = {raw.strip().strip("<>").partition("#")[0] for raw in re.findall(r"\[[^\]]+\]\(([^)]+)\)", agents)}
-        self.assertIn("eval/README.md", links, "hub sem link para a medição editorial")
+        self.assertIn("eval/README.md", links, "hub without a link to the editorial evaluation")
 
     def test_agent_routers_point_to_the_hub(self):
         for name in ("CLAUDE.md", "GEMINI.md", "README.pt-BR.md", "README.md"):
             text = (ROOT / name).read_text(encoding="utf-8")
-            self.assertIn("(AGENTS.md)", text, f"{name} não referencia AGENTS.md")
+            self.assertIn("(AGENTS.md)", text, f"{name} does not refer to AGENTS.md")
 
     def test_routers_stay_thin_and_do_not_restate_the_hub(self):
         claude = (ROOT / "CLAUDE.md").read_text(encoding="utf-8")
-        self.assertIn("(SKILL.md)", claude, "CLAUDE.md deve nomear o contrato de operação")
-        self.assertLess(len(claude.splitlines()), 20, "CLAUDE.md deixou de ser roteador")
+        self.assertIn("(SKILL.md)", claude, "CLAUDE.md must name the operating contract")
+        self.assertLess(len(claude.splitlines()), 20, "CLAUDE.md is no longer only a router")
 
 
 class RepositoryDocumentationTests(unittest.TestCase):
@@ -204,10 +208,10 @@ class RepositoryDocumentationTests(unittest.TestCase):
                 filename, separator, fragment = target.partition("#")
                 destination = (source.parent / filename).resolve() if filename else source
                 if not destination.is_file():
-                    problems.append(f"{source.name}: arquivo ausente: {raw}")
+                    problems.append(f"{source.name}: missing file: {raw}")
                     continue
                 if separator and destination in anchors and fragment not in anchors[destination]:
-                    problems.append(f"{source.name}: âncora ausente: {raw}")
+                    problems.append(f"{source.name}: missing anchor: {raw}")
         self.assertEqual([], problems, "\n".join(problems))
 
     def test_official_repository_clone_is_documented(self):
@@ -266,7 +270,7 @@ class RepositoryDocumentationTests(unittest.TestCase):
             self.assertIn("utm_content=versao-comunidade", section[1].split("\n## ", 1)[0])
 
     def test_readme_headers_show_the_third_party_badges_in_order(self):
-        """O selo vem do próprio site; quando ele não mostra a nota 100/100, entra um badge com link ao laudo."""
+        """The badge comes from the site itself; without the 100/100 score, a badge links to the report."""
         portuguese = (ROOT / "README.pt-BR.md").read_text(encoding="utf-8")
         english = (ROOT / "README.md").read_text(encoding="utf-8")
         expected = [
@@ -286,7 +290,7 @@ class RepositoryDocumentationTests(unittest.TestCase):
             self.assertLess(block.index(expected[-1]), block.index("https://dedupedai.com/best/content"))
 
     def test_the_old_english_readme_address_leads_to_the_main_page(self):
-        """Páginas já publicadas apontam para `README.en.md#getting-started`: endereço e âncora continuam valendo."""
+        """Pages already published point to `README.en.md#getting-started`: the address and the anchor stay valid."""
         old = (ROOT / "README.en.md").read_text(encoding="utf-8")
         self.assertIn("\n## Getting started\n", old)
         self.assertIn("(README.md#getting-started)", old)
@@ -299,7 +303,7 @@ class RepositoryDocumentationTests(unittest.TestCase):
         self.assertIn("'setup'", installer.read_text(encoding="utf-8"))
         self.assertIn("playwright-cli.cmd", playwright.read_text(encoding="utf-8"))
         for path in (installer, playwright):
-            # O PowerShell 5.1 interpreta UTF-8 sem BOM na página de código local.
+            # PowerShell 5.1 reads UTF-8 without a BOM in the local code page.
             self.assertTrue(path.read_bytes().startswith(b"\xef\xbb\xbf"), path)
         self.assertIn("Invoke-Native", installer.read_text(encoding="utf-8"))
         readme = (ROOT / "README.pt-BR.md").read_text(encoding="utf-8")
@@ -314,20 +318,42 @@ class RepositoryDocumentationTests(unittest.TestCase):
             for version in ("3.11", "3.13", "3.14"):
                 self.assertIn(f"- os: {system}-latest\n            python-version: '{version}'", workflow)
         self.assertIn("./scripts/install.ps1\n", workflow)
-        # A sintaxe dos scripts é conferida nos dois sistemas: `bash -n` no Unix,
-        # `[scriptblock]::Create` no Windows.
+        # The syntax of the scripts is checked on both systems: `bash -n` on Unix,
+        # `[scriptblock]::Create` on Windows.
         self.assertIn("bash -n", workflow)
         self.assertIn("[scriptblock]::Create", workflow)
 
     def test_ci_caches_pip_and_npm_and_checks_the_skill_mirror(self):
         workflow = (ROOT / ".github/workflows/test.yml").read_text(encoding="utf-8")
         self.assertIn("cache: 'pip'", workflow)
-        self.assertIn("cache: 'npm'", workflow)
+        # The npm cache needs the path of the lock file, because there is none at the root.
+        npm_cache = "cache: 'npm'\n          cache-dependency-path: assets/playwright/package-lock.json\n"
+        self.assertEqual(workflow.count("cache: 'npm'"), workflow.count(npm_cache))
+        self.assertGreater(workflow.count(npm_cache), 0)
+        self.assertTrue((ROOT / "assets/playwright/package-lock.json").is_file())
         self.assertIn("gen_skill_mirror.py --check", workflow)
 
+    def test_ci_looks_for_secrets_in_every_commit_with_a_verified_tool(self):
+        workflow = (ROOT / ".github/workflows/test.yml").read_text(encoding="utf-8")
+        quality = workflow.split("\n  quality:\n", 1)[1].split("\n  package:\n", 1)[0]
+        self.assertIn("fetch-depth: 0", quality)
+        self.assertRegex(quality, r"GITLEAKS_VERSION: '\d+\.\d+\.\d+'")
+        self.assertRegex(quality, r"GITLEAKS_SHA256: [0-9a-f]{64}\n")
+        self.assertLess(quality.index("sha256sum --check --strict"), quality.index("tar -xzf"))
+        scan = 'git --redact=100 --no-banner --log-opts="--remerge-diff HEAD" .'
+        self.assertIn(scan, quality)
+        self.assertIn(scan, (ROOT / "scripts/check.sh").read_text(encoding="utf-8"))
+        self.assertNotIn("continue-on-error", quality)
+
+    def test_each_accepted_finding_of_the_secret_scan_has_a_reason_and_is_in_the_tests(self):
+        lines = (ROOT / ".gitleaksignore").read_text(encoding="utf-8").splitlines()
+        for i in (i for i, line in enumerate(lines) if line and not line.startswith("#")):
+            self.assertRegex(lines[i], r"^[0-9a-f]{40}:tests/[\w./]+:[\w-]+:\d+$")
+            self.assertTrue(lines[i - 1].startswith("# "), lines[i])
+
     def test_quality_stack_is_configured_and_runs_in_ci(self):
-        # Lint e type check são parte do contrato de contribuição: config versionada,
-        # ferramentas pinadas e um job próprio no CI.
+        # Lint and type check are part of the contribution contract: versioned config,
+        # pinned tools and a separate job in CI.
         config = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
         for marker in ("[tool.ruff]", "[tool.pyright]", "line-length = 120", 'pythonVersion = "3.11"'):
             self.assertIn(marker, config, marker)
@@ -336,15 +362,15 @@ class RepositoryDocumentationTests(unittest.TestCase):
         self.assertRegex(dev, r"(?m)^pyright==\d+\.\d+")
         runtime = (ROOT / "requirements.txt").read_text(encoding="utf-8").lower()
         for tool in ("ruff", "pyright"):
-            self.assertNotIn(tool, runtime, "ferramenta de dev não entra no runtime")
+            self.assertNotIn(tool, runtime, "a dev tool does not go into the runtime")
         workflow = (ROOT / ".github/workflows/test.yml").read_text(encoding="utf-8")
         self.assertIn("\n  quality:\n", workflow)
         for step in ("ruff check .", "ruff format --check .", "pyright"):
             self.assertIn(step, workflow, step)
 
     def test_dependabot_leaves_the_lint_tools_to_manual_bumps(self):
-        # ruff, pylint e astroid mudam a régua de lint num bump; no grupo `python-runtime`
-        # (patterns "*") uma regra nova travaria o PR que também leva os pins de runtime.
+        # ruff, pylint and astroid change the lint rules in a bump; in the `python-runtime` group
+        # (patterns "*") a new rule would block the PR that also carries the runtime pins.
         config = (ROOT / ".github/dependabot.yml").read_text(encoding="utf-8")
         blocks = re.split(r"(?m)^  - package-ecosystem: ", config)[1:]
         python = next(block for block in blocks if block.startswith("uv\n"))
@@ -352,11 +378,11 @@ class RepositoryDocumentationTests(unittest.TestCase):
         dev = (ROOT / "requirements-dev.txt").read_text(encoding="utf-8")
         for tool in ("ruff", "pylint", "astroid"):
             self.assertRegex(dev, rf"(?m)^{tool}==\d+\.\d+", tool)
-            self.assertIn(tool, ignored, f"dependabot propõe bump de {tool}")
+            self.assertIn(tool, ignored, f"dependabot proposes a bump of {tool}")
 
     def test_dependabot_groups_the_actions_and_leaves_the_playwright_cli_pin(self):
-        # Um PR por Action separa codeql init/analyze, que só funcionam na mesma versão;
-        # o @playwright/cli sobe à mão junto com docs/GUIDE.md e os testes que citam a versão.
+        # One PR per Action splits codeql init/analyze, which only work on the same version;
+        # @playwright/cli is bumped by hand, together with docs/GUIDE.md and the tests that name the version.
         config = (ROOT / ".github/dependabot.yml").read_text(encoding="utf-8")
         blocks = {block.split("\n", 1)[0]: block for block in re.split(r"(?m)^  - package-ecosystem: ", config)[1:]}
         actions = blocks["github-actions"]
@@ -367,26 +393,26 @@ class RepositoryDocumentationTests(unittest.TestCase):
             self.assertRegex(block, r"(?m)^    cooldown:\n      default-days: \d+$", name)
 
     def test_dependabot_regenerates_requirements_txt_with_the_uv_ecosystem(self):
-        # O ecossistema `pip` recompila o requirements.txt com pip-compile: sem `--universal` some o
-        # bloco do PyPy e sem `--strip-extras` o `yt-dlp==` vira `yt-dlp[default]==`. O ecossistema `uv`
-        # roda `uv pip compile` com as opções que acha no próprio arquivo e mantém os comentários do topo.
+        # The `pip` ecosystem recompiles requirements.txt with pip-compile: without `--universal` the PyPy
+        # block disappears, and without `--strip-extras` `yt-dlp==` becomes `yt-dlp[default]==`. The `uv`
+        # ecosystem runs `uv pip compile` with the options it finds in the file itself and keeps the top comments.
         config = (ROOT / ".github/dependabot.yml").read_text(encoding="utf-8")
         ecosystems = re.findall(r"(?m)^  - package-ecosystem: (\S+)$", config)
         self.assertIn("uv", ecosystems)
-        self.assertNotIn("pip", ecosystems, "dois ecossistemas Python abririam PRs repetidos")
+        self.assertNotIn("pip", ecosystems, "two Python ecosystems would open duplicate PRs")
         text = (ROOT / "requirements.txt").read_text(encoding="utf-8")
         header = "".join(line for line in text.splitlines(keepends=True) if line.startswith("#"))
         for option in ("--universal", "--generate-hashes", "--python-version 3.11"):
             self.assertIn(option, header, option)
-        # Opções que o Dependabot liga só por achar o texto no arquivo e que mudariam a saída.
+        # Options that Dependabot turns on just because it finds the text in the file, and that would change the output.
         for option in ("--pre", "--no-strip-extras", "index-url http"):
             self.assertNotIn(option, text, option)
         self.assertRegex(text, r"(?m)^yt-dlp==\S+ \\$")
         self.assertRegex(text, r"(?m)^cffi==\S+ ; implementation_name != 'cpython' \\$")
 
     def test_each_action_has_one_pin_across_the_workflows(self):
-        # Dois SHAs da mesma Action deixam um job numa versão antiga e reabrem o PR do Dependabot
-        # a cada semana; toda referência vem fixada por SHA de 40 dígitos com a tag no comentário.
+        # Two SHAs of the same Action leave a job on an old version and reopen the Dependabot PR
+        # every week; every reference is pinned by a 40-digit SHA with the tag in the comment.
         pins: dict[str, set[str]] = {}
         for workflow in sorted((ROOT / ".github/workflows").glob("*.yml")):
             for line in workflow.read_text(encoding="utf-8").splitlines():
@@ -395,25 +421,25 @@ class RepositoryDocumentationTests(unittest.TestCase):
                 found = re.match(r"\s*(?:- )?uses: (\S+)$|\s*(?:- )?uses: (\S+)@([0-9a-f]{40}) # (v\d\S*)$", line)
                 self.assertIsNotNone(found, f"{workflow.name}: {line.strip()}")
                 assert found is not None
-                self.assertIsNone(found.group(1), f"{workflow.name}: Action sem pin por SHA: {line.strip()}")
+                self.assertIsNone(found.group(1), f"{workflow.name}: Action without a SHA pin: {line.strip()}")
                 pins.setdefault(found.group(2), set()).add(f"{found.group(3)} # {found.group(4)}")
         self.assertIn("actions/setup-node", pins)
         for action, refs in pins.items():
             self.assertEqual(1, len(refs), f"{action}: {sorted(refs)}")
 
     def test_codeql_init_and_analyze_share_one_pin(self):
-        # O analyze lê a configuração gravada pelo init e recusa versão diferente
+        # analyze reads the configuration written by init and refuses a different version
         # ("Loaded a configuration file for version X, but running version Y").
         workflow = (ROOT / ".github/workflows/codeql.yml").read_text(encoding="utf-8")
         pins = re.findall(r"github/codeql-action/(init|analyze)@([0-9a-f]{40} # v\d\S*)", workflow)
-        self.assertEqual(sorted(step for step, _ in pins), ["analyze", "init"], "init/analyze sem pin por SHA")
+        self.assertEqual(sorted(step for step, _ in pins), ["analyze", "init"], "init/analyze without a SHA pin")
         self.assertEqual(len({pin for _, pin in pins}), 1, pins)
 
     def test_codeql_skips_only_the_tests_folder(self):
-        # A pasta tests/ não entra no pacote; o código distribuído continua todo analisado.
+        # The tests/ folder does not go into the package; all the distributed code is still analyzed.
         workflow = (ROOT / ".github/workflows/codeql.yml").read_text(encoding="utf-8")
         found = re.search(r"(?m)^          config-file: \./(\S+)$", workflow)
-        self.assertIsNotNone(found, "init do CodeQL sem config-file")
+        self.assertIsNotNone(found, "CodeQL init without a config-file")
         assert found is not None
         config = (ROOT / found.group(1)).read_text(encoding="utf-8")
         ignored = re.findall(r"(?m)^  - (\S+)$", config.split("paths-ignore:", 1)[-1])
@@ -421,17 +447,17 @@ class RepositoryDocumentationTests(unittest.TestCase):
         self.assertNotRegex(config, r"(?m)^paths:")
 
     def test_ruff_config_extends_the_default_rules_instead_of_replacing_them(self):
-        # `select` trocaria o conjunto padrão do ruff; `extend-select` soma a ele. Só assim o
-        # projeto é um superconjunto do padrão e "passa nas regras padrão" vale por construção.
+        # `select` would replace ruff's default set; `extend-select` adds to it. Only this way is the
+        # project a superset of the default, so "passes the default rules" holds by construction.
         ruff = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["ruff"]
         self.assertIn("extend-select", ruff["lint"])
         self.assertNotIn("select", ruff["lint"])
-        # O ruff ainda honra o `select` obsoleto no topo de `[tool.ruff]` (só avisa, sai 0), e
-        # `extend` herdaria a régua de outro arquivo: os dois trocariam o padrão em silêncio.
+        # ruff still honors the obsolete `select` at the top of `[tool.ruff]` (it only warns, exit 0), and
+        # `extend` would inherit the rules of another file: both would replace the default in silence.
         for key in ("select", "extend"):
             self.assertNotIn(key, sorted(ruff), f"[tool.ruff] {key}")
-        # `ruff.toml`/`.ruff.toml` passam na frente do pyproject.toml da mesma pasta, e um
-        # pyproject.toml com `[tool.ruff]` numa subpasta vale para os arquivos dela.
+        # `ruff.toml`/`.ruff.toml` win over the pyproject.toml of the same folder, and a
+        # pyproject.toml with `[tool.ruff]` in a subfolder applies to the files in it.
         tracked = (
             subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, check=True, capture_output=True)
             .stdout.decode("utf-8")
@@ -446,13 +472,13 @@ class RepositoryDocumentationTests(unittest.TestCase):
                 nested = tomllib.loads((ROOT / path).read_text(encoding="utf-8"))
                 if "ruff" in nested.get("tool", {}):
                     others.append(path)
-        self.assertEqual([], sorted(set(others)), "configuração do ruff fora do pyproject.toml da raiz")
+        self.assertEqual([], sorted(set(others)), "ruff configuration outside the root pyproject.toml")
 
     def test_tracked_python_files_are_executable_exactly_when_they_have_a_shebang(self):
-        # EXE001/EXE002 (do conjunto padrão do ruff) só valem no Unix: no Windows o `ruff check`
-        # do check.ps1 não as aplica, e um arquivo novo entra no índice como 100644. O modo vem
-        # do índice do git, então a matriz `Tests` confere isso nos três sistemas.
-        # Para acertar: `git update-index --chmod=+x <arquivo>` (ou `--chmod=-x`).
+        # EXE001/EXE002 (from ruff's default set) only apply on Unix: on Windows, the `ruff check`
+        # of check.ps1 does not apply them, and a new file enters the index as 100644. The mode comes
+        # from the git index, so the `Tests` matrix checks this on the three systems.
+        # To fix it: `git update-index --chmod=+x <file>` (or `--chmod=-x`).
         listing = subprocess.run(
             ["git", "ls-files", "--stage", "-z", "--", "*.py"], cwd=ROOT, check=True, capture_output=True
         ).stdout.decode("utf-8")
@@ -461,23 +487,23 @@ class RepositoryDocumentationTests(unittest.TestCase):
             meta, path = record.split("\t", 1)
             mode = meta.split(" ", 1)[0]
             if mode not in {"100644", "100755"}:
-                continue  # link simbólico ou submódulo: sem bit de execução para conferir
+                continue  # symbolic link or submodule: no executable bit to check
             try:
                 with (ROOT / path).open("rb") as stream:
                     shebang = stream.read(2) == b"#!"
             except FileNotFoundError:
-                continue  # apagado do worktree sem commit
+                continue  # deleted from the worktree without a commit
             if shebang != (mode == "100755"):
-                problems.append(f"{path}: modo {mode} {'com' if shebang else 'sem'} shebang")
-        self.assertEqual([], problems, "shebang e bit de execução do git divergem")
+                problems.append(f"{path}: mode {mode} {'with' if shebang else 'without'} a shebang")
+        self.assertEqual([], problems, "the shebang and the git executable bit do not match")
 
     def test_local_quality_commands_exist_for_both_platforms(self):
         shell = ROOT / "scripts/check.sh"
         powershell = ROOT / "scripts/check.ps1"
         self.assertTrue(shell.is_file())
         self.assertTrue(powershell.is_file())
-        # No Windows o `bash` que existe é o do WSL/Git Bash, que nem sempre entende
-        # um caminho `D:\...`: a sintaxe do shell é conferida pelo job Unix do CI.
+        # On Windows the `bash` found is the one from WSL/Git Bash, which does not always understand
+        # a `D:\...` path: the shell syntax is checked by the Unix job in CI.
         if os.name != "nt" and shutil.which("bash"):
             parsed = subprocess.run(
                 ["bash", "-n", str(shell)],
@@ -507,16 +533,16 @@ class RepositoryDocumentationTests(unittest.TestCase):
             "unittest",
         ):
             self.assertIn(step, windows, step)
-        contributing = (ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8")
-        self.assertIn("scripts/check.sh", contributing)
+        development = (ROOT / "docs/DEVELOPMENT.md").read_text(encoding="utf-8")
+        self.assertIn("scripts/check.sh", development)
 
     def test_delivery_has_no_parallel_artifact_or_reference_trees(self):
-        # `references/` é a pasta oficial de copy do plugin desde a 2.4; o que segue
-        # proibido é uma segunda árvore de entrega ou um `reference/` no singular.
+        # `references/` is the plugin's official copy folder since 2.4; what is still
+        # forbidden is a second delivery tree or a singular `reference/`.
         for name in ("artifacts", "dist", "reference", "broll", "instagram"):
             self.assertFalse((ROOT / name).exists(), name)
         names = {p.name for p in (ROOT / "references").iterdir() if p.is_file()}
-        self.assertLessEqual({"glossario.md", "templates-de-resposta.md"}, names)
+        self.assertLessEqual({"glossary.md", "reply-templates.md"}, names)
         self.assertTrue(all(name.endswith(".md") for name in names), names)
         scripts = ROOT / "scripts"
         self.assertEqual(
@@ -544,15 +570,15 @@ class RepositoryDocumentationTests(unittest.TestCase):
             "PyPI",
             "npm ci --ignore-scripts",
             "yt-dlp/curl",
-            "Sem telemetria",
+            "No telemetry",
         ):
             self.assertIn(marker, security, marker)
 
     def test_plugin_install_update_yes_always_pairs_with_expect(self):
-        """`--yes` sozinho não instala nada em
-        `plugins --action install|update` (precisa de `--expect <sha256>` — ver
-        `getbrolls.sdk.install.check_expect`); um exemplo documentado sem `--expect`
-        é um comando que falha exatamente como escrito."""
+        """`--yes` alone installs nothing in `plugins --action install|update` (it
+        needs `--expect <sha256>`, see `getbrolls.sdk.install.check_expect`); a
+        documented example without `--expect` is a command that fails exactly as
+        written."""
         action_re = re.compile(r"--action\s+(install|update)\b")
         yes_re = re.compile(r"--yes\b")
         for relative in (
@@ -568,18 +594,18 @@ class RepositoryDocumentationTests(unittest.TestCase):
                     self.assertIn("--expect", unit, f"{relative}: {unit!r}")
 
     def test_the_validated_python_range_is_named_once(self):
-        # Os instaladores delegam ao `setup`: a faixa validada mora na falha do pip dele.
+        # The installers delegate to `setup`: the validated range lives in its pip failure message.
         shell = (ROOT / "scripts/install.sh").read_text(encoding="utf-8")
         powershell = (ROOT / "scripts/install.ps1").read_text(encoding="utf-8")
-        # A faixa é a da matriz do CI (`python-version`), e a ponta de cima é a mais nova dos classificadores.
+        # The range is the one in the CI matrix (`python-version`), and its top end is the newest classifier.
         workflow = (ROOT / ".github/workflows/test.yml").read_text(encoding="utf-8")
         tested = sorted({tuple(map(int, found.split("."))) for found in re.findall(r"'(3\.\d+)'", workflow)})
         lowest, highest = (".".join(map(str, version)) for version in (tested[0], tested[-1]))
         classifiers = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["classifiers"]
         self.assertIn(f"Programming Language :: Python :: {highest}", classifiers)
-        self.assertIn(f"validado em Python {lowest}–{highest}", bootstrap.PIP_VERSION_FAILED)
+        self.assertIn(f"validated on Python {lowest}–{highest}", bootstrap.PIP_VERSION_FAILED)
         for script in (shell, powershell):
-            self.assertNotIn("validado em Python", script)
+            self.assertNotIn("validated on Python", script)
         self.assertIn("exit", shell)
         self.assertIn("throw", powershell)
 
@@ -647,28 +673,28 @@ class RepositoryDocumentationTests(unittest.TestCase):
             self.assertIn(heading, readme)
             self.assertLess(readme.index(heading), readme.index("### 1. "))
             self.assertIn("libfreetype", readme)
-            # O `python` do Homebrew segue a versão mais nova; a fórmula versionada fica na faixa validada.
+            # Homebrew's `python` follows the newest version; the versioned formula stays in the validated range.
             brew = re.findall(r"^brew install python(@3\.(\d+))? ffmpeg node git curl$", readme, re.MULTILINE)
             self.assertEqual(1, len(brew), name)
             formula, minor = brew[0]
-            self.assertTrue(formula, f"{name}: brew install python sem versão")
+            self.assertTrue(formula, f"{name}: brew install python without a version")
             self.assertIn(int(minor), validated, name)
-            # A fórmula versionada só liga `python3.X` no PATH; o `python3` dela fica em libexec/bin.
+            # The versioned formula only links `python3.X` in PATH; its `python3` is in libexec/bin.
             self.assertIn(f'export PATH="$(brew --prefix python{formula})/libexec/bin:$PATH"', readme)
             self.assertEqual(1, readme.count("brew install python"), name)
             self.assertIn("winget install", readme)
             self.assertIn("contact_sheet.labels: true", readme)
 
     def test_installers_surface_the_doctor_exit_code(self):
-        # O doctor sai 4 quando `summary.missing` não está vazio: o instalador repassa o
-        # código e diz o que ele significa, em vez de morrer calado pelo `set -e`/`throw`.
+        # doctor exits 4 when `summary.missing` is not empty: the installer passes the
+        # code on and says what it means, instead of dying silently from `set -e`/`throw`.
         shell = (ROOT / "scripts/install.sh").read_text(encoding="utf-8")
         powershell = (ROOT / "scripts/install.ps1").read_text(encoding="utf-8")
         self.assertIn("status=$?", shell)
         self.assertIn('exit "$status"', shell)
         for script in (shell, powershell):
-            self.assertIn("doctor encontrou pendências", script)
-            self.assertIn("faltam itens", script)
+            self.assertIn("doctor found open items", script)
+            self.assertIn("items are missing", script)
             self.assertIn("summary.missing", script)
         self.assertIn("exit 4", powershell)
 
@@ -685,7 +711,7 @@ class RepositoryDocumentationTests(unittest.TestCase):
         for path in (bug, config, pull_request):
             self.assertTrue(path.is_file(), str(path))
         report = bug.read_text(encoding="utf-8")
-        for marker in ("Sistema operacional", "python3 --version", "gb.py doctor"):
+        for marker in ("Operating system", "python3 --version", "gb.py doctor"):
             self.assertIn(marker, report, marker)
         self.assertIn("brolls/getbrolls.log", report)
         settings = config.read_text(encoding="utf-8")
@@ -704,17 +730,17 @@ class RepositoryDocumentationTests(unittest.TestCase):
 
     def test_code_of_conduct_reports_through_the_documented_private_channel_only(self):
         text = (ROOT / "CODE_OF_CONDUCT.md").read_text(encoding="utf-8")
-        self.assertLess(len(text.splitlines()), 40, "o código de conduta é curto")
-        # O único canal privado documentado é o formulário do repositório: nenhum e-mail inventado.
+        self.assertLess(len(text.splitlines()), 40, "the code of conduct is short")
+        # The only documented private channel is the repository form: no invented e-mail.
         self.assertIn("https://github.com/engenheirodevideo/get-brolls/security/advisories/new", text)
         self.assertIn("(docs/SECURITY.md)", text)
         self.assertNotRegex(text, r"[\w.+-]+@[\w-]+\.[\w.]+|mailto:")
-        self.assertIn("[Código de conduta](CODE_OF_CONDUCT.md)", (ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8"))
+        self.assertIn("[Code of conduct](CODE_OF_CONDUCT.md)", (ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8"))
         self.assertIn("(CODE_OF_CONDUCT.md)", (ROOT / "AGENTS.md").read_text(encoding="utf-8"))
 
     def test_tracked_top_level_entries_are_known(self):
-        """Só entra no índice o que pertence ao pacote: cada entrada de topo rastreada
-        está na lista conhecida. O que é rastreado também não pode citar caminho de máquina."""
+        """Only what belongs to the package goes into the index: each tracked top-level entry
+        is in the known list. What is tracked must not name a machine path either."""
         tracked = [
             path
             for path in subprocess.run(
@@ -729,24 +755,24 @@ class RepositoryDocumentationTests(unittest.TestCase):
         ]
         top_level = {path.split("/", 1)[0] for path in tracked}
         unknown = sorted(top_level - TRACKED_TOP_LEVEL)
-        self.assertEqual([], unknown, "entrada de topo fora da lista conhecida")
-        # Caminho real de máquina, não o exemplo `/Users/...` da regra em AGENTS.md.
+        self.assertEqual([], unknown, "top-level entry outside the known list")
+        # A real machine path, not the `/Users/...` example of the rule in AGENTS.md.
         for path in tracked:
-            if path == "tests/test_repository.py":
-                continue  # o próprio padrão
-            if not path or not path.endswith(LOCAL_PATH_SCAN_SUFFIXES):
+            if path == "tests/test_repository.py":  # the pattern itself
+                continue
+            if not path.endswith(LOCAL_PATH_SCAN_SUFFIXES):
                 continue
             text = (ROOT / path).read_text(encoding="utf-8", errors="replace")
-            self.assertIsNone(LOCAL_PATH_PATTERN.search(text), f"caminho local em {path}")
+            self.assertIsNone(LOCAL_PATH_PATTERN.search(text), f"local path in {path}")
 
     def test_local_path_pattern_catches_windows_and_uppercase_user_dirs(self):
-        """Regressão do regex endurecido: cobre caminho do Windows e usuário
-        com maiúscula, sem depender de `git ls-files` — a asserção é sobre o
-        padrão em si. Exemplos sintéticos, não caminhos reais de máquina."""
+        """Regression test of the stricter regex: it covers a Windows path and a user
+        name with a capital letter, without depending on `git ls-files`: the assertion is about
+        the pattern itself. Synthetic samples, not real machine paths."""
         matching_samples = (
-            r"C:\Users\Foo\projeto\notas.md",
-            "/Users/Reviewer/workspace/nota.md",
-            "/home/Reviewer/projetos/nota.md",
+            r"C:\Users\Foo\project\notes.md",
+            "/Users/Reviewer/workspace/note.md",
+            "/home/Reviewer/projects/note.md",
         )
         for sample in matching_samples:
             self.assertIsNotNone(LOCAL_PATH_PATTERN.search(sample), sample)
@@ -754,14 +780,14 @@ class RepositoryDocumentationTests(unittest.TestCase):
             self.assertIn(suffix, LOCAL_PATH_SCAN_SUFFIXES, suffix)
 
     def test_preflight_script_exists_and_contains_the_release_gates(self):
-        """`scripts/preflight.sh` concentra a verificação: quem lê `release.yml`
-        vê a chamada, mas os passos verificados (versão coerente e suíte
-        offline) vivem no script, para rodar igual local e no CI."""
+        """`scripts/preflight.sh` holds the verification in one place: whoever reads `release.yml`
+        sees the call, but the verified steps (consistent version and offline
+        suite) live in the script, so that they run the same locally and in CI."""
         preflight = ROOT / "scripts" / "preflight.sh"
         self.assertTrue(preflight.is_file())
-        self.assertTrue(os.access(preflight, os.X_OK), "scripts/preflight.sh precisa do bit executável")
+        self.assertTrue(os.access(preflight, os.X_OK), "scripts/preflight.sh needs the executable bit")
         text = preflight.read_text(encoding="utf-8")
-        self.assertNotIn("\r", text, "scripts/preflight.sh deve usar LF, não CRLF")
+        self.assertNotIn("\r", text, "scripts/preflight.sh must use LF, not CRLF")
         for marker in (
             "--ref",
             "--version",
@@ -772,15 +798,15 @@ class RepositoryDocumentationTests(unittest.TestCase):
             "PREFLIGHT OK",
         ):
             self.assertIn(marker, text, marker)
-        # Os passos anunciados são numerados em sequência, todos com o mesmo total.
+        # The announced steps are numbered in sequence, all with the same total.
         steps = re.findall(r'^echo "==> (\d+)/(\d+) ', text, re.MULTILINE)
         self.assertTrue(steps)
         self.assertEqual([(str(n), str(len(steps))) for n in range(1, len(steps) + 1)], steps)
-        self.assertEqual(6, len(steps), "versão, frontmatter, entradas, espelho, âncoras, suíte")
+        self.assertEqual(6, len(steps), "version, frontmatter, entries, mirror, anchors, suite")
         self.assertNotIn(
             "git archive",
             text,
-            "preflight.sh não deve usar git archive: esconde paths export-ignore e não tem .git para git ls-files",
+            "preflight.sh must not use git archive: it hides export-ignore paths and has no .git for git ls-files",
         )
         if os.name != "nt" and shutil.which("bash"):
             parsed = subprocess.run(
@@ -805,7 +831,7 @@ class RepositoryDocumentationTests(unittest.TestCase):
                     continue
                 if not any(keyword.arg == "encoding" for keyword in node.keywords):
                     problems.append(f"{path.relative_to(ROOT)}:{node.lineno}")
-        self.assertEqual([], problems, "I/O de texto sem UTF-8 explícito")
+        self.assertEqual([], problems, "text I/O without explicit UTF-8")
 
     def test_text_subprocesses_declare_utf8_explicitly(self):
         problems = []
@@ -824,11 +850,11 @@ class RepositoryDocumentationTests(unittest.TestCase):
                     continue
                 if "encoding" not in keywords:
                     problems.append(f"{path.relative_to(ROOT)}:{node.lineno}")
-        self.assertEqual([], problems, "subprocesso textual sem UTF-8 explícito")
+        self.assertEqual([], problems, "text subprocess without explicit UTF-8")
 
 
 class LicenseDeclarationTests(unittest.TestCase):
-    """A licença do projeto é AGPL-3.0-only, declarada igual em cada manifesto e entregue no pacote."""
+    """The project license is AGPL-3.0-only, declared the same in each manifest and shipped in the package."""
 
     LICENSE_ID = "AGPL-3.0-only"
 
@@ -857,7 +883,7 @@ class LicenseDeclarationTests(unittest.TestCase):
             self.assertIn(needle, notice)
 
     def test_both_readmes_license_the_whole_project(self):
-        # A licença vale para o projeto inteiro, não só para o pacote de código; PT e EN dizem o mesmo.
+        # The license covers the whole project, not only the code package; PT and EN say the same.
         for name, sentence in (
             ("README.pt-BR.md", "O GET B-ROLLS é distribuído sob a [licença AGPL-3.0-only](LICENSE)."),
             ("README.md", "GET B-ROLLS is distributed under the [AGPL-3.0-only license](LICENSE)."),
@@ -884,7 +910,7 @@ class LicenseDeclarationTests(unittest.TestCase):
         self.assertIn("Version 3, 19 November 2007", text)
 
     def test_license_file_is_the_unmodified_official_text(self):
-        # Hash do texto com fim de linha normalizado para LF: o checkout do Windows pode converter.
+        # Hash of the text with line endings normalized to LF: the Windows checkout may convert them.
         normalized = self._license_text().replace("\r\n", "\n").encode("utf-8")
         self.assertEqual(self.OFFICIAL_AGPL_3_SHA256, hashlib.sha256(normalized).hexdigest())
 
@@ -892,8 +918,8 @@ class LicenseDeclarationTests(unittest.TestCase):
         sections = {
             "README.pt-BR.md": "## Autor",
             "README.md": "## Author",
-            "CONTRIBUTING.md": "## Licença",
-            "THIRD_PARTY_NOTICES.md": "# Avisos de terceiros",
+            "CONTRIBUTING.md": "## License",
+            "THIRD_PARTY_NOTICES.md": "# Third-party notices",
             "NOTICE": "Get B-rolls",
             "PLUGIN_EXCEPTION.md": "# Plugin exception",
         }
@@ -914,16 +940,16 @@ class LicenseDeclarationTests(unittest.TestCase):
             self.assertIn("PLUGIN_EXCEPTION.md", source.read_text(encoding="utf-8"), str(source))
 
 
-# Pastas de plugin anteriores à árvore única `plugins/`, montadas em partes para este arquivo não casar consigo.
+# Plugin folders from before the single `plugins/` tree, built in parts so that this file does not match itself.
 OLD_PLUGIN_FOLDERS = re.compile(
     "plugins" + "_official|plugins" + r"[/\\]official\b|examples" + r"[/\\]plugins(?:[/\\][a-z_]+)?"
 )
-# Nenhum arquivo rastreado cita os caminhos antigos; a tabela fica para uma exceção nomeada por arquivo.
+# No tracked file names the old paths; the table stays for an exception named per file.
 OLD_PLUGIN_FOLDERS_ALLOWED: dict[str, set[str]] = {}
 
 
 class PluginTreeLayoutTests(unittest.TestCase):
-    """Todo tipo de plugin mora numa árvore só, `plugins/`: pontes, plugins do getbrolls, comunidade e exemplos."""
+    """Every kind of plugin lives in one tree, `plugins/`: bridges, getbrolls plugins, community and examples."""
 
     def test_every_plugin_kind_lives_under_plugins(self):
         bridges = sorted(path.name for path in (ROOT / "plugins" / "bridges").iterdir() if path.is_dir())
@@ -944,12 +970,12 @@ class PluginTreeLayoutTests(unittest.TestCase):
         problems = []
         for path in filter(None, tracked):
             if OLD_PLUGIN_FOLDERS.search(path):
-                problems.append(f"{path}: caminho antigo")
+                problems.append(f"{path}: old path")
                 continue
             try:
                 text = (ROOT / path).read_text(encoding="utf-8")
             except (OSError, UnicodeDecodeError):
-                continue  # binário, ou apagado do worktree sem commit
+                continue  # binary, or deleted from the worktree without a commit
             allowed = OLD_PLUGIN_FOLDERS_ALLOWED.get(path, set())
             for number, line in enumerate(text.splitlines(), 1):
                 problems.extend(
@@ -960,12 +986,12 @@ class PluginTreeLayoutTests(unittest.TestCase):
         self.assertEqual([], problems)
 
     def test_the_old_folder_pattern_matches_both_old_forms(self):
-        self.assertIsNotNone(OLD_PLUGIN_FOLDERS.search("em `plugins" + "_official/hyperframes/`"))
-        self.assertIsNotNone(OLD_PLUGIN_FOLDERS.search("em `plugins" + "/official/hyperframes/`"))
-        self.assertIsNone(OLD_PLUGIN_FOLDERS.search("plugins/bridges/hyperframes e plugins/getbrolls/"))
+        self.assertIsNotNone(OLD_PLUGIN_FOLDERS.search("in `plugins" + "_official/hyperframes/`"))
+        self.assertIsNotNone(OLD_PLUGIN_FOLDERS.search("in `plugins" + "/official/hyperframes/`"))
+        self.assertIsNone(OLD_PLUGIN_FOLDERS.search("plugins/bridges/hyperframes and plugins/getbrolls/"))
         found = OLD_PLUGIN_FOLDERS.search("cp -r examples" + "/plugins/pasta_local ~/")
         self.assertEqual("examples" + "/plugins/pasta_local", found.group(0) if found else None)
-        self.assertIsNone(OLD_PLUGIN_FOLDERS.search("plugins/examples/pasta_local e examples/plans/reels.plan.json"))
+        self.assertIsNone(OLD_PLUGIN_FOLDERS.search("plugins/examples/pasta_local and examples/plans/reels.plan.json"))
         self.assertIsNotNone(OLD_PLUGIN_FOLDERS.search("Copy-Item examples" + "\\plugins\\pasta_local"))
 
 

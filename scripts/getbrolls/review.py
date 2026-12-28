@@ -2,7 +2,7 @@
 
 # pylint: disable=missing-function-docstring,too-many-locals,broad-exception-caught
 # pylint: disable=too-many-branches,too-many-statements
-# Legado: ocorrências pré-existentes (corpo idêntico ao código anterior à 2.6.0).
+# Legacy: occurrences that already existed (body identical to the code before 2.6.0).
 
 import copy
 import errno
@@ -10,51 +10,136 @@ import hashlib
 import json
 import logging
 import re
+from datetime import datetime
 from pathlib import Path
 
-from . import _paths, json_read, logs
-from .models import approve, empty_output, now, pending_approval, signature
+from . import _paths, json_read, labels, logs
+from .models import approve, change_asked, now, pending_approval, reject, shown_review, signature
+from .redaction import one_line, visible
 from .sdk import jsonschema, schemas
 
 _log = logs.get(__name__.rsplit(".", 1)[-1])
 
 
-# Campos da decisão que definem a época: chaves acrescentadas depois (canal, frase)
-# não podem invalidar um board já exportado.
+# Fields of the decision that define the epoch: keys added later (channel, statement)
+# must not invalidate a board already exported.
 EPOCH_FIELDS = ("status", "by", "at", "revision")
 
 
-def review_epoch(candidate):
-    """Bind an exported decision to the approval/review it was based on."""
+# What the page can say about a shot.
+DECISION_STATES = ("pending", "approved", "changes", "alternative", "rejected")
+
+
+PREVIEW_ARTIFACTS = ("gif_path", "contact_sheet_path", "poster_path")
+
+
+def _has_preview(c):
+    return any((c.get("preview") or {}).get(key) for key in PREVIEW_ARTIFACTS)
+
+
+def _is_plugin_candidate(c):
+    from .providers import BUILTIN_CAPABILITIES
+
+    return c.get("provider") not in BUILTIN_CAPABILITIES
+
+
+def _plugin_nothing_seen(c):
+    """Plugin candidate with nothing that the person could have seen: no local
+    preview, no `poster_url` and no `embed_url`. A built-in source never gets here."""
+    preview = c.get("preview") or {}
+    return _is_plugin_candidate(c) and not (_has_preview(c) or preview.get("poster_url") or preview.get("embed_url"))
+
+
+def approval_gate(c, rules, *, bulk, by_id):
+    """Why this candidate cannot be approved now, or None if it can.
+
+    A single gate for `approve --candidate ID`, for the batch (`--all`, several IDs) and for a decision that comes
+    from the Storyboard (`import-review`, which decides shot by shot, like a single ID): with nothing that the
+    person has seen, with no preview, blocked by the rules or with no range, the approval is not valid on any
+    path. `bulk` says whether the item comes in a batch; `by_id`, whether the person named it by ID (`--candidate`,
+    once or several times). Three differences are there on purpose:
+
+    - in a batch only the preview written to disk counts; with a single ID, the thumbnail or the
+      embed that a plugin source showed counts too (`docs/SDK.md`);
+    - an approved item is left out of the batch, so that the batch does not sign again what is already valid;
+    - a rejected item, or one with a change request that nobody answered yet, is left out only of `--all`: the
+      explicit ID, one or several, can approve it, and the batch without IDs never approves what the person
+      dropped or sent back.
+    """
+    from .rules import allowed
+
+    status = (c.get("approval") or {}).get("status")
+    checks = [
+        (_plugin_nothing_seen(c), "the plugin's source has nothing to show (no preview, poster_url or embed_url)"),
+        (
+            not _has_preview(c) and (bulk or not _is_plugin_candidate(c)),
+            "it has no preview; run preview first",
+        ),
+        (rules is not None and not allowed(c, rules), "it is blocked by your current rules"),
+    ]
+    if not by_id:
+        checks.append((status == "rejected", "it was rejected by a human decision"))
+        checks.append(
+            (change_asked(c), "the person asked for a change in it; make the change, or approve it by its ID")
+        )
+    if bulk:
+        checks.append(
+            (
+                status == "approved" and c["approval"].get("signature") == signature(c),
+                "it already has a valid approval for this range",
+            )
+        )
+    checks.append(
+        (
+            c["segment"]["start_s"] is None and c.get("media", {}).get("kind") != "image",
+            "it has no chosen range; run preview --start and --end",
+        )
+    )
+    for skip, reason in checks:
+        if skip:
+            return reason
+    return None
+
+
+def _digest(parts):
+    return hashlib.sha256(json.dumps(parts, sort_keys=True).encode()).hexdigest()
+
+
+def _epoch_parts(candidate):
     approval = candidate["approval"]
-    return hashlib.sha256(
-        json.dumps(
-            [
-                {key: approval.get(key) for key in EPOCH_FIELDS},
-                candidate.get("review"),
-            ],
-            sort_keys=True,
-        ).encode()
-    ).hexdigest()
+    return [{key: approval.get(key) for key in EPOCH_FIELDS}, candidate.get("review")]
+
+
+def review_epoch(candidate):
+    """Bind an exported decision to the approval/review it was based on.
+
+    A page of 2.6.5 showed a shot rejected in the chat as pending, and the browser keeps what a page showed for
+    as long as the epoch is the same. That shot has an epoch of its own here, so that the kept "pending" does
+    not come back over the rejection.
+    """
+    parts = _epoch_parts(candidate)
+    if candidate["approval"]["status"] == "rejected":
+        review = candidate.get("review") or {}
+        if (review.get("state"), review.get("signature")) != ("rejected", signature(candidate)):
+            parts.append("rejected")
+    return _digest(parts)
 
 
 def legacy_review_epoch(candidate):
-    """Época como a 2.3.x a calculava: o dicionário `approval` inteiro.
+    """Epoch as 2.3.x computed it: the whole `approval` dictionary.
 
-    Um board exportado antes da 2.4 traz esse valor; aceitá-lo na importação evita
-    descartar decisões humanas já tomadas só porque a fórmula mudou.
+    A board exported before 2.4 carries that value; accepting it on import avoids
+    discarding human decisions already made only because the formula changed.
     """
-    return hashlib.sha256(
-        json.dumps([candidate["approval"], candidate.get("review")], sort_keys=True).encode()
-    ).hexdigest()
+    return _digest([candidate["approval"], candidate.get("review")])
 
 
 def project_id(ledger):
-    """Id estável do projeto (sobrevive à cópia da pasta para outra pessoa ou máquina).
+    """Stable id of the project (it survives a copy of the folder to another person or machine).
 
-    Com `project.json` (layout 1), o id dele manda e é copiado para o manifesto que
-    ainda não tem `project_id`: uma identidade só. Sem ele, o manifesto guarda um uuid
-    criado na primeira vez. `project.json` inválido levanta `ValueError`.
+    With `project.json` (layout 1), its id wins and is copied to a manifest that does not
+    have a `project_id` yet: a single identity. Without it, the manifest keeps a uuid
+    created the first time. An invalid `project.json` raises `ValueError`.
     """
     from . import layout
 
@@ -95,9 +180,9 @@ def enhance(page, ledger, records):
     )
 
 
-# Nome que `serve.py::save_review` grava: carimbo do relógio, e um `-N` numérico
-# quando duas decisões caem no mesmo segundo. Sem sufixo == a primeira daquele
-# segundo (equivalente a `-0`), não a mais recente.
+# Name that `serve.py::save_review` writes: a clock stamp, and a numeric `-N`
+# when two decisions fall in the same second. No suffix == the first of that
+# second (equivalent to `-0`), not the most recent.
 _REVIEW_FILENAME = re.compile(r"(?P<stamp>\d{8}-\d{6})(?:-(?P<suffix>\d+))?\.json")
 
 
@@ -111,18 +196,20 @@ def _review_sort_key(path):
 
 
 def latest_review_file(root):
-    """Decisão mais recente salva pela própria página em `brolls/reviews/`.
+    """Most recent decision saved by the page itself in `brolls/reviews/`.
 
-    O servidor local grava um arquivo por vez que a pessoa clica em “Salvar
-    decisões”; o mais novo é o que ela acabou de decidir. Em sistemas de arquivos
-    com mtime grosseiro, duas decisões do mesmo segundo empatam no horário — o
-    desempate usa o sufixo `-N` numérico do nome, não a ordem alfabética bruta
-    (onde `-1.json` viria antes de `.json`, escolhendo a decisão errada).
+    The local server writes one file each time the person clicks “Save
+    decisions”; the newest is what the person just decided. On file systems
+    with a coarse mtime, two decisions of the same second tie on the time: the
+    tiebreaker uses the numeric `-N` suffix of the name, not the raw alphabetical order
+    (where `-1.json` would come before `.json`, choosing the wrong decision).
     """
     folder = Path(root) / "reviews"
     if not _paths.strict_is_dir(folder):
         return None
-    files = [p for p in folder.glob("*.json") if _paths.strict_is_file(p)]
+    # `iterdir` and not `glob`: `glob` takes a folder that cannot be read for an empty one, and the person would be
+    # told to decide again what is already saved there.
+    files = [p for p in folder.iterdir() if p.suffix.lower() == ".json" and _paths.strict_is_file(p)]
     if not files:
         return None
     return max(files, key=_review_sort_key)
@@ -135,53 +222,61 @@ def _import_review_result(review_state):
     return "pending"
 
 
-# Teto do arquivo de decisões: a página salva bem menos que isso.
-_REVIEW_MAX_BYTES = 2000000
+# What the server takes from the page, and the size of the file that it writes.
+MAX_SAVE_BYTES = 2000000
+# What is read: the file that the page downloads, and the ones that versions up to 2.6.5 saved, are indented, which
+# makes them larger than what the page sent.
+MAX_REVIEW_BYTES = 2 * MAX_SAVE_BYTES
 _TOO_LARGE = (
-    "Esse arquivo de escolhas passa de 2 MB — não parece ser o que a página "
-    "salvou. Confira se apontou para o getbrolls-review.json certo."
+    "This decisions file is over the limit of 4 MB. It does not look like the one the page saved. "
+    "Check that you pointed to the right getbrolls-review file."
 )
 
 
 def _resolve_review_file(ledger, file):
-    """Arquivo de decisões a importar: o explícito ou o mais recente da pasta `reviews/`."""
+    """Decisions file to import: the explicit one or the most recent one in the `reviews/` folder."""
     if file is None:
         found = latest_review_file(ledger.root)
         if found is None:
             raise ValueError(
-                "Não achei nenhuma decisão salva em "
+                "No saved decisions were found in "
                 + str(Path(ledger.root) / "reviews")
-                + ". Abra o Storyboard (`serve --background`), clique em “Salvar "
-                "decisões” e rode este comando de novo — ou aponte o arquivo com --file."
+                + ". Open the Storyboard (`serve --background`), click “Save decisions” "
+                "and run this command again, or point to the file with --file."
             )
         file = found
-    path = Path(file)
-    if path.stat().st_size > _REVIEW_MAX_BYTES:
+    if not str(file).strip():
+        raise ValueError(
+            "--file cannot be empty: give the path of the decisions file, or leave it out to import the last one saved."
+        )
+    path = labels.expanded(file)
+    if path.stat().st_size > MAX_REVIEW_BYTES:
         raise ValueError(_TOO_LARGE)
     return path
 
 
 def _read_review_file(path):
-    """O JSON do arquivo de decisões pela leitura única (teto de 2 MB, profundidade, NaN, surrogates).
+    """The JSON of the decisions file through the single reader (4 MB limit, depth, NaN, surrogates).
 
-    JSON recusado é dado inválido (`ValueError`, INVALID_DATA); pasta, FIFO ou dispositivo no lugar do
-    arquivo é problema de E/S (`OSError`, IO_ERROR), como a leitura direta já respondia para uma pasta."""
+    Refused JSON is invalid data (`ValueError`, INVALID_DATA); a folder, FIFO or device in place of the
+    file is an I/O problem (`OSError`, IO_ERROR), as the direct read already did for a folder."""
     try:
-        return json_read.read(path, max_bytes=_REVIEW_MAX_BYTES)
+        return json_read.read(path, max_bytes=MAX_REVIEW_BYTES)
     except json_read.JsonReadError as exc:
         if exc.reason == "not_regular":
-            raise OSError(errno.EINVAL, "não é um arquivo comum", str(path)) from None
+            raise OSError(errno.EINVAL, "not a regular file", str(path)) from None
         if exc.reason == "too_large":
             raise ValueError(_TOO_LARGE) from None
         raise ValueError(
-            "Esse arquivo de escolhas não é um JSON válido. Volte à página do Storyboard, "
-            "clique em “Salvar decisões” e importe o arquivo novo."
+            "This decisions file is not valid JSON. Go back to the Storyboard page, "
+            "click “Save decisions” and import the new file."
         ) from None
 
 
-def _load_review_items(ledger, path):
-    """Lê e valida o arquivo de decisões inteiro (versão, coleta, schema); devolve os itens."""
-    data = _read_review_file(path)
+def review_items(data, project):
+    """Validate a whole decisions file (version, collection, schema, identity of each shot); return the items.
+
+    The server asks the same before it saves: what it accepts can be imported."""
     supported = schemas.version("review_decisions")
     declared = data.get("templateVersion") if isinstance(data, dict) else None
     if (
@@ -191,8 +286,8 @@ def _load_review_items(ledger, path):
         and declared > supported
     ):
         raise ValueError(
-            "Esse arquivo de escolhas foi gravado por uma versão mais nova do getbrolls "
-            f"(templateVersion {declared}); atualize antes de continuar."
+            "This decisions file was written by a newer version of getbrolls "
+            f"(templateVersion {declared}); update before you continue."
         )
     # `type(...) is not int` keeps `True` (`== 1`) and a float like `2.0` (`== 2`)
     # from passing as the real int, mirroring `ledger.validate_manifest`'s strictness.
@@ -201,71 +296,117 @@ def _load_review_items(ledger, path):
         or data.get("type") != "getbrolls-review"
         or type(data.get("templateVersion")) is not int
         or data.get("templateVersion") != supported
-        or data.get("project") != project_id(ledger)
+        or data.get("project") != project
     ):
         raise ValueError(
-            "Esse arquivo de escolhas é de outra coleta. Abra a página desta pasta "
-            "com `review`, decida ali e salve de novo."
+            "This decisions file belongs to another collection. Open the page of this folder "
+            "with `review`, decide there and save again."
         )
     items = data.get("items")
     if not isinstance(items, list) or not items:
         raise ValueError(
-            "O arquivo de escolhas está vazio. Volte à página, decida os trechos e clique em “Salvar decisões”."
+            "The decisions file is empty. Go back to the page, decide the shots and click “Save decisions”."
         )
     problems = jsonschema.errors(data, schemas.load("review_decisions"))
     if problems:
-        raise ValueError("Esse arquivo de escolhas está fora do formato: " + "; ".join(problems[:5]))
+        raise ValueError("This decisions file does not match the format: " + "; ".join(problems[:5]))
+    seen = set()
+    for item in items:
+        _check_item_identity(item, seen)
     return items
 
 
 def _check_item_identity(item, seen):
-    """Falha o arquivo todo se o trecho vem sem id, repetido ou sem assinatura."""
+    """Fail the whole file if the shot comes without an id, repeated or without a signature."""
     if not isinstance(item, dict) or not isinstance(item.get("id"), str):
-        raise ValueError(  # noqa: TRY004 - contrato da CLI: dado inválido é ValueError (INVALID_DATA)
-            "Tem um trecho sem identificação no arquivo de decisões. Volte à "
-            "página, salve de novo e me passe o arquivo novo."
+        raise ValueError(  # noqa: TRY004 - CLI contract: invalid data is a ValueError (INVALID_DATA)
+            "One shot in the decisions file has no identification. "
+            "Go back to the page, save again and import the new file."
         )
     if item["id"] in seen:
         raise ValueError(
-            "O trecho " + item["id"] + " aparece duas vezes no arquivo de decisões. "
-            "Volte à página e salve de novo, sem juntar arquivos."
+            "Shot " + item["id"] + " appears twice in the decisions file. "
+            "Go back to the page and save again, without joining files."
         )
     seen.add(item["id"])
     if "signature" not in item or "reviewEpoch" not in item:
-        # Falta a assinatura em si: o arquivo não veio do board desta coleta.
+        # The signature itself is missing: the file did not come from the board of this collection.
         raise ValueError(
-            "O trecho " + item["id"] + " veio sem assinatura no arquivo de "
-            "decisões: ou alguma coisa mudou depois que você decidiu, ou o arquivo "
-            "não saiu desta página. Rode `review` de novo e salve as decisões da "
-            "página nova."
+            "Shot " + item["id"] + " has no signature in the decisions file: either something "
+            "changed after you decided, or the file did not come from this page. "
+            "Run `review` again and save the decisions from the new page."
         )
+
+
+def _on_this_version(item, c):
+    """Was the page made after the last decision on record about this shot, as far as its epoch says?"""
+    # In the middle, the epoch that a page of 2.6.5 has for a shot rejected in the chat.
+    return item.get("reviewEpoch") in (review_epoch(c), _digest(_epoch_parts(c)), legacy_review_epoch(c))
+
+
+def _instant(value):
+    """`value` (an ISO text with its time zone) as a time that can be compared; `None` for anything else."""
+    try:
+        found = datetime.fromisoformat(value)
+    except (TypeError, ValueError):
+        return None
+    return found if found.tzinfo else None
+
+
+def _before_a_rejection_of_265(item, c):
+    """Can the decision be older than a rejection that the epoch does not show?
+
+    Up to 2.6.5 a rejection made in the chat wrote its time only in `rejection`, so a file saved before a second one
+    still has the epoch of the record. There, only the time of the decision tells which one is newer; without that
+    time (the page of 2.6.5 forgot it when it was loaded again) the rejection stays, and the person decides again."""
+    rejected_at = (c.get("rejection") or {}).get("at")
+    if not rejected_at or c["approval"].get("at") == rejected_at:
+        return False
+    rejected, decided = _instant(rejected_at), _instant(item.get("updatedAt"))
+    return rejected is None or decided is None or decided < rejected
+
+
+def _named(item):
+    """What the person decided, for a message that says that it was not recorded."""
+    state, comment, _link = _fields(item)
+    said = f': "{one_line(comment)}"' if comment.strip() else ""
+    return "" if item.get("state") not in DECISION_STATES else f" ({state}{said})"
 
 
 def _stale_item_skip(item, c):
-    """`(reason, detail)` se a decisão não vale mais para o trecho atual; senão `None`."""
+    """`(reason, detail)` if the decision no longer holds for the current shot; otherwise `None`."""
     if item.get("signature") != signature(c):
         return (
             "signature_mismatch",
-            "O trecho " + c["id"] + " mudou depois que você decidiu (intervalo ou "
-            "fonte). Rode `review` de novo e decida este de novo.",
+            "Shot " + c["id"] + " changed after you decided (range or source). "
+            "Run `review` again and decide this one again.",
         )
-    if item.get("reviewEpoch") not in (review_epoch(c), legacy_review_epoch(c)):
+    if _on_this_version(item, c) and not _before_a_rejection_of_265(item, c):
+        return None
+    # The same decision, and it was an import that recorded it: this file, or another save of the same page.
+    if item.get("state") in DECISION_STATES and _fields(item) == _fields(c.get("review") or {}) == _fields(
+        shown_review(c)
+    ):
         return (
-            "stale_epoch",
-            "A decisão do trecho " + c["id"] + " é de uma versão anterior da "
-            "coleta: alguma coisa mudou depois que você decidiu. Nada se perdeu — "
-            "rode `review` de novo e confirme este trecho.",
+            "already_imported",
+            "Shot " + c["id"] + " already has this decision on record: it was not recorded again, "
+            "and nothing has to be confirmed.",
         )
-    return None
+    return (
+        "stale_epoch",
+        "The decision for shot " + c["id"] + _named(item) + " is from an earlier version of the collection: "
+        "something changed after you decided. Nothing was lost. "
+        "Run `review` again, reload the page and confirm this shot.",
+    )
 
 
 def _decision_fields_skip(c, state, comment, suggestion):
-    """`(reason, detail)` se estado, comentário ou link do item são inválidos; senão `None`."""
-    if state not in ("pending", "approved", "changes", "alternative", "rejected"):
+    """`(reason, detail)` if the state, comment or link of the item is invalid; otherwise `None`."""
+    if state not in DECISION_STATES:
         return (
             "invalid_item",
-            "Decisão desconhecida no trecho " + c["id"] + ". Use a página do "
-            "Storyboard para decidir; não edite o arquivo de decisões à mão.",
+            "Unknown decision for shot " + c["id"] + ". Use the Storyboard page "
+            "to decide; do not edit the decisions file by hand.",
         )
     if (
         not isinstance(comment, str)
@@ -275,14 +416,14 @@ def _decision_fields_skip(c, state, comment, suggestion):
     ):
         return (
             "invalid_item",
-            "O comentário ou o link do trecho " + c["id"] + " está grande demais "
-            "(limite de 10 mil e 2 mil caracteres). Encurte e salve de novo.",
+            "The comment or the link of shot " + c["id"] + " is too large "
+            "(limits of 10,000 and 2,000 characters). Shorten it and save again.",
         )
-    if state in ("changes", "alternative") and not comment.strip():
+    if state in ("changes", "alternative") and not visible(comment).strip():
         return (
             "invalid_item",
-            "Faltou dizer o que mudar no trecho " + c["id"] + ". Abra a página, "
-            "escreva uma linha no pedido de ajuste e salve de novo.",
+            "Shot " + c["id"] + " still needs a note on what to change. Open the page, "
+            "write one line in the change request and save again.",
         )
     if suggestion:
         from .http import public_url
@@ -290,32 +431,136 @@ def _decision_fields_skip(c, state, comment, suggestion):
         if not public_url(suggestion):
             return (
                 "invalid_item",
-                "O link que você colou no trecho " + c["id"] + " precisa ser um "
-                "endereço https público, sem senha nem código de acesso. "
-                "Corrija ou apague o link e salve de novo.",
+                "The link you pasted in shot " + c["id"] + " must be a public "
+                "https address, with no password or access code. "
+                "Fix the link or delete it, and save again.",
             )
     return None
 
 
+def _fields(decision):
+    """`(state, comment, link)` of a decision, read as the page reads and saves it.
+
+    The link belongs to the request for another video: the page leaves it out of every other state.
+    """
+    state, comment, link = (decision.get(key) for key in ("state", "comment", "suggestion"))
+    state = state if state in DECISION_STATES else "pending"
+    link = link if isinstance(link, str) and state == "alternative" else ""
+    return state, visible(comment) if isinstance(comment, str) else "", link
+
+
+def _given(item, c):
+    """What the page was given for this shot; a file without it is compared with what the project holds now.
+
+    Without it, nothing tells a shot left pending from a decision taken back: pending is then never a decision.
+    """
+    if isinstance(item.get("review"), dict):
+        return item["review"]
+    return {**shown_review(c), "state": "pending"} if item.get("state") == "pending" else shown_review(c)
+
+
+def _recorded_over(item, c):
+    """Did an import record, after this page was made, a decision that is still the one in force for the same shot?"""
+    review = c.get("review") or {}
+    return (
+        item.get("signature") == signature(c)
+        and not _on_this_version(item, c)
+        and _fields(review) == _fields(shown_review(c))
+        and c["approval"].get("channel") != "chat"
+    )
+
+
+def decided_at(c):
+    """When the person made the decision in force: on the page, if an import recorded it; `None` when nobody decided.
+
+    The page needs it to tell a choice that this record already has from one made later, which no import has seen."""
+    review, approval = c.get("review") or {}, c["approval"]
+    rejected = (c.get("rejection") or {}).get("at")
+    in_chat = approval.get("channel") == "chat" or (rejected is not None and rejected == approval.get("at"))
+    if review.get("decided_at") and not in_chat and _fields(review) == _fields(shown_review(c)):
+        return review["decided_at"]
+    return approval.get("at") or review.get("at")
+
+
+def _untouched(item, c):
+    """True if the person decided nothing about this shot on the page: it comes back as the page got it.
+
+    Every saved item carries in `review` what the page was given. A decision made and then taken back in the
+    same tab comes back like that too, but with a time (`updatedAt`): if an import recorded it in between, the
+    shot is not passed over, so that the person hears that the record still has it. The page says `null` when nobody
+    touched the shot. Up to 2.6.5 it forgot the time when it was loaded again: a file with no `updatedAt` at all does
+    not say which of the two it is, so the shot is not passed over either when an import decided it meanwhile.
+    """
+    given = _given(item, c)
+    state, comment, link = _fields(given)
+    saved = (item.get("state"), visible(item.get("comment", "")), item.get("suggestion", ""))
+    # A page of 2.6.5 sends the stored link back in every state.
+    if saved not in ((state, comment, link), (state, comment, given.get("suggestion"))):
+        return False
+    if (state, comment, link) == _fields(shown_review(c)):
+        return True
+    return not item.get("updatedAt") and ("updatedAt" in item or not _recorded_over(item, c))
+
+
 def _apply_decision(c, state, by, rules):
-    """Aplica a decisão válida a `c`; devolve `(reason, detail)` se as regras bloqueiam, senão `None`."""
+    """Apply the valid decision to `c`; return `(reason, detail)` if the rules block it, otherwise `None`."""
     if state == "approved":
         from .rules import allowed
 
         if rules is not None and not allowed(c, rules):
-            return ("invalid_item", "Asset bloqueado pelas regras atuais do usuário: " + c["id"] + ".")
+            return ("invalid_item", "Shot " + c["id"] + " is blocked by your current rules.")
+        # The page offers Approve on every shot, even on one that was never previewed: only that one waits.
+        reason = approval_gate(c, rules, bulk=False, by_id=True)
+        if reason is not None:
+            return (
+                "invalid_item",
+                "Shot " + c["id"] + f" was not approved: {reason}. "
+                "After the preview, run `review` and decide this shot on the new page.",
+            )
         approve(c, by, "storyboard")
     elif state == "rejected":
         # Same transition as the CLI `reject` command, recorded with the reviewer.
-        c["approval"] = {"status": "rejected", "by": by, "at": now(), "revision": None}
-        c["state"] = "rejected"
-        # Same reset as `commands.mark_rejected`: an already-fetched candidate must
-        # stop counting as delivered/verified once rejected here too.
-        c["output"] = empty_output()
+        reject(c, by)
     else:
         c["approval"] = pending_approval()
+        # The reason of a rejection goes away with it, as in `invalidate_approval`.
+        c.pop("rejection", None)
         c["state"] = "awaiting_approval"
     return None
+
+
+def _record_item(item, c, by, rules, applied):
+    """Record in `c` what the person changed about it; return `(reason, detail)` if it cannot be recorded.
+
+    Only a state chosen on the page is a decision. With just a new comment or link, the approval or the
+    rejection stays as it was given: name, words, channel and date.
+    """
+    decision = item["state"] != _fields(_given(item, c))[0]
+    said = {
+        "state": item["state"] if decision else shown_review(c)["state"],
+        "comment": visible(item.get("comment", "")),
+        "suggestion": item.get("suggestion", ""),
+    }
+    made = {"decided_at": item["updatedAt"]} if _instant(item.get("updatedAt")) else {}
+    c["review"] = {**said, "by": by, "at": now(), **made, "signature": signature(c)}
+    refused = _apply_decision(c, item["state"], by, rules) if decision else None
+    if refused is None:
+        applied.append({"id": c["id"], **said, "decision": decision})
+    return refused
+
+
+def _refuse_empty_import(skipped):
+    """Nothing was recorded: the command fails and says, item by item, what stopped each one."""
+    refused = [entry["detail"] for entry in skipped if entry["reason"] != "already_imported"]
+    known = len(skipped) - len(refused)
+    if not refused:
+        raise ValueError(
+            "There is nothing new to import: the decisions of this file are already on record in the project. "
+            "Nothing was recorded twice, and nothing has to be confirmed again. If something else was decided on "
+            "the page after that, save the decisions there again and repeat this command."
+        )
+    tail = f" Another {known} of this file {'was' if known == 1 else 'were'} already on record." if known else ""
+    raise ValueError("No decision could be imported. " + " ".join(refused) + tail)
 
 
 def _log_import_review(file_source, item_log, skipped):
@@ -352,49 +597,45 @@ def _log_import_review(file_source, item_log, skipped):
 
 
 def import_review(ledger, file, by, rules=None):
-    """Importa as decisões salvas pela página de revisão; devolve o resumo e o que foi pulado."""
+    """Import the decisions saved by the review page; return the summary and what was skipped."""
     if not by.strip():
-        raise ValueError('Diga quem revisou: acrescente --by "seu nome" ao comando.')
+        raise ValueError('Say who reviewed: add --by "your name" to the command.')
     file_source = "explicit" if file is not None else "latest"
     path = _resolve_review_file(ledger, file)
-    items = _load_review_items(ledger, path)
+    items = review_items(_read_review_file(path), project_id(ledger))
     logs.event(_log, logging.INFO, "review_file_selected", name=path.name, candidates=len(items))
     changes = []
     skipped = []
-    seen = set()
-    item_log = []
+    applied = []
+    unchanged = 0
     for item in items:
-        _check_item_identity(item, seen)
         c = copy.deepcopy(ledger.get(item["id"]))
-        state = item.get("state")
-        comment = item.get("comment", "")
-        suggestion = item.get("suggestion", "")
-        skip = _stale_item_skip(item, c) or _decision_fields_skip(c, state, comment, suggestion)
-        if skip is None:
-            c["review"] = {
-                "state": state,
-                "comment": comment,
-                "suggestion": suggestion,
-                "by": by,
-                "at": now(),
-                "signature": signature(c),
-            }
-            skip = _apply_decision(c, state, by, rules)
+        # An untouched shot stays exactly as it is, even if it was decided elsewhere in the meantime: what the page
+        # was given is not a decision of whoever saves it.
+        if _untouched(item, c):
+            unchanged += 1
+            continue
+        skip = (
+            _stale_item_skip(item, c)
+            or _decision_fields_skip(c, item.get("state"), item.get("comment", ""), item.get("suggestion", ""))
+            or _record_item(item, c, by, rules, applied)
+        )
         if skip is not None:
             skipped.append({"id": c["id"], "reason": skip[0], "detail": skip[1]})
             continue
-        item_log.append((c["id"], state))
         changes.append(c)
-    if not changes:
-        # Nada aplicado: o comando falha e diz, item a item, o que impediu cada um.
-        raise ValueError("Nenhuma decisão pôde ser importada. " + " ".join(entry["detail"] for entry in skipped))
-    # Só o que passou em toda a validação chega ao disco, num único registro.
-    updates = {c["id"]: c for c in changes}
-    ledger.data["items"] = [updates.get(c["id"], c) for c in ledger.data["items"]]
-    ledger.save_many("import-review", changes)
-    _log_import_review(file_source, item_log, skipped)
+    if skipped and not changes:
+        _refuse_empty_import(skipped)
+    if changes:
+        # Only what passed the whole validation reaches the disk, in a single record.
+        updates = {c["id"]: c for c in changes}
+        ledger.data["items"] = [updates.get(c["id"], c) for c in ledger.data["items"]]
+        ledger.save_many("import-review", changes)
+    _log_import_review(file_source, [(row["id"], row["state"]) for row in applied], skipped)
     return {
         "imported": len(changes),
+        "applied": applied,
+        "unchanged": unchanged,
         "skipped": skipped,
         "by": by,
         "file": str(path),

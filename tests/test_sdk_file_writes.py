@@ -9,8 +9,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 from _symlink import needs_symlink
 
 from getbrolls import effects
@@ -25,7 +25,7 @@ class RefuseLinkTests(unittest.TestCase):
     @needs_symlink
     def test_a_link_is_refused_as_a_loop_whether_or_not_it_resolves(self):
         (self.base / "real.txt").write_text("x", encoding="utf-8")
-        for name, target in (("para-arquivo", "real.txt"), ("pendente", "nao-existe.txt")):
+        for name, target in (("to-a-file", "real.txt"), ("dangling", "missing.txt")):
             with self.subTest(name=name):
                 (self.base / name).symlink_to(self.base / target)
                 with self.assertRaises(OSError) as caught:
@@ -35,11 +35,11 @@ class RefuseLinkTests(unittest.TestCase):
     def test_a_plain_file_and_a_missing_name_pass(self):
         (self.base / "real.txt").write_text("x", encoding="utf-8")
         files.refuse_link(self.base / "real.txt")
-        files.refuse_link(self.base / "novo.txt")
+        files.refuse_link(self.base / "new.txt")
 
     def test_a_junction_counts_as_a_link(self):
         with patch.object(files, "is_link", return_value=True), self.assertRaises(OSError) as caught:
-            files.refuse_link(self.base / "juncao")
+            files.refuse_link(self.base / "junction")
         self.assertEqual(errno.ELOOP, caught.exception.errno)
 
 
@@ -47,7 +47,7 @@ class OwnedStreamTests(unittest.TestCase):
     def setUp(self):
         base = Path(tempfile.mkdtemp(prefix="gb-file-writes-"))
         self.addCleanup(shutil.rmtree, base, ignore_errors=True)
-        self.path = base / "arquivo.txt"
+        self.path = base / "file.txt"
 
     def test_it_returns_a_stream_that_is_the_only_closer(self):
         handle = os.open(self.path, os.O_WRONLY | os.O_CREAT, 0o600)
@@ -60,7 +60,7 @@ class OwnedStreamTests(unittest.TestCase):
     def test_a_failure_closes_the_handle_once_and_keeps_the_error(self):
         handle = os.open(self.path, os.O_WRONLY | os.O_CREAT, 0o600)
         with (
-            patch.object(effects.os, "fdopen", side_effect=OSError(errno.ENOSPC, "cheio")),
+            patch.object(effects.os, "fdopen", side_effect=OSError(errno.ENOSPC, "full")),
             patch.object(effects.os, "close", wraps=os.close) as closed,
             self.assertRaises(OSError) as caught,
         ):
@@ -75,7 +75,7 @@ class OwnedStreamTests(unittest.TestCase):
 
         def closes_then_fails(fd, _mode):
             os.close(fd)
-            raise ValueError("modo inválido")
+            raise ValueError("invalid mode")
 
         with patch.object(effects.os, "fdopen", side_effect=closes_then_fails), self.assertRaises(ValueError):
             effects.owned_stream(handle)

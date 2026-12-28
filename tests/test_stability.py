@@ -6,12 +6,12 @@ from argparse import Namespace
 from pathlib import Path
 from unittest.mock import patch
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import side effect: defines GB_HOME)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import side effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 from getbrolls.config import settings
-from getbrolls.ledger import Ledger
+from getbrolls.ledger import Ledger, digest
 from getbrolls.models import candidate, set_segment
 from getbrolls.previewing import prepare_preview
 from getbrolls.rules import load_rules
@@ -113,7 +113,7 @@ class StabilityTests(unittest.TestCase):
             self.assertEqual(json.loads(log)["status"], "error")
 
             def warn(_):
-                record_warning("STATIC_FALLBACK", "Use estático")
+                record_warning("STATIC_FALLBACK", "Use the still image")
                 return {"done": True}
 
             result = audited(args, warn)
@@ -168,8 +168,23 @@ class StabilityTests(unittest.TestCase):
                 self.assertEqual(video.call_args.args[0], "composition.mp4")
                 self.assertEqual(video.call_args.args[3:5], (0, 2))
                 del c["full_preview_path"]
-                with self.assertRaisesRegex(ValueError, "full exige"):
+                with self.assertRaisesRegex(ValueError, "full needs"):
                     prepare_preview(ledger, c, 5, 7, cfg)
+
+    def test_preview_names_the_option_of_an_auxiliary_file_that_is_gone(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            broll = Path(tmp) / "broll.mp4"
+            broll.write_bytes(b"broll")
+            for field, option in (("context_image", "--context-image"), ("full_preview", "--full-preview-file")):
+                c = candidate("local", "scope", "Scope")
+                c.update(local_path=str(broll), local_sha256=digest(broll))
+                c.update({field + "_path": str(Path(tmp) / "gone.png"), field + "_sha256": "sha"})
+                set_segment(c, 0, 2)
+                with (
+                    self.subTest(option=option),
+                    self.assertRaisesRegex(ValueError, f"given with {option} is no longer where it was"),
+                ):
+                    prepare_preview(Ledger(tmp), c, 0, 2, settings())
 
 
 if __name__ == "__main__":

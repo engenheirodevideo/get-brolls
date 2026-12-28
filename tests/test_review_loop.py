@@ -1,4 +1,4 @@
-"""Importar decisões sem fricção — sem `--file` e sem perder o lote inteiro por um item."""
+"""Import decisions without friction: without `--file` and without losing the whole batch because of one item."""
 
 import json
 import re
@@ -6,8 +6,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 from getbrolls.ledger import Ledger
 from getbrolls.models import approve, candidate, set_segment, signature
@@ -17,7 +17,7 @@ from getbrolls.review import import_review, latest_review_file, legacy_review_ep
 
 def _review_payload(page):
     match = re.search(r"window.GETBROLLS_REVIEW=(.*?);</script>", page)
-    assert match, "review.html sem o payload embutido"
+    assert match, "review.html without the embedded payload"
     return match.group(1)
 
 
@@ -34,6 +34,7 @@ def project_with(folder, *names):
     for name in names:
         c = candidate("local", name, "Synthetic")
         set_segment(c, 0, 1)
+        c["preview"]["poster_path"] = "previews/shot.jpg"
         ledger.add(c)
     return ledger
 
@@ -65,7 +66,7 @@ class AutoDiscoveryTests(unittest.TestCase):
     def test_import_without_file_and_without_reviews_explains_what_to_do(self):
         with tempfile.TemporaryDirectory() as folder:
             ledger = project_with(folder, "one")
-            with self.assertRaisesRegex(ValueError, "Salvar decisões"):
+            with self.assertRaisesRegex(ValueError, "Save decisions"):
                 import_review(ledger, None, "reviewer")
 
 
@@ -97,32 +98,32 @@ class PartialImportTests(unittest.TestCase):
             self.assertEqual("signature_mismatch", result["skipped"][0]["reason"])
 
     def test_a_legacy_epoch_export_is_refused_once_the_item_moved_on(self):
-        """A compatibilidade com a época 2.3.x não pode virar replay de decisão velha.
+        """Compatibility with the 2.3.x epoch must not become the replay of an old decision.
 
-        Aceitar `legacy_review_epoch` existe para não jogar fora decisão humana já
-        tomada. Mas o board antigo continua sendo um retrato de um estado que passou:
-        se o item mudou depois do export, a decisão dele não vale mais. Aqui são os
-        dois jeitos de o item mudar, e nenhum dos dois é aplicado.
+        `legacy_review_epoch` is accepted so that a human decision already made is not
+        thrown away. But the old board is still a picture of a state that is gone: if the
+        item changed after the export, its decision is no longer valid. Here are the two
+        ways an item can change, and neither of them is applied.
         """
 
-        # 1) Mudou a aprovação (mesmo intervalo): a assinatura ainda bate, a época não.
+        # 1) The approval changed (same range): the signature still matches, the epoch does not.
         with tempfile.TemporaryDirectory() as folder:
             ledger = project_with(folder, "one", "two")
             target = ledger.data["items"][0]
             payload = exported(ledger)
             payload["items"][0]["reviewEpoch"] = legacy_review_epoch(target)
-            approve(target, "reviewer-2", "chat", "aprovo agora")
+            approve(target, "reviewer-2", "chat", "I approve now")
             ledger.save("fixture", target)
             result = import_review(ledger, save_review(ledger, payload), "reviewer")
             skipped = {s["id"]: s["reason"] for s in result["skipped"]}
             self.assertEqual("stale_epoch", skipped[payload["items"][0]["id"]])
             self.assertEqual(signature(target), payload["items"][0]["signature"])
-            # Nada de replay: quem assina continua sendo a decisão mais nova.
+            # No replay: the newest decision is still the one that signs.
             fresh = Ledger(folder).get(payload["items"][0]["id"])
             self.assertEqual("reviewer-2", fresh["approval"]["by"])
             self.assertNotIn("review", fresh)
 
-        # 2) Mudou o intervalo: aí nem a assinatura bate, e a recusa vem antes.
+        # 2) The range changed: then not even the signature matches, and the refusal comes earlier.
         with tempfile.TemporaryDirectory() as folder:
             ledger = project_with(folder, "one", "two")
             target = ledger.data["items"][0]
@@ -158,6 +159,77 @@ class PartialImportTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 import_review(ledger, path, "reviewer")
             self.assertEqual(before, ledger.path.read_bytes())
+
+
+class SecondSaveFromTheSamePageTests(unittest.TestCase):
+    """The page stays open after an import: what was still pending is decided and saved again."""
+
+    def decided(self, payload, **states):
+        copied = json.loads(json.dumps(payload))
+        for item in copied["items"]:
+            item["state"] = states.get(item["id"].partition(":")[2], "pending")
+            item.update({"comment": "", "suggestion": ""})
+        return copied
+
+    def test_the_shots_left_pending_in_the_first_save_are_imported_from_the_second(self):
+        with tempfile.TemporaryDirectory() as folder:
+            ledger = project_with(folder, "one", "two", "three")
+            page = exported(ledger, "pending")
+            first = save_review(ledger, self.decided(page, one="approved"), "20260917-120000.json")
+            self.assertEqual(1, import_review(ledger, first, "reviewer")["imported"])
+            second = save_review(
+                ledger, self.decided(page, one="approved", two="approved", three="rejected"), "20260917-130000.json"
+            )
+            result = import_review(ledger, second, "reviewer")
+            self.assertEqual(2, result["imported"])
+            self.assertEqual(
+                [("local:one", "already_imported")], [(entry["id"], entry["reason"]) for entry in result["skipped"]]
+            )
+            states = {c["id"]: c["approval"]["status"] for c in Ledger(folder).data["items"]}
+            self.assertEqual({"local:one": "approved", "local:two": "approved", "local:three": "rejected"}, states)
+
+    def test_an_untouched_pending_shot_is_left_as_it_is(self):
+        with tempfile.TemporaryDirectory() as folder:
+            ledger = project_with(folder, "one")
+            before = json.dumps(ledger.data["items"][0], sort_keys=True)
+            path = save_review(ledger, self.decided(exported(ledger)))
+            result = import_review(ledger, path, "reviewer")
+            self.assertEqual((0, 1, []), (result["imported"], result["unchanged"], result["skipped"]))
+            self.assertEqual(before, json.dumps(ledger.data["items"][0], sort_keys=True))
+
+    def test_going_back_to_pending_or_adding_a_comment_is_still_recorded(self):
+        with tempfile.TemporaryDirectory() as folder:
+            ledger = project_with(folder, "one", "two")
+            asked = exported(ledger, "changes")
+            for item in asked["items"]:
+                item["comment"] = "Another angle"
+            import_review(ledger, save_review(ledger, asked), "reviewer")
+            undone = exported(ledger, "pending")
+            for item in undone["items"]:
+                item.update({"comment": "Another angle", "suggestion": ""})
+            undone["items"][1]["comment"] = "No longer needed"
+            import_review(ledger, save_review(ledger, undone, "20260917-130000.json"), "reviewer")
+            reviews = [(c["review"]["state"], c["review"]["comment"]) for c in ledger.data["items"]]
+            self.assertEqual([("pending", "Another angle"), ("pending", "No longer needed")], reviews)
+
+    def test_a_comment_or_a_link_written_on_a_pending_shot_is_recorded(self):
+        for field, text in (("comment", "Trim the end"), ("suggestion", "https://example.com/better")):
+            with self.subTest(field), tempfile.TemporaryDirectory() as folder:
+                ledger = project_with(folder, "one")
+                payload = self.decided(exported(ledger))
+                payload["items"][0][field] = text
+                import_review(ledger, save_review(ledger, payload), "reviewer")
+                review = ledger.data["items"][0]["review"]
+                self.assertEqual(("pending", text), (review["state"], review[field]))
+
+    def test_taking_back_an_approval_given_in_the_chat_is_recorded(self):
+        with tempfile.TemporaryDirectory() as folder:
+            ledger = project_with(folder, "one")
+            shot = ledger.data["items"][0]
+            approve(shot, "reviewer", "chat", "approve this one")
+            self.assertNotIn("review", shot)
+            import_review(ledger, save_review(ledger, self.decided(exported(ledger))), "reviewer")
+            self.assertEqual("pending", ledger.data["items"][0]["approval"]["status"])
 
 
 if __name__ == "__main__":

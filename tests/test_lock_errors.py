@@ -1,7 +1,7 @@
-"""Trava ocupada é `LockedError` (LOCKED, saída 1), não erro de uso nem de dados.
+"""A lock held by someone else is `LockedError` (LOCKED, exit 1), not a usage error or a data error.
 
-O store de perfis confiáveis e o índice da biblioteca pessoal entram na mesma família
-das outras travas (projeto, analysis/, runtime, plugins, clientes, templates).
+The store of trusted profiles and the index of the personal library belong to the same family
+as the other locks (project, analysis/, runtime, plugins, clients, templates).
 """
 
 import argparse
@@ -13,8 +13,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-import _paths  # noqa: F401  (efeito de import: põe scripts/ no sys.path)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+import _paths  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 from _cli import run_cli
 
 from getbrolls import library, profile, profile_trust, runtime
@@ -47,37 +47,37 @@ class LockedErrorTests(unittest.TestCase):
             ):
                 pass
         self.assertIn("index.lock", str(raised.exception))
-        self.assertTrue(lock.exists(), "a trava de outro processo não é apagada")
+        self.assertTrue(lock.exists(), "the lock of another process is not deleted")
 
 
 class MissingProjectTests(unittest.TestCase):
     def test_stage_command_on_a_missing_project_creates_nothing(self):
-        # Um typo no `--project` de um comando de etapa não pode criar um projeto vazio
-        # (nem `brolls/`, nem a trava, nem o log) só para recusar o candidato depois.
+        # A typo in the `--project` of a stage command must not create an empty project
+        # (no `brolls/`, no lock, no log) only to refuse the candidate afterwards.
         with tempfile.TemporaryDirectory() as tmp:
-            missing = Path(tmp) / "naoexiste"
+            missing = Path(tmp) / "missing"
             error = run_cli("approve", "--candidate", "x", "--by", "reviewer", project=missing, expect=1)
             self.assertEqual("INVALID_DATA", error["error_code"])
-            self.assertIn("Projeto não encontrado em", error["error"])
-            self.assertIn("nenhum arquivo foi criado", error["error"])
+            self.assertIn("Project not found at", error["error"])
+            self.assertIn("no file was created", error["error"])
             self.assertFalse(missing.exists())
 
     def test_every_stage_command_refuses_a_folder_that_does_not_exist(self):
         with tempfile.TemporaryDirectory() as tmp:
-            missing = Path(tmp) / "pasta"
+            missing = Path(tmp) / "folder"
             for command in runtime.STAGE_COMMANDS:
                 with self.subTest(command=command):
                     with self.assertRaises(runtime.OperationError) as raised:
                         runtime.audited(
                             argparse.Namespace(command=command, project=str(missing)),
-                            lambda _args: self.fail("o comando não pode rodar"),
+                            lambda _args: self.fail("the command must not run"),
                         )
-                    self.assertIn("Projeto não encontrado em", raised.exception.payload["message"])
+                    self.assertIn("Project not found at", raised.exception.payload["message"])
                     self.assertFalse(missing.exists())
 
     def test_a_stage_command_still_runs_in_an_existing_folder_without_brolls(self):
-        # Só o typo (pasta que não existe) é recusado: numa pasta que já existe, `review`
-        # monta o Storyboard vazio e `verify`/`deliver` respondem com zero itens, como antes.
+        # Only the typo (a folder that does not exist) is refused: in a folder that already exists, `review`
+        # builds the empty Storyboard and `verify`/`deliver` answer with zero items, as before.
         for command in ("review", "verify", "deliver"):
             with self.subTest(command=command), tempfile.TemporaryDirectory() as tmp:
                 run_cli(command, project=tmp)
@@ -88,27 +88,27 @@ class ConsultCommandTests(unittest.TestCase):
     CONSULTS = (("rules",), ("library", "--search", "drone"), ("references",))
 
     def test_consult_commands_take_no_lock_and_create_nothing(self):
-        # `rules`, `library --search` e `references` só consultam: não podem esperar pela
-        # trava de um `fetch` longo, nem criar `brolls/` numa pasta qualquer passada como --project.
+        # `rules`, `library --search` and `references` only look things up: they must not wait for the
+        # lock of a long `fetch`, nor create `brolls/` in any folder given as --project.
         with tempfile.TemporaryDirectory() as tmp:
-            busy = Path(tmp) / "ocupado"
+            busy = Path(tmp) / "busy"
             (busy / "brolls").mkdir(parents=True)
-            fresh = Path(tmp) / "nova"
+            fresh = Path(tmp) / "fresh"
             fresh.mkdir()
             with runtime.project_lock(busy):
                 for argv in self.CONSULTS:
-                    with self.subTest(argv=argv, project="ocupado"):
+                    with self.subTest(argv=argv, project="busy"):
                         run_cli(*argv, project=busy)
             for argv in self.CONSULTS:
-                with self.subTest(argv=argv, project="nova"):
+                with self.subTest(argv=argv, project="fresh"):
                     run_cli(*argv, project=fresh)
             self.assertEqual([], list(fresh.iterdir()))
 
     def test_references_leaves_the_pending_write_of_the_lock_holder_alone(self):
-        # Sem a trava, `references` não pode concluir o journal de um `approve` ou `fetch` que
-        # ainda está gravando: o journal fica para quem o escreveu, e o manifesto não muda.
+        # Without the lock, `references` must not finish the journal of an `approve` or `fetch` that
+        # is still writing: the journal stays for whoever wrote it, and the manifest does not change.
         with tempfile.TemporaryDirectory() as tmp:
-            project = Path(tmp) / "ocupado"
+            project = Path(tmp) / "busy"
             brolls = project / "brolls"
             brolls.mkdir(parents=True)
             pending = brolls / ".pending-transaction.json"
@@ -119,7 +119,7 @@ class ConsultCommandTests(unittest.TestCase):
             pending.write_text(json.dumps(journal), encoding="utf-8")
             with runtime.project_lock(project):
                 result = run_cli("references", project=project)
-            self.assertTrue(pending.exists(), "o journal é de quem segura a trava")
+            self.assertTrue(pending.exists(), "the journal belongs to whoever holds the lock")
             self.assertFalse((brolls / "manifest.json").exists())
             codes = [warning.get("code") for warning in result.get("warnings", [])]
             self.assertNotIn("RECOVERED_WRITE", codes)

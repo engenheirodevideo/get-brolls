@@ -1,23 +1,23 @@
 ---
-name: Tirar uma dúvida de uso
-about: Instalação, configuração do .env, fluxo de aprovação ou algo que a documentação não deixou claro
+name: Ask a usage question
+about: Installation, .env configuration, approval flow or something the documentation did not make clear
 title: ''
 labels: question
 assignees: ''
 ---
 
-## Dúvida
+## Question
 
-O que você quer fazer e onde travou.
+What you want to do and where you got stuck.
 
-## O que já tentou
+## What you have tried
 
-Comandos que rodou e o trecho da documentação que consultou (`README.md`, `docs/GUIDE.md`, `docs/RULES.md`, `docs/BRIEF.md`).
+Commands you ran and the part of the documentation you read (`README.md`, `docs/GUIDE.md`, `docs/RULES.md`, `docs/BRIEF.md`).
 
-## Ambiente
+## Environment
 
-- Sistema operacional e versão:
-- Instalação: pacote (`uv tool install`, `pipx install` ou `npx getbrolls`), clone como skill (Codex) ou plugin do Claude Code:
-- `summary` do `doctor` da instalação que você usou: no pacote, `getbrolls doctor`; num clone ou no plugin, `python3 <pasta da instalação>/scripts/gb.py doctor` (no Windows, `python`):
+- Operating system and version:
+- Installation: package (`uv tool install`, `pipx install` or `npx getbrolls`), clone as a skill (Codex) or Claude Code plugin:
+- `summary` from `doctor` of the installation you used: for the package, `getbrolls doctor`; for a clone or the plugin, `python3 <installation folder>/scripts/gb.py doctor` (on Windows, `python`):
 
-Não cole chaves, URLs assinadas, cookies ou dados de clientes.
+Do not paste keys, signed URLs, cookies or client data.

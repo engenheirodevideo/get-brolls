@@ -1,8 +1,8 @@
-"""Jornada da revisão pelo Storyboard: prévia → `review` → decisão exportada → `import-review` → permit → fetch.
+"""Journey of the Storyboard review: preview → `review` → exported decision → `import-review` → permit → fetch.
 
-É o outro caminho de aprovação (o do `approve` está em `test_journeys_collect`). A decisão da página só vale
-para o trecho que a pessoa viu: mudou o intervalo, o `import-review` pula aquele item, e gerar a página de novo
-conserta. Pela CLI real, com o plugin `demo` local e FFmpeg de verdade.
+It is the other way to approve (the one with `approve` is in `test_journeys_collect`). The decision on the page only
+counts for the shot that the person saw: if the range changed, `import-review` skips that item, and generating the
+page again fixes it. Through the real CLI, with the local `demo` plugin and the real FFmpeg.
 """
 
 import json
@@ -10,8 +10,8 @@ import re
 import unittest
 from pathlib import Path
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _journeys import JourneyCase, write_brief
 from _media import skip_unless_ffmpeg
 
@@ -29,10 +29,10 @@ class StoryboardJourney(JourneyCase):
         self.gb("preview", "--candidate", FIRST, "--start", 0, "--end", 2)
 
     def exported(self, states):
-        """A página gerada pelo `review` e as decisões que a pessoa marcaria nela (`states`: id → estado)."""
+        """The page that `review` generates and the decisions the person would mark on it (`states`: id → state)."""
         page = Path(self.gb("review")["review"]).read_text(encoding="utf-8")
         found = re.search(r"window.GETBROLLS_REVIEW=(.*?);</script>", page)
-        assert found is not None, "review.html sem o payload embutido"
+        assert found is not None, "review.html without the embedded payload"
         payload = json.loads(found.group(1))
         for row in payload["items"]:
             row["state"] = states.get(row["id"], row["state"])
@@ -68,7 +68,7 @@ class StoryboardJourney(JourneyCase):
         self.assertEqual("rejected", self.item(FIRST)["approval"]["status"])
         self.permit(FIRST)
         refused = self.gb("fetch", "--candidate", FIRST, expect=1)
-        self.assertIn("Aprovação humana ausente", refused["error"])
+        self.assertIn("There is no valid human approval", refused["error"])
         self.approve(FIRST)
         self.assertTrue(self.gb("fetch", "--candidate", FIRST)["output"]["verified"])
 
@@ -76,12 +76,14 @@ class StoryboardJourney(JourneyCase):
         stale = self.exported({FIRST: "approved"})
         self.gb("preview", "--candidate", FIRST, "--start", 1, "--end", 3)
         self.save(stale)
-        skipped = self.gb("import-review", "--by", "reviewer")["skipped"]
-        self.assertEqual([(FIRST, "signature_mismatch")], [(row["id"], row["reason"]) for row in skipped])
+        # The other shot of the page was left pending: with the only decision out, nothing was imported.
+        refused = self.gb("import-review", "--by", "reviewer", expect=1)
+        self.assertEqual("INVALID_DATA", refused["error_code"])
+        self.assertIn(f"Shot {FIRST} changed after you decided", refused["error"])
         self.assertEqual("pending", self.item(FIRST)["approval"]["status"])
         self.permit(FIRST)
-        self.assertIn("Aprovação humana ausente", self.gb("fetch", "--candidate", FIRST, expect=1)["error"])
-        # Recuperação: página nova, decisão nova, trecho novo.
+        self.assertIn("There is no valid human approval", self.gb("fetch", "--candidate", FIRST, expect=1)["error"])
+        # Recovery: new page, new decision, new range.
         self.save(self.exported({FIRST: "approved"}), "20261029-130000.json")
         again = self.gb(
             "import-review", "--by", "reviewer", "--file", self.project / "brolls" / "reviews" / "20261029-130000.json"
@@ -91,17 +93,29 @@ class StoryboardJourney(JourneyCase):
         self.assertEqual(1.0, fetched["segment"]["start_s"])
         self.assertTrue(fetched["output"]["verified"])
 
-    def test_approving_a_candidate_nobody_previewed_fails_the_whole_file_and_changes_nothing(self):
+    def test_approving_a_candidate_nobody_previewed_skips_only_that_shot_and_names_it(self):
         self.save(self.exported({FIRST: "approved", SECOND: "approved"}))
+        imported = self.gb("import-review", "--by", "reviewer")
+        self.assertEqual(1, imported["imported"])
+        self.assertEqual([(SECOND, "invalid_item")], [(row["id"], row["reason"]) for row in imported["skipped"]])
+        self.assertIn(SECOND, imported["skipped"][0]["detail"])
+        self.assertIn("was not approved: it has no chosen range; run preview", imported["skipped"][0]["detail"])
+        self.assertEqual("approved", self.item(FIRST)["approval"]["status"])
+        self.assertEqual("pending", self.item(SECOND)["approval"]["status"])
+        # The next documented steps work for the approved shot.
+        self.permit(FIRST)
+        self.assertTrue(self.gb("fetch", "--candidate", FIRST)["output"]["verified"])
+
+    def test_a_file_with_only_unpreviewed_approvals_fails_naming_the_shot_and_changes_nothing(self):
+        payload = self.exported({SECOND: "approved"})
+        payload["items"] = [row for row in payload["items"] if row["id"] == SECOND]
+        self.save(payload)
         snapshot = self.ledger_bytes()
         error = self.gb("import-review", "--by", "reviewer", expect=1)
         self.assertEqual("INVALID_DATA", error["error_code"])
-        self.assertIn("intervalo", error["error"])
+        self.assertIn(SECOND, error["error"])
+        self.assertIn("was not approved: it has no chosen range; run preview", error["error"])
         self.assertEqual(snapshot, self.ledger_bytes())
-        # Recuperação: o mesmo arquivo sem o item sem prévia entra.
-        self.save(self.exported({FIRST: "approved"}))
-        self.assertEqual([], self.gb("import-review", "--by", "reviewer")["skipped"])
-        self.assertEqual("approved", self.item(FIRST)["approval"]["status"])
 
     def test_importing_without_any_saved_decision_or_without_a_name_is_refused(self):
         self.gb("review")

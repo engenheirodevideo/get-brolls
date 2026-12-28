@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "getbrolls analysis index v1",
-  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.5/schemas/analysis_index.schema.json",
-  "description": "analysis/index.json: uma entrada por mídia registrada, ordenada por path. media_id e path não se repetem e path é relativo e seguro (conferidos em código). Objetos abertos: campo novo opcional entra fora de required e o leitor ignora chave desconhecida; remover, renomear ou mudar o significado de um campo sobe o N de schema. Leitor recusa N maior do que conhece.",
+  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.6/schemas/analysis_index.schema.json",
+  "description": "analysis/index.json: one entry per registered media file, sorted by path. media_id and path never repeat, and path is relative and safe (checked in code). Open objects: a new optional field goes outside required and the reader ignores an unknown key; removing, renaming or changing the meaning of a field raises the N of schema. A reader refuses an N higher than the one it knows.",
   "type": "object",
   "required": [
     "schema",
@@ -32,13 +32,13 @@
           "media_id": {
             "type": "string",
             "pattern": "^[0-9a-f]{16}$",
-            "description": "Primeiros 16 hex do sha256 dos bytes da mídia (o asset_id do contrato de ingest externo tem a mesma derivação)."
+            "description": "First 16 hex digits of the sha256 of the media bytes (the asset_id of the external ingestion contract is derived in the same way)."
           },
           "path": {
             "type": "string",
             "minLength": 1,
             "maxLength": 1024,
-            "description": "Caminho relativo à raiz do projeto, com /. Nunca absoluto, nunca com . ou .. (conferido em código)."
+            "description": "Path relative to the project root, with /. Never absolute, never with . or .. (checked in code)."
           },
           "role": {
             "enum": [
@@ -52,7 +52,7 @@
               "animation",
               "unknown"
             ],
-            "description": "Papel da mídia no projeto; mesmos nomes do contrato de edição que consome a análise."
+            "description": "Role of the media in the project; same names as in the editing contract that consumes the analysis."
           },
           "quick_key": {
             "type": "object",
@@ -61,7 +61,7 @@
               "mtime_ns",
               "sample_sha256"
             ],
-            "description": "Cache do registro: tamanho, mtime em ns e sha256 de uma amostra (1 MiB do início + 1 MiB do fim). Tamanho e mtime iguais pulam o hash completo; qualquer mudança em um dos dois refaz o sha256 inteiro (a amostra nunca prova que o conteúdo é o mesmo).",
+            "description": "Cache of the registration: size, mtime in ns and sha256 of a sample (1 MiB from the start + 1 MiB from the end). When size and mtime are the same, the full hash is skipped; a change in either one means that the whole sha256 is calculated again (the sample never proves that the content is the same).",
             "properties": {
               "size": {
                 "type": "integer",
@@ -79,7 +79,7 @@
           },
           "components": {
             "type": "object",
-            "description": "Estado de cada componente já registrado para a mídia.",
+            "description": "State of each component already registered for the media.",
             "properties": {
               "media": {
                 "enum": [

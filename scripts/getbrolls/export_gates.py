@@ -1,9 +1,9 @@
-"""Portões do `getbrolls export`: só um roteiro do getbrolls, revisado e em sincronia, vira projeto de edição.
+"""Gates of `getbrolls export`: only a getbrolls script, reviewed and in sync, becomes an editing project.
 
-Tudo aqui só lê. A ordem importa: gravação interrompida primeiro (nunca ler estado
-velho), depois o texto (`load_text` dá a mensagem certa para arquivo que falta, pasta,
-link quebrado ou não UTF-8) e só então `is_roteiro`; o BRIEF.md tem que ser o arquivo
-da pasta do projeto; problemas do roteiro, revisão e sync fecham a lista.
+Everything here only reads. The order matters: an interrupted write first (never read an old
+state), then the text (`load_text` gives the right message for a missing file, a folder,
+a broken link or a file that is not UTF-8) and only then `is_roteiro`; BRIEF.md has to be the file
+in the project folder; script problems, review and sync close the list.
 """
 
 import os
@@ -17,21 +17,23 @@ from .roteiro_plan import format_problems, scene_plan
 from .roteiro_review import review_state
 from .rules import load_rules
 
-NOT_ROTEIRO = "O export precisa de um ROTEIRO.md do getbrolls (frontmatter com type: roteiro)."
+NOT_ROTEIRO = "The export needs a getbrolls ROTEIRO.md (frontmatter with type: roteiro)."
 BRIEF_OUTSIDE = (
-    "O export lê o BRIEF.md da pasta do projeto: tire GB_BRIEF_FILE do ambiente "
-    "(ou troque o link por um arquivo) e repita."
+    "The export reads the BRIEF.md in the project folder. Remove GB_BRIEF_FILE from the environment "
+    "(or replace the link with a file) and try again."
 )
-OUT_OF_SYNC = "O BRIEF.md não reflete o roteiro: rode `roteiro --action plan` e `roteiro --action sync` e repita."
-# O sync simulado recusou (BRIEF.md inválido depois do sync, por exemplo): o texto dele vai junto.
-SYNC_CHECK_FAILED = "O export não conseguiu conferir o BRIEF.md contra o roteiro: {} Conserte e repita o export."
-# Qualquer um destes no plano do sync (sem gravar) quer dizer que o BRIEF.md ainda não é o roteiro de agora.
+OUT_OF_SYNC = (
+    "BRIEF.md does not match the script. Run `roteiro --action plan` and `roteiro --action sync`, and try again."
+)
+# The simulated sync refused (a BRIEF.md that is invalid after the sync, for example): its text goes along.
+SYNC_CHECK_FAILED = "The export could not check BRIEF.md against the script: {} Fix it and run the export again."
+# Any of these in the sync plan (without writing) means that BRIEF.md is not the current script yet.
 _PENDING_LISTS = ("new", "target_changed", "speech_changed", "retired", "reactivated")
 _PENDING_MAPS = ("ids_to_assign", "readopted")
 
 
 def _brief_file(project):
-    """O BRIEF.md do export: o arquivo da pasta, nunca `GB_BRIEF_FILE` nem link."""
+    """The BRIEF.md of the export: the file in the folder, never `GB_BRIEF_FILE` or a link."""
     local = Path(project).expanduser().resolve() / "BRIEF.md"
     # lenient: link refusal; the strict_is_file below raises for a folder it cannot see
     if os.environ.get("GB_BRIEF_FILE") or local.is_symlink() or brief_path(project) != local:
@@ -56,7 +58,7 @@ def _in_sync(project, plugins):
 
 
 def _manifest(project):
-    """Manifesto lido sem recuperar gravação (o portão 1 já recusou journal pendente); nunca grava."""
+    """The manifest, read without recovering a write (gate 1 already refused a pending journal); it never writes."""
     from .ledger import Ledger
 
     if not strict_is_dir(Path(project).expanduser().resolve() / "brolls"):
@@ -65,8 +67,8 @@ def _manifest(project):
 
 
 def check(project, plugins=None):
-    """`{"doc", "plan", "items", "project_id"}` de um projeto pronto para exportar; `ValueError` com a
-    primeira recusa. `project_id` é o id que o manifesto já tem, ou None: o export nunca cria um."""
+    """`{"doc", "plan", "items", "project_id"}` of a project ready to export; `ValueError` with the
+    first refusal. `project_id` is the id that the manifest already has, or None: the export never creates one."""
     plugins = roteiro.enabled_plugins() if plugins is None else plugins
     roteiro_sync.ensure_no_pending(project)
     text = roteiro.load_text(project)
@@ -77,7 +79,7 @@ def check(project, plugins=None):
     plan = scene_plan(project, doc)
     problems = plan["problems"] + format_problems(project, doc, load_rules(project), load_brief(project))
     if problems:
-        raise ValueError("ROTEIRO.md com problema; o export não começa:\n" + "\n".join(problems))
+        raise ValueError("ROTEIRO.md needs fixing; the export does not start:\n" + "\n".join(problems))
     if not review_state(project, doc)["reviewed"]:
         raise ValueError(roteiro_sync.REVIEW_MISSING)
     if not _in_sync(project, plugins):

@@ -1,11 +1,11 @@
-"""Revisão humana do roteiro, amarrada ao conteúdo e não à formatação.
+"""Human review of the script, tied to the content and not to the formatting.
 
-`review` grava o sha256 de um JSON canônico do roteiro lido: marcador de versão,
-meta sem `status` e, por cena, título, diretivas (com a posição na fala), fala
-com espaços normalizados, notas e o papel do `[FULL: x]` (beat ou marca, que
-depende de `assets/marca`). Linha em branco, espaço sobrando, comentário de id e a
-linha `status` não contam; trocar uma palavra da fala, um alvo ou mudar uma
-camada de lugar conta — e aí o `sync` recusa até a pessoa revisar de novo.
+`review` writes the sha256 of a canonical JSON of the script that was read: version marker,
+meta without `status` and, for each scene, title, directives (with their position in the script line),
+script line with normalized spaces, notes and the role of `[FULL: x]` (beat or brand, which
+depends on `assets/marca`). A blank line, extra space, an id comment and the
+`status` line do not count; changing a word of the script line or a target, or moving a
+layer, counts, and then `sync` refuses until the person reviews it again.
 """
 
 import json
@@ -25,7 +25,7 @@ log = logs.get("roteiro_review")
 
 
 def review_hash(doc, project):
-    """sha256 do documento lido: versão + meta sem `status` + impressão digital de cada cena."""
+    """sha256 of the document that was read: version + meta without `status` + fingerprint of each scene."""
     meta = {key: value for key, value in doc.meta.items() if key != "status"}
     scenes = [scene_fingerprint(scene, project) for scene in doc.scenes]
     return digest({"v": HASH_VERSION, "meta": meta, "scenes": scenes})
@@ -35,9 +35,9 @@ BOM = "\ufeff"
 
 
 def file_form(path):
-    """`(bom, eol)` do arquivo da pessoa: se começa com BOM e o fim de linha que ele usa (`\\r\\n` se a maioria for).
+    """`(bom, eol)` of the person's file: whether it starts with a BOM and its line ending (`\\r\\n` if most are).
 
-    Só lê. Arquivo ilegível ou ainda inexistente vale `(False, "\\n")`, o formato do gerador.
+    Only reads. A file that is unreadable or does not exist yet is `(False, "\\n")`, the generator's format.
     """
     try:
         raw = Path(path).read_bytes()
@@ -48,20 +48,20 @@ def file_form(path):
 
 
 def in_form(text, form):
-    """`text` com o BOM e o fim de linha de `form` (`file_form`): o arquivo regravado fica como a pessoa o deixou."""
+    """`text` with the BOM and the line ending of `form` (`file_form`): a rewritten file stays as the person left it."""
     bom, eol = form
     body = text.removeprefix(BOM).replace("\r\n", "\n")
     return (BOM if bom else "") + (body.replace("\n", eol) if eol != "\n" else body)
 
 
 def set_status(text, status):
-    """Troca (ou insere) `status:` no frontmatter; os limites vêm do próprio `parse_frontmatter`."""
+    """Replace (or insert) `status:` in the frontmatter; where it starts and ends comes from `parse_frontmatter`."""
     if status not in STATUSES:
-        raise ValueError(f'status "{status}" não existe; use: {", ".join(STATUSES)}.')
+        raise ValueError(f'The status "{status}" does not exist; use one of: {", ".join(STATUSES)}.')
     lines = text.split("\n")
     _, body, errors = parse_frontmatter(lines)
     if errors:
-        raise ValueError("ROTEIRO.md com frontmatter inválido: rode `roteiro --action check` e corrija antes.")
+        raise ValueError("The frontmatter of ROTEIRO.md is not valid: run `roteiro --action check` and fix it first.")
     closing = body - 1
     for index in range(1, closing):
         if frontmatter_key(lines[index]) == "status":
@@ -73,22 +73,22 @@ def set_status(text, status):
 
 
 def reviews_path(project):
-    """Caminho absoluto de `brolls/roteiro-reviews.jsonl` do projeto."""
+    """Absolute path of the project's `brolls/roteiro-reviews.jsonl`."""
     return Path(project).expanduser().resolve() / "brolls" / REVIEWS_FILE
 
 
 def check_review_args(by, channel, statement):
-    """Recusa `--by`, `--channel` ou `--statement` que não servem para registrar uma revisão."""
+    """Refuse a `--by`, `--channel` or `--statement` that cannot be used to record a review."""
     if not isinstance(by, str) or not by.strip():
-        raise ValueError("Informe em --by quem revisou o roteiro.")
+        raise ValueError("Say in --by who reviewed the script.")
     if channel != "chat":
-        raise ValueError("Revisão de roteiro só pelo chat por enquanto: use --channel chat.")
+        raise ValueError("For now, the script can only be reviewed in the chat: use --channel chat.")
     if not isinstance(statement, str) or not statement.strip():
-        raise ValueError("Revisão pelo chat exige --statement com a frase exata dita pela pessoa.")
+        raise ValueError("Review in the chat needs --statement with the person's exact words.")
 
 
 def record_review(project, doc, by, channel, statement):
-    """Acrescenta uma linha em `brolls/roteiro-reviews.jsonl` (append-only) e devolve a entrada."""
+    """Add one line to `brolls/roteiro-reviews.jsonl` (append-only) and return the entry."""
     check_review_args(by, channel, statement)
     entry = {
         "at": now(),
@@ -99,7 +99,7 @@ def record_review(project, doc, by, channel, statement):
     }
     path = reviews_path(project)
     effects.mkdir(path.parent, parents=True, exist_ok=True)
-    # Uma linha JSON terminada em `\n` em qualquer sistema (o Windows trocaria por `\r\n` sem o `newline`).
+    # One JSON line ended by `\n` on any system (Windows would turn it into `\r\n` without `newline`).
     with effects.op("fs.write", path):
         _ensure_private_file(path)
         with path.open("a", encoding="utf-8", newline="\n") as stream:
@@ -116,12 +116,12 @@ def record_review(project, doc, by, channel, statement):
 
 
 def review_state(project, doc):
-    """Revisão que vale para o texto atual (a mais recente com o mesmo hash). Só lê."""
+    """The review that counts for the current text (the latest one with the same hash). Only reads."""
     current = review_hash(doc, project)
     path = reviews_path(project)
     if strict_is_file(path):
-        # `split("\n")`, não `splitlines()`: o autor grava com `ensure_ascii=False` uma linha por `\n`, e
-        # `splitlines()` quebraria também em U+2028/U+0085 dentro da frase da pessoa.
+        # `split("\n")`, not `splitlines()`: the writer saves one line per `\n` with `ensure_ascii=False`, and
+        # `splitlines()` would also break at U+2028/U+0085 inside the person's words.
         for raw in reversed(path.read_text(encoding="utf-8").split("\n")):
             try:
                 entry = json.loads(raw)

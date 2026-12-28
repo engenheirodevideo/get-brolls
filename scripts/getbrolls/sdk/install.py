@@ -1,12 +1,12 @@
-"""`plugins --action install|update`: trazer um plugin de uma pasta ou de um repositório git.
+"""`plugins --action install|update`: bring a plugin from a folder or from a git repository.
 
-Dois passos, como o `enable`: sem `--yes` só mostra o que chegaria (id, versão,
-permissões, contribuições, origem, commit e o sha256 do conteúdo já materializado)
-e nada fica em `plugins/`; com `--yes` **e** `--expect <sha256>` batendo com essa
-prévia, move para `plugins/<id>`, habilita com pin de hash e grava origem/commit
-em `plugins.json`. Nenhum código do plugin roda aqui — só o manifesto é lido.
+Two steps, like `enable`: without `--yes` it only shows what would arrive (id, version,
+permissions, contributions, origin, commit and the sha256 of the content already materialized)
+and nothing stays in `plugins/`; with `--yes` **and** an `--expect <sha256>` that matches that
+preview, it moves the plugin to `plugins/<id>`, enables it with a hash pin and records origin/commit
+in `plugins.json`. No plugin code runs here: only the manifest is read.
 
-A materialização (a cópia da pasta e a árvore git, que nunca é `checkout`ada) vive em `materialize`.
+The materialization (the copy of the folder and the git tree, which is never checked out) lives in `materialize`.
 """
 
 import logging
@@ -29,23 +29,23 @@ from .staging import (
 
 _log = logs.get("sdk")
 
-fetch_file = materialize.fetch_file  # o marketplace e os testes leem `install.fetch_file`
+fetch_file = materialize.fetch_file  # the marketplace and the tests read `install.fetch_file`
 
 
-# Quantos nomes de arquivo a prévia do install/update lista (o total vem sempre).
+# How many file names the install/update preview lists (the total is always there).
 PREVIEW_FILES_MAX = 50
 
 
 def _file_list(folder):
-    """Arquivos que o pin vai cobrir, para a prévia: total e nomes (no máximo `PREVIEW_FILES_MAX`)."""
+    """Files that the pin will cover, for the preview: total and names (`PREVIEW_FILES_MAX` at most)."""
     names = [rel.as_posix() for rel, _path in counted_files(folder)]
     return {"count": len(names), "names": names[:PREVIEW_FILES_MAX], "truncated": len(names) > PREVIEW_FILES_MAX}
 
 
 def _summary(manifest, origin, content, files, warnings=()):
-    """Prévia do install/update: manifesto, origem (com commit e ref), sha256, arquivos
-    e, quando o plugin declara `permissions.paths`, as raízes resolvidas que o pin vai
-    gravar. `warnings` junta os avisos da materialização aos das permissões."""
+    """Preview of install/update: manifest, origin (with commit and ref), sha256, files
+    and, when the plugin declares `permissions.paths`, the resolved roots that the pin will
+    record. `warnings` joins the warnings of the materialization to those of the permissions."""
     warnings = [*warnings, *loader.permission_warnings(manifest)]
     summary = {
         **loader.manifest_summary(manifest),
@@ -70,13 +70,13 @@ def _as_spec(source):
 
 
 def content_digest(source):
-    """`(sha256 do conteúdo, manifesto)` de `source` (`GitSource`, `FolderSource` ou
-    `--source`), sem instalar nada: o mesmo sha256 que a prévia do `install` mostraria.
+    """`(sha256 of the content, manifest)` of `source` (`GitSource`, `FolderSource` or
+    `--source`), without installing anything: the same sha256 that the `install` preview would show.
 
-    Materializa numa pasta temporária do sistema (nunca em `plugins/`), sempre
-    apagada no fim, e só lê o manifesto — nenhum código do plugin roda. Não confere
-    compatibilidade com esta instalação (`platforms`, `requires_getbrolls`): quem
-    monta um índice pode estar em outro sistema."""
+    It materializes into a temporary folder of the system (never in `plugins/`), always
+    deleted at the end, and only reads the manifest: no plugin code runs. It does not check
+    compatibility with this installation (`platforms`, `requires_getbrolls`): whoever
+    builds an index may be on another system."""
     spec = _as_spec(source)
     tmp = Path(effects.mkdtemp(prefix="gb-digest-"))
     try:
@@ -90,11 +90,11 @@ def content_digest(source):
 
 
 def check_expect(expect, sha, *, action, plugin_id, announce=True):
-    """`loader.check_expect` (compartilhado com o `enable` de plugin suspenso), com o log da confirmação.
+    """`loader.check_expect` (shared with the `enable` of a suspended plugin), with the log of the confirmation.
 
-    A recusa vira `plugin_confirm_refused` (`expect_missing` ou `expect_mismatch`, com o `error_code`);
-    passar vira `plugin_confirmed`, a menos que `announce=False` (o marketplace confere um valor
-    derivado antes e o sha256 do conteúdo depois: a confirmação é uma só).
+    A refusal becomes `plugin_confirm_refused` (`expect_missing` or `expect_mismatch`, with the `error_code`);
+    passing becomes `plugin_confirmed`, unless `announce=False` (the marketplace checks a derived
+    value first and the sha256 of the content later: there is only one confirmation).
     """
     try:
         loader.check_expect(expect, sha)
@@ -106,7 +106,7 @@ def check_expect(expect, sha, *, action, plugin_id, announce=True):
         logs.event(_log, logging.INFO, "plugin_confirmed", action=action, plugin=plugin_id, sha256=sha[:12])
 
 
-# Chaves que um chamador (o marketplace) pode acrescentar à origem gravada.
+# Keys that a caller (the marketplace) can add to the recorded origin.
 ORIGIN_EXTRA_KEYS = ("marketplace", "tier", "index_commit")
 
 
@@ -114,21 +114,21 @@ def _with_extra(origin, origin_extra):
     extra = dict(origin_extra or {})
     unknown = set(extra) - set(ORIGIN_EXTRA_KEYS)
     if unknown:
-        raise ValueError(f"origin_extra só aceita {', '.join(ORIGIN_EXTRA_KEYS)}: {', '.join(sorted(unknown))}.")
+        raise ValueError(f"origin_extra only accepts {', '.join(ORIGIN_EXTRA_KEYS)}, not {', '.join(sorted(unknown))}.")
     if any(value is not None and not isinstance(value, str) for value in extra.values()):
-        raise ValueError("origin_extra só aceita texto ou None.")
+        raise ValueError("origin_extra only accepts text or None.")
     return {**origin, **extra}
 
 
 def _origin_kind(origin):
-    """De onde veio o plugin, para o log: `marketplace`, `git` (repositório) ou `folder` (pasta comum)."""
+    """Where the plugin came from, for the log: `marketplace`, `git` (repository) or `folder` (regular folder)."""
     if origin.get("marketplace"):
         return "marketplace"
     return "git" if origin.get("commit") else "folder"
 
 
 def _log_preview(action, manifest, origin, preview, current=None):
-    """`plugin_preview` (INFO): o que a prévia mostrou, em ids e contagens (nunca caminho, URL nem nome de arquivo)."""
+    """`plugin_preview` (INFO): what the preview showed, in ids and counts (never a path, a URL or a file name)."""
     added = loader.permissions_added(current["permissions"] if current else None, manifest["permissions"])
     logs.event(
         _log,
@@ -149,28 +149,28 @@ def _log_preview(action, manifest, origin, preview, current=None):
 def install(  # noqa: PLR0913 - keyword-only pin options, one per CLI flag
     source, confirm, expect=None, *, commit=None, ref=None, subdir=None
 ):  # pylint: disable=too-many-arguments  # keyword-only pin options, one per CLI flag
-    """Prévia (sem `confirm`) ou instalação de um plugin a partir de pasta local ou URL git.
+    """Preview (without `confirm`) or installation of a plugin from a local folder or a git URL.
 
-    `commit` fixa o commit (senão, `ref` — ausente vale `HEAD` — é resolvida na
-    origem); `subdir` é a pasta do plugin dentro do repositório. Confirmar exige o
-    sha256 da prévia em `expect`; o plugin sai instalado e habilitado."""
+    `commit` pins the commit (otherwise `ref`, `HEAD` when absent, is resolved at the
+    origin); `subdir` is the folder of the plugin inside the repository. Confirming needs the
+    sha256 of the preview in `expect`; the plugin ends up installed and enabled."""
     spec = git_source.parse_source(source, commit=commit, ref=ref, subdir=subdir)
     return install_from(spec, confirm, expect)
 
 
 def install_from(spec, confirm, expect=None, *, verify=None, origin_extra=None):
-    """`install` a partir de um `git_source.Source` já montado.
+    """`install` from a `git_source.Source` that is already built.
 
-    `verify(manifest, sha256)` roda depois de materializar e antes da prévia; um
-    `ValueError` dele recusa o install e o staging é apagado. `origin_extra`
-    acrescenta `marketplace`/`tier`/`index_commit` à origem gravada."""
+    `verify(manifest, sha256)` runs after materializing and before the preview; a
+    `ValueError` from it refuses the install and the staging is deleted. `origin_extra`
+    adds `marketplace`/`tier`/`index_commit` to the recorded origin."""
     with _staging_names_hidden():
         return _install_from(spec, confirm, expect, (verify, origin_extra))
 
 
 def _install_from(spec, confirm, expect, hooks):
     verify, origin_extra = hooks
-    loader.read_state()  # plugins.json corrompido recusa antes de qualquer mutação.
+    loader.read_state()  # a corrupted plugins.json refuses before any mutation.
     _sweep_stale_staging()
     staging = _staging()
     try:
@@ -183,7 +183,7 @@ def _install_from(spec, confirm, expect, hooks):
                 _log,
                 "plugin_refused",
                 ValueError(
-                    f"Plugin {manifest['id']} já está instalado; use plugins --action update --id {manifest['id']}."
+                    f"Plugin {manifest['id']} is already installed; use plugins --action update --id {manifest['id']}."
                 ),
                 action="install",
                 plugin=manifest["id"],
@@ -214,13 +214,13 @@ def _install_from(spec, confirm, expect, hooks):
 
 
 def _pin_then_move(manifest, origin, content, move, *, enabled=True):
-    """Grava o pin (do conteúdo conferido no staging) e só depois põe a pasta em `plugins/<id>` (`move()`).
+    """Write the pin (of the content checked in the staging) and only then put the folder in `plugins/<id>` (`move()`).
 
-    Vale para o `install` e para o `update`. Nessa ordem, um `plugins.json` que não grava (disco cheio)
-    não deixa pasta sem pin, que o `install` chamaria de "já instalado" e o `update` de "não foi instalado
-    por install", nem código novo com o pin antigo (suspenso, sem o conteúdo de antes). Se a troca de
-    pasta falhar, o `plugins.json` volta ao que era. `enabled` como em `loader.pin`. Devolve
-    `(sha256 gravado, o que move() devolveu)`."""
+    It applies to `install` and to `update`. In this order, a `plugins.json` that cannot be written (full disk)
+    leaves no folder without a pin, which `install` would call "already installed" and `update` "not installed
+    by install", and no new code with the old pin (suspended, without the content from before). If the swap of
+    the folder fails, `plugins.json` goes back to what it was. `enabled` as in `loader.pin`. Returns
+    `(recorded sha256, what move() returned)`."""
     previous = loader.read_state()
     pinned_sha = loader.pin(manifest, loader.plugins_root() / manifest["id"], origin, enabled=enabled, content=content)
     try:
@@ -252,7 +252,7 @@ def _diff(old_folder, old_manifest, new_folder, new_manifest):
 
 
 class _Staged(NamedTuple):
-    """O que o `update` materializou no staging e conferiu, antes de trocar a pasta."""
+    """What `update` materialized in the staging and checked, before swapping the folder."""
 
     origin: dict
     manifest: dict
@@ -262,9 +262,9 @@ class _Staged(NamedTuple):
 
 
 def _stage_update(plugin_id, spec, staging, installed, hooks):
-    """Materializa `spec` em `staging`, confere o manifesto e monta a prévia com o diff.
+    """Materialize `spec` into `staging`, check the manifest and build the preview with the diff.
 
-    `installed` é `(pasta, manifesto)` do plugin instalado; `hooks`, `(verify, origin_extra)`."""
+    `installed` is `(folder, manifest)` of the installed plugin; `hooks`, `(verify, origin_extra)`."""
     folder, current = installed
     verify, origin_extra = hooks
     origin, warnings = _materialize(spec, staging)
@@ -274,7 +274,7 @@ def _stage_update(plugin_id, spec, staging, installed, hooks):
         raise logs.refusal(
             _log,
             "plugin_refused",
-            ValueError(f"A origem agora traz o plugin {manifest['id']}, não {plugin_id}; nada foi trocado."),
+            ValueError(f"The origin now has the plugin {manifest['id']}, not {plugin_id}; nothing was replaced."),
             action="update",
             plugin=plugin_id,
             reason="id_mismatch",
@@ -288,24 +288,24 @@ def _stage_update(plugin_id, spec, staging, installed, hooks):
 
 
 def _swap_in(plugin_id, folder, staging):
-    """Troca a pasta instalada `folder` pelo conteúdo de `staging` e devolve onde ficou a antiga
-    (`.old-*`), que quem chamou apaga depois de o pin estar gravado."""
+    """Swap the installed folder `folder` for the content of `staging` and return where the old one is
+    (`.old-*`), which the caller deletes after the pin is written."""
     with effects.op("plugin.install", plugin_id):
         retired = folder.with_name(_new_old_staging_name(plugin_id))
         effects.replace(folder, retired)
         try:
             effects.replace(staging, folder)
         except OSError as exc:
-            # A troca de verdade falhou no meio — devolve o conteúdo antigo
-            # ao lugar em vez de deixar o plugin sem pasta nenhuma.
+            # The real swap failed halfway: put the old content back in its
+            # place instead of leaving the plugin with no folder at all.
             try:
                 effects.replace(retired, folder)
             except OSError as rollback_exc:
                 logs.event(_log, logging.ERROR, "plugin_swap_failed", plugin=plugin_id, rolled_back=False)
                 raise ValueError(
-                    f"A troca de {plugin_id} falhou ({type(exc).__name__}) e desfazê-la também falhou "
-                    f"({type(rollback_exc).__name__}); o conteúdo anterior pode estar em {labels.shown(retired)}, "
-                    f"não em {labels.shown(folder)}. Confira as duas pastas manualmente antes de tentar de novo."
+                    f"Replacing {plugin_id} failed ({type(exc).__name__}), and undoing it also failed "
+                    f"({type(rollback_exc).__name__}). The previous content may be in {labels.shown(retired)}, "
+                    f"not in {labels.shown(folder)}. Check both folders by hand before you try again."
                 ) from rollback_exc
             logs.event(_log, logging.WARNING, "plugin_swap_failed", plugin=plugin_id, rolled_back=True)
             raise
@@ -313,12 +313,12 @@ def _swap_in(plugin_id, folder, staging):
 
 
 def update(plugin_id, confirm, expect=None, *, commit=None):
-    """Prévia (com o diff) ou troca de um plugin instalado pela versão da origem gravada.
+    """Preview (with the diff) or swap of an installed plugin for the version at the recorded origin.
 
-    Sem `commit`, a ref gravada (ausente vale `HEAD`) é resolvida de novo na origem;
-    com `commit`, fixa aquele commit (inclusive um anterior, para voltar atrás).
-    Confirmar exige o sha256 da prévia em `expect`; um plugin desabilitado continua
-    desabilitado."""
+    Without `commit`, the recorded ref (`HEAD` when absent) is resolved again at the origin;
+    with `commit`, that commit is pinned (an earlier one too, to go back).
+    Confirming needs the sha256 of the preview in `expect`; a disabled plugin stays
+    disabled."""
     origin = _recorded_origin(plugin_id, loader.read_state())
     return update_from(plugin_id, recorded_spec(plugin_id, origin, commit), confirm, expect)
 
@@ -328,26 +328,26 @@ def _origin_refused(plugin_id, reason, message):
 
 
 def _origin_gone(plugin_id, source, problem):
-    """A origem gravada não serve mais: o plugin só volta de outra origem."""
+    """The recorded origin no longer works: the plugin only comes back from another origin."""
     return _origin_refused(
         plugin_id,
         "origin_unavailable",
-        f"A origem gravada do plugin {plugin_id} ({source}) não serve mais para o update: {problem}. Para trazer o "
-        f"plugin de outra origem, rode plugins --action remove --id {plugin_id} --yes e depois "
-        "plugins --action install --source <pasta ou URL git>.",
+        f"The recorded origin of the plugin {plugin_id} ({source}) no longer works for the update: {problem}. "
+        f"To bring the plugin from another origin, run plugins --action remove --id {plugin_id} --yes and then "
+        "plugins --action install --source <folder or git URL>.",
     )
 
 
 def _check_recorded_folder(plugin_id, origin, commit):
-    """A pasta gravada em `origin` tem que servir do jeito que a instalação a gravou.
+    """The folder recorded in `origin` has to work the way the installation recorded it.
 
-    Cada recusa diz o conserto certo: só a pasta que sumiu (ou deixou de ser o repositório
-    da instalação) pede outra origem. Um `.git` quebrado se conserta no lugar, e um
-    `--commit` numa pasta comum é o erro da flag, não da origem."""
+    Each refusal says the right fix: only a folder that is gone (or is no longer the repository
+    of the installation) needs another origin. A broken `.git` is fixed in place, and a
+    `--commit` on a regular folder is an error of the flag, not of the origin."""
     source = origin["source"]
     folder = Path(source).expanduser()
     if not strict_is_dir(folder):
-        raise _origin_gone(plugin_id, source, "a pasta não existe mais")
+        raise _origin_gone(plugin_id, source, "the folder no longer exists")
     folder = folder.resolve()
     if git_source.is_repository(folder):
         return
@@ -356,30 +356,31 @@ def _check_recorded_folder(plugin_id, origin, commit):
         raise _origin_refused(
             plugin_id,
             "origin_invalid_worktree",
-            f"A origem gravada do plugin {plugin_id} ({source}) tem um .git que não é a pasta de um repositório "
-            "nem o gitfile de uma worktree ou submódulo desta pasta (link, gitfile copiado ou quebrado). Conserte "
-            "o .git (numa worktree, git worktree repair) ou tire o .git para a pasta ser copiada como pasta comum, "
-            "e rode o update de novo.",
+            f"The recorded origin of the plugin {plugin_id} ({source}) has a .git that is neither the folder of a "
+            "repository nor the gitfile of a worktree or submodule of this folder (a link, or a copied or broken "
+            "gitfile). Fix the .git (in a worktree, git worktree repair) or remove the .git to copy the folder as a "
+            "regular folder, and run the update again.",
         )
     if origin.get("ref") is not None or origin.get("subdir") is not None:
-        raise _origin_gone(plugin_id, source, "a pasta não é mais o repositório git que era na instalação")
+        raise _origin_gone(plugin_id, source, "the folder is no longer the git repository that it was at installation")
     if commit is not None:
         raise _origin_refused(
             plugin_id,
             "pin_flags_on_folder",
-            f"--commit só vale para plugin instalado de um repositório git, e a origem gravada do plugin "
-            f"{plugin_id} ({source}) é uma pasta comum: rode plugins --action update --id {plugin_id} sem --commit.",
+            f"--commit only applies to a plugin installed from a git repository, and the recorded origin of the "
+            f"plugin {plugin_id} ({source}) is a regular folder: run plugins --action update --id {plugin_id} "
+            "without --commit.",
         )
 
 
 def recorded_spec(plugin_id, origin, commit=None):
-    """A origem gravada de `plugin_id` (`sources.<id>` do plugins.json) como `git_source.Source`.
+    """The recorded origin of `plugin_id` (`sources.<id>` of plugins.json) as a `git_source.Source`.
 
-    Passa pela mesma validação de um `--source` novo, mas a recusa fala da origem gravada e do
-    conserto (`_check_recorded_folder`): a pessoa não digitou `--source` nenhum no `update`. Só
-    o `commit` (o `--commit` do update) é dela, e é conferido antes, com a própria mensagem.
-    Uma URL (ou ref/subpasta) gravada que a validação de hoje não aceita mais deixa também a
-    linha `git_source_refused` com a regra que falhou."""
+    It goes through the same validation as a new `--source`, but the refusal talks about the recorded origin and
+    the fix (`_check_recorded_folder`): the person typed no `--source` in `update`. Only `commit` (the
+    `--commit` of update) is theirs, and it is checked first, with its own message.
+    A recorded URL (or ref/subfolder) that today's validation no longer accepts also leaves the
+    `git_source_refused` line with the rule that failed."""
     if commit is not None:
         git_source.validate_commit(commit)
     source = origin["source"]
@@ -389,9 +390,9 @@ def recorded_spec(plugin_id, origin, commit=None):
         return git_source.parse_source(source, commit=commit, ref=origin.get("ref"), subdir=origin.get("subdir"))
     except ValueError as exc:
         problem = (
-            "a URL não é mais aceita"
+            "the URL is no longer accepted"
             if git_source.is_remote(source)
-            else "a ref ou a subpasta gravada não é mais aceita"
+            else "the recorded ref or subfolder is no longer accepted"
         )
         raise _origin_gone(plugin_id, source, problem) from exc
 
@@ -403,8 +404,8 @@ def _recorded_origin(plugin_id, state):
             _log,
             "plugin_refused",
             ValueError(
-                f"Plugin {plugin_id} não foi instalado por plugins --action install; "
-                "atualize a pasta à mão e rode enable."
+                f"Plugin {plugin_id} was not installed by plugins --action install. "
+                "Update the folder by hand and run enable."
             ),
             action="update",
             plugin=plugin_id,
@@ -416,16 +417,16 @@ def _recorded_origin(plugin_id, state):
 def update_from(  # noqa: PLR0913 - keyword-only hooks, as in install_from
     plugin_id, spec, confirm, expect=None, *, verify=None, origin_extra=None
 ):  # pylint: disable=too-many-arguments  # keyword-only hooks, as in install_from
-    """`update` de `plugin_id` a partir de um `git_source.Source` já montado.
+    """`update` of `plugin_id` from a `git_source.Source` that is already built.
 
-    `verify` e `origin_extra` como em `install_from`. O plugin tem que ter sido
-    instalado por `install` (origem gravada)."""
+    `verify` and `origin_extra` as in `install_from`. The plugin must have been
+    installed by `install` (recorded origin)."""
     with _staging_names_hidden():
         return _update_from(plugin_id, spec, confirm, expect, (verify, origin_extra))
 
 
 def _update_from(plugin_id, spec, confirm, expect, hooks):
-    state = loader.read_state()  # plugins.json corrompido recusa antes de qualquer mutação.
+    state = loader.read_state()  # a corrupted plugins.json refuses before any mutation.
     _recorded_origin(plugin_id, state)
     was_enabled = plugin_id in state.get("enabled", {})
     _sweep_stale_staging()
@@ -437,8 +438,8 @@ def _update_from(plugin_id, spec, confirm, expect, hooks):
             _log_preview("update", staged.manifest, staged.origin, staged.preview, current)
             return {"updated": False, "plugin": staged.preview, "diff": staged.diff, "note": loader.EXPECT_NOTE}
         check_expect(expect, staged.content.sha, action="update", plugin_id=plugin_id)
-        # Pin antes da troca, como no `install`. Atualizar o conteúdo não liga de volta um plugin que
-        # estava desabilitado — só quem já estava habilitado sai daqui com pin novo (senão o pin some).
+        # Pin before the swap, as in `install`. Updating the content does not turn a plugin that was
+        # disabled back on: only one that was already enabled leaves here with a new pin (otherwise the pin is gone).
         sha_after, retired = _pin_then_move(
             staged.manifest,
             staged.origin,
@@ -468,7 +469,7 @@ def _update_from(plugin_id, spec, confirm, expect, hooks):
     }
     if not was_enabled:
         result["note"] = (
-            "Plugin atualizado, mas continua desabilitado (já estava antes do update); "
-            f"rode `plugins --action enable --id {plugin_id} --yes` para habilitar."
+            "Plugin updated, but it is still disabled (it already was before the update). "
+            f"Run `plugins --action enable --id {plugin_id} --yes` to enable it."
         )
     return result

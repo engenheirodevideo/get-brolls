@@ -1,9 +1,9 @@
-"""Proxy de saída conferida da rota aberta: toda conexão do yt-dlp e do FFmpeg passa pela regra de destino público.
+"""Checked egress proxy of the open route: each yt-dlp and FFmpeg connection goes through the public destination rule.
 
-O yt-dlp e o FFmpeg seguem redirecionamento e buscam segmento, chave e variante por conta própria.
-Atrás do proxy, cada uma dessas conexões vira um `CONNECT host:443` que o proxy resolve e confere
-antes de conectar: loopback, link-local (metadados de nuvem), rede privada, NAT64 e IPv6 que embute
-IPv4 são recusados, sem conexão nenhuma ao destino. Tudo offline: só sockets em 127.0.0.1.
+yt-dlp and FFmpeg follow redirects and fetch segments, keys and variants on their own.
+Behind the proxy, each of those connections becomes a `CONNECT host:443` that the proxy resolves and checks
+before it connects: loopback, link-local (cloud metadata), private network, NAT64 and IPv6 that embeds
+IPv4 are refused, with no connection at all to the destination. All offline: only sockets on 127.0.0.1.
 """
 
 import os
@@ -16,8 +16,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 from test_open_web_video import MEDIA_PLAYLIST, STREAM, fake_get_text, fake_media_run
 
 from getbrolls import effects, egress_proxy, http, social, web_text
@@ -31,8 +31,8 @@ PRIVATE_TARGETS = (
     ("[64:ff9b::7f00:1]", "64:ff9b::7f00:1"),
     ("[::ffff:7f00:1]", "::ffff:7f00:1"),
     ("[::7f00:1]", "::7f00:1"),
-    ("metadados.example", "169.254.169.254"),
-    ("interno.example", "127.0.0.1"),
+    ("metadata.example", "169.254.169.254"),
+    ("internal.example", "127.0.0.1"),
     ("nat64.example", "64:ff9b::a00:1"),
 )
 
@@ -44,7 +44,7 @@ def answer_for(ip, port=443):
 
 
 def dial(proxy_url):
-    """Um cliente ligado ao proxy pelo IP, sem DNS (o `getaddrinfo` dos testes é falso)."""
+    """A client connected to the proxy by IP, without DNS (the `getaddrinfo` of the tests is fake)."""
     # effect-exempt: test client of the local proxy under test, loopback only
     client = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
@@ -57,7 +57,7 @@ def dial(proxy_url):
 
 
 def exchange(proxy_url, request):
-    """Manda `request` ao proxy e devolve a primeira linha da resposta."""
+    """Send `request` to the proxy and return the first line of the response."""
     with dial(proxy_url) as client:
         client.sendall(request)
         data = b""
@@ -70,7 +70,7 @@ def exchange(proxy_url, request):
 
 
 class Listener:
-    """Um servidor TCP em 127.0.0.1 que conta conexões e ecoa o que recebe (o "destino" dos testes)."""
+    """A TCP server on 127.0.0.1 that counts connections and echoes what it receives (the tests' "destination")."""
 
     def __init__(self, test):
         # effect-exempt: loopback listener that stands in for the destination in the test
@@ -96,7 +96,7 @@ class Listener:
                 conn.settimeout(2)
                 try:
                     data = conn.recv(1024)
-                    conn.sendall(b"eco:" + data)
+                    conn.sendall(b"echo:" + data)
                 except OSError:
                     pass
 
@@ -110,7 +110,7 @@ class ConnectRefusalTests(unittest.TestCase):
     def setUp(self):
         self.proxy = self.enterContext(egress_proxy.GuardedProxy())
         self.connect = self.enterContext(
-            patch.object(egress_proxy, "_connect", side_effect=AssertionError("conectou num destino recusado"))
+            patch.object(egress_proxy, "_connect", side_effect=AssertionError("connected to a refused destination"))
         )
 
     def test_the_proxy_listens_only_on_loopback(self):
@@ -135,7 +135,7 @@ class ConnectRefusalTests(unittest.TestCase):
         self.connect.assert_not_called()
 
     def test_plain_http_other_ports_and_odd_targets_are_refused_without_dns(self):
-        with patch.object(socket, "getaddrinfo", side_effect=AssertionError("sem DNS")):
+        with patch.object(socket, "getaddrinfo", side_effect=AssertionError("no DNS")):
             for request in (
                 b"GET http://cdn.example/seg.ts HTTP/1.1\r\nHost: cdn.example\r\n\r\n",
                 b"CONNECT cdn.example:80 HTTP/1.1\r\n\r\n",
@@ -155,14 +155,14 @@ class ConnectRefusalTests(unittest.TestCase):
             patch.object(socket, "getaddrinfo", return_value=answer_for("127.0.0.1")),
             self.assertLogs("getbrolls.egress_proxy", level="WARNING") as cm,
         ):
-            exchange(self.proxy.url, b"CONNECT interno.example:443 HTTP/1.1\r\n\r\n")
+            exchange(self.proxy.url, b"CONNECT internal.example:443 HTTP/1.1\r\n\r\n")
         joined = "\n".join(cm.output)
-        self.assertIn("host=interno.example", joined)
+        self.assertIn("host=internal.example", joined)
         self.assertNotIn("127.0.0.1", joined)
 
 
 class TunnelTests(unittest.TestCase):
-    """Destino público: o túnel liga ao IP conferido (sem novo DNS) e passa os bytes nos dois sentidos."""
+    """Public destination: the tunnel connects to the checked IP (no new DNS lookup) and passes the bytes both ways."""
 
     def test_a_public_destination_is_tunnelled_to_the_checked_address(self):
         listener = Listener(self)
@@ -172,7 +172,7 @@ class TunnelTests(unittest.TestCase):
             lookups.append(host)
             return answer_for("127.0.0.1", listener.port)
 
-        # Só aqui o loopback conta como "público": o destino de verdade do teste é o listener local.
+        # Only here does loopback count as "public": the real destination of the test is the local listener.
         real_global = http.public_address
         with (
             egress_proxy.GuardedProxy() as proxy,
@@ -180,21 +180,21 @@ class TunnelTests(unittest.TestCase):
             patch.object(http, "public_address", side_effect=lambda ip: ip == "127.0.0.1" or real_global(ip)),
             dial(proxy.url) as client,
         ):
-            client.sendall(b"CONNECT cdn.example:443 HTTP/1.1\r\n\r\nola")
+            client.sendall(b"CONNECT cdn.example:443 HTTP/1.1\r\n\r\nhello")
             data = b""
-            while not data.endswith(b"eco:ola"):
+            while not data.endswith(b"echo:hello"):
                 chunk = client.recv(1024)
                 if not chunk:
                     break
                 data += chunk
         self.assertTrue(data.startswith(b"HTTP/1.1 200"))
-        self.assertTrue(data.endswith(b"eco:ola"))
+        self.assertTrue(data.endswith(b"echo:hello"))
         self.assertEqual(["cdn.example"], lookups)
         self.assertEqual(1, listener.accepted)
 
     def test_a_redirect_to_a_private_host_is_its_own_connect_and_is_refused(self):
-        # Um redirecionamento (ou um segmento em outro host) é outra conexão: outro CONNECT, outra conferência.
-        answers = {"cdn.example": answer_for(PUBLIC_IP), "interno.example": answer_for("169.254.169.254")}
+        # A redirect (or a segment on another host) is another connection: another CONNECT, another check.
+        answers = {"cdn.example": answer_for(PUBLIC_IP), "internal.example": answer_for("169.254.169.254")}
         opened = []
         with (
             egress_proxy.GuardedProxy() as proxy,
@@ -204,12 +204,12 @@ class TunnelTests(unittest.TestCase):
             ),
         ):
             self.assertIn("200", exchange(proxy.url, b"CONNECT cdn.example:443 HTTP/1.1\r\n\r\n"))
-            self.assertIn("403", exchange(proxy.url, b"CONNECT interno.example:443 HTTP/1.1\r\n\r\n"))
+            self.assertIn("403", exchange(proxy.url, b"CONNECT internal.example:443 HTTP/1.1\r\n\r\n"))
         self.assertEqual([answers["cdn.example"]], opened)
 
 
 def _closed_pair():
-    """Um socket que já fechou do outro lado: o túnel abre e termina logo."""
+    """A socket already closed on the other side: the tunnel opens and ends at once."""
     left, right = socket.socketpair()
     right.close()
     return left
@@ -217,7 +217,7 @@ def _closed_pair():
 
 class EnvironmentTests(unittest.TestCase):
     def test_every_proxy_variable_points_to_the_proxy_and_no_proxy_is_dropped(self):
-        base = {"PATH": "/bin", "no_proxy": "*", "NO_PROXY": "*", "HTTPS_PROXY": "http://outro:3128"}
+        base = {"PATH": "/bin", "no_proxy": "*", "NO_PROXY": "*", "HTTPS_PROXY": "http://other:3128"}
         env = egress_proxy.environment(base, "http://127.0.0.1:5")
         for key in ("http_proxy", "https_proxy", "all_proxy", "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"):
             self.assertEqual("http://127.0.0.1:5", env[key])
@@ -227,7 +227,7 @@ class EnvironmentTests(unittest.TestCase):
 
 
 class YtDlpRunsBehindTheProxyTests(unittest.TestCase):
-    """O argv e o ambiente que chegam ao yt-dlp: `--proxy` do proxy no ar, e nada disso para o YouTube."""
+    """The argv and the environment that reach yt-dlp: `--proxy` with the running proxy, and none of it for YouTube."""
 
     def capture(self, url, pages, call=None):
         seen = []
@@ -273,11 +273,11 @@ class YtDlpRunsBehindTheProxyTests(unittest.TestCase):
         proxy = argv[argv.index("--proxy") + 1]
         self.assertRegex(proxy, r"^http://127\.0\.0\.1:\d+$")
         self.assertLess(argv.index("--proxy"), argv.index("--"))
-        self.assertTrue(seen[0]["alive"], "o proxy estava no ar durante o yt-dlp")
+        self.assertTrue(seen[0]["alive"], "the proxy was up while yt-dlp ran")
         self.assertEqual(proxy, env["https_proxy"])
         self.assertEqual(proxy, env["http_proxy"])
         self.assertNotIn("no_proxy", env)
-        # Depois do comando, o proxy não escuta mais.
+        # After the command, the proxy no longer listens.
         with self.assertRaises(OSError):
             dial(proxy).close()
 
@@ -289,7 +289,7 @@ class YtDlpRunsBehindTheProxyTests(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("ffmpeg"), "FFmpeg required")
 class RealToolsHonourTheProxyTests(unittest.TestCase):
-    """O FFmpeg e o yt-dlp de verdade passam pelo proxy: o destino local nunca recebe a conexão."""
+    """The real FFmpeg and yt-dlp go through the proxy: the local destination never receives the connection."""
 
     def run_tool(self, argv, env):
         # effect-exempt: runs the real FFmpeg/yt-dlp against a loopback-only setup to prove the proxy is used
@@ -307,7 +307,7 @@ class RealToolsHonourTheProxyTests(unittest.TestCase):
             env = egress_proxy.environment(os.environ, proxy.url)
             result = self.run_tool(["ffmpeg", "-v", "error", "-i", self.target, "-f", "null", "-"], env)
         self.assertNotEqual(0, result.returncode)
-        self.assertEqual(0, self.listener.accepted, "o FFmpeg conectou direto, fora do proxy")
+        self.assertEqual(0, self.listener.accepted, "FFmpeg connected directly, outside the proxy")
         self.assertIn("reason=port_not_allowed", "\n".join(cm.output))
 
     @unittest.skipUnless(shutil.which("yt-dlp"), "yt-dlp required")
@@ -320,7 +320,7 @@ class RealToolsHonourTheProxyTests(unittest.TestCase):
             argv = [str(shutil.which("yt-dlp")), "--ignore-config", "--proxy", proxy.url, "--retries", "0"]
             result = self.run_tool([*argv, "--socket-timeout", "5", "--skip-download", "--", self.target], env)
         self.assertNotEqual(0, result.returncode)
-        self.assertEqual(0, self.listener.accepted, "o yt-dlp conectou direto, fora do proxy")
+        self.assertEqual(0, self.listener.accepted, "yt-dlp connected directly, outside the proxy")
         self.assertIn("reason=port_not_allowed", "\n".join(cm.output))
 
 

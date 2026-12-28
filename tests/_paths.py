@@ -1,18 +1,18 @@
-"""Caminhos comuns aos testes: raiz do repositório, CLI e o par SKILL.md.
+"""Paths shared by the tests: the repository root, the CLI and the pair of SKILL.md files.
 
-Também escolhe *qual* CLI os testes de subprocesso exercitam:
+It also chooses *which* CLI the subprocess tests exercise:
 
-- `GB_TEST_CLI=checkout` (padrão): `python scripts/gb.py`, direto do repositório.
-- `GB_TEST_CLI=wheel`: `GB_TEST_WHEEL_PYTHON -P -m getbrolls`, o pacote instalado
-  de um wheel num venv fora do repositório (`-P` impede o diretório atual de
-  entrar em `sys.path`; `_isolation` também remove `PYTHONPATH` nesse modo).
+- `GB_TEST_CLI=checkout` (default): `python scripts/gb.py`, straight from the repository.
+- `GB_TEST_CLI=wheel`: `GB_TEST_WHEEL_PYTHON -P -m getbrolls`, the package installed
+  from a wheel in a venv outside the repository (`-P` keeps the current folder out of
+  `sys.path`; `_isolation` also removes `PYTHONPATH` in this mode).
 
-Só os subprocessos mudam. Os testes em processo (`cli.main`, imports de
-`getbrolls`) exercitam sempre o checkout, em qualquer modo.
+Only the subprocesses change. The in-process tests (`cli.main`, imports of
+`getbrolls`) always exercise the checkout, in any mode.
 
-Importar este módulo tem o efeito colateral de inserir `scripts/` em
-`sys.path`, exatamente como cada arquivo de teste faz hoje na própria
-abertura — aqui isso acontece uma vez só, no import.
+Importing this module has the side effect of inserting `scripts/` into
+`sys.path`, exactly as each test file does today at its own
+beginning; here it happens only once, on import.
 """
 
 import functools
@@ -29,20 +29,20 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 CLI = ROOT / "scripts" / "gb.py"
 SKILLS = (ROOT / "SKILL.md", ROOT / "skills" / "get-brolls" / "SKILL.md")
-# As duas pastas da origem oficial (pinada pelo core): pontes para ferramentas externas e plugins do getbrolls.
+# The two folders of the official origin (pinned by the core): bridges to external tools and getbrolls plugins.
 OFFICIAL_ROOTS = (ROOT / "plugins" / "bridges", ROOT / "plugins" / "getbrolls")
 
 sys.path.insert(0, str(ROOT / "scripts"))
 
 MODE = os.environ.get("GB_TEST_CLI", "checkout")
 if MODE not in {"checkout", "wheel"}:
-    raise RuntimeError(f"GB_TEST_CLI deve ser 'checkout' ou 'wheel', não {MODE!r}.")
+    raise RuntimeError(f"GB_TEST_CLI must be 'checkout' or 'wheel', not {MODE!r}.")
 WHEEL_MODE = MODE == "wheel"
 WHEEL_PYTHON = os.environ.get("GB_TEST_WHEEL_PYTHON")
 if WHEEL_MODE and not WHEEL_PYTHON:
-    raise RuntimeError("GB_TEST_CLI=wheel exige GB_TEST_WHEEL_PYTHON com o python do venv que tem o wheel instalado.")
+    raise RuntimeError("GB_TEST_CLI=wheel needs GB_TEST_WHEEL_PYTHON: the python of the venv with the wheel installed.")
 
-# O que todo teste de subprocesso usa no lugar de `[sys.executable, CLI]`.
+# What every subprocess test uses instead of `[sys.executable, CLI]`.
 CLI_ARGV: tuple[str, ...] = (str(WHEEL_PYTHON), "-P", "-m", "getbrolls") if WHEEL_MODE else (sys.executable, str(CLI))
 
 
@@ -61,19 +61,19 @@ def pinned_version(name: str) -> str:
 
 
 def cli(*args) -> list[str]:
-    """Argv completo de uma chamada à CLI sob teste."""
+    """Full argv of a call to the CLI under test."""
     return [*CLI_ARGV, *map(str, args)]
 
 
 def wheel_origin(version_output: str) -> str | None:
-    """Origem dos dados que `--version` informa ("wheel" ou "checkout"); None se não informa."""
+    """Origin of the data that `--version` reports ("wheel" or "checkout"); None when it reports none."""
     found = re.search(r"\b(wheel|checkout)\b", version_output, re.IGNORECASE)
     return found.group(1).lower() if found else None
 
 
 @functools.cache
 def _wheel_cli_command() -> tuple[str, ...]:
-    """Prefixo que o pacote instalado põe nos comandos sugeridos (perguntado a ele, uma vez)."""
+    """Prefix that the installed package puts on the suggested commands (asked of the package, once)."""
     probe = "import json; from getbrolls import _paths; print(json.dumps(_paths.cli_command()))"
     done = subprocess.run(
         [str(WHEEL_PYTHON), "-P", "-c", probe], capture_output=True, text=True, encoding="utf-8", check=True
@@ -82,18 +82,18 @@ def _wheel_cli_command() -> tuple[str, ...]:
 
 
 def _install():
-    # Import tardio: `_isolation` precisa vir antes de qualquer `getbrolls`.
+    # Late import: `_isolation` must come before any `getbrolls`.
     return importlib.import_module("getbrolls._paths")
 
 
 def command_text(*args: str, os_name: str | None = None) -> str:
-    """Comando completo da CLI desta instalação, como o `status` o escreveria."""
+    """Full CLI command of this installation, as `status` would write it."""
     install = _install()
     return " ".join([install.cli_prefix_text(os_name), *(install.quote_arg(arg, os_name) for arg in args)])
 
 
 def _nt_backslashes(text: str, start: int) -> tuple[str, int]:
-    """Barras a partir de `start`: (texto literal, próximo índice)."""
+    """Backslashes from `start` on: (literal text, next index)."""
     end = start
     while end < len(text) and text[end] == "\\":
         end += 1
@@ -106,7 +106,7 @@ def _nt_backslashes(text: str, start: int) -> tuple[str, int]:
 
 
 def _nt_token(text: str, start: int) -> tuple[str, int]:
-    """Um argumento pelas regras do CommandLineToArgvW, a partir de `start`."""
+    """One argument by the rules of CommandLineToArgvW, from `start` on."""
     out: list[str] = []
     quoted = False
     index = start
@@ -142,17 +142,17 @@ def _split_nt(text: str) -> Iterator[str]:
 
 
 def split_command(text: str, os_name: str | None = None) -> list[str]:
-    """Inverso de `command_text`: o argv que o terminal do sistema veria (sem SO, o da instalação)."""
+    """Inverse of `command_text`: the argv that the system terminal would see (without an OS, the installation's)."""
     system = os_name if os_name is not None else _install()._os_name()  # pylint: disable=protected-access
     return list(_split_nt(text)) if system == "nt" else shlex.split(text)
 
 
 def suggested_argv(command: str) -> list[str]:
-    """Tira o prefixo da CLI de um comando sugerido (status/brief), no formato do SO.
+    """Remove the CLI prefix from a suggested command (status/brief), in the format of the OS.
 
-    O comando gerado em processo (`command_for`, `next_action`) traz o prefixo do checkout
-    que roda os testes. No modo wheel, o que sai de um subprocesso traz o do pacote
-    instalado; aí vale um dos dois, e nenhum outro.
+    A command generated in process (`command_for`, `next_action`) carries the prefix of the checkout
+    that runs the tests. In wheel mode, what comes out of a subprocess carries the prefix of the installed
+    package; then one of the two is valid, and no other.
     """
     install = _install()
     tokens = split_command(command)

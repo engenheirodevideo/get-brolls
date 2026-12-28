@@ -1,4 +1,4 @@
-"""`python -m getbrolls`: o módulo executável entrega o mesmo ponto de entrada da CLI."""
+"""`python -m getbrolls`: the executable module has the same entry point as the CLI."""
 
 import importlib
 import os
@@ -7,7 +7,7 @@ import sys
 import unittest
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  # pylint: disable=unused-import  # isola GB_HOME antes dos imports do getbrolls
+import _isolation  # noqa: F401  # pylint: disable=unused-import  # isolates GB_HOME before the getbrolls imports
 import _paths as test_paths
 
 from getbrolls import __version__
@@ -61,7 +61,7 @@ class MainModuleTests(unittest.TestCase):
         self.assertTrue(done.stdout.startswith(f"getbrolls {__version__} "), done.stdout)
 
     def test_dash_m_getbrolls_exits_with_the_cli_usage_code_on_a_bad_command(self):
-        done = self.run_module("comando-que-nao-existe")
+        done = self.run_module("command-that-does-not-exist")
         self.assertEqual(2, done.returncode, done.stderr)
         self.assertEqual("", done.stdout)
         self.assertIn("USAGE_ERROR", done.stderr)

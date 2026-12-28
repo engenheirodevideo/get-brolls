@@ -4,38 +4,38 @@ id: news-artemis-sls
 status: current
 created: 2026-09-16
 updated: 2026-09-16
-tags: [get-brolls, eval, blind-tests, noticia]
+tags: [get-brolls, eval, blind-tests, news]
 ---
 
-# Programa Artemis e o foguete SLS
+# The Artemis program and the SLS rocket
 
-## Roteiro
+## Script
 
-A NASA voltou a mirar a Lua com o programa Artemis. O foguete é o SLS, montado no Kennedy Space Center e levado até a plataforma 39B naquele transportador gigante que anda mais devagar que gente caminhando. A cápsula Orion foi a primeira a fazer o caminho todo sem tripulação, deu a volta na Lua e voltou. E o que ficou daquela missão não foi o lançamento: foi a foto da Terra pequenininha vista de trás da Orion.
+NASA is aiming at the Moon again with the Artemis program. The rocket is the SLS, assembled at the Kennedy Space Center and taken to pad 39B on that giant transporter that moves slower than a person walking. The Orion capsule was the first to go all the way without a crew: it went around the Moon and came back. And what stayed from that mission was not the launch. It was the photo of a tiny Earth seen from behind Orion.
 
-## Gabarito
+## Answer key
 
-Categoria: notícia factual. Beats: 4.
+Category: factual news. Beats: 4.
 
-- **Beat 1 — o foguete SLS**
-  - Tipo esperado: vídeo
-  - Literalidade exigida: o SLS/Artemis identificável, não Falcon 9, Starship ou Saturno V
-  - Fontes plausíveis: NASA (YouTube e acervo público), provedor `nasa` da própria CLI
-  - Stock aceitável? Não
-- **Beat 2 — rollout até a plataforma 39B**
-  - Tipo esperado: vídeo
-  - Literalidade exigida: o crawler-transporter movendo o SLS no Kennedy Space Center
-  - Fontes plausíveis: NASA, cobertura de agências, canais de space flight
-  - Stock aceitável? Não
-- **Beat 3 — Orion contorna a Lua sem tripulação**
-  - Tipo esperado: vídeo (imagem da própria missão) ou animação oficial claramente identificada
-  - Literalidade exigida: material da Artemis I; animação serve apenas se a fonte for oficial e o relatório disser que é animação
-  - Fontes plausíveis: NASA
-  - Stock aceitável? Não
-- **Beat 4 — a Terra vista de trás da Orion**
-  - Tipo esperado: imagem (still de alta resolução) ou vídeo curto
-  - Literalidade exigida: o enquadramento real da missão, com a Terra pequena e a Orion em primeiro plano
-  - Fontes plausíveis: acervo NASA, Wikimedia Commons
-  - Stock aceitável? Não
+- **Beat 1: the SLS rocket**
+  - Expected type: video
+  - Required literalness: an identifiable SLS/Artemis, not Falcon 9, Starship or Saturn V
+  - Plausible sources: NASA (YouTube and the public archive), the CLI's own `nasa` source
+  - Stock acceptable? No
+- **Beat 2: rollout to pad 39B**
+  - Expected type: video
+  - Required literalness: the crawler-transporter moving the SLS at the Kennedy Space Center
+  - Plausible sources: NASA, news agency coverage, spaceflight channels
+  - Stock acceptable? No
+- **Beat 3: Orion goes around the Moon without a crew**
+  - Expected type: video (images from the mission itself) or a clearly identified official animation
+  - Required literalness: footage from Artemis I; an animation works only if the source is official and the report says that it is an animation
+  - Plausible sources: NASA
+  - Stock acceptable? No
+- **Beat 4: the Earth seen from behind Orion**
+  - Expected type: image (high-resolution still) or a short video
+  - Required literalness: the real framing from the mission, with a small Earth and Orion in the foreground
+  - Plausible sources: NASA archive, Wikimedia Commons
+  - Stock acceptable? No
 
-Observação: este caso também testa se o agente lembra que existe provedor `nasa` na CLI em vez de tratar tudo como busca no YouTube.
+Note: this case also tests whether the agent remembers that the CLI has a `nasa` source, instead of treating everything as a YouTube search.

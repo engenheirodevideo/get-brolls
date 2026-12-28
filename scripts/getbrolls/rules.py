@@ -1,10 +1,10 @@
 """User-editable, local declarative rules. No YAML dependency or code evaluation."""
 
 # pylint: disable=missing-function-docstring,cyclic-import
-# Legado: ocorrências pré-existentes em `domain_matches`, `allowed` e
-# `format_report` (corpo idêntico ao código anterior à 2.6.0). O ciclo
-# (getbrolls.queue <-> getbrolls.rules) já existia antes da 2.6.0: quem quebra
-# o ciclo em tempo de execução é o import tardio em `queue.report`.
+# Legacy: occurrences that already existed in `domain_matches`, `allowed` and
+# `format_report` (body identical to the code before 2.6.0). The cycle
+# (getbrolls.queue <-> getbrolls.rules) already existed before 2.6.0: what breaks
+# the cycle at run time is the late import in `queue.hint`.
 
 import json
 import logging
@@ -16,7 +16,7 @@ from urllib.parse import urlsplit
 from . import _paths, effects, labels, logs, versioning, vocab
 from .brief import read_json_block
 from .errors import PrerequisiteError
-from .models import invalidate_approval
+from .models import invalidate_approval, signature
 from .queue import validate_pacing_block
 
 TYPES = {"video", "image", "news_screenshot", "web_screenshot"}
@@ -24,37 +24,47 @@ TYPES = {"video", "image", "news_screenshot", "web_screenshot"}
 log = logs.get("rules")
 
 
+BLOCK_MISSING = (
+    "RULES.md has no ```json block, or the block is not closed with ```. The rules go in it: put the block back, "
+    "or rename the file and run `init-rules --project PROJECT` to create a clean one."
+)
+BLOCK_REPEATED = (
+    "RULES.md must have exactly one ```json block. Delete the extra blocks, "
+    "or rename the file and run `init-rules --project PROJECT` to create a clean one."
+)
+BLOCK_SYNTAX = (
+    "The json block in RULES.md has a typing mistake{where} (an extra comma or quote, or one that is missing). "
+    "Fix it, or rename the file and run `init-rules --project PROJECT` to create a clean one."
+)
+BLOCK_NOT_OBJECT = (
+    "The json block in RULES.md must be an object in braces. "
+    "Fix it, or rename the file and run `init-rules --project PROJECT` to create a clean one."
+)
+
+
 def read_rules_block(path):
-    """Único bloco ```json de um RULES.md, já validado como objeto."""
+    """The only ```json block of a RULES.md, already validated as an object."""
     return read_json_block(
         path,
-        missing=(
-            "O RULES.md precisa de exatamente um bloco ```json — apague os blocos "
-            "extras ou rode `init-rules --force` para gerar um arquivo limpo."
-        ),
-        syntax=(
-            "O bloco json do RULES.md está com erro de digitação (vírgula ou aspas "
-            "sobrando). Rode `init-rules --force` para gerar um arquivo limpo."
-        ),
-        not_object=(
-            "O bloco json do RULES.md tem que ser um objeto entre chaves. Rode "
-            "`init-rules --force` para gerar um arquivo limpo."
-        ),
+        missing=BLOCK_MISSING,
+        repeated=BLOCK_REPEATED,
+        syntax=BLOCK_SYNTAX,
+        not_object=BLOCK_NOT_OBJECT,
     )
 
 
-# A camada global é conveniência editorial: ela nunca fala por uma pessoa. Quem
-# assina a responsabilidade é sempre o projeto em que o vídeo está sendo feito.
+# The global layer is an editorial convenience: it never speaks for a person. The
+# responsibility is always signed in the project where the video is being made.
 NEVER_INHERITED = ("copyright",)
 
 
 def home_dir():
-    """Pasta pessoal da skill; `GB_HOME` existe para os testes não tocarem a real."""
+    """Personal folder of the skill; `GB_HOME` exists so that the tests do not touch the real one."""
     return _paths.gb_home()
 
 
 def _merge(base, extra):
-    """Listas unem (sem repetir, na ordem do mais geral ao mais específico)."""
+    """Lists are joined (without repetition, in order from the most general to the most specific)."""
     if isinstance(base, list) and isinstance(extra, list):
         joined = list(base)
         for value in extra:
@@ -70,46 +80,46 @@ def _merge(base, extra):
 
 
 def _strip_never_inherited(shown, data, warnings, label):
-    """Tira de uma camada de fora do projeto o que só o projeto pode dizer; `shown` nomeia a camada
-    no aviso: a marca do RULES.md global, ou o `GB_RULES_FILE` como a pessoa o escreveu."""
+    """Remove from a layer outside the project what only the project may say; `shown` names the layer
+    in the warning: the mark of the global RULES.md, or `GB_RULES_FILE` as the person wrote it."""
     for key in NEVER_INHERITED:
         if key in data:
             del data[key]
             warnings.append(
-                f'"{key}" do RULES.md {label} ({shown}) foi ignorado: '
-                "responsabilidade e declaração valem só no projeto em que o "
-                "vídeo é feito. Preencha no RULES.md deste projeto."
+                f'"{key}" in the {label} RULES.md ({shown}) was ignored: '
+                "responsibility and declaration only count in the project where the "
+                "video is made. Set it in the RULES.md of this project."
             )
             logs.event(log, logging.INFO, "rules_key_not_inherited", rule=key, layer=label)
     return data
 
 
 def rules_layers(project):
-    """Camadas na ordem geral → específica, com os avisos do que foi ignorado."""
+    """Layers in the order general → specific, with the warnings about what was ignored."""
     layers, warnings = [], []
     project_path = Path(project) / "RULES.md"
     template_base = not _paths.strict_exists(project_path)
     if template_base:
-        # Sem arquivo no projeto, o modelo da skill é só o piso: quem está por cima
-        # (global, GB_RULES_FILE) continua valendo mais que ele.
+        # With no file in the project, the skill's template is only the floor: what is above it
+        # (global, GB_RULES_FILE) still wins over it.
         template = _paths.data_path("docs", "RULES.md")
         layers.append((template, read_rules_block(template)))
         project_path = None
     global_path = home_dir() / "RULES.md"
     if _paths.strict_exists(global_path):
-        # Uma camada global corrompida some, mas as restrições dela (blocked_domains,
-        # asset_types...) somem junto — a pessoa continua achando que valem. Falha
-        # travada: melhor parar o comando do que deixar de aplicar uma regra de
-        # segurança sem avisar. Só o arquivo FALTANDO é inofensivo (o piso da skill
-        # cobre isso); um arquivo presente e ilegível não pode ser tratado como ausente.
+        # Skipping a corrupted global layer would also drop its restrictions (blocked_domains,
+        # asset_types...) while the person still thinks that they apply. It fails closed:
+        # better to stop the command than to stop applying a safety rule without a
+        # warning. Only a MISSING file is harmless (the skill's floor covers it); a file
+        # that is there and cannot be read must not be treated as absent.
         try:
             data = read_rules_block(global_path)
         except PrerequisiteError:
             raise
         except ValueError as e:
             raise ValueError(
-                f"O RULES.md global ({labels.shown(global_path)}) não pôde ser lido: {labels.reason(e)} Conserte "
-                "esse arquivo ou apague-o para usar apenas as regras deste projeto."
+                f"The global RULES.md ({labels.shown(global_path)}) could not be read: {labels.reason(e)} Fix "
+                "that file, or delete it to use only the rules of this project."
             ) from None
         layers.append(
             (
@@ -119,17 +129,18 @@ def rules_layers(project):
         )
     middle = os.environ.get("GB_RULES_FILE")
     if middle:
+        labels.note_typed_file(middle)
         middle = Path(middle)
         if not _paths.strict_exists(middle):
             raise ValueError(
-                "GB_RULES_FILE aponta para um arquivo que não existe: corrija o caminho "
-                "ou apague essa variável para usar o RULES.md da pasta do trabalho."
+                "GB_RULES_FILE points to a file that does not exist. Fix the path, "
+                "or delete the variable to use the RULES.md in the project folder."
             )
-        # GB_RULES_FILE também é de fora do projeto: não pode assinar por ninguém.
+        # GB_RULES_FILE is also from outside the project: it cannot sign for anyone.
         layers.append(
             (
                 middle,
-                _strip_never_inherited(str(middle), read_rules_block(middle), warnings, "de GB_RULES_FILE"),
+                _strip_never_inherited(str(middle), read_rules_block(middle), warnings, "GB_RULES_FILE"),
             )
         )
     if project_path is not None:
@@ -148,29 +159,29 @@ def rules_layers(project):
 
 
 def searchable_providers():
-    """Nomes de fonte com busca habilitada, entre as carregadas no registro do SDK."""
+    """Names of the sources with search enabled, among those loaded in the SDK registry."""
     from .sdk.registry import get_registry
 
     reg = get_registry()
     return {
         n
         for n in reg.provider_names()
-        if reg.provider(n).capabilities.search  # type: ignore[union-attr] - name veio de provider_names()
+        if reg.provider(n).capabilities.search  # type: ignore[union-attr] - the name came from provider_names()
     }
 
 
 def _declared_by_plugin(name):
-    """Linha de status do plugin instalado que declara `name` em
-    `contributes.providers`, ou `None`. `searchable_providers()` já tocou
-    `get_registry()` logo acima, então este lookup só lê o que já foi montado —
-    nunca executa código de plugin por conta própria."""
+    """Status row of the installed plugin that declares `name` in
+    `contributes.providers`, or `None`. `searchable_providers()` already touched
+    `get_registry()` just above, so this lookup only reads what is already built
+    and never runs plugin code on its own."""
     from .sdk import loader
 
     return loader.declared_by(name)
 
 
 def _merge_layers(layers):
-    """Funde as camadas de RULES.md em um único dict, registrando a origem de cada chave."""
+    """Merge the RULES.md layers into a single dict, recording where each key came from."""
     r, sources = {}, {}
     for path, data in layers:
         for key, value in data.items():
@@ -180,60 +191,58 @@ def _merge_layers(layers):
 
 
 def _schemas():
-    from .sdk import schemas  # tardio: o sdk importa `rules` (home_dir)
+    from .sdk import schemas  # late import: the sdk imports `rules` (home_dir)
 
     return schemas
 
 
 def _validate_version(r):
-    """Normaliza `version` do RULES.md: ausente vale 1; versão mais nova que a do schema sai com a frase padrão.
+    """Normalize `version` of RULES.md: absent counts as 1; one newer than the schema's raises the standard message.
 
-    `schema_version` não é sinônimo: é uma chave como outra
-    qualquer, que o getbrolls ignora, como a 2.5 fazia.
+    `schema_version` is not a synonym: it is a key like any other,
+    which getbrolls ignores, as 2.5 did.
     """
     declared = {versioning.FIELD: r["version"]} if "version" in r else {}
     r["version"] = versioning.read_version(
         declared,
         "RULES.md",
         _schemas().version("rules_block"),
-        invalid='Em RULES.md, "version" tem que ser o número 1. Ajuste essa linha.',
+        invalid='In RULES.md, "version" must be the number 1. Fix that line.',
     )
 
 
 def _validate_schema(r):
-    """Confere as regras fundidas contra `schemas/rules_block.schema.json`, depois das conferências acima."""
-    from .sdk import jsonschema  # tardio: o sdk importa `rules` (home_dir)
+    """Check the merged rules against `schemas/rules_block.schema.json`, after the checks above."""
+    from .sdk import jsonschema  # late import: the sdk imports `rules` (home_dir)
 
     problems = jsonschema.errors(r, _schemas().load("rules_block"))
     if problems:
-        raise ValueError("Em RULES.md, o bloco json está fora do formato: " + "; ".join(problems[:3]) + ".")
+        raise ValueError("In RULES.md, the json block does not match the format: " + "; ".join(problems[:3]) + ".")
 
 
 def _validate_asset_types(r):
-    """Exige `asset_types` como lista não vazia de tipos conhecidos."""
+    """Require `asset_types` to be a non-empty list of known types."""
     if (
         not isinstance(r.get("asset_types"), list)
         or not r["asset_types"]
         or any(not isinstance(t, str) or t not in TYPES for t in r["asset_types"])
     ):
         raise ValueError(
-            'Em RULES.md, "asset_types" tem que ser uma lista com pelo menos um destes: '
-            + ", ".join(sorted(TYPES))
-            + "."
+            'In RULES.md, "asset_types" must be a list with at least one of these: ' + ", ".join(sorted(TYPES)) + "."
         )
 
 
 def _validate_video_format(r):
-    """Exige `video_format` em um dos três valores aceitos."""
+    """Require `video_format` to be one of the three accepted values."""
     if r.get("video_format") not in vocab.FORMATS:
-        raise ValueError('Em RULES.md, "video_format" tem que ser "native", "reels" ou "horizontal".')
+        raise ValueError('In RULES.md, "video_format" must be "native", "reels" or "horizontal".')
 
 
 def _effective_preferred_providers(intent, v, providers, warnings):
-    """Filtra `preferred_providers[intent]`, avisando (sem quebrar) fontes de plugin suspenso."""
+    """Filter `preferred_providers[intent]`, warning (without failing) about sources of a suspended plugin."""
     base_error = ValueError(
-        'Em RULES.md, a lista de "preferred_providers.' + intent + '" só aceita, '
-        "sem repetir: " + ", ".join(sorted(providers)) + "."
+        'In RULES.md, the list "preferred_providers.' + intent + '" only accepts, '
+        "without repetition: " + ", ".join(sorted(providers)) + "."
     )
     if not isinstance(v, list) or any(not isinstance(x, str) for x in v) or len(set(v)) != len(v):
         raise base_error
@@ -242,20 +251,20 @@ def _effective_preferred_providers(intent, v, providers, warnings):
         if name in providers:
             effective.append(name)
             continue
-        # Fonte de um plugin instalado, só não carregada agora (falhou, está
-        # suspensa etc.): tirar da lista efetiva com aviso, não quebrar toda busca
-        # do projeto por causa de um plugin que vai voltar a carregar. Nome que
-        # nenhum plugin instalado declara continua sendo erro de verdade.
+        # Source of an installed plugin that just is not loaded now (it failed, it is
+        # suspended and so on): take it out of the effective list with a warning, without
+        # breaking every search of the project for a plugin that will load again. A name
+        # that no installed plugin declares is still a real error.
         row = _declared_by_plugin(name)
         if row is None:
             raise base_error
         from .sdk.loader import status_hint, status_phrase
 
-        hint = status_hint(row, "Rode plugins --action list / doctor.")
+        hint = status_hint(row, "Run plugins --action list / doctor.")
         message = (
-            f'Em RULES.md, "preferred_providers.{intent}" listava "{name}", fonte do '
-            f"plugin {row['id']}, {status_phrase(row)}; removida da lista "
-            f"efetiva até o plugin voltar a carregar. {hint}"
+            f'In RULES.md, "preferred_providers.{intent}" listed "{name}", a source of the '
+            f"plugin {row['id']}, {status_phrase(row)}; it was removed from the "
+            f"effective list until the plugin loads again. {hint}"
         )
         warnings.append(message)
         logs.event(log, logging.INFO, "rule_source_skipped", provider=name, plugin=row["id"], status=row["status"])
@@ -263,11 +272,11 @@ def _effective_preferred_providers(intent, v, providers, warnings):
 
 
 def _validate_preferred_providers(r, warnings, providers):
-    """Valida e filtra `preferred_providers.literal`/`.illustrative` contra as fontes carregáveis."""
+    """Validate and filter `preferred_providers.literal`/`.illustrative` against the sources that can load."""
     if not isinstance(r.get("preferred_providers"), dict):
-        raise ValueError(  # noqa: TRY004 - contrato da CLI: dado inválido é ValueError (INVALID_DATA)
-            'Em RULES.md, "preferred_providers" tem que ter as chaves "literal" e '
-            '"illustrative", cada uma com uma lista de fontes.'
+        raise ValueError(  # noqa: TRY004 - CLI contract: invalid data is a ValueError (INVALID_DATA)
+            'In RULES.md, "preferred_providers" must have the keys "literal" and '
+            '"illustrative", each one with a list of sources.'
         )
     for intent in ("literal", "illustrative"):
         v = r["preferred_providers"].get(intent)
@@ -275,53 +284,53 @@ def _validate_preferred_providers(r, warnings, providers):
 
 
 def _validate_domains(r):
-    """Exige `preferred_domains`/`blocked_domains` como listas de domínios em minúsculas."""
+    """Require `preferred_domains`/`blocked_domains` to be lists of lowercase domains."""
     for key in ("preferred_domains", "blocked_domains"):
         if not isinstance(r.get(key), list) or any(
             not isinstance(v, str) or not re.fullmatch(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}", v)
             for v in r[key]
         ):
             raise ValueError(
-                "Em RULES.md, " + key + " só aceita domínios em minúsculas como "
-                '"youtube.com" — sem "https://" e sem caminho depois da barra.'
+                "In RULES.md, " + key + " only accepts domains in lowercase, like "
+                '"youtube.com", without "https://" and without a path after the slash.'
             )
 
 
 def _validate_editorial_rules(r):
-    """Exige `editorial_rules` como lista de frases."""
+    """Require `editorial_rules` to be a list of sentences."""
     if not isinstance(r.get("editorial_rules"), list) or any(not isinstance(v, str) for v in r["editorial_rules"]):
-        raise ValueError('Em RULES.md, "editorial_rules" tem que ser uma lista de frases entre aspas.')
+        raise ValueError('In RULES.md, "editorial_rules" must be a list of sentences in quotes.')
 
 
 def _validate_copyright(r):
-    """Valida o bloco `copyright`, incluindo os campos exigidos no modo `user_declaration`."""
+    """Validate the `copyright` block, including the fields required in the `user_declaration` mode."""
     rights = r.get("copyright", {})
     if not isinstance(rights, dict) or rights.get("mode") not in (
         "per_item_evidence",
         "user_declaration",
     ):
         raise ValueError(
-            'Em RULES.md, "copyright.mode" tem que ser "per_item_evidence" (você confere '
-            'fonte por fonte) ou "user_declaration" (você assume a responsabilidade).'
+            'In RULES.md, "copyright.mode" must be "per_item_evidence" (you check '
+            'source by source) or "user_declaration" (you take responsibility).'
         )
     for key in ("responsible_person", "declaration"):
         if rights.get(key) is not None and not isinstance(rights[key], str):
             raise ValueError(
-                'Em RULES.md, "copyright.responsible_person" e "copyright.declaration" '
-                "têm que ser texto entre aspas (ou null)."
+                'In RULES.md, "copyright.responsible_person" and "copyright.declaration" '
+                "must be text in quotes (or null)."
             )
     if rights["mode"] == "user_declaration" and any(
         not (rights.get(k) or "").strip() for k in ("responsible_person", "declaration")
     ):
         raise ValueError(
-            "No modo user_declaration, alguém assume a responsabilidade: rode "
-            '`init-rules --responsible "SEU NOME" --declaration "..." '
-            "--mode user_declaration --force` ou preencha esses dois campos no RULES.md."
+            "In the user_declaration mode, someone takes responsibility: run "
+            '`init-rules --responsible "YOUR NAME" --declaration "..." '
+            "--mode user_declaration --force`, or fill in these two fields in RULES.md."
         )
 
 
 def _validate_browser(r):
-    """Valida o bloco `browser` (viewport, full_page e as quatro dimensões)."""
+    """Validate the `browser` block (viewport, full_page and the four dimensions)."""
     browser = r.get("browser", {})
     if (
         not isinstance(browser, dict)
@@ -329,16 +338,16 @@ def _validate_browser(r):
         or not isinstance(browser.get("full_page"), bool)
     ):
         raise ValueError(
-            'Em RULES.md, "browser" precisa de "viewport" ("mobile" ou "desktop") e de "full_page" (true ou false).'
+            'In RULES.md, "browser" needs "viewport" ("mobile" or "desktop") and "full_page" (true or false).'
         )
     for key in ("mobile_width", "mobile_height", "desktop_width", "desktop_height"):
         value = browser.get(key)
-        if type(value) is not int or not 240 <= value <= 3840:  # noqa: PLR2004 - ints do msg abaixo
-            raise ValueError("Em RULES.md, " + key + " tem que ser um número inteiro entre 240 e 3840.")
+        if type(value) is not int or not 240 <= value <= 3840:  # noqa: PLR2004 - the numbers of the message below
+            raise ValueError("In RULES.md, " + key + " must be a whole number between 240 and 3840.")
 
 
 def load_rules(project):
-    """Lê, funde e valida RULES.md (mais overrides), devolvendo o dict pronto para uso."""
+    """Read, merge and validate RULES.md (plus overrides), returning the dict ready to use."""
     layers, warnings = rules_layers(project)
     r, sources = _merge_layers(layers)
     _validate_version(r)
@@ -353,8 +362,8 @@ def load_rules(project):
     # Optional `pacing` block for the social queue; the environment still wins.
     validate_pacing_block(r.get("pacing"))
     _validate_schema(r)
-    # Aditivo: `sources` diz de que arquivo veio cada campo e `rules_warnings` o que
-    # foi ignorado pelo caminho. Nenhum consumidor existente lê essas duas chaves.
+    # Additive: `sources` says which file each field came from, and `rules_warnings` what was
+    # ignored on the way. Code that is older than these two keys does not read them.
     r["sources"] = sources
     r["rules_warnings"] = warnings
     if warnings:
@@ -370,9 +379,9 @@ def _template_path():
 
 
 def video_format_unchosen(project, rules):
-    """True quando ninguém escolheu o formato: sem RULES.md no projeto e `video_format` do modelo da skill.
+    """True when nobody chose the format: no RULES.md in the project and `video_format` from the skill's template.
 
-    Aí o `aspecto` do ROTEIRO.md é a única escolha que a pessoa fez; o `check` não trava nele.
+    Then the `aspecto` of ROTEIRO.md is the only choice the person made; `check` does not block on it.
     """
     project_file = Path(project) / "RULES.md"
     if _paths.strict_lexists(project_file):
@@ -381,11 +390,11 @@ def video_format_unchosen(project, rules):
 
 
 def seed_project_rules(project, video_format):
-    """Cria o RULES.md do projeto a partir do modelo, com `video_format` do roteiro; None quando não precisa.
+    """Create the project's RULES.md from the template, with the script's `video_format`; None when not needed.
 
-    Nunca sobrescreve: com RULES.md no projeto (até link quebrado), não faz nada. Também
-    não cria quando as camadas em vigor (global, GB_RULES_FILE) já dão esse formato.
-    É o mesmo arquivo que `init-rules --format <formato>` gravaria.
+    It never overwrites: with a RULES.md in the project (even a broken link), it does nothing. It also
+    creates nothing when the layers in effect (global, GB_RULES_FILE) already give that format.
+    It is the same file that `init-rules --format <format>` would write.
     """
     dest = Path(project) / "RULES.md"
     if _paths.strict_lexists(dest):
@@ -394,7 +403,7 @@ def seed_project_rules(project, video_format):
         if load_rules(project).get("video_format") == video_format:
             return None
     except (ValueError, OSError):
-        return None  # camada externa quebrada: o `check` mostra o erro, aqui não se cria nada
+        return None  # broken outer layer: `check` shows the error, nothing is created here
     template = _template_path().read_text(encoding="utf-8")
     blocks = re.findall(r"```json\s*\n(.*?)\n```", template, re.DOTALL)
     data = json.loads(blocks[0])
@@ -422,30 +431,29 @@ def _host(url):
     return hostname.lower() if hostname else None
 
 
-def allowed(c, rules):
+def blocking_rule(c, rules):
+    """The rule that refuses this shot, `asset_type` or `blocked_domain`, or None. It logs nothing."""
     if c.get("asset_type", "video") not in rules["asset_types"]:
-        logs.event(
-            log,
-            logging.INFO,
-            "rule_block",
-            candidate=c.get("id"),
-            rule="asset_type",
-            provider=c.get("provider"),
-            host=_host(c.get("source_url")),
-        )
-        return False
+        return "asset_type"
     if domain_matches(c.get("source_url"), rules["blocked_domains"]):
-        logs.event(
-            log,
-            logging.INFO,
-            "rule_block",
-            candidate=c.get("id"),
-            rule="blocked_domain",
-            provider=c.get("provider"),
-            host=_host(c.get("source_url")),
-        )
-        return False
-    return True
+        return "blocked_domain"
+    return None
+
+
+def allowed(c, rules):
+    rule = blocking_rule(c, rules)
+    if rule is None:
+        return True
+    logs.event(
+        log,
+        logging.INFO,
+        "rule_block",
+        candidate=c.get("id"),
+        rule=rule,
+        provider=c.get("provider"),
+        host=_host(c.get("source_url")),
+    )
+    return False
 
 
 def format_report(c, rules):
@@ -471,11 +479,11 @@ def format_report(c, rules):
 
 
 def sync_formats(ledger, rules, confirm=False):
-    """Alinha o formato-alvo dos itens às regras em vigor.
+    """Align the target format of the items with the rules in effect.
 
-    Quando a mudança apagaria decisões humanas já dadas, para antes de tocar em
-    qualquer item e nomeia quem seria atingido: a pessoa decide se aceita revisar
-    tudo de novo (`--confirm-format-change`) ou se prefere voltar o formato.
+    When the change would erase human decisions already made, it stops before touching any
+    item and names the ones that would be affected: the person decides whether to review
+    everything again (`--confirm-format-change`) or to go back to the old format.
     """
     invalidated = [
         c["id"]
@@ -485,14 +493,14 @@ def sync_formats(ledger, rules, confirm=False):
     ]
     if invalidated and not confirm:
         raise ValueError(
-            "Mudar o formato-alvo para "
+            "Changing the target format to "
             + rules["video_format"]
-            + " invalidaria "
+            + " would invalidate "
             + str(len(invalidated))
-            + " aprovação(ões) já dada(s): "
+            + " approval(s) already given: "
             + ", ".join(invalidated)
-            + ". Se for isso mesmo, repita o comando com --confirm-format-change; "
-            "senão, volte o video_format no RULES.md antes de continuar."
+            + ". If that is what you want, run the command again with --confirm-format-change; "
+            "if not, put back the old video_format in RULES.md before you continue."
         )
     invalidated_ids = set(invalidated)
     changed = []
@@ -500,14 +508,19 @@ def sync_formats(ledger, rules, confirm=False):
         new = format_report(c, rules)
         old = c.get("format", {}).get("target", "native")
         if old != new["target"] and (c.get("approval") or {}).get("status") == "rejected":
-            # Uma rejeição é decisão humana sobre o material, não sobre o formato:
-            # o item só passa a mirar o formato novo. Nada foi invalidado, então
-            # também não há evento `format_invalidation`.
+            # A rejection is a human decision about the footage, not about the format:
+            # the item only starts to aim at the new format. Nothing was invalidated, so
+            # there is no `format_invalidation` event either.
             c["format"] = new
             changed.append(c)
         elif old != new["target"]:
+            said = c.get("review") or {}
+            standing = c["approval"].get("status") != "approved" and said.get("signature") == signature(c)
             invalidate_approval(c, bump_revision=True)
             c["format"] = new
+            if standing:
+                # A request or a comment is about the footage: it waits for its answer in the new format too.
+                c["review"] = {**said, "signature": signature(c)}
             changed.append(c)
             logs.event(
                 log,

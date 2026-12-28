@@ -1,9 +1,9 @@
-"""Bordas do runtime: travas (Windows simulado, link, pasta sem acesso), remoção de árvore e
-o log de diagnóstico quando não há onde gravar.
+"""Edge cases of the runtime: locks (simulated Windows, link, folder without access), tree removal and
+the diagnostics log when there is nowhere to write.
 
-Tudo aqui é simulado: o `msvcrt` é um módulo falso em `sys.modules`, a falta de
-`O_NOFOLLOW` e da pasta pessoal são patches, e a corrida do `force_rmtree` é um
-`shutil.rmtree` falso que chama a retentativa com o caminho trocado por link.
+Everything here is simulated: `msvcrt` is a fake module in `sys.modules`, the missing
+`O_NOFOLLOW` and the missing personal folder are patches, and the race of `force_rmtree` is a
+fake `shutil.rmtree` that calls the retry with the path swapped for a link.
 """
 
 import argparse
@@ -22,8 +22,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-import _paths  # noqa: F401  (efeito de import: põe scripts/ no sys.path)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+import _paths  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 from _posix import effective_uid
 from _symlink import needs_symlink
 
@@ -34,7 +34,7 @@ IS_ROOT = hasattr(os, "geteuid") and effective_uid() == 0
 
 
 def _fake_msvcrt(calls, fail=None):
-    """Um `msvcrt` falso: registra cada `locking` e, com `fail`, levanta esse erro."""
+    """A fake `msvcrt`: records each `locking` and, with `fail`, raises that error."""
 
     def locking(descriptor, mode, size):
         calls.append((descriptor, mode, size))
@@ -55,7 +55,7 @@ class WindowsLockBackendTests(unittest.TestCase):
             patch.dict(sys.modules, {"msvcrt": _fake_msvcrt(calls)}),
             tempfile.TemporaryFile(mode="w+") as stream,
         ):
-            stream.write("x")  # trava que já tem conteúdo: nada é acrescentado
+            stream.write("x")  # a lock that already has content: nothing is appended
             stream.flush()
             runtime._acquire_lock(stream, platform="nt")  # pylint: disable=protected-access
             runtime._release_lock(stream, platform="nt")  # pylint: disable=protected-access
@@ -70,7 +70,7 @@ class WindowsLockBackendTests(unittest.TestCase):
             with self.assertRaises(BlockingIOError) as raised:
                 runtime._acquire_lock(stream, platform="nt", windows=busy)  # pylint: disable=protected-access
             self.assertIsInstance(raised.exception.__cause__, OSError)
-            # O byte travado foi criado antes da tentativa, uma vez só.
+            # The locked byte was created before the attempt, only once.
             stream.seek(0)
             self.assertEqual("\0", stream.read())
         self.assertEqual(1, len(calls))
@@ -92,7 +92,7 @@ class NeverRaisingViewTests(unittest.TestCase):
         with patch.object(Path, "exists", side_effect=PermissionError(errno.EACCES, "denied")):
             self.assertFalse(runtime._visible(self.base))  # pylint: disable=protected-access
         self.assertTrue(runtime._visible(self.base))  # pylint: disable=protected-access
-        self.assertFalse(runtime._visible(self.base / "nao-existe"))  # pylint: disable=protected-access
+        self.assertFalse(runtime._visible(self.base / "does-not-exist"))  # pylint: disable=protected-access
 
 
 class LockFileEdgeTests(unittest.TestCase):
@@ -102,7 +102,7 @@ class LockFileEdgeTests(unittest.TestCase):
 
     @needs_symlink
     def test_a_linked_lock_is_refused_where_o_nofollow_is_missing(self):
-        target = self.base / "fora.lock"
+        target = self.base / "outside.lock"
         link = self.base / ".command.lock"
         link.symlink_to(target)
         # `_LOCK_FLAGS` is fixed at import: without also dropping O_NOFOLLOW from it, the open itself refuses the
@@ -112,18 +112,18 @@ class LockFileEdgeTests(unittest.TestCase):
             patch.object(file_locks, "_LOCK_FLAGS", os.O_RDWR | os.O_CREAT | os.O_APPEND),
         ):
             with (
-                self.assertRaisesRegex(ValueError, r"\.command\.lock .* é um link") as raised,
-                runtime.exclusive_lock(link, "ocupada"),
+                self.assertRaisesRegex(ValueError, r"\.command\.lock in .* is a link") as raised,
+                runtime.exclusive_lock(link, "busy"),
             ):
-                self.fail("a trava num link não pode ser tomada")
+                self.fail("a lock on a link must not be taken")
             self.assertEqual("INVALID_DATA", runtime.error_code_for(raised.exception))
             with runtime.try_lock(link, 0) as held:
                 self.assertFalse(held)
-        self.assertFalse(target.exists(), "a trava nunca cria o arquivo apontado pelo link")
+        self.assertFalse(target.exists(), "the lock never creates the file the link points to")
         self.assertTrue(link.is_symlink())
 
     def test_try_lock_in_a_missing_folder_yields_false_and_creates_nothing(self):
-        missing = self.base / "nao-existe" / ".lock"
+        missing = self.base / "does-not-exist" / ".lock"
         with runtime.try_lock(missing, 0) as held:
             self.assertFalse(held)
         self.assertFalse(missing.parent.exists())
@@ -136,20 +136,20 @@ class LockFileEdgeTests(unittest.TestCase):
             runtime.try_lock(lock, 5) as held,
         ):
             self.assertFalse(held)
-        release.assert_not_called()  # trava que não foi tomada não é solta
+        release.assert_not_called()  # a lock that was not taken is not released
         self.assertTrue(lock.is_file())
 
     def test_a_busy_lock_is_locked_even_when_its_log_line_fails(self):
         lock = self.base / ".command.lock"
         with (
             patch.object(file_locks, "_acquire_lock", side_effect=BlockingIOError),
-            patch.object(logs, "refusal", side_effect=RuntimeError("log quebrado")) as refusal,
+            patch.object(logs, "refusal", side_effect=RuntimeError("broken log")) as refusal,
             self.assertRaises(LockedError) as raised,
-            runtime.exclusive_lock(lock, "Projeto ocupado."),
+            runtime.exclusive_lock(lock, "The project is busy."),
         ):
-            self.fail("a trava ocupada não pode ser tomada")
+            self.fail("a busy lock must not be taken")
         refusal.assert_called_once()
-        self.assertEqual("Projeto ocupado.", str(raised.exception))
+        self.assertEqual("The project is busy.", str(raised.exception))
         self.assertEqual("LOCKED", runtime.error_code_for(raised.exception))
 
 
@@ -166,7 +166,7 @@ class ProjectLockWaitTests(unittest.TestCase):
     def busy_for(self, seconds):
         """The project lock held by another open file for `seconds`, released by a timer thread."""
         holder = contextlib.ExitStack()
-        holder.enter_context(runtime.exclusive_lock(self.lock_file, "ocupada"))
+        holder.enter_context(runtime.exclusive_lock(self.lock_file, "busy"))
         timer = threading.Timer(seconds, holder.close)
         timer.start()
         try:
@@ -240,15 +240,15 @@ class RecordWarningTests(unittest.TestCase):
         event = {"warnings": []}
         token = runtime.ACTIVE.set(event)
         try:
-            with patch.object(logs, "event", side_effect=RuntimeError("log quebrado")) as log_event:
-                runtime.record_warning("STATIC_FALLBACK", "Use estático")
+            with patch.object(logs, "event", side_effect=RuntimeError("broken log")) as log_event:
+                runtime.record_warning("STATIC_FALLBACK", "Use the still image")
         finally:
             runtime.ACTIVE.reset(token)
         log_event.assert_called_once()
-        self.assertEqual([{"code": "STATIC_FALLBACK", "message": "Use estático"}], event["warnings"])
+        self.assertEqual([{"code": "STATIC_FALLBACK", "message": "Use the still image"}], event["warnings"])
 
 
-@unittest.skipIf(os.name == "nt", "modos POSIX e links simbólicos")
+@unittest.skipIf(os.name == "nt", "POSIX modes and symbolic links")
 class ForceRmtreeEdgeTests(unittest.TestCase):
     def setUp(self):
         self.base = Path(tempfile.mkdtemp(prefix="gb-rmtree-edges-"))
@@ -325,7 +325,7 @@ class ForceRmtreeEdgeTests(unittest.TestCase):
         root.mkdir()
         kept = root / "kept.txt"
         kept.write_text("k", encoding="utf-8")
-        # `os.chflags` só existe no macOS/BSD: por `getattr` nem pyright nem pylint inferem membro ausente.
+        # `os.chflags` only exists on macOS/BSD: through `getattr` neither pyright nor pylint infers a missing member.
         chflags = getattr(os, "chflags")  # noqa: B009
         chflags(kept, stat.UF_IMMUTABLE)
         self.addCleanup(chflags, kept, 0)
@@ -333,38 +333,38 @@ class ForceRmtreeEdgeTests(unittest.TestCase):
         self.assertEqual("error", row["outcome"])
         self.assertTrue(kept.exists())
 
-    @unittest.skipIf(IS_ROOT, "root ignora o modo da pasta")
+    @unittest.skipIf(IS_ROOT, "root ignores the mode of the folder")
     def test_a_root_without_any_permission_is_removed(self):
-        root = self.base / "travada"
+        root = self.base / "locked"
         (root / "sub").mkdir(parents=True)
         (root / "sub" / "a.txt").write_text("a", encoding="utf-8")
         root.chmod(0)
         runtime.force_rmtree(root)
         self.assertFalse(os.path.lexists(root))
-        self.assertTrue(self.base.is_dir(), "a pasta que contém a árvore fica")
+        self.assertTrue(self.base.is_dir(), "the folder that holds the tree stays")
 
     def test_a_linked_root_is_left_alone_with_its_target(self):
-        outside = self.base / "fora"
+        outside = self.base / "outside"
         outside.mkdir()
-        (outside / "dado.txt").write_text("fica", encoding="utf-8")
+        (outside / "data.txt").write_text("stays", encoding="utf-8")
         outside.chmod(0o500)
         link = self.base / "link"
         link.symlink_to(outside, target_is_directory=True)
-        runtime.force_rmtree(link)  # nunca levanta
+        runtime.force_rmtree(link)  # never raises
         self.assertTrue(link.is_symlink())
-        self.assertEqual("fica", (outside / "dado.txt").read_text(encoding="utf-8"))
-        self.assertEqual(0o500, stat.S_IMODE(outside.stat().st_mode), "o alvo do link nunca é tocado")
+        self.assertEqual("stays", (outside / "data.txt").read_text(encoding="utf-8"))
+        self.assertEqual(0o500, stat.S_IMODE(outside.stat().st_mode), "the target of the link is never touched")
 
     def test_a_parent_swapped_for_a_link_mid_walk_is_never_chmodded(self):
-        # Corrida: durante o walk, uma pasta da árvore vira link para fora dela. A
-        # retentativa libera a escrita da pasta de cima da entrada que falhou — num link,
-        # o `chmod` seguiria o link e mudaria o modo da pasta de fora.
-        root = self.base / "arvore"
+        # Race: during the walk, a folder of the tree becomes a link to the outside. The
+        # retry makes the folder above the failed entry writable; on a link,
+        # `chmod` would follow the link and change the mode of the folder outside.
+        root = self.base / "tree"
         root.mkdir()
-        outside = self.base / "fora"
+        outside = self.base / "outside"
         outside.mkdir()
         outside.chmod(0o500)
-        swapped = root / "trocada"
+        swapped = root / "swapped"
         swapped.symlink_to(outside, target_is_directory=True)
         real_rmtree = shutil.rmtree
         retries = []
@@ -373,33 +373,33 @@ class ForceRmtreeEdgeTests(unittest.TestCase):
             callback = kwargs.get("onexc") or kwargs.get("onerror")
             if callback is None or Path(path) != root:
                 return real_rmtree(path, *args, **kwargs)
-            failed = swapped / "sumiu.txt"
+            failed = swapped / "gone.txt"
             retries.append(failed)
-            callback(os.unlink, str(failed), OSError(errno.ENOENT, "sumiu"))
+            callback(os.unlink, str(failed), OSError(errno.ENOENT, "gone"))
             return None
 
         with patch.object(private_files.shutil, "rmtree", side_effect=racing_rmtree):
             runtime.force_rmtree(root)
-        self.assertEqual([swapped / "sumiu.txt"], retries)
-        self.assertEqual(0o500, stat.S_IMODE(outside.stat().st_mode), "o alvo do link nunca é tocado")
+        self.assertEqual([swapped / "gone.txt"], retries)
+        self.assertEqual(0o500, stat.S_IMODE(outside.stat().st_mode), "the target of the link is never touched")
         self.assertTrue(swapped.is_symlink())
 
 
 class ScrubHomeTests(unittest.TestCase):
     def test_a_root_home_folder_scrubs_nothing(self):
-        text = "/srv/reviewer/projeto/brolls/manifest.json"
+        text = "/srv/reviewer/project/brolls/manifest.json"
         with patch.object(runtime.Path, "home", return_value=Path("/")):
             self.assertEqual(text, runtime.scrub_home(text))
 
 
 class NoHomeDiagnosticsTests(unittest.TestCase):
-    """Sem `GB_HOME` e sem pasta pessoal resolvível, um erro fora de projeto não grava nada."""
+    """Without `GB_HOME` and without a personal folder that resolves, an error outside a project writes nothing."""
 
     def _no_home(self):
         environ = {k: v for k, v in os.environ.items() if k not in ("GB_HOME", "GETBROLLS_HOME")}
         return (
             patch.dict(os.environ, environ, clear=True),
-            patch.object(runtime.Path, "home", side_effect=RuntimeError("sem HOME")),
+            patch.object(runtime.Path, "home", side_effect=RuntimeError("no HOME")),
         )
 
     def test_diagnostics_path_without_home_is_none(self):
@@ -414,13 +414,13 @@ class NoHomeDiagnosticsTests(unittest.TestCase):
             runtime.audited(argparse.Namespace(command="plugins", project=None), self._fail)
         payload = raised.exception.payload
         self.assertEqual("INVALID_DATA", payload["error_code"])
-        self.assertEqual("dado recusado", payload["message"])
+        self.assertEqual("refused data", payload["message"])
         self.assertIsNone(payload["log"])
         self.assertIsNone(payload["app_log"])
 
     @staticmethod
     def _fail(_args):
-        raise ValueError("dado recusado")
+        raise ValueError("refused data")
 
 
 class DiagnosticsWriteFailureTests(unittest.TestCase):
@@ -431,7 +431,7 @@ class DiagnosticsWriteFailureTests(unittest.TestCase):
         self.log = self.project / "brolls" / "diagnostics.jsonl"
 
     def test_write_diagnostics_log_returns_none_when_the_file_cannot_be_written(self):
-        with patch.object(private_files, "_ensure_private_file", side_effect=PermissionError("negado")):
+        with patch.object(private_files, "_ensure_private_file", side_effect=PermissionError("denied")):
             self.assertIsNone(runtime.write_diagnostics_log(self.project, {"operation": "x", "status": "error"}))
         self.assertFalse(self.log.exists())
 
@@ -446,7 +446,7 @@ class DiagnosticsWriteFailureTests(unittest.TestCase):
     def test_unwritable_log_with_a_non_dict_result_warns_on_stderr(self):
         stderr = io.StringIO()
         with (
-            patch.object(private_files, "_ensure_private_file", side_effect=PermissionError("negado")),
+            patch.object(private_files, "_ensure_private_file", side_effect=PermissionError("denied")),
             contextlib.redirect_stderr(stderr),
         ):
             result = runtime.audited(argparse.Namespace(command="resolve", project=str(self.project)), lambda _: None)
@@ -457,10 +457,10 @@ class DiagnosticsWriteFailureTests(unittest.TestCase):
 
     def test_app_log_that_cannot_be_checked_is_null_in_the_envelope(self):
         def fail(_args):
-            raise OSError(errno.EIO, "disco")
+            raise OSError(errno.EIO, "disk")
 
         with (
-            patch.object(logs, "log_path", side_effect=RuntimeError("quebrado")) as log_path,
+            patch.object(logs, "log_path", side_effect=RuntimeError("broken")) as log_path,
             self.assertRaises(runtime.OperationError) as raised,
         ):
             runtime.audited(argparse.Namespace(command="resolve", project=str(self.project)), fail)

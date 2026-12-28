@@ -20,13 +20,13 @@
    "brief": "<T>/work/proj/BRIEF.md",
    "conflicts": [],
    "summary": {
-    "line": "Brief de \"Troque pelo nome real do vídeo\" lido, com 1 beat, mas 4 pontos para resolver antes de buscar.",
-    "next": "Resolva os pontos acima e repita `brief --validate --project ...`.",
+    "line": "Read the brief for \"Replace with the real name of the video\", with 1 beat, but 4 points must be resolved before you search.",
+    "next": "Resolve the points above and run `brief --validate --project PROJECT` again.",
     "problems": [
-     "video.title ainda está com o texto de exemplo do modelo: troque pelo real.",
-     "video.objective ainda está com o texto de exemplo do modelo: troque pelo real.",
-     "O beat \"abertura\" ainda está com o narration de exemplo do modelo: troque pelo real.",
-     "O beat \"abertura\" ainda está com o target de exemplo do modelo: troque pelo real."
+     "video.title still has the example text of the template: replace it with the real one.",
+     "video.objective still has the example text of the template: replace it with the real one.",
+     "The beat \"opening\" still has the example narration of the template: replace it with the real one.",
+     "The beat \"opening\" still has the example target of the template: replace it with the real one."
     ]
    },
    "valid": true,

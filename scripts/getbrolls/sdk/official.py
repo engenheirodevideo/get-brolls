@@ -1,12 +1,11 @@
-"""Origem oficial: os plugins do pacote (`plugins/bridges/` e `plugins/getbrolls/`), confiados pelo pin do core.
+"""Official origin: the plugins of the package (`plugins/bridges/` and `plugins/getbrolls/`), trusted by the core pin.
 
-Um plugin oficial não passa por `enable`, não grava nada no `plugins.json` e não lê o estado de lá: a
-confiança é o `folder_digest` da pasta em `official_pins.PINS`, uma constante gerada do core. A pasta é
-conferida inteira (manifesto pela porta oficial, link, bytecode além do que o instalador compila, pasta de
-VCS, hash) e de novo na borda do `exec`. A ponte só é carregada sob demanda, por `load`, quando
-`sdk.bridges.run_package` ou `run_readback` pede o ambiente; nenhum comando desta versão chama essas
-funções, então os comandos nunca carregam código oficial. A seleção da sessão (`GB_PLUGINS`, perfil) pode
-desligá-la.
+An official plugin does not go through `enable`, writes nothing to `plugins.json` and does not read the state there:
+the trust is the `folder_digest` of the folder in `official_pins.PINS`, a generated constant of the core. The folder
+is checked as a whole (manifest through the official door, link, bytecode beyond what the installer compiles, VCS
+folder, hash) and again right at the edge of the `exec`. The bridge is only loaded on demand, by `load`, when
+`sdk.bridges.run_package` or `run_readback` asks for the environment; no command of this version calls these
+functions, so the commands never load official code. The session's selection (`GB_PLUGINS`, profile) can turn it off.
 """
 
 import logging
@@ -19,54 +18,54 @@ from .official_pins import PINS
 
 _log = logs.get("sdk")
 
-OFFICIAL_BROKEN = "A ponte oficial {ident} não confere com o pin do getbrolls ({why}) e não roda. {fix}"
+OFFICIAL_BROKEN = "The official bridge {ident} does not match the getbrolls pin ({why}) and does not run. {fix}"
 
 
 def official_roots():
-    """Onde moram os plugins oficiais: `plugins/bridges/` e `plugins/getbrolls/` do checkout ou do `_data/` do wheel."""
+    """Official plugin folders: `plugins/bridges/` and `plugins/getbrolls/`, in the checkout or the wheel's `_data/`."""
     data = _paths.data_root()
     return tuple(data / folder for folder in loader.OFFICIAL_DIRS)
 
 
 def official_folder(ident):
-    """A pasta do plugin oficial `ident`: na primeira pasta oficial que o tem (na primeira, se nenhuma tem)."""
+    """The folder of official plugin `ident`: in the first official folder that has it (the first, if none has)."""
     roots = official_roots()
     return next((root / ident for root in roots if _paths.strict_is_dir(root / ident)), roots[0] / ident)
 
 
 def _content_why(folder):
     if loader.nested_vcs(folder) is not None:
-        return "há uma pasta de controle de versão dentro dela"
+        return "there is a version control folder inside it"
     problem = loader.content_problem(folder, loader.installer_bytecode(folder) or frozenset())
     if problem is not None:
-        return "tem link" if problem[0] == "link" else "tem bytecode que o instalador não gera"
+        return "it has a link" if problem[0] == "link" else "it has bytecode that the installer does not generate"
     return None
 
 
 def check_folder(ident, folder):
-    """`(motivo, manifesto)`: por que a pasta oficial não vale (motivo `None` quando vale) e o manifesto."""
+    """`(reason, manifest)`: why the official folder is not valid (reason `None` when it is valid) and the manifest."""
     if not _paths.strict_is_dir(folder):
-        return "a pasta não está no pacote", None
+        return "the folder is not in the package", None
     try:
         manifest = read_manifest(folder, official=True)
     except ManifestError:
-        return "o manifesto não passa", None
+        return "the manifest is not valid", None
     if manifest["id"] != ident or manifest["contributes"]["environments"] != [ident]:
-        return "o manifesto não é o da ponte", None
-    why = _content_why(folder) or (None if loader.official_digest(folder) == PINS[ident] else "um arquivo mudou")
+        return "the manifest does not belong to this bridge", None
+    why = _content_why(folder) or (None if loader.official_digest(folder) == PINS[ident] else "a file changed")
     return (why, None) if why else (None, manifest)
 
 
 def _row(ident, selection):
-    """`(linha, pasta, manifesto ou None)` do plugin oficial `ident`, sem rodar código nem ler o `plugins.json`."""
+    """`(row, folder, manifest or None)` of official plugin `ident`, without running code or reading `plugins.json`."""
     folder = None
     try:
         folder = official_folder(ident)
         why, manifest = check_folder(ident, folder)
     except DataRootError:
-        why, manifest = "faltam os dados do pacote", None
+        why, manifest = "the package data is missing", None
     except (OSError, loader.DigestLimitError) as exc:
-        why, manifest = f"não consegui ler: {type(exc).__name__}", None
+        why, manifest = f"could not read it: {type(exc).__name__}", None
     if manifest is None:
         reason = OFFICIAL_BROKEN.format(ident=ident, why=why, fix=_paths.data_repair_hint())
         row = {"id": ident, "folder": ident, "version": None, "status": "invalid", "reason": reason, "contributes": {}}
@@ -91,16 +90,16 @@ def _row(ident, selection):
 
 
 def entries():
-    """`(linha, pasta, manifesto ou None)` de cada plugin oficial (`official_pins.PINS`), sem rodar código."""
+    """`(row, folder, manifest or None)` of each official plugin (`official_pins.PINS`), without running code."""
     selection = loader.env_selection()
     return [_row(ident, selection) for ident in sorted(PINS)]
 
 
 def load(registry, ident):
-    """Carrega a ponte oficial `ident` em `registry` e devolve a linha dela; nada roda se ela não está `enabled`.
+    """Load the official bridge `ident` into `registry` and return its row; nothing runs if it is not `enabled`.
 
-    O pin é conferido de novo na borda do `exec` (TOCTOU), como `loader._pin_mismatch_reason` faz com os
-    de terceiros; código oficial que falha desliga só a ponte, nunca o processo."""
+    The pin is checked again at the edge of the `exec` (TOCTOU), as `loader._pin_mismatch_reason` does with the
+    third-party ones; official code that fails turns off only the bridge, never the process."""
     row, folder, _manifest = _row(ident, loader.env_selection())
     if row["status"] == "enabled" and folder is not None and registry.environment(ident) is None:
 
@@ -115,7 +114,7 @@ def load(registry, ident):
         if outcome.failure is not None:
             registry.remove_owner(ident)
             logs.event(_log, logging.WARNING, "plugin_failed", plugin=ident, error=outcome.failure.type_name)
-            row = {**row, "status": "failed", "reason": outcome.failure.text or f"A ponte {ident} falhou ao carregar."}
+            row = {**row, "status": "failed", "reason": outcome.failure.text or f"The bridge {ident} failed to load."}
         elif outcome.value is not None:
             row = {
                 **row,

@@ -1,7 +1,7 @@
-"""Log do app da instalação: `$GB_HOME/logs/getbrolls.log` para quem muda a instalação sem projeto.
+"""App log of the installation: `$GB_HOME/logs/getbrolls.log` for commands that change it without a project.
 
-Espelha o log do projeto (`brolls/getbrolls.log`): mesmo handler privado e rotativo, mesma
-redação, mesma linha, e a mesma regra de leitura — comando que só lê nunca cria o arquivo.
+It mirrors the project log (`brolls/getbrolls.log`): the same private rotating handler, the same
+redaction, the same line, and the same rule for reads: a command that only reads never creates the file.
 """
 
 import argparse
@@ -15,10 +15,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import side effect: defines GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
-from _paths import CLI_ARGV  # insere scripts/ em sys.path como efeito de import
+from _paths import CLI_ARGV  # puts scripts/ on sys.path as an import side effect
 
 from getbrolls import logs, runtime
 from getbrolls.sdk import cli as plugins_cli
@@ -42,7 +42,7 @@ def _raw_run(*args, env=None):
 
 
 class HomeScratch(unittest.TestCase):
-    """Cada teste ganha um `GB_HOME` só dele, para ler o que a CLI deixou nele."""
+    """Each test gets a `GB_HOME` of its own, to read what the CLI left in it."""
 
     def setUp(self):
         self.home = Path(tempfile.mkdtemp(prefix="gb-home-log-")).resolve()
@@ -89,7 +89,7 @@ class LogLocationTests(HomeScratch):
             self.assertTrue((Path(tmp).resolve() / "brolls" / "getbrolls.log").is_file())
         self.assertFalse((self.home / "logs").exists())
 
-    @unittest.skipIf(os.name == "nt", "permissões POSIX")
+    @unittest.skipIf(os.name == "nt", "POSIX permissions")
     def test_the_folder_is_private_and_the_file_is_0600(self):
         run_cli("plugins", "--action", "enable", "--id", "ghost", env=self.env, expect=1)
         self.assertEqual(0o700, (self.home / "logs").stat().st_mode & 0o777)
@@ -100,13 +100,13 @@ class LogLocationTests(HomeScratch):
         self.assertFalse((self.home / "logs").exists())
 
     def test_stdout_and_stderr_keep_the_contract(self):
-        done = _raw_run("client", "--action", "remove", "--slug", "ninguem", env=self.env)
+        done = _raw_run("client", "--action", "remove", "--slug", "nobody", env=self.env)
         self.assertEqual(1, done.returncode)
         self.assertEqual("", done.stdout)
-        self.assertIn("error_code", json.loads(done.stderr))  # uma linha JSON só, nenhuma linha de log
+        self.assertIn("error_code", json.loads(done.stderr))  # a single JSON line, no log line
 
     def test_the_stderr_mirror_still_prints_the_log_lines_before_the_envelope(self):
-        done = _raw_run("client", "--action", "remove", "--slug", "ninguem", env={**self.env, "GB_LOG_STDERR": "1"})
+        done = _raw_run("client", "--action", "remove", "--slug", "nobody", env={**self.env, "GB_LOG_STDERR": "1"})
         lines = [line for line in done.stderr.splitlines() if line.strip()]
         self.assertGreater(len(lines), 1)
         self.assertIn("error_code", json.loads(lines[-1]))
@@ -132,15 +132,15 @@ class ReadOnlyTests(HomeScratch):
             with self.subTest(command=" ".join(case)):
                 done = _raw_run(*case, env={**self.env, "GB_LOG_LEVEL": "DEBUG"})
                 self.assertIn(done.returncode, (0, 4), done.stderr)
-                self.assertFalse((self.home / "logs").exists(), "criou o log de um comando de leitura")
+                self.assertFalse((self.home / "logs").exists(), "a read-only command created the log")
 
     def test_a_failing_read_only_command_does_not_create_it_either(self):
-        run_cli("client", "--action", "show", "--slug", "ninguem", env=self.env, expect=1)
+        run_cli("client", "--action", "show", "--slug", "nobody", env=self.env, expect=1)
         self.assertFalse((self.home / "logs").exists())
 
 
 class WritesInstallationTests(unittest.TestCase):
-    """Quais comandos sem projeto mudam a instalação (e portanto abrem o log dela)."""
+    """Which commands without a project change the installation (and so open its log)."""
 
     def test_the_writing_actions(self):
         writers = (
@@ -176,7 +176,7 @@ class WritesInstallationTests(unittest.TestCase):
             _args("recipe", action="list"),
             _args("recipe", action="show"),
             _args("profile", action="show"),
-            _args("profile", action="trust", yes=False),  # a prévia só lê o getbrolls.toml
+            _args("profile", action="trust", yes=False),  # the preview only reads getbrolls.toml
             _args("setup", check=True, where=None, upgrade=None),
             _args("setup", check=False, where="all", upgrade=None),
             _args("doctor"),
@@ -206,14 +206,14 @@ class ConfigureTests(HomeScratch):
             logs.configure(project, read_only=read_only, installation=installation)
 
     def test_the_installation_handler_is_attached_even_when_the_project_is_read_only(self):
-        """`profile trust --project P` e `setup` são 'só leitura' do projeto, mas gravam a instalação."""
-        self.configure(project=str(self.home / "projeto"), read_only=True, installation=True)
+        """`profile trust --project P` and `setup` are 'read only' for the project, but write to the installation."""
+        self.configure(project=str(self.home / "project"), read_only=True, installation=True)
         logs.event(logs.get("probe"), logging.INFO, "probe", n=1)
         self.assertIn("event=probe", self.text())
-        self.assertFalse((self.home / "projeto").exists())
+        self.assertFalse((self.home / "project").exists())
 
     def test_a_project_handler_wins_and_the_installation_log_stays_untouched(self):
-        project = self.home / "projeto"
+        project = self.home / "project"
         self.configure(project=str(project), read_only=False, installation=True)
         logs.event(logs.get("probe"), logging.INFO, "probe", n=1)
         self.assertTrue((project / "brolls" / "getbrolls.log").is_file())
@@ -229,23 +229,23 @@ class ConfigureTests(HomeScratch):
             logs.enable_project(str(project))
 
     def test_enable_project_turns_the_project_file_on_once_the_tree_exists(self):
-        """`init` e `migrate` começam com o arquivo desligado e o ligam depois de criar `brolls/`."""
-        project = self.home / "projeto"
+        """`init` and `migrate` start with the file off and turn it on after they create `brolls/`."""
+        project = self.home / "project"
         self.configure(project=str(project), read_only=True, installation=False)
         logs.event(logs.get("probe"), logging.INFO, "before")
         self.assertFalse((project / "brolls").exists())
         self.enable(project)
         logs.event(logs.get("probe"), logging.INFO, "after")
-        self.enable(project)  # idempotente: não duplica o handler
+        self.enable(project)  # idempotent: it does not duplicate the handler
         logs.event(logs.get("probe"), logging.INFO, "again")
         text = (project / "brolls" / "getbrolls.log").read_text(encoding="utf-8")
         self.assertNotIn("event=before", text)
         self.assertEqual(1, text.count("event=after"))
         self.assertEqual(1, text.count("event=again"))
-        self.assertFalse((self.home / "logs").exists(), "o log da instalação não entra no meio")
+        self.assertFalse((self.home / "logs").exists(), "the installation log must not appear here")
 
     def test_enable_project_respects_gb_log_level_off(self):
-        project = self.home / "projeto"
+        project = self.home / "project"
         self.configure(project=str(project), read_only=True, installation=False)
         self.enable(project, level="off")
         logs.event(logs.get("probe"), logging.INFO, "after")
@@ -267,7 +267,7 @@ class ConfigureTests(HomeScratch):
             logging.INFO,
             "probe",
             note="token=installation-secret https://example.org/x?sig=installation-sig",
-            where=f"{home}/projeto",
+            where=f"{home}/project",
         )
         text = self.text()
         for leaked in ("installation-secret", "installation-sig", "example.org", home):
@@ -292,14 +292,14 @@ class ConfigureTests(HomeScratch):
         logs.event(logs.get("probe"), logging.INFO, "probe")
         logs.shutdown()
         self.assertEqual([], [h for h in logging.getLogger("getbrolls").handlers if isinstance(h, logging.FileHandler)])
-        shutil.rmtree(self.home / "logs")  # no Windows, um arquivo aberto impediria
+        shutil.rmtree(self.home / "logs")  # on Windows, an open file would prevent this
 
     def test_an_unwritable_home_never_raises(self):
-        blocked = self.home / "arquivo"
-        blocked.write_text("não é uma pasta", encoding="utf-8")
+        blocked = self.home / "file"
+        blocked.write_text("not a folder", encoding="utf-8")
         with patch.dict(os.environ, {"GB_HOME": str(blocked), "GB_LOG_LEVEL": "DEBUG", "GB_LOG_STDERR": ""}):
-            logs.configure(None, read_only=True, installation=True)  # não pode levantar
-            logs.event(logs.get("probe"), logging.INFO, "probe")  # nem isto
+            logs.configure(None, read_only=True, installation=True)  # must not raise
+            logs.event(logs.get("probe"), logging.INFO, "probe")  # nor must this
 
     def test_configure_twice_in_another_home_follows_the_new_home(self):
         other = Path(tempfile.mkdtemp(prefix="gb-home-log-")).resolve()
@@ -324,7 +324,7 @@ class ReportedPathTests(HomeScratch):
     def test_doctor_reports_where_the_log_goes(self):
         payload = run_cli("doctor", env=self.env)
         self.assertEqual(str(self.log), payload["install"]["app_log"])
-        self.assertFalse(self.log.exists())  # só informa: doctor não cria nada
+        self.assertFalse(self.log.exists())  # it only reports: doctor creates nothing
 
     def test_setup_where_reports_where_the_log_goes(self):
         payload = run_cli("setup", "--where", env=self.env)

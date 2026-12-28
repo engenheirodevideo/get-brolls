@@ -1,18 +1,18 @@
-"""O wheel de verdade: monta, instala num venv limpo e usa a CLI fora do repositório.
+"""The real wheel: build it, install it in a clean venv and use the CLI outside the repository.
 
-O build sai de uma cópia temporária só com os arquivos que o git rastreia (conteúdo da
-árvore de trabalho), nunca da raiz: nada não rastreado entra no sdist e nenhum `dist/`
-aparece no repositório. Sem `uv`, sem `git` ou sem rede para baixar o hatchling, o
-módulo é pulado com o motivo — a não ser com `GB_REQUIRE_WHEEL_TESTS=1` (job `package`
-do CI), em que a falta vira falha.
+The build comes from a temporary copy with only the files that git tracks (content of the
+working tree), never from the root: nothing untracked enters the sdist and no `dist/`
+appears in the repository. Without `uv`, without `git` or without network to download hatchling, the
+module is skipped with the reason, except with `GB_REQUIRE_WHEEL_TESTS=1` (CI job
+`package`), where what is missing becomes a failure.
 
-Com `GB_TEST_WHEEL_DIST=<pasta>` nada é montado: a pasta precisa ter exatamente o sdist e o
-wheel desta versão, o wheel com todos os dados obrigatórios, e são esses arquivos que se
-instalam e testam (o workflow de release atesta e publica os mesmos). Qualquer falta vira
-falha, nunca pulo nem build no lugar. Junto com `GB_REQUIRE_WHEEL_TESTS=1`, a pasta recebida
-ativa a conferência do runtime real de `GB_RUNTIME_DIR` no job de release.
+With `GB_TEST_WHEEL_DIST=<folder>` nothing is built: the folder must have exactly the sdist and the
+wheel of this version, the wheel with all the required data, and those are the files that get
+installed and tested (the release workflow attests and publishes the same ones). Anything missing
+becomes a failure, never a skip or a build in its place. Together with `GB_REQUIRE_WHEEL_TESTS=1`, the
+given folder turns on the check of the real runtime of `GB_RUNTIME_DIR` in the release job.
 
-Tudo roda com `GB_HOME` próprio, sem `PYTHONPATH` e com a pasta atual fora do repositório.
+Everything runs with its own `GB_HOME`, without `PYTHONPATH` and with the current folder outside the repository.
 """
 
 import json
@@ -29,8 +29,8 @@ import zipfile
 from pathlib import Path
 from typing import NoReturn
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import side effect: defines GB_HOME)  # pylint: disable=unused-import
 from _paths import ROOT, split_command
 
 from getbrolls import __version__
@@ -39,21 +39,23 @@ from getbrolls import _paths as install_paths
 REQUIRED = os.environ.get("GB_REQUIRE_WHEEL_TESTS") == "1"
 SUPPLIED_DIST = os.environ.get("GB_TEST_WHEEL_DIST")
 BUILD_TIMEOUT = 600
+# The same pinned build tools as the workflows.
+BUILD_PINS = ("--build-constraints", str(ROOT / "packaging" / "build-constraints.txt"), "--require-hashes")
 RUN_TIMEOUT = 120
-# O que o sdist pode trazer além da allowlist do pyproject: metadados que o hatchling gera.
+# What the sdist may carry besides the pyproject allowlist: metadata that hatchling generates.
 LOCATE_PACKAGE = "import getbrolls, pathlib; print(pathlib.Path(getbrolls.__file__).parent)"
 SDIST_EXTRAS = ("pyproject.toml", "PKG-INFO", ".gitignore")
 FORBIDDEN_IN_SDIST = ("CLAUDE.md", "AGENTS.md", "GEMINI.md", "eval", "tests", ".github")
 
 PLUGIN_MANIFEST = {
-    "id": "chama_cli",
-    "name": "Chama a CLI",
-    "description": "Teste do wheel: o register() chama esta mesma instalação pela api.",
+    "id": "call_cli",
+    "name": "Call the CLI",
+    "description": "Wheel test: register() calls this same installation through the api.",
     "version": "0.1.0",
     "sdk_api": 1,
     "requires_getbrolls": ">=2.6,<2.7",
     "entry": "plugin.py",
-    "contributes": {"commands": ["versao"]},
+    "contributes": {"commands": ["cli_version"]},
     "permissions": {"network": [], "env": [], "paths": []},
 }
 PLUGIN_CODE = """import subprocess
@@ -61,15 +63,15 @@ PLUGIN_CODE = """import subprocess
 from getbrolls.sdk import PluginError
 
 
-def versao(args, ctx):
+def cli_version(args, ctx):
     return {"ok": True}
 
 
 def register(api):
     done = subprocess.run([*api.cli_argv(), "--version"], capture_output=True, text=True, check=False)
-    if done.returncode != 0 or "dados: wheel" not in done.stdout:
-        raise PluginError(f"api.cli_argv() não rodou o wheel: {done.returncode} {done.stdout!r}")
-    api.command("versao", versao, "Confere a CLI desta instalação")
+    if done.returncode != 0 or "data: wheel" not in done.stdout:
+        raise PluginError(f"api.cli_argv() did not run the wheel: {done.returncode} {done.stdout!r}")
+    api.command("cli_version", cli_version, "Checks the CLI of this installation")
 """
 
 
@@ -79,11 +81,11 @@ def _sdist_allowlist():
 
 
 def _unavailable(reason) -> NoReturn:
-    """Pula o módulo inteiro, ou falha quando o CI exige os testes do wheel ou entregou os arquivos."""
+    """Skips the whole module, or fails when CI requires the wheel tests or handed over the files."""
     if SUPPLIED_DIST:
-        raise AssertionError(f"GB_TEST_WHEEL_DIST={SUPPLIED_DIST}, mas o wheel não pôde ser testado: {reason}")
+        raise AssertionError(f"GB_TEST_WHEEL_DIST={SUPPLIED_DIST}, but the wheel could not be tested: {reason}")
     if REQUIRED:
-        raise AssertionError(f"GB_REQUIRE_WHEEL_TESTS=1, mas o wheel não pôde ser testado: {reason}")
+        raise AssertionError(f"GB_REQUIRE_WHEEL_TESTS=1, but the wheel could not be tested: {reason}")
     raise unittest.SkipTest(reason)
 
 
@@ -92,20 +94,20 @@ def _tail(done):
 
 
 def _export_tracked_tree(target):
-    """Copia para `target` só os arquivos rastreados da allowlist, com o conteúdo atual."""
+    """Copies to `target` only the tracked files of the allowlist, with their current content."""
     git = shutil.which("git")
     if not git:
-        _unavailable("git ausente: sem ele não há como exportar só os arquivos rastreados")
+        _unavailable("git not found: without it there is no way to export only the tracked files")
     listed = subprocess.run(
         [git, "-C", str(ROOT), "ls-files", "-z", "--", *_sdist_allowlist(), *SDIST_EXTRAS],
         capture_output=True,
         check=False,
     )
     if listed.returncode != 0:
-        _unavailable(f"git ls-files falhou: {listed.stderr.decode('utf-8', 'replace')[-500:]}")
+        _unavailable(f"git ls-files failed: {listed.stderr.decode('utf-8', 'replace')[-500:]}")
     for name in filter(None, listed.stdout.decode("utf-8").split("\0")):
         source = ROOT / name
-        if not source.is_file():  # apagado na árvore de trabalho: fica de fora, como no commit
+        if not source.is_file():  # deleted in the working tree: left out, as in the commit
             continue
         dest = target / name
         dest.parent.mkdir(parents=True, exist_ok=True)
@@ -113,20 +115,20 @@ def _export_tracked_tree(target):
 
 
 def _supplied_files(dist: Path) -> tuple[Path, Path]:
-    """O sdist e o wheel desta versão em `dist`, conferidos; qualquer desvio é falha."""
+    """The sdist and the wheel of this version in `dist`, checked; any deviation is a failure."""
     if not dist.is_dir():
-        raise AssertionError(f"GB_TEST_WHEEL_DIST não é uma pasta: {dist}")
+        raise AssertionError(f"GB_TEST_WHEEL_DIST is not a folder: {dist}")
     sdist, wheel = dist / f"getbrolls-{__version__}.tar.gz", dist / f"getbrolls-{__version__}-py3-none-any.whl"
-    # O `uv build` deixa um `.gitignore` na pasta de saída; fora ele, só os dois arquivos.
+    # `uv build` leaves a `.gitignore` in the output folder; apart from it, only the two files.
     found = sorted(path.name for path in dist.iterdir() if path.name != ".gitignore")
     if found != sorted((sdist.name, wheel.name)):
-        raise AssertionError(f"GB_TEST_WHEEL_DIST deve ter só {sdist.name} e {wheel.name}; tem {found}")
+        raise AssertionError(f"GB_TEST_WHEEL_DIST must have only {sdist.name} and {wheel.name}; it has {found}")
     with zipfile.ZipFile(wheel) as archive:
         names = set(archive.namelist())
     expected = ["MANIFEST", *install_paths.REQUIRED_DATA]
     missing = [f"getbrolls/_data/{entry}" for entry in expected if f"getbrolls/_data/{entry}" not in names]
     if missing:
-        raise AssertionError(f"GB_TEST_WHEEL_DIST: wheel incompleto, faltam {missing}")
+        raise AssertionError(f"GB_TEST_WHEEL_DIST: incomplete wheel, missing {missing}")
     return wheel, sdist
 
 
@@ -147,10 +149,10 @@ class WheelInstallTests(unittest.TestCase):
         uv = shutil.which("uv")
         if not uv:
             _unavailable(
-                "uv ausente no PATH (só o job do pacote o instala; lá a falta vira erro com GB_REQUIRE_WHEEL_TESTS=1)"
+                "uv not on PATH (the package job of CI installs it; there it is an error with GB_REQUIRE_WHEEL_TESTS=1)"
             )
         if SUPPLIED_DIST:
-            # Os arquivos são conferidos antes de qualquer pasta temporária: a recebida nunca é apagada.
+            # The files are checked before any temporary folder: the given one is never deleted.
             cls.dist = Path(SUPPLIED_DIST).resolve()
             cls.wheel, cls.sdist = _supplied_files(cls.dist)
         cls.tmp = Path(tempfile.mkdtemp(prefix="gb-wheel-"))
@@ -167,7 +169,7 @@ class WheelInstallTests(unittest.TestCase):
         source, cls.dist = cls.tmp / "src", cls.tmp / "dist"
         _export_tracked_tree(source)
         built = subprocess.run(
-            [uv, "build", "-o", str(cls.dist), str(source)],
+            [uv, "build", *BUILD_PINS, "-o", str(cls.dist), str(source)],
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -175,15 +177,15 @@ class WheelInstallTests(unittest.TestCase):
             check=False,
         )
         if built.returncode != 0:
-            _unavailable(f"uv build falhou (offline sem hatchling?): {_tail(built)}")
+            _unavailable(f"uv build failed (offline without hatchling?): {_tail(built)}")
         cls.wheel = next(cls.dist.glob("getbrolls-*.whl"))
         cls.sdist = next(cls.dist.glob("getbrolls-*.tar.gz"))
 
     @classmethod
     def _install(cls, uv):
         venv, compiled = cls.tmp / "venv", cls.tmp / "venv-compiled"
-        # Duas instalações: a do `uv pip install` (não compila) e a que compila o .py do wheel, como o `pip`
-        # comum faz (`--compile-bytecode`): o `__pycache__` aparece ao lado da ponte oficial e dos exemplos.
+        # Two installations: the `uv pip install` one (does not compile) and one that compiles the .py of the wheel, as
+        # plain `pip` does (`--compile-bytecode`): `__pycache__` appears next to the official bridge and the examples.
         for step in (
             [uv, "venv", "--quiet", str(venv), "--python", sys.executable],
             [uv, "pip", "install", "--quiet", "--python", str(cls._python_in(venv)), str(cls.wheel)],
@@ -203,7 +205,7 @@ class WheelInstallTests(unittest.TestCase):
                 step, capture_output=True, text=True, encoding="utf-8", timeout=BUILD_TIMEOUT, check=False
             )
             if done.returncode != 0:
-                _unavailable(f"{' '.join(step[:3])} falhou: {_tail(done)}")
+                _unavailable(f"{' '.join(step[:3])} failed: {_tail(done)}")
         cls.venv_python = cls._python_in(venv)
         cls.venv_bin = cls.venv_python.parent
         located = subprocess.run(
@@ -267,7 +269,7 @@ class WheelInstallTests(unittest.TestCase):
     def console_script(self):
         return self.venv_bin / ("getbrolls.exe" if os.name == "nt" else "getbrolls")
 
-    # -- o que o build produz ---------------------------------------------------------
+    # -- what the build produces ------------------------------------------------------
 
     def test_build_leaves_no_dist_in_the_repository(self):
         self.assertFalse((ROOT / "dist").exists())
@@ -300,14 +302,14 @@ class WheelInstallTests(unittest.TestCase):
             self.assertTrue(any(name == item or name.startswith(f"{item}/") for item in allowed), name)
             self.assertNotIn(name.split("/", 1)[0], FORBIDDEN_IN_SDIST, name)
 
-    # -- a CLI instalada --------------------------------------------------------------
+    # -- the installed CLI ------------------------------------------------------------
 
     def test_console_script_and_module_report_the_wheel(self):
         for argv in ([self.console_script(), "--version"], [self.venv_python, "-m", "getbrolls", "--version"]):
             done = self.run_argv(argv)
             self.assertEqual(0, done.returncode, _tail(done))
             self.assertTrue(done.stdout.startswith(f"getbrolls {__version__}"), done.stdout)
-            self.assertIn("dados: wheel", done.stdout)
+            self.assertIn("data: wheel", done.stdout)
 
     def test_the_hyphenated_command_is_the_same_program(self):
         script = self.venv_bin / ("get-brolls.exe" if os.name == "nt" else "get-brolls")
@@ -316,7 +318,7 @@ class WheelInstallTests(unittest.TestCase):
         self.assertTrue(done.stdout.startswith(f"getbrolls {__version__}"), done.stdout)
 
     def test_rules_init_rules_init_brief_review(self):
-        project = self.project("fluxo")
+        project = self.project("flow")
         self.gb_json("rules", "--project", project)
         self.gb_json("init-rules", "--project", project)
         self.gb_json("init-brief", "--project", project)
@@ -326,7 +328,7 @@ class WheelInstallTests(unittest.TestCase):
         self.assertIn("data:image/png;base64,", Path(review["review"]).read_text(encoding="utf-8"))
 
     def test_serve_background_and_stop(self):
-        project = self.project("servidor")
+        project = self.project("server")
         self.gb_json("review", "--project", project)
         started = self.gb_json("serve", "--background", "--project", project)
         try:
@@ -381,7 +383,7 @@ class WheelInstallTests(unittest.TestCase):
                 self.assertNotIn(b"\r\n", archive.read(name), name)
 
     def test_status_suggestion_runs_as_printed(self):
-        project = self.project("sugestao")
+        project = self.project("suggestion")
         self.gb_json("init-rules", "--project", project)
         env = {**self.env, "PATH": f"{self.venv_bin}{os.pathsep}{self.env.get('PATH', '')}"}
         do = self.gb_json("status", "--project", project, env=env)["summary"]["do"]
@@ -390,8 +392,8 @@ class WheelInstallTests(unittest.TestCase):
         if argv[0] == "getbrolls":
             found = shutil.which("getbrolls", path=str(self.venv_bin))
             self.assertIsNotNone(found)
-            # O terminal acha `getbrolls` pelo PATH dele; o CreateProcess do Windows procura
-            # pelo PATH deste processo, não pelo `env` passado. Resolve como o terminal faria.
+            # The terminal finds `getbrolls` through its own PATH; CreateProcess on Windows searches
+            # the PATH of this process, not the `env` passed. Resolve it as the terminal would.
             argv[0] = str(found)
         else:
             self.assertEqual(Path(argv[0]), self.venv_python)
@@ -411,16 +413,16 @@ class WheelInstallTests(unittest.TestCase):
         self.assertEqual([], doctor["install"]["data_missing"])
 
     def test_release_wheel_finds_the_installed_runtime(self):
-        """No job de release, o próprio wheel encontra a venv e as ferramentas instaladas antes do smoke."""
+        """In the release job, the wheel itself finds the venv and the tools installed before the smoke test."""
         if not (SUPPLIED_DIST and REQUIRED):
-            self.skipTest("só no job de release: exige GB_TEST_WHEEL_DIST e GB_REQUIRE_WHEEL_TESTS=1")
+            self.skipTest("only in the release job: needs GB_TEST_WHEEL_DIST and GB_REQUIRE_WHEEL_TESTS=1")
         runtime = Path(self.env["GB_RUNTIME_DIR"]).resolve()
-        # Só estes dois diagnósticos locais usam a venv real. O resto da suíte continua isolado.
+        # Only these two local diagnostics use the real venv. The rest of the suite stays isolated.
         env = {key: value for key, value in self.env.items() if key not in {"GB_YTDLP_PATH", "GB_VENV_PATH"}}
         done = self.gb("doctor", env=env)
         self.assertNotIn("Traceback", done.stderr)
-        # A mensagem traz o código: sem o runtime, o `doctor` do wheel sai com 4.
-        self.assertEqual(0, done.returncode, f"doctor saiu com {done.returncode}: {_tail(done)}")
+        # The message carries the code: without the runtime, the `doctor` of the wheel exits with 4.
+        self.assertEqual(0, done.returncode, f"doctor exited with {done.returncode}: {_tail(done)}")
         doctor = json.loads(done.stdout)
         self.assertTrue(doctor["ready"], doctor["summary"])
         self.assertEqual("wheel", doctor["install"]["origin"])
@@ -447,7 +449,7 @@ class WheelInstallTests(unittest.TestCase):
         self.assertIn("usage:", done.stdout)
 
     def test_usage_error_json_and_no_traceback(self):
-        project = self.project("erros")
+        project = self.project("errors")
         typo = self.gb("serch", "--project", project)
         self.assertEqual(2, typo.returncode, _tail(typo))
         payload = json.loads(typo.stderr)
@@ -477,12 +479,12 @@ class WheelInstallTests(unittest.TestCase):
         self.assertTrue(report["ok"])
 
     def test_missing_data_file_exits_4_with_a_reinstall_hint(self):
-        # Um arquivo só apagado do `_data` instalado; volta no fim para os outros testes.
+        # A single file removed from the installed `_data`; it comes back at the end for the other tests.
         template = self.data_dir / "docs" / "RULES.md"
         hidden = template.with_name("RULES.md.hidden")
         template.rename(hidden)
         try:
-            refused = self.gb_json("rules", "--project", self.project("sem-dados"), expect=4)
+            refused = self.gb_json("rules", "--project", self.project("no-data"), expect=4)
             doctor = json.loads(self.gb("doctor").stdout)
         finally:
             hidden.rename(template)

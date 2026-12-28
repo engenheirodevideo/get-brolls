@@ -1,4 +1,4 @@
-"""`scripts/check_anchors.py` contra uma árvore de docs temporária."""
+"""`scripts/check_anchors.py` against a temporary tree of docs."""
 
 import contextlib
 import io
@@ -11,7 +11,7 @@ from pathlib import Path, PureWindowsPath
 from typing import ClassVar
 from unittest import mock
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _paths import ROOT
 
 # isort: split
@@ -22,7 +22,7 @@ class AnchorTreeCase(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="gb-anchors-")).resolve()
         self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
-        self.guide = self.put("docs/GUIDE.md", "# Guia\n\n## Seção real\n\n## Outra\n")
+        self.guide = self.put("docs/GUIDE.md", "# Guide\n\n## Seção real\n\n## Other\n")
         (self.tmp / "references").mkdir()
         self.skill = self.tmp / "SKILL.md"
         self.targets = [self.skill]
@@ -69,9 +69,9 @@ class WindowsPathTests(unittest.TestCase):
         skill = root / "SKILL.md"
         reference = root / "references" / "a.md"
         files = {
-            str(guide): "# Guia\n",
+            str(guide): "# Guide\n",
             str(skill): "[x](docs/GUIDE.md#nope)\n",
-            str(reference): "veja GUIDE.md#nope2 e [y](missing.md)\n",
+            str(reference): "see GUIDE.md#nope2 and [y](missing.md)\n",
         }
         with (
             mock.patch.object(WindowsFile, "files", files),
@@ -82,9 +82,9 @@ class WindowsPathTests(unittest.TestCase):
             problems = anchors.check()
         self.assertEqual(
             [
-                "SKILL.md: âncora quebrada GUIDE.md#nope",
-                "references/a.md: âncora quebrada GUIDE.md#nope2",
-                "references/a.md: link quebrado missing.md",
+                "SKILL.md: broken anchor GUIDE.md#nope",
+                "references/a.md: broken anchor GUIDE.md#nope2",
+                "references/a.md: broken link missing.md",
             ],
             problems,
         )
@@ -92,61 +92,79 @@ class WindowsPathTests(unittest.TestCase):
 
 class CheckTests(AnchorTreeCase):
     def test_main_reports_broken_guide_anchors_and_exits_1(self):
-        self.put("SKILL.md", "[a](docs/GUIDE.md#seção-real) [b](docs/GUIDE.md#nao-existe)\n")
+        self.put("SKILL.md", "[a](docs/GUIDE.md#seção-real) [b](docs/GUIDE.md#not-there)\n")
         code, out = self.run_main()
         self.assertEqual(1, code)
-        self.assertEqual("Âncoras quebradas encontradas:\n- SKILL.md: âncora quebrada GUIDE.md#nao-existe\n", out)
+        self.assertEqual("Broken anchors found:\n- SKILL.md: broken anchor GUIDE.md#not-there\n", out)
 
     def test_main_ok_when_everything_resolves(self):
         self.put("SKILL.md", "[a](docs/GUIDE.md#seção-real)\n")
         code, out = self.run_main()
-        self.assertEqual((0, "Todas as âncoras e links relativos citados resolvem.\n"), (code, out))
+        self.assertEqual((0, "Every cited anchor and relative link resolves.\n"), (code, out))
 
     def test_missing_guide_is_reported_by_path(self):
         self.guide.unlink()
         with self.patched():
             problems = anchors.check()
-        self.assertEqual([f"{self.guide}: arquivo não encontrado"], problems)
+        self.assertEqual([f"{self.guide}: file not found"], problems)
         code, out = self.run_main()
         self.assertEqual(1, code)
-        self.assertIn("arquivo não encontrado", out)
+        self.assertIn("file not found", out)
 
     def test_missing_target_file_is_skipped(self):
-        self.targets.append(self.tmp / "README.md")  # não existe
-        self.put("SKILL.md", "sem âncoras\n")
+        self.targets.append(self.tmp / "README.md")  # does not exist
+        self.put("SKILL.md", "no anchors\n")
         with self.patched():
             self.assertEqual([], anchors.check())
 
-    def test_relative_links_are_checked_only_inside_references(self):
+    def test_links_of_the_readme_and_of_docs_into_the_manual_are_checked(self):
+        self.put("docs/MANUAL.md", "# Manual\n\n[guide](GUIDE.md) [gone](SCHEMAS.md#x)\n")
+        self.put("README.md", "[ok](docs/MANUAL.md#manual) [bad](docs/MANUAL.md#not-there)\n")
+        self.targets.extend([self.tmp / "README.md", self.tmp / "docs" / "MANUAL.md"])
+        with self.patched():
+            problems = anchors.check()
+        self.assertEqual(
+            [
+                "README.md: broken anchor docs/MANUAL.md#not-there",
+                "docs/MANUAL.md: broken link SCHEMAS.md#x",
+            ],
+            problems,
+        )
+
+    def test_the_manuals_are_among_the_files_checked(self):
+        names = {path.relative_to(ROOT).as_posix() for path in anchors.TARGET_FILES}
+        self.assertLessEqual({"README.md", "README.pt-BR.md", "docs/MANUAL.md", "docs/MANUAL.pt-BR.md"}, names)
+
+    def test_relative_links_of_the_skill_are_not_checked(self):
         ref = self.put(
             "references/a.md",
-            "[ok](b.md) [ok2](b.md#titulo-b) [morto](c.md) [ancora](b.md#nada) "
+            "[ok](b.md) [ok2](b.md#title-b) [dead](c.md) [anchor](b.md#nothing) "
             "[img](../x.png) [ext](https://x.dev/y.md)\n",
         )
-        self.put("references/b.md", "# Titulo B\n")
-        # fora de references/ o mesmo link quebrado é ignorado
-        self.put("SKILL.md", "[morto](c.md)\n")
+        self.put("references/b.md", "# Title B\n")
+        # in SKILL.md, which is read from more than one folder, the same broken link is ignored
+        self.put("SKILL.md", "[dead](c.md)\n")
         self.targets.append(ref)
         with self.patched():
             problems = anchors.check()
         self.assertEqual(
             [
-                "references/a.md: link quebrado c.md",
-                "references/a.md: âncora quebrada b.md#nada",
+                "references/a.md: broken link c.md",
+                "references/a.md: broken anchor b.md#nothing",
             ],
             problems,
         )
 
     def test_dotdot_links_resolve_relative_to_the_file(self):
-        ref = self.put("references/a.md", "[guia](../docs/GUIDE.md#outra) [ruim](../docs/GUIDE.md#zzz)\n")
+        ref = self.put("references/a.md", "[guide](../docs/GUIDE.md#other) [bad](../docs/GUIDE.md#zzz)\n")
         self.targets.append(ref)
         with self.patched():
             problems = anchors.check()
-        # a mesma referência é pega pela regra GUIDE.md# e pela de link relativo
+        # the same reference is caught by the GUIDE.md# rule and by the relative link rule
         self.assertEqual(
             [
-                "references/a.md: âncora quebrada GUIDE.md#zzz",
-                "references/a.md: âncora quebrada ../docs/GUIDE.md#zzz",
+                "references/a.md: broken anchor GUIDE.md#zzz",
+                "references/a.md: broken anchor ../docs/GUIDE.md#zzz",
             ],
             problems,
         )
@@ -154,15 +172,15 @@ class CheckTests(AnchorTreeCase):
 
 class ParsingTests(unittest.TestCase):
     def test_duplicate_headings_get_numeric_suffixes(self):
-        slugs = anchors.extract_headings("## Dica\n\ntexto\n\n## Dica\n\n## Dica\n")
-        self.assertEqual({"dica", "dica-1", "dica-2"}, slugs)
+        slugs = anchors.extract_headings("## Hint\n\ntext\n\n## Hint\n\n## Hint\n")
+        self.assertEqual({"hint", "hint-1", "hint-2"}, slugs)
 
     def test_tilde_fences_and_non_headings_are_ignored(self):
-        slugs = anchors.extract_headings("~~~\n## dentro\n~~~\n#sem-espaco\ntexto\n## fora\n")
-        self.assertEqual({"fora"}, slugs)
+        slugs = anchors.extract_headings("~~~\n## inside\n~~~\n#no-space\ntext\n## outside\n")
+        self.assertEqual({"outside"}, slugs)
 
     def test_find_anchor_refs_and_relative_links(self):
-        text = "`${CLAUDE_PLUGIN_ROOT}/docs/GUIDE.md#storyboard` e [x](./a.md#h) e [y](b.md)"
+        text = "`${CLAUDE_PLUGIN_ROOT}/docs/GUIDE.md#storyboard` and [x](./a.md#h) and [y](b.md)"
         self.assertEqual(["storyboard"], anchors.find_anchor_refs(text))
         self.assertEqual(["./a.md#h", "b.md"], anchors.find_relative_links(text))
 
@@ -177,7 +195,7 @@ class ProgramTests(unittest.TestCase):
             check=False,
         )
         self.assertEqual(0, result.returncode, result.stdout)
-        self.assertIn("resolvem", result.stdout)
+        self.assertIn("resolves", result.stdout)
 
     def test_utf8_output_reconfigures_streams(self):
         fake = mock.Mock()

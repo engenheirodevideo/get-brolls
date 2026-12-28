@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "getbrolls queue v2",
-  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.5/schemas/queue.schema.json",
-  "description": "work/queue.json: a fila de URLs públicas e o ritmo por fonte. Versões 1 e 2; sem schema_version (2.5) vale 1; o escritor grava a atual.",
+  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.6/schemas/queue.schema.json",
+  "description": "work/queue.json: the queue of public URLs and the pacing per source. Versions 1 and 2; without schema_version (2.5) it counts as 1; the writer writes the current one.",
   "type": "object",
   "required": [
     "items",

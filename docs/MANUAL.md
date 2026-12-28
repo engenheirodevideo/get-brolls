@@ -2,58 +2,60 @@
 type: documentation
 status: current
 created: 2026-09-23
-updated: 2026-12-15
+updated: 2026-12-27
 tags: [get-brolls, manual, tutorial, commands]
 ---
 
-# getbrolls: manual e tutorial
+# getbrolls: manual and tutorial
 
-Versão 2.6.5. Feito para **videomaker que está começando a mexer com código**.
+This manual is also available [in Portuguese](MANUAL.pt-BR.md).
 
-Você pede o B-roll, vê a prévia, aprova, e **só o trecho aprovado** vira corte final, com a fonte anotada. O getbrolls não edita nem renderiza o vídeo: ele coleta, mostra e entrega os clipes com origem e condições de uso. Quem monta é o seu editor (ou o HyperFrames).
+Version 2.6.6. Made for **video makers who are starting to work with code**.
 
-## Se ler só isso, já dá para usar
+You ask for the B-roll, see the preview, approve it, and **only the approved range** becomes the final cut, with its source on record. getbrolls does not edit or render the video: it collects, shows and delivers the clips with their origin and conditions of use. Your editor (or HyperFrames) assembles the video.
 
-- **No Claude Code, é só pedir:** `/get-brolls:get-brolls` (no plugin) + o que você precisa + a pasta do vídeo. O agente roda os comandos por você e mostra a saída real.
-- **O corte final não sai sem duas coisas:** você **aprovar** o trecho e **registrar os direitos** de uso. A prévia pode baixar uma mídia de trabalho antes disso (`--reference-only` evita).
-- **Se perdeu?** Peça `/get-brolls:get-brolls-status` ou rode o `status`. Ele diz onde você parou e já traz o próximo comando pronto.
+## If you read only this, you can already use it
 
-## Dicionário rápido
+- **In Claude Code, just ask:** `/get-brolls:get-brolls` (in the plugin) + what you need + the video folder. The agent runs the commands for you and shows the real output.
+- **There is no final cut without two things:** you **approve** the shot and you **record the rights** to use it. The preview may download working media before that (`--reference-only` avoids it).
+- **Lost track?** Ask for `/get-brolls:get-brolls-status` or run `status`. It says where you stopped and gives you the next command, ready to run.
 
-**Do vídeo:**
+## Quick glossary
 
-| Palavra | O que é | Pensa assim |
+**From video:**
+
+| Word | What it is | Think of it as |
 |---|---|---|
-| **Projeto** | A pasta do seu vídeo (`--project`) | A pasta do projeto no Premiere ou no DaVinci |
-| **Beat** | Um momento do vídeo que precisa de B-roll | Um marcador na timeline |
-| **Candidato** | Um vídeo encontrado que *pode* servir | Um clipe no bin, ainda não usado |
-| **ID** | O código do candidato (ex.: `youtube:abc123`) | O nome do clipe |
-| **Trecho** | O pedaço que você quer, em segundos | O in e o out |
-| **A-roll** | A sua gravação: a pessoa falando, a narração, o UGC. Fica em `aroll/` | A faixa V1 |
-| **Roteiro** | O `ROTEIRO.md`: o vídeo escrito cena por cena. Os beats nascem dele | As faixas da timeline em texto |
-| **Componente** | Marca, lettering, SFX, música, imagem ou composição, em `assets/` | Os bins do projeto |
-| **Receita** | O formato selado de um vídeo que deu certo, numa versão que não muda | O template do cliente |
-| **Exportador** | Um plugin que transforma o roteiro revisado num projeto de edição | O preset de export |
+| **Project** | The folder of your video (`--project`) | The project folder in Premiere or DaVinci |
+| **Beat** | A moment of the video that needs B-roll | A marker on the timeline |
+| **Candidate** | A video that was found and *may* work | A clip in the bin, not used yet |
+| **ID** | The code of the candidate (e.g. `youtube:abc123`) | The name of the clip |
+| **Range** | The part you want, in seconds | The in and out points |
+| **A-roll** | Your own recording: the person talking, the narration, the UGC. It lives in `aroll/` | Track V1 |
+| **Script** | `ROTEIRO.md`: the video written scene by scene. The beats come from it | The timeline tracks as text |
+| **Component** | Brand, titles, SFX, music, image or composition, in `assets/` | The bins of the project |
+| **Recipe** | The sealed format of a video that worked, in a version that does not change | The client's template |
+| **Exporter** | A plugin that turns the reviewed script into an editing project | The export preset |
 
-**Do código:**
+**From code:**
 
-| Palavra | O que é |
+| Word | What it is |
 |---|---|
-| **Terminal** | A janela onde você digita comandos. No Mac: app *Terminal*. No Windows: *PowerShell* |
-| **Comando** | Uma linha que você cola no terminal e aperta Enter |
-| **Flag** | As opções que começam com `--`. Ex.: `--project` diz *qual* projeto |
-| **JSON** | O formato da resposta: um texto organizado em `"chave": valor` |
-| **Hash (sha256)** | A impressão digital de um arquivo: mudou um byte, muda o hash |
-| **Plugin** | Uma extensão do próprio getbrolls (fonte, rota, comando ou exportador). Não é o plugin do Claude Code |
-| **Perfil** | Um `getbrolls.toml` que fixa pastas e executáveis para um workspace |
+| **Terminal** | The window where you type commands. On Mac: the *Terminal* app. On Windows: *PowerShell* |
+| **Command** | A line you paste into the terminal, then press Enter |
+| **Flag** | The options that start with `--`. E.g. `--project` says *which* project |
+| **JSON** | The format of the answer: text organized as `"key": value` |
+| **Hash (sha256)** | The fingerprint of a file: change one byte and the hash changes |
+| **Plugin** | An extension of getbrolls itself (source, route, command or exporter). It is not the Claude Code plugin |
+| **Profile** | A `getbrolls.toml` that sets folders and executables for a workspace |
 
-## Instalar
+## Install
 
-São três jeitos. O passo a passo completo, com a lista de ferramentas do sistema (Python 3.11 a 3.14, recomendado 3.13 ou 3.14; FFmpeg, Node 22+, curl, Git) e o jeito de conseguir o `uv`, está no [README](../README.pt-BR.md#comece-aqui).
+There are three ways. The full step by step is in the [README](../README.md#getting-started), with the list of system tools (Python 3.11 to 3.14, recommended 3.13 or 3.14; FFmpeg, Node 22+, curl, Git) and how to get `uv`.
 
-**No Claude Code:** `/plugin marketplace add engenheirodevideo/get-brolls#v2.6.5`, depois `/plugin install get-brolls@engenheirodevideo` e `/get-brolls:get-brolls-setup`. Nada mais: o agente roda os comandos por você.
+**In Claude Code:** `/plugin marketplace add engenheirodevideo/get-brolls#v2.6.6`, then `/plugin install get-brolls@engenheirodevideo` and `/get-brolls:get-brolls-setup`. Nothing else: the agent runs the commands for you.
 
-**Como comando no terminal:**
+**As a terminal command:**
 
 ```bash
 uv tool install --python 3.13 getbrolls
@@ -61,591 +63,611 @@ getbrolls setup
 getbrolls doctor
 ```
 
-O `--python 3.13` escolhe um Python da faixa validada (3.11 a 3.14), e o `uv` baixa esse Python se ele faltar. Com o pipx, a primeira linha é `pipx install --python python3 getbrolls`: o pipx não baixa Python sozinho e usa o `python3` do `PATH`, que precisa estar na faixa (no Windows, troque por `--python 3.13`, que o pipx acha pelo `py`). Para só experimentar, sem instalar o comando de forma permanente, `npx getbrolls <comando>` precisa apenas do `uvx` (que vem com o `uv`) no `PATH`: o `uvx` baixa o pacote e o guarda em cache e, se faltar, baixa também o Python, e o `setup` guarda o runtime em `$GB_HOME`; para o uso diário, prefira a instalação acima.
+`--python 3.13` picks a Python in the validated range (3.11 to 3.14), and `uv` downloads that Python if it is missing. With pipx, the first line is `pipx install --python python3 getbrolls`: pipx does not download a Python by itself and uses the `python3` on the `PATH`, which must be in the range (on Windows, use `--python 3.13` instead, which pipx finds through `py`). To just try it, without a permanent install of the command, `npx getbrolls <command>` needs only `uvx` (it comes with `uv`) on the `PATH`: `uvx` downloads the package and caches it and, if it is missing, also downloads Python, and `setup` keeps the runtime in `$GB_HOME`; for daily use, prefer the install above.
 
-**Como skill de outro agente (Codex e outros):** clone o repositório e rode o instalador da pasta, como no [README](../README.pt-BR.md#como-skill-codex-claude-code-e-outros-agentes).
+**As a skill for another agent (Codex and others):** clone the repository and run the installer in the folder, as in the [README](../README.md#as-a-skill-codex-claude-code-and-other-agents).
 
-- Em todo este manual, o comando é `getbrolls …`. Num clone, sem instalar o pacote, `python3 scripts/gb.py …` roda os mesmos comandos (no Windows, `python scripts/gb.py …`; de outra pasta, use o caminho absoluto de `scripts/gb.py`).
-- **`getbrolls: command not found` depois de instalar?** Rode `uv tool update-shell` (ou `pipx ensurepath`), abra um terminal novo e confira com `getbrolls --version`.
-- **O `setup` instala o runtime:** o yt-dlp numa venv e o Playwright CLI, em `$GB_HOME/runtime` (padrão `~/.getbrolls/runtime`). FFmpeg, ffprobe, curl e Node são do sistema: ele só confere e mostra o comando de instalar.
-- **Rodar de novo é seguro:** o que já está pronto não é refeito. Depois de atualizar o getbrolls, rode `getbrolls setup` de novo.
-- **Está pronto quando** o `doctor` mostra `"ready": true`. Com código `4`, leia `summary.missing`: cada item traz o comando que resolve.
+- Throughout this manual, the command is `getbrolls …`. In a clone, without installing the package, `python3 scripts/gb.py …` runs the same commands (on Windows, `python scripts/gb.py …`; from another folder, use the absolute path of `scripts/gb.py`).
+- **`getbrolls: command not found` after you install?** Run `uv tool update-shell` (or `pipx ensurepath`), open a new terminal and check with `getbrolls --version`.
+- **`setup` installs the runtime:** yt-dlp in a venv and Playwright CLI, in `$GB_HOME/runtime` (default `~/.getbrolls/runtime`). FFmpeg, ffprobe, curl and Node belong to the system: it only checks them and shows the command to install them.
+- **Running it again is safe:** what is ready is not redone. After you update getbrolls, run `getbrolls setup` again.
+- **It is ready when** `doctor` shows `"ready": true`. With code `4`, read `summary.missing`: each item has the command that fixes it.
 
-Os detalhes do runtime (`setup --where`, `setup --upgrade ytdlp`, venv quebrada, Windows) estão no [GUIDE](GUIDE.md#instalar-como-pacote).
+The details of the runtime (`setup --where`, `setup --upgrade ytdlp`, a broken venv, Windows) are in the [GUIDE](GUIDE.md#install-as-a-package).
 
-## Tutorial: seu primeiro B-roll em 5 minutos
+## Tutorial: your first B-roll in 5 minutes
 
-Usa a NASA, que não pede chave. **Rode um por vez, na ordem.**
+It uses NASA, which needs no key. **Run one at a time, in order.**
 
-- Linha que começa com `#` é explicação: não precisa copiar.
-- Troque `/caminho/meu-video` pela pasta do seu vídeo e `<ID>` pelo código que a busca devolver. **Mantenha as aspas.**
+- A line that starts with `#` is an explanation: you do not need to copy it.
+- Replace `/path/my-video` with your video folder and `<ID>` with the code the search returns. **Keep the quotes.**
 
 ```bash
-# PASSO 0 · CRIAR O PROJETO: project.json e as pastas aroll/, assets/, broll/ e analysis/.
-getbrolls init --project /caminho/meu-video
+# STEP 0 · CREATE THE PROJECT: project.json and the folders aroll/, assets/, broll/ and analysis/.
+getbrolls init --project /path/my-video
 
-# PASSO 1 · BUSCAR: 3 vídeos do lançamento do Artemis. Cada item tem um "id": copie o que quiser.
-#   --media video deixa a foto de fora: a prévia do passo 2 corta um intervalo, e foto não tem intervalo.
-getbrolls search --provider nasa --query "Artemis launch" --media video --limit 3 --project /caminho/meu-video
+# STEP 1 · SEARCH: 3 videos of the Artemis launch. Each item has an "id": copy the one you want.
+#   --media video leaves photos out: the preview in step 2 cuts a range, and a photo has no range.
+getbrolls search --provider nasa --query "Artemis launch" --media video --limit 3 --project /path/my-video
 
-# PASSO 2 · PRÉVIA: um GIF do segundo 0 ao 4 e uma folha de quadros em brolls/previews/.
-getbrolls preview --candidate "<ID>" --start 0 --end 4 --project /caminho/meu-video
+# STEP 2 · PREVIEW: a GIF from second 0 to 4 and a contact sheet in brolls/previews/.
+getbrolls preview --candidate "<ID>" --start 0 --end 4 --project /path/my-video
 
-# PASSO 3 · STORYBOARD: monta a página e devolve um link. Abra, clique em ✓ (Aprovar) e em "Salvar decisões".
-getbrolls review --project /caminho/meu-video
-getbrolls serve --background --project /caminho/meu-video
+# STEP 3 · STORYBOARD: builds the page and returns a link. Open it, click ✓ (Approve) on the shot
+#   you previewed and then "Save decisions". Leave the other two without a decision: they have no range yet.
+getbrolls review --project /path/my-video
+getbrolls serve --background --project /path/my-video
 
-# PASSO 4 · TRAZER A APROVAÇÃO: lê o que você salvou e fecha a página.
-getbrolls import-review --by "Seu nome" --project /caminho/meu-video
-getbrolls serve --stop --project /caminho/meu-video
+# STEP 4 · BRING IN THE APPROVAL: reads what you saved and closes the page.
+getbrolls import-review --by "Your name" --project /path/my-video
+getbrolls serve --stop --project /path/my-video
 
-# PASSO 5 · DIREITOS: registra os termos de uso padrão da NASA para esse vídeo.
-getbrolls permit --candidate "<ID>" --preset nasa --project /caminho/meu-video
+# STEP 5 · RIGHTS: records NASA's standard terms for this video.
+getbrolls permit --candidate "<ID>" --preset nasa --project /path/my-video
 
-# PASSO 6 · BAIXAR E ENTREGAR: corta só o trecho aprovado, confere e organiza.
-getbrolls fetch --candidate "<ID>" --project /caminho/meu-video
-getbrolls verify --project /caminho/meu-video
-getbrolls deliver --project /caminho/meu-video
+# STEP 6 · DOWNLOAD AND DELIVER: cuts only the approved range, checks it and organizes it.
+getbrolls fetch --candidate "<ID>" --project /path/my-video
+getbrolls verify --project /path/my-video
+getbrolls deliver --project /path/my-video
 ```
 
-**Pronto:** o corte está em `broll/`, e a `entrega/` traz uma pasta por beat com um `ORIGEM.md` dizendo de onde ele veio. Como este teste não usou BRIEF, ele cai em `entrega/00-sem-beat/`.
+**Done:** the cut is in `broll/`, and `entrega/` (the delivery folder) has one folder per beat with an `ORIGEM.md` (the origin record) saying where it came from. Since this test did not use a BRIEF, it lands in `entrega/00-sem-beat/` (the folder for clips without a beat).
 
-## O caminho inteiro em 8 passos
+## The whole path in 8 steps
 
 ```text
-1 conferir → 2 planejar → 3 buscar → 4 prévia
+1 check  →  2 plan  →  3 search  →  4 preview
                                         ↓
-8 entregar ← 7 baixar ← 6 direitos ← 5 aprovar
+8 deliver ← 7 download ← 6 rights ← 5 approve
 ```
 
-É igual a um fluxo de edição: **ingest → seleção → aprovação do cliente → entrega**. Depois da entrega, três caminhos opcionais: a **memória** (o que funcionou fica guardado), o **roteiro** (o vídeo nasce do texto) e os **plugins** (fontes, comandos e exportadores novos).
+It is the same as an editing workflow: **ingest → selection → client approval → delivery**. After the delivery, there are three optional paths: the **memory** (what worked is kept), the **script** (the video starts from the text) and the **plugins** (new sources, commands and exporters).
 
-## Os comandos, passo a passo
+## The commands, step by step
 
-Consulte quando precisar. Cada bloco é um passo do caminho. Todo comando explica o que aceita com `getbrolls <comando> --help`.
+Look here when you need to. Each block is one step of the path. Every command explains what it accepts with `getbrolls <command> --help`.
 
-### 1 Conferir
+### 1 Check
 
-> **No chat:** `/get-brolls:get-brolls-setup` instala e confere · `/get-brolls:get-brolls-status` diz onde você parou.
+> **In the chat:** `/get-brolls:get-brolls-setup` installs and checks · `/get-brolls:get-brolls-status` says where you stopped.
 
 ```bash
-# providers · de onde dá para puxar vídeo, se cada fonte está ligada e se pede chave de API.
+# providers · where you can get video from, whether each source is on and whether it needs an API key.
 getbrolls providers
 
-# doctor · confere FFmpeg, Node, yt-dlp e o resto. Pronto quando "ready" é true e
-#   "summary.missing" vem vazio; faltando algo, sai com código 4.
+# doctor · checks FFmpeg, Node, yt-dlp and the rest. Ready when "ready" is true and
+#   "summary.missing" is empty; if something is missing, it exits with code 4.
 getbrolls doctor
 
-# setup --check · mostra o que falta no runtime, sem instalar nada.
+# setup --check · shows what is missing in the runtime and installs nothing.
 getbrolls setup --check
 
-# doctor --live · igual, mas faz buscas de teste de verdade. Gasta cota de Pexels e Pixabay.
+# doctor --live · the same, but it runs real test searches. Uses Pexels and Pixabay quota.
 getbrolls doctor --live
 
-# status · em que etapa o projeto está, com o PRÓXIMO COMANDO pronto em "summary.do". Só lê.
-getbrolls status --project /caminho/meu-video
+# status · which stage the project is at, with the NEXT COMMAND ready in "summary.do". Read-only.
+getbrolls status --project /path/my-video
 ```
 
-### 2 Planejar (opcional, mas recomendado)
+### 2 Plan (optional, but recommended)
 
-> Pensa como a **pré-produção**: o RULES é o padrão do canal, o BRIEF é o plano do vídeo (o que cada beat precisa mostrar).
-> **No chat:** `/get-brolls:get-brolls-brief` faz uma entrevista de até 7 perguntas e escreve o BRIEF por você.
+> Think of it as **pre-production**: RULES is the channel standard, BRIEF is the plan for the video (what each beat has to show).
+> **In the chat:** `/get-brolls:get-brolls-brief` runs an interview of up to 7 questions and writes the BRIEF for you.
 
 ```bash
-# init · cria um projeto novo: project.json e as pastas aroll/, assets/ (sete pastas),
-#   broll/ e analysis/. Recusa pasta que já é projeto (essa usa migrate).
-getbrolls init --canvas 1080x1920 --fps 30 --project /caminho/meu-video
+# init · creates a new project: project.json and the folders aroll/, assets/ (seven folders),
+#   broll/ and analysis/. Refuses a folder that is already a project (use migrate for that one).
+getbrolls init --canvas 1080x1920 --fps 30 --project /path/my-video
 
-# migrate · adota o layout novo num projeto antigo. plan só mostra; apply só acrescenta o
-#   project.json, sem mover, renomear nem apagar nada.
-getbrolls migrate --action plan --project /caminho/meu-video
-getbrolls migrate --action apply --project /caminho/meu-video
+# migrate · adopts the new layout in an old project. plan only shows; apply only adds
+#   project.json, without moving, renaming or deleting anything.
+getbrolls migrate --action plan --project /path/my-video
+getbrolls migrate --action apply --project /path/my-video
 
-# init-rules · cria o RULES.md: formato, fontes preferidas e sites bloqueados.
-#   --format: reels (9:16) · horizontal (16:9) · native (formato original)
-getbrolls init-rules --format reels --project /caminho/meu-video
+# init-rules · creates RULES.md: format, preferred sources and blocked sites.
+#   --format: reels (9:16) · horizontal (16:9) · native (original format)
+getbrolls init-rules --format reels --project /path/my-video
 
-# init-rules com declaração · você assume o uso do material, em vez de juntar prova por item.
-#   Escreva a sua frase: a ferramenta nunca preenche uma declaração por você.
-getbrolls init-rules --mode user_declaration --responsible "Seu nome" --declaration "Frase da sua declaração" --project /caminho/meu-video
+# init-rules with a declaration · you take responsibility for using the material, instead of
+#   collecting evidence per item. Write your own sentence: the tool never fills in a declaration for you.
+#   With a RULES.md already in the project, add --force: it replaces the file.
+getbrolls init-rules --mode user_declaration --responsible "Your name" --declaration "The sentence of your declaration" --project /path/my-video
 
-# rules · mostra as regras valendo agora neste projeto.
-getbrolls rules --project /caminho/meu-video
+# rules · shows the rules in effect now in this project.
+getbrolls rules --project /path/my-video
 
-# init-brief · cria o BRIEF.md, o plano do vídeo dividido em beats. Depois, preencha.
-getbrolls init-brief --project /caminho/meu-video
+# init-brief · creates BRIEF.md, the plan for the video divided into beats. Then fill it in.
+getbrolls init-brief --project /path/my-video
 
-# brief · para cada beat, o comando de busca pronto. --validate só confere o BRIEF.
-getbrolls brief --project /caminho/meu-video
-getbrolls brief --validate --project /caminho/meu-video
-getbrolls brief --beat "<ID_DO_BEAT>" --project /caminho/meu-video
+# brief · for each beat, the search command ready to run. --validate only checks the BRIEF.
+getbrolls brief --project /path/my-video
+getbrolls brief --validate --project /path/my-video
+getbrolls brief --beat "<BEAT_ID>" --project /path/my-video
 ```
 
-Sem roteiro, o caminho é `init` → `init-rules` → `init-brief` → `brief`. Com roteiro, veja [Roteiro](#roteiro-o-vídeo-nasce-do-texto).
+Without a script, the path is `init` → `init-rules` → `init-brief` → `brief`. With a script, see [Script](#script-the-video-starts-from-the-text).
 
-### 3 Buscar
+### 3 Search
 
-> Aqui é o **ingest**: cada resultado entra no projeto como candidato. **Nada é baixado ainda.**
-> Busque com **poucas palavras** e **no idioma do vídeo** (vídeo gringo, busca em inglês).
+> This is the **ingest**: each result enters the project as a candidate. **Nothing is downloaded yet.**
+> Search with **few words** and **in the language of the video** (for a video in English, search in English).
 
 ```bash
-# search · pesquisa e salva os resultados como candidatos.
-#   --provider: youtube · nasa · commons · pexels · pixabay   --limit: quantos (padrão 8)
-getbrolls search --provider youtube --query "Sua busca" --project /caminho/meu-video
+# search · searches and saves the results as candidates.
+#   --provider: youtube · nasa · commons · pexels · pixabay   --limit: how many (default 8)
+getbrolls search --provider youtube --query "Your search" --project /path/my-video
 
-# search --shot · liga os resultados a um beat do BRIEF; a entrega sai organizada por beat.
-getbrolls search --provider youtube --query "Sua busca" --shot "<ID_DO_BEAT>" --project /caminho/meu-video
+# search --shot · links the results to a beat in the BRIEF; the delivery comes out organized by beat.
+getbrolls search --provider youtube --query "Your search" --shot "<BEAT_ID>" --project /path/my-video
 
-# search --dry-run · só espia o resultado, sem salvar nada no projeto.
-getbrolls search --provider youtube --query "Sua busca" --dry-run --project /caminho/meu-video
+# search --dry-run · only looks at the results, without saving anything in the project.
+getbrolls search --provider youtube --query "Your search" --dry-run --project /path/my-video
 
-# search --intent --media · literal (a coisa exata) ou illustrative (uma ideia);
-#   image · video · any. Só NASA e Commons têm os dois tipos.
-getbrolls search --provider nasa --query "Sua busca" --intent illustrative --media image --project /caminho/meu-video
+# search --intent --media · literal (the exact thing) or illustrative (an idea);
+#   image · video · any. Only NASA and Commons have both types.
+getbrolls search --provider nasa --query "Your search" --intent illustrative --media image --project /path/my-video
 
-# resolve --url · registra um vídeo pelo link: YouTube, Instagram, TikTok, Commons, NASA,
-#   link direto .m3u8/.mp4 (fonte direct_stream) ou página com player embutido (embedded_player).
-getbrolls resolve --url "URL_PUBLICA" --project /caminho/meu-video
+# resolve --url · records a video from its link: YouTube, Instagram, TikTok, Commons, NASA,
+#   a direct .m3u8/.mp4 link (source direct_stream) or a page with an embedded player (embedded_player).
+getbrolls resolve --url "PUBLIC_URL" --project /path/my-video
 
-# resolve --referer · no link direto, manda junto a página de origem do vídeo.
-getbrolls resolve --url "https://cdn.videos.example/aula/master.m3u8" --referer "https://pagina.example/aula" --project /caminho/meu-video
+# resolve --url --creator · you say who made it, when the page does not (or says it another way).
+getbrolls resolve --url "PUBLIC_URL" --creator "Creator" --project /path/my-video
 
-# --context-image · um quadro da sua gravação: o Storyboard mostra a cena, B-roll em cima e você embaixo.
-getbrolls resolve --url "URL_PUBLICA" --shot abertura --context-image quadro.jpg --project /caminho/meu-video
+# resolve --referer · with a direct link, also sends the page the video comes from.
+getbrolls resolve --url "https://cdn.videos.example/lesson/master.m3u8" --referer "https://page.example/lesson" --project /path/my-video
 
-# resolve --file · registra um arquivo seu. --creator e --source-url anotam a origem.
-getbrolls resolve --file "/caminho/arquivo.mp4" --creator "Autor" --source-url "https://link.da.fonte" --project /caminho/meu-video
+# --context-image · a frame of your recording: the Storyboard shows the scene, B-roll on top and you below.
+getbrolls resolve --url "PUBLIC_URL" --shot opening --context-image frame.jpg --project /path/my-video
 
-# resolve (print de notícia ou de site) · com título e data do print.
-getbrolls resolve --file "/caminho/print.png" --asset-type news_screenshot --title "Título da notícia" --captured-at "2026-10-30T10:00:00Z" --source-url "https://link.da.noticia" --project /caminho/meu-video
+# resolve --file · records a file of yours. --creator and --source-url note the origin.
+# A file that is broken or cut short is refused here; the type comes from its content, not from its name.
+getbrolls resolve --file "/path/file.mp4" --creator "Creator" --source-url "https://source.example/video" --project /path/my-video
 
-# inspect · raio-x do vídeo: duração, capítulos e legendas. Com --query, em que minuto
-#   falam do assunto (--max-windows de 1 a 20; padrão 3).
-getbrolls inspect --candidate "<ID>" --project /caminho/meu-video
-getbrolls inspect --url "URL_PUBLICA" --query "O que encontrar no vídeo" --max-windows 5 --project /caminho/meu-video
+# resolve (screenshot of a news story or a site) · with the title and the date of the screenshot.
+getbrolls resolve --file "/path/screenshot.png" --asset-type news_screenshot --title "Headline of the story" --captured-at "2026-10-30T10:00:00Z" --source-url "https://news.example/story" --project /path/my-video
 
-# browser-plan · planeja o print de uma página (notícia, site) pelo navegador. Não captura.
-getbrolls browser-plan --url "URL_DA_PAGINA" --project /caminho/meu-video
+# inspect · an X-ray of the video: duration, chapters and captions. With --query, at which minute
+#   they talk about the topic (--max-windows from 1 to 20; default 3).
+getbrolls inspect --candidate "<ID>" --project /path/my-video
+getbrolls inspect --url "PUBLIC_URL" --query "What to find in the video" --max-windows 5 --project /path/my-video
+
+# browser-plan · plans the screenshot of a page (news, site) through the browser. It does not capture.
+getbrolls browser-plan --url "PAGE_URL" --project /path/my-video
 ```
 
-O link direto só aceita HTTPS público, sem usuário e senha, fora da rede local. Quando o getbrolls não acha o vídeo numa página, a recusa traz `suggested_route` com o próximo comando ou o caminho manual. Os detalhes estão no [GUIDE](GUIDE.md#provedor--link-direto-e-player-embutido).
+A direct link must be public HTTPS, with no user name or password, and outside the local network. When getbrolls does not find the video on a page, the refusal carries `suggested_route` with the next command or the manual path. The details are in the [GUIDE](GUIDE.md#source-direct-link-and-embedded-player).
 
-### 4 Prévia e Storyboard
+### 4 Preview and Storyboard
 
-> É o **offline**: você vê o trecho em movimento, leve, antes de baixar em alta.
-> **No chat:** `/get-brolls:get-brolls-review` monta, manda o link e importa suas decisões.
+> This is the **offline** stage: you see the shot in motion, in a light version, before you download it in high resolution.
+> **In the chat:** `/get-brolls:get-brolls-review` builds it, sends the link and imports your decisions.
 
 ```bash
-# preview · GIF, pôster e folha de quadros do trecho, até 10 s por padrão (GB_PREVIEW_MAX_SECONDS, até 30).
-#   --narration (a fala) e --reason (por que escolheu) aparecem no Storyboard.
-getbrolls preview --candidate "<ID>" --start 10 --end 15 --narration "Fala exata do roteiro" --reason "Motivo da escolha" --project /caminho/meu-video
+# preview · GIF, poster and contact sheet of the range, up to 10 s by default (GB_PREVIEW_MAX_SECONDS, up to 30).
+#   The shortest range is two frames of the video (0.08 s at 25 frames per second).
+#   --narration (the line) and --reason (why you chose it) appear in the Storyboard.
+getbrolls preview --candidate "<ID>" --start 10 --end 15 --narration "Exact line from the script" --reason "Why you chose it" --project /path/my-video
 
-# preview de foto · sem --start/--end: a prévia é a própria imagem.
-getbrolls preview --candidate "<ID>" --project /caminho/meu-video
+# preview of a photo · without --start/--end: the preview is the image itself.
+getbrolls preview --candidate "<ID>" --project /path/my-video
 
-# preview --scan · uma folha com quadros do vídeo inteiro, cada um com o tempo.
-getbrolls preview --candidate "<ID>" --scan --project /caminho/meu-video
+# preview --scan · one sheet with frames from the whole video, each with its time.
+getbrolls preview --candidate "<ID>" --scan --project /path/my-video
 
-# preview --reference-only · só uma imagem parada de referência, sem baixar o vídeo.
-getbrolls preview --candidate "<ID>" --reference-only --project /caminho/meu-video
+# preview --reference-only · only a still image for reference, without downloading the video.
+getbrolls preview --candidate "<ID>" --reference-only --project /path/my-video
 
-# review · monta o Storyboard (brolls/review.html) com todas as prévias.
-getbrolls review --project /caminho/meu-video
+# review · builds the Storyboard (brolls/review.html) with all the previews.
+getbrolls review --project /path/my-video
 
-# serve · abre o Storyboard. Use o link que aparecer em "urls" (normalmente a porta 8767).
-#   Em cada trecho: ✕ (Reprovar) · Pedir ajuste · ✓ (Aprovar). No fim: "Salvar decisões".
-getbrolls serve --background --project /caminho/meu-video
-getbrolls serve --background --port 8893 --project /caminho/meu-video
-getbrolls serve --stop --project /caminho/meu-video
+# serve · opens the Storyboard. Use the link that appears in "urls" (normally port 8767).
+#   On each shot: ✕ (Reject) · Ask for changes · ✓ (Approve). At the end: "Save decisions".
+#   What you have not saved stays in that browser, at that same link.
+getbrolls serve --background --project /path/my-video
+getbrolls serve --background --port 8893 --project /path/my-video
+getbrolls serve --stop --project /path/my-video
 ```
 
-### 5 Aprovar
+### 5 Approve
 
-> É a **aprovação do cliente**. Primeira trava: sem ela, o corte final não sai.
+> This is the **client approval**. First lock: without it, there is no final cut.
 
 ```bash
-# import-review · traz o que você decidiu no Storyboard. --by fica registrado como quem aprovou.
-getbrolls import-review --by "Seu nome" --project /caminho/meu-video
-getbrolls import-review --file "/caminho/decisoes.json" --by "Seu nome" --project /caminho/meu-video
+# import-review · brings in what you decided in the Storyboard. --by is recorded as the person who decided.
+#   Only what you changed on the page goes in; a shot that you left alone keeps the decision that it had.
+getbrolls import-review --by "Your name" --project /path/my-video
+getbrolls import-review --file "/path/decisions.json" --by "Your name" --project /path/my-video
 
-# approve · aprova pelo chat, sem abrir o Storyboard, com a frase exata recebida.
-#   Repita --candidate para cada trecho mostrado; --all só se a pessoa viu todas as prévias.
-getbrolls approve --candidate "<ID>" --by "Seu nome" --channel chat --statement "Frase exata da aprovação recebida" --project /caminho/meu-video
+# approve · approves in the chat, without opening the Storyboard, with the exact words received.
+#   Repeat --candidate for each shot shown; --all only if the person saw all the previews.
+getbrolls approve --candidate "<ID>" --by "Your name" --channel chat --statement "Exact words of the approval received" --project /path/my-video
 
-# reject · descarta o candidato e guarda o motivo. Daqui a meses você sabe por que saiu.
-getbrolls reject --candidate "<ID>" --reason "Motivo do descarte" --project /caminho/meu-video
+# reject · drops the candidate and keeps the reason. Months from now, you will know why it was left out.
+getbrolls reject --candidate "<ID>" --reason "Why it was dropped" --project /path/my-video
 ```
 
-Mudou o `video_format` no RULES.md depois de aprovar? O comando para antes de mexer em nada e diz quais aprovações cairiam. Se é isso mesmo, repita com `--confirm-format-change`.
+Did you change `video_format` in RULES.md after you approved? The command stops before it touches anything and says which approvals would be lost. If that is what you want, run it again with `--confirm-format-change`.
 
-### 6 Direitos de uso
+### 6 Conditions of use
 
-> Segunda trava. Registra **de quem é o material**. **Escolha UMA das três opções.**
-> A ferramenta só **registra**: ela não confere licença. Quem responde pelo uso é você.
+> Second lock. It records **who owns the material**. **Choose ONE of the three options.**
+> The tool only **records**: it does not check the license. You are responsible for the use.
 
 ```bash
-# Opção A · as condições que você leu na página da fonte.
-getbrolls permit --candidate "<ID>" --evidence "Condições de uso reais dessa fonte" --project /caminho/meu-video
+# Option A · the conditions you read on the source's page.
+getbrolls permit --candidate "<ID>" --evidence "Real conditions of use of this source" --project /path/my-video
 
-# Opção B · o texto de termos padrão da fonte: youtube · nasa · commons · pexels · pixabay.
-#   Mesmo assim, confira a página do vídeo.
-getbrolls permit --candidate "<ID>" --preset youtube --project /caminho/meu-video
+# Option B · the text of the source's standard terms: youtube · nasa · commons · pexels · pixabay.
+#   Check the video's page anyway.
+getbrolls permit --candidate "<ID>" --preset youtube --project /path/my-video
 
-# Opção C · você assume a responsabilidade: nome completo e uma frase de pelo menos 20 caracteres.
-getbrolls permit --candidate "<ID>" --declared-by "Seu nome completo" --declaration-text "Frase dizendo que você assume o uso" --project /caminho/meu-video
+# Option C · you take responsibility: full name and a sentence of at least 20 characters.
+getbrolls permit --candidate "<ID>" --declared-by "Your full name" --declaration-text "Sentence saying that you take responsibility for the use" --project /path/my-video
 ```
 
-### 7 Baixar
+`--evidence` together with option C is refused, and nothing is recorded. To keep the conditions and your declaration, run `permit` once with each.
+
+### 7 Download
 
 ```bash
-# fetch · baixa e corta só o trecho aprovado (1080p quando a fonte tem).
-#   Vai para broll/ (projeto do init) ou brolls/clips/ (projeto da 2.5).
-#   Recusou? Falta aprovar (passo 5) ou registrar os direitos (passo 6).
-getbrolls fetch --candidate "<ID>" --project /caminho/meu-video
+# fetch · downloads and cuts only the approved range (1080p when the source has it).
+#   It goes to broll/ (project made by init) or brolls/clips/ (2.5 project).
+#   Refused? The approval (step 5) or the record of the rights (step 6) is missing.
+getbrolls fetch --candidate "<ID>" --project /path/my-video
 
-# fetch --reacquire · fonte de plugin já consumida (compra ou cota de uso único).
-getbrolls fetch --candidate "<ID>" --reacquire --project /caminho/meu-video
+# fetch --reacquire · a plugin source that was already consumed (a purchase or a single-use quota).
+getbrolls fetch --candidate "<ID>" --reacquire --project /path/my-video
 
-# verify · confere se cada arquivo está inteiro e abre (hash e decodificação).
-getbrolls verify --project /caminho/meu-video
+# verify · checks that each file is intact and opens (hash and decoding).
+getbrolls verify --project /path/my-video
 ```
 
-### 8 Entregar
+Did a clip change or disappear? `verify` says which one, and `fetch` with its ID brings it back. A changed file may be your edit, so it is never lost: it stays next to the clip, with `-changed` in the name.
+
+### 8 Deliver
 
 ```bash
-# deliver --dry-run · mostra como a entrega vai ficar, sem criar nada.
-getbrolls deliver --dry-run --project /caminho/meu-video
+# deliver --dry-run · shows how the delivery will look, without creating anything.
+getbrolls deliver --dry-run --project /path/my-video
 
-# deliver · organiza tudo em entrega/, uma pasta por beat, com o corte, a folha de quadros
-#   e o ORIGEM.md (fonte, autor, trecho e hash). Sem BRIEF, tudo vai para 00-sem-beat/.
-getbrolls deliver --project /caminho/meu-video
+# deliver · organizes everything in entrega/, one folder per beat, with the cut, the contact sheet
+#   and ORIGEM.md (source, creator, range and hash). Without a BRIEF, everything goes to 00-sem-beat/.
+getbrolls deliver --project /path/my-video
 ```
 
-Os arquivos de `entrega/` são os mesmos de `broll/` (hardlink, sem ocupar disco a mais) e nascem somente leitura. Quer cópias que você possa editar ali? Use `GB_DELIVERY_COPY=1` no `.env`.
+The files in `entrega/` are the same files as in `broll/` (hardlinks, no extra disk space), and they are created read-only. Do you want copies that you can edit there? Use `GB_DELIVERY_COPY=1` in `.env`.
 
-## O que vai onde, na pasta do vídeo
+Only an approved shot is delivered. If you ask for a change, or if the line or the range of the shot changes after you approve it, the cut stays in `broll/` but leaves `entrega/` until you approve the shot again.
+
+What you create or edit inside `entrega/` is never deleted or overwritten. If you edited a clip or a contact sheet, `deliver` leaves everything of that clip as it was and tells you which file to move. If you wrote notes in an `ORIGEM.md`, it is kept as `ORIGEM-changed.md` and a new one is written.
+
+## What goes where in the video folder
 
 ```text
-meu-video/
-├── project.json          # a identidade do projeto (só no projeto criado com init)
-├── ROTEIRO.md            # o roteiro, se você usar
-├── BRIEF.md              # o plano do vídeo
-├── RULES.md              # o padrão do canal
-├── aroll/                # suas gravações, uma por cena: c01.mp4, c03.mp4…
-├── assets/               # componentes: marca, lettering, sfx, musica, imagem, composicao, outros
-├── broll/                # ⭐ OS CLIPES FINAIS: aponte o editor para cá
-├── entrega/              # uma pasta por beat, para conferir e mandar para alguém
-│   └── 01-abertura/      # número do beat + id (sem BRIEF: 00-sem-beat/)
-│       ├── 01-abertura.mp4
+my-video/
+├── project.json          # the identity of the project (only in a project created with init)
+├── ROTEIRO.md            # the script, if you use one
+├── BRIEF.md              # the plan for the video
+├── RULES.md              # the channel standard
+├── aroll/                # your recordings, one per scene: c01.mp4, c03.mp4…
+├── assets/               # components: marca, lettering, sfx, musica, imagem, composicao, outros
+├── broll/                # ⭐ THE FINAL CLIPS: point your editor here
+├── entrega/              # one folder per beat, to check and send to someone
+│   └── 01-opening-rocket-launch/    # beat number, id and target (without a BRIEF: 00-sem-beat/)
+│       ├── 01-opening-rocket-launch.mp4
 │       ├── contact-sheet.jpg
 │       └── ORIGEM.md
-├── analysis/             # o que se sabe de cada mídia (veja Análise de mídia)
-├── exports/              # projetos de edição gerados por um exportador
-└── brolls/               # bastidor: não precisa mexer
-    ├── manifest.json     # a ficha de todos os candidatos
-    ├── review.html       # o Storyboard
-    ├── previews/         # GIFs e folhas de quadros
-    ├── credits.md        # créditos de tudo que foi usado
-    └── getbrolls.log     # registro de cada passo, para achar erro
+├── analysis/             # what is known about each media file (see Media analysis)
+├── exports/              # editing projects generated by an exporter
+└── brolls/               # backstage: you do not need to touch it
+    ├── manifest.json     # the record of all the candidates
+    ├── review.html       # the Storyboard
+    ├── previews/         # GIFs and contact sheets
+    ├── credits.md        # credits of everything that was used
+    └── getbrolls.log     # a log of each step, to find errors
 ```
 
-- **`broll/` não é `brolls/`.** `broll/` (sem s) guarda os clipes finais, conferidos por sha256: é o que você usa. `brolls/` (com s) é o bastidor: manifesto, prévias, logs. Não mexa nele.
-- **Projeto da 2.5** (sem `project.json`): os clipes ficam em `brolls/clips/` e tudo continua igual.
-- **Quando cada pasta nasce:** `aroll/` e `assets/` com `init` ou `roteiro --action new`; `exports/` no primeiro `export`; `brolls/` existe sempre.
-- **Fora do projeto,** em `~/.getbrolls` (`$GB_HOME`): runtime, plugins, clientes, biblioteca e o `RULES.md` que vale para todos os vídeos.
+- **`broll/` is not `brolls/`.** `broll/` (no s) holds the final clips, checked by sha256: it is the one you use. `brolls/` (with s) is the backstage: manifest, previews, logs. Do not touch it.
+- **2.5 project** (without `project.json`): the clips stay in `brolls/clips/` and everything stays as it is.
+- **When each folder is created:** `aroll/` and `assets/` with `init` or `roteiro --action new`; `exports/` with the first `export`; `brolls/` always exists.
+- **Outside the project,** in `~/.getbrolls` (`$GB_HOME`): runtime, plugins, clients, library and the `RULES.md` that applies to every video.
 
-## Roteiro: o vídeo nasce do texto
+## Script: the video starts from the text
 
-> **Experimental.** Só o gênero `reels` (9:16) nesta versão. O esqueleto vem com Gancho, Problema, Prova e CTA.
+> **Experimental.** Only the `reels` genre (9:16) in this version. The starter text comes with Hook, Problem, Proof and CTA.
 
-Você escreve o vídeo cena por cena no `ROTEIRO.md`: a fala, o que aparece na tela e as camadas (título, efeito, música). Depois que você revisa o texto, o getbrolls transforma as cenas em beats do `BRIEF.md` e a coleta segue como sempre. É escrever as faixas da timeline em texto: V1 é o A-roll, V2 o b-roll, e as camadas são lettering, SFX e música.
+You write the video scene by scene in `ROTEIRO.md`: the line, what appears on screen and the layers (title, effect, music). After you review the text, getbrolls turns the scenes into beats in `BRIEF.md` and the collection goes on as usual. It is like writing the timeline tracks as text: V1 is the A-roll, V2 the B-roll, and the layers are titles, SFX and music.
 
 ```markdown
 ---
 type: roteiro
 genero: reels
-tema: "Manhã na praia"
+tema: "Morning at the beach"
 duracao_alvo_s: 30
 ---
 
-## Gancho
+## Hook
 [A-ROLL]
-Acordei e fui direto pro mar.
+I woke up and went straight to the sea.
 
-## Problema
-[BROLL: praia vista de cima]
+## Problem
+[BROLL: beach seen from above]
 [SFX: whoosh]
-Todo dia eu perdia a melhor luz.
+Every day I missed the best light.
 
-## Prova
-[SPLIT: A-ROLL | ondas quebrando]
-[LETTERING: "6h da manhã" | destaque]
-Agora eu chego antes do sol.
+## Proof
+[SPLIT: A-ROLL | waves breaking]
+[LETTERING: "6 in the morning" | highlight]
+Now I get there before the sun.
 
 ## CTA
 [FULL: logo]
-[MUSICA: trilha-suave]
-Salva esse vídeo e testa amanhã.
+[MUSICA: soft-track]
+Save this video and try it tomorrow.
 ```
 
-- **Layout, um por cena:** `[A-ROLL]`, `[BROLL: alvo]`, `[SPLIT: esquerda | direita]`, `[FULL: alvo]` ou `[UGC: descrição]`. `[BROLL]` e o lado b-roll de um `[SPLIT]` viram beats de busca; `[FULL: logo]` usa um componente e não vira busca.
-- **Camadas, quantas quiser:** `[LETTERING: "texto" | estilo]`, `[SFX: nome]`, `[MUSICA: nome]`, `[COMP: nome]`.
-- **Tempo:** cerca de 2,5 palavras por segundo; cena sem fala vale 2 s. Com `duracao_alvo_s`, o `check` avisa quando passa.
-- **O id de cada cena** (`<!-- c01 -->` no fim do título) é o `sync` que escreve. Você não escreve, e ao duplicar uma cena não copie esse comentário.
-- **O roteiro é seu:** o agente pode redigir, mas você revisa e aprova o texto exato. Mudou uma palavra da fala ou um alvo? A revisão cai e você aprova de novo.
+- **Layout, one per scene:** `[A-ROLL]`, `[BROLL: target]`, `[SPLIT: left | right]`, `[FULL: target]` or `[UGC: description]`. `[BROLL]` and the B-roll side of a `[SPLIT]` become search beats; `[FULL: logo]` uses a component and does not become a search.
+- **Layers, as many as you want:** `[LETTERING: "text" | style]`, `[SFX: name]`, `[MUSICA: name]`, `[COMP: name]`.
+- **Time:** about 2.5 words per second; a scene with no line counts as 2 s. With `duracao_alvo_s` (the target duration, in seconds), `check` warns when you go over it.
+- **The id of each scene** (`<!-- c01 -->` at the end of the title) is written by `sync`. You do not write it, and when you duplicate a scene, do not copy that comment.
+- **The script is yours:** the agent can write a draft, but you review and approve the exact text. Did you change one word of a line, or a target? The review no longer counts, and you approve again.
 
 ```bash
-# new · cria o ROTEIRO.md com o esqueleto e as pastas aroll/ e assets/.
-#   Sem RULES.md no projeto, cria um no formato reels. --force recomeça (o atual vira ROTEIRO.md.bak).
-getbrolls roteiro --action new --genero reels --tema "Manhã na praia" --project /caminho/meu-video
+# new · creates ROTEIRO.md with the starter text and the folders aroll/ and assets/.
+#   Without RULES.md in the project, it creates one in the reels format. --force starts over (the current one becomes ROTEIRO.md.bak,
+#   or ROTEIRO.md.<date>.bak when there is already a .bak).
+getbrolls roteiro --action new --genero reels --tema "Morning at the beach" --project /path/my-video
 
-# check · valida e mostra o plano de cenas, os avisos e o review.sha256. Só lê.
-#   Texto de esqueleto entre chaves ({a dor, em uma frase}) vira o aviso ROTEIRO_ESQUELETO.
-getbrolls roteiro --action check --project /caminho/meu-video
+# check · validates and shows the scene plan, the warnings and review.sha256. Read-only.
+#   Starter text in braces ({the pain, in one sentence}) becomes the warning ROTEIRO_ESQUELETO.
+getbrolls roteiro --action check --project /path/my-video
 
-# init-brief · com o roteiro no projeto, o BRIEF nasce no formato dele e com "beats": [].
-getbrolls init-brief --project /caminho/meu-video
+# init-brief · with the script in the project, the BRIEF starts in its format and with "beats": [].
+getbrolls init-brief --project /path/my-video
 
-# review · registra que VOCÊ revisou esse texto exato. --expect é o review.sha256 do check.
-getbrolls roteiro --action review --by "Seu nome" --channel chat --statement "pode seguir" --expect <sha256> --project /caminho/meu-video
+# review · records that YOU reviewed this exact text. --expect is the review.sha256 from check.
+getbrolls roteiro --action review --by "Your name" --channel chat --statement "go ahead" --expect <sha256> --project /path/my-video
 
-# plan · mostra o que o sync mudaria no BRIEF.md, sem gravar.
-getbrolls roteiro --action plan --project /caminho/meu-video
+# plan · shows what sync would change in BRIEF.md, without writing.
+getbrolls roteiro --action plan --project /path/my-video
 
-# sync · grava os ids das cenas e os beats cNN no BRIEF.md (antes, guarda cópias .sync.bak).
-#   Alvo novo num beat já aprovado pede --confirm-target-change.
-getbrolls roteiro --action sync --project /caminho/meu-video
+# sync · writes the scene ids in ROTEIRO.md and the cNN beats in BRIEF.md (first, it saves .sync.bak copies).
+#   A new target in a beat that is already approved needs --confirm-target-change.
+getbrolls roteiro --action sync --project /path/my-video
 
-# brief --beat · o beat c02 com o comando de busca pronto. Daqui, a coleta de sempre.
-getbrolls brief --beat c02 --project /caminho/meu-video
+# brief --beat · the beat c02 with the search command ready to run. From here, collection as usual.
+getbrolls brief --beat c02 --project /path/my-video
 
-# assets · lista os componentes e diz onde um nome resolve. Só lê.
-getbrolls assets --action list --project /caminho/meu-video
-getbrolls assets --action where --kind sfx --name whoosh --project /caminho/meu-video
+# assets · lists the components and says where a name resolves. Read-only.
+getbrolls assets --action list --project /path/my-video
+getbrolls assets --action where --kind sfx --name whoosh --project /path/my-video
 ```
 
-Cada componente resolve na ordem: projeto (`assets/<tipo>/`) → pasta do cliente → sua biblioteca pessoal (`~/.getbrolls/assets/<tipo>/`). Música, SFX e marca registram a licença num `<nome>.licenca.json` ao lado do arquivo (`origem`, `licenca`, `credito`). Ids de cena nunca voltam: cena removida deixa o beat aposentado, com candidatos e clipes intactos. O formato completo está no [GUIDE](GUIDE.md#roteiro-e-componentes).
+Each component resolves in this order: project (`assets/<type>/`) → client folder → your personal library (`~/.getbrolls/assets/<type>/`). Music, SFX, image and brand files record their license in a `<name>.licenca.json` next to the file (`origem`, `licenca`, `credito`: origin, license, credit). Scene ids are never reused: a removed scene leaves its beat retired, with candidates and clips intact. The complete format is in the [GUIDE](GUIDE.md#script-and-components).
 
-### Do roteiro ao projeto de edição
+### From the script to the editing project
 
-Com o roteiro revisado e sincronizado, o `export` gera um projeto de edição por um **exportador de plugin** habilitado (o exemplo do SDK é o `exporter_example`, que gera uma lista de cortes em CSV).
+With the script reviewed and synced, `export` generates an editing project through an enabled **plugin exporter** (the SDK example is `exporter_example`, which generates a cut list in CSV).
 
 ```bash
-# export --dry-run · mostra a pasta, os arquivos e a mídia que seriam gravados, sem gravar.
-getbrolls export --to exporter_example --dry-run --project /caminho/meu-video
+# export --dry-run · shows the folder, the files and the media that would be written, without writing.
+getbrolls export --to exporter_example --dry-run --project /path/my-video
 
-# export · cria uma pasta nova a cada vez: exports/exporter_example/001/, depois 002/…
-getbrolls export --to exporter_example --project /caminho/meu-video
+# export · creates a new folder each time: exports/exporter_example/001/, then 002/…
+getbrolls export --to exporter_example --project /path/my-video
 ```
 
-- Cada export é uma pasta nova, e `LATEST` guarda o número da mais nova. O getbrolls nunca apaga nem sobrescreve uma pasta de export: o que você edita lá dentro é seu.
-- Dentro dela fica o `getbrolls-plan.json`, o plano exato que o exportador recebeu.
-- **A voz de cada cena:** o A-roll gravado (`aroll/c01.mp4`) manda na duração da cena. A legenda palavra a palavra vem do `aroll/c01.transcript.json` ao lado do vídeo, se existir; senão, da transcrição em `analysis/`; senão, de uma estimativa.
-- Sem exportador habilitado, ou com o `BRIEF.md` fora de dia com o roteiro, o `export` recusa e diz o que rodar.
-- `export --to hyperframes` é recusado (saída `2`): o export é só para exportadores de plugin. Veja [Levar para o editor](#levar-para-o-editor).
+- Each export is a new folder, and `LATEST` holds the number of the newest one. getbrolls never deletes or overwrites an export folder: what you edit in there is yours.
+- Inside it is `getbrolls-plan.json`, the exact plan the exporter received.
+- **The voice of each scene:** the recorded A-roll (`aroll/c01.mp4`) sets the duration of the scene. The word-by-word captions come from `aroll/c01.transcript.json` next to the video, if it exists; if not, from the transcript in `analysis/`; if not, from an estimate.
+- Without an enabled exporter, or with a `BRIEF.md` that is out of date with the script, `export` refuses and says what to run.
+- `export --to hyperframes` is refused (exit code `2`): export is only for plugin exporters. See [Take it to your editor](#take-it-to-your-editor).
 
-## Clientes e receitas
+## Clients and recipes
 
-Para quem produz para clientes. Pensa numa cozinha: a **prateleira** tem os ingredientes, a **receita** diz como montar, e o **roteiro** é o pedido.
+For people who produce for clients. Think of a kitchen: the **shelf** has the ingredients, the **recipe** says how to put them together, and the **script** is the order.
 
-- **A prateleira:** a pasta do cliente guarda marca, lettering, SFX, trilhas, imagens e composições, cada arquivo com a licença ao lado. Todo vídeo do cliente enxerga essa prateleira.
-- **A receita:** o formato selado de um vídeo que deu certo (cenas, disposição na tela, estilo e componentes), numa versão que ninguém altera sem querer: `@1`, `@2`… Ela leva o formato, não o conteúdo: licenças, aprovações, A-roll e clipes nunca entram.
-- **O que o getbrolls faz com as receitas:** encontra, lista, confere a integridade de cada arquivo e cria um projeto novo a partir de uma. Ele não sela receitas: nesta versão não há comando para criar uma versão nova.
+- **The shelf:** the client's folder holds brand, titles, SFX, music tracks, images and compositions, each file with its license next to it. Every video of that client sees this shelf.
+- **The recipe:** the sealed format of a video that worked (scenes, screen layout, style and components), in a version that nobody changes by accident: `@1`, `@2`… It carries the format, not the content: licenses, approvals, A-roll and clips never go in.
+- **What getbrolls does with recipes:** it finds them, lists them, checks that each file is intact and creates a new project from one. It does not seal recipes: in this version there is no command to create a new version.
 
 ```bash
-# client add · cria <pasta>/cliente-exemplo/ com client.json, assets/, recipes/ e projetos/
-#   e registra o cliente em ~/.getbrolls/clients.json. --root é uma pasta que já existe.
-getbrolls client --action add --slug cliente-exemplo --name "Cliente Exemplo" --root /caminho/Clientes
+# client add · creates <folder>/acme/ with client.json, assets/, recipes/ and projetos/
+#   and registers the client in ~/.getbrolls/clients.json. --root is a folder that already exists.
+getbrolls client --action add --slug acme --name "Acme" --root /path/Clients
 
-# client list / show / remove · remove só desregistra; a pasta fica.
+# client list / show / remove · remove only unregisters; the folder stays.
 getbrolls client --action list
-getbrolls client --action show --slug cliente-exemplo
+getbrolls client --action show --slug acme
 
-# recipe list · as versões das receitas dos clientes registrados. Só lê.
+# recipe list · the recipe versions of the registered clients. Read-only.
 getbrolls recipe --action list
 
-# recipe show · uma versão, com o sha256 de cada arquivo e se ela está íntegra. Só lê.
-getbrolls recipe --action show --ref cliente-exemplo.reels-split@1
+# recipe show · one version, with the sha256 of each file and whether it is intact. Read-only.
+getbrolls recipe --action show --ref acme.reels-split@1
 
-# init --recipe · projeto novo da receita: project.json, ROTEIRO.md esboçado, componentes
-#   e recipe.lock.json. Só roda com a receita íntegra.
-getbrolls init --recipe reels-split@1 --client cliente-exemplo --tema "Lançamento" --project /caminho/Clientes/cliente-exemplo/projetos/v02
+# init --recipe · new project from the recipe: project.json, a draft ROTEIRO.md, components
+#   and recipe.lock.json. It only runs when the recipe is intact.
+getbrolls init --recipe reels-split@1 --client acme --tema "Launch" --project /path/Clients/acme/projetos/v02
 
-# init --client --slug · projeto novo, sem receita, dentro da pasta do cliente.
-getbrolls init --client cliente-exemplo --slug video-01
+# init --client --slug · new project, without a recipe, inside the client's folder.
+getbrolls init --client acme --slug video-01
 ```
 
-- A receita mora na pasta do cliente, em `recipes/<slug>/<N>/`. Editou um arquivo dela à mão? A versão deixa de ser íntegra e o `recipe --action show` avisa.
-- A licença dos componentes não vai junto para o projeto novo: o aviso `LICENCE_NOT_TRANSFERRED` lembra você de registrar.
-- Se um componente da receita mudar depois, `status` e `export` avisam com `RECIPE_LOCK_DRIFT`.
+- A recipe lives in the client's folder, in `recipes/<slug>/<N>/`. Did you edit one of its files by hand? The version is no longer intact, and `recipe --action show` tells you.
+- The license of the components does not go with them to the new project: the warning `LICENCE_NOT_TRANSFERRED` reminds you to record it.
+- If a component of the recipe changes later, `status` and `export` warn you with `RECIPE_LOCK_DRIFT`.
 
-## Memória: ele aprende com você
+## Memory: it learns from you
 
-São duas memórias. Uma fica dentro do projeto e lembra as decisões deste vídeo. A outra fica na sua máquina e leva o que funcionou para os próximos. Consultar a memória nunca aprova nem libera direitos.
+There are two memories. One lives inside the project and remembers the decisions of this video. The other lives on your machine and takes what worked to the next ones. Looking something up in the memory never approves a shot or clears rights.
 
 ```bash
-# remember · guarda um trecho aprovado ou reprovado neste vídeo, com o motivo.
-getbrolls remember --candidate "<ID>" --decision approved --reason "Mostra o produto em uso" --by "Seu nome" --project /caminho/meu-video
-getbrolls remember --candidate "<ID>" --decision rejected --reason "Texto na tela" --by "Seu nome" --project /caminho/meu-video
+# remember · saves a shot approved or rejected in this video, with the reason.
+getbrolls remember --candidate "<ID>" --decision approved --reason "Shows the product in use" --by "Your name" --project /path/my-video
+getbrolls remember --candidate "<ID>" --decision rejected --reason "Text on screen" --by "Your name" --project /path/my-video
 
-# references · tudo o que foi guardado neste vídeo.
-getbrolls references --project /caminho/meu-video
+# references · everything that was saved in this video.
+getbrolls references --project /path/my-video
 
-# learn · guarda o que vale para todos os vídeos: uma busca que rendeu (hit) ou não (miss),
-#   um gosto seu, ou um trecho já guardado com remember (--from-candidate, com --shot).
-getbrolls learn --query "praia drone" --provider youtube --outcome hit --project /caminho/meu-video
-getbrolls learn --query "praia drone" --provider youtube --outcome hit --note "Drone de manhã rende mais" --project /caminho/meu-video
-getbrolls learn --preference "Prefiro imagem sem texto na tela" --by "Seu nome" --project /caminho/meu-video
-getbrolls learn --from-candidate "<ID>" --shot "<ID_DO_BEAT>" --project /caminho/meu-video
+# learn · saves what applies to every video: a search that paid off (hit) or did not (miss),
+#   a preference of yours, or a shot already saved with remember (--from-candidate, with --shot).
+getbrolls learn --query "beach drone" --provider youtube --outcome hit --project /path/my-video
+getbrolls learn --query "beach drone" --provider youtube --outcome hit --note "Morning drone footage works better" --project /path/my-video
+getbrolls learn --preference "I prefer images with no text on screen" --by "Your name" --project /path/my-video
+getbrolls learn --from-candidate "<ID>" --shot "<BEAT_ID>" --project /path/my-video
 
-# library · consulta a biblioteca antes de começar a buscar num vídeo novo.
-getbrolls library --search "praia" --project /caminho/video-novo
+# library · looks things up in the library before you start to search in a new video project.
+getbrolls library --search "beach" --project /path/new-video
 ```
 
-A memória do projeto fica em `brolls/references.json`; a biblioteca, em `~/.getbrolls/library/`. O que você guarda a partir de um projeto de cliente só aparece em projetos do mesmo cliente. `GB_LIBRARY=off` desliga a biblioteca.
+The memory of the project lives in `brolls/references.json`; the library, in `~/.getbrolls/library/` (with `GB_HOME`, in `$GB_HOME/library/`). What you save from a client's project only appears in projects of the same client. `GB_LIBRARY=off` turns the library off.
 
-## Análise de mídia: seu material vira dado
+## Media analysis: your footage becomes data
 
-Cada mídia do projeto ganha um id calculado pelos bytes do arquivo (`media_id`). Renomeou ou mudou de pasta, o id continua o mesmo; mudou um byte, o id muda. Assim a análise nunca aponta para o arquivo errado. É o metadado do clipe no bin, só que preso ao conteúdo.
+Each media file of the project gets an id computed from the bytes of the file (`media_id`). Rename it or move it to another folder, and the id stays the same; change one byte, and the id changes. This way, the analysis never points to the wrong file. It is like the metadata of the clip in the bin, but tied to the content.
 
 ```bash
-# register · lê a mídia com o ffprobe e grava analysis/media/<media_id>/media.json
-#   (duração, quadro, fps, codecs). O papel vem da pasta: aroll/, broll/, assets/musica/,
-#   assets/sfx/. Use --role só quando a pasta não disser.
-getbrolls analysis --action register --path aroll/c01.mp4 --project /caminho/meu-video
+# register · reads the media with ffprobe and writes analysis/media/<media_id>/media.json
+#   (duration, frame size, fps, codecs). The role comes from the folder: aroll/, broll/, assets/musica/,
+#   assets/sfx/. Use --role only when the folder does not say it.
+getbrolls analysis --action register --path aroll/c01.mp4 --project /path/my-video
 
-# list · as mídias registradas e se cada uma ainda bate com o arquivo. Só lê.
-getbrolls analysis --action list --project /caminho/meu-video
+# list · the registered media and whether each one still matches its file. Read-only.
+getbrolls analysis --action list --project /path/my-video
 
-# check · confere os arquivos de analysis/. Sai com código 1 quando acha problema. Só lê.
-getbrolls analysis --action check --project /caminho/meu-video
+# check · checks the files in analysis/. Exits with code 1 when it finds a problem. Read-only.
+getbrolls analysis --action check --project /path/my-video
 ```
 
-Nesta versão, o getbrolls grava o `index.json` e o `media.json`. Transcrição, cenas, silêncio, falantes, visual e marcadores têm formato publicado e são gravados por plugins com permissão de escrita no projeto. O `export` usa a transcrição de `analysis/` para a legenda. Os formatos estão em [SCHEMAS.md](SCHEMAS.md#análise-de-mídia-analysis).
+In this version, getbrolls writes `index.json` and `media.json`. Transcript, scenes, silence, speakers, visual and markers have a published format and are written by plugins with permission to write in the project. `export` uses the transcript in `analysis/` for the captions. The formats are in [SCHEMAS.md](SCHEMAS.md#media-analysis-analysis).
 
-## Fila: vários Reels e TikToks sem tomar bloqueio
+## Queue: many Reels and TikToks without getting blocked
 
-> Baixar 50 Reels de uma vez é o jeito mais rápido de tomar bloqueio. A fila espaça os downloads.
-> Padrão: Instagram a cada 45–120 s, TikTok e YouTube a cada 15–40 s, no máximo 20 por hora e 60 por dia.
+> Downloading 50 Reels at once is the fastest way to get blocked. The queue spaces out the downloads.
+> Default: Instagram every 45–120 s, TikTok and YouTube every 15–40 s, at most 20 per hour and 60 per day.
 
 ```bash
-# add · coloca links na fila. Link repetido é ignorado.
-getbrolls queue --action add --provider instagram --url "URL_DO_REEL" --project /caminho/meu-video
+# add · adds links to the queue. A repeated link is ignored.
+getbrolls queue --action add --provider instagram --url "REEL_URL" --project /path/my-video
 
-# next · o próximo link, se já puder. Senão, "wait_seconds" diz quanto esperar.
-getbrolls queue --action next --provider instagram --project /caminho/meu-video
+# next · the next link, if it is time. If not, "wait_seconds" says how long to wait.
+getbrolls queue --action next --provider instagram --project /path/my-video
 
-# mark · como foi o item: --done, --failed ou --skipped (com --reason).
-getbrolls queue --action mark --id "<ID_DA_FILA>" --done --project /caminho/meu-video
-getbrolls queue --action mark --id "<ID_DA_FILA>" --failed --reason "Motivo da falha" --project /caminho/meu-video
+# mark · how the item went: --done, --failed or --skipped (with --reason).
+getbrolls queue --action mark --id "<QUEUE_ID>" --done --project /path/my-video
+getbrolls queue --action mark --id "<QUEUE_ID>" --failed --reason "Reason for the failure" --project /path/my-video
 
-# status · quantos faltam, quantos foram e se está em pausa ou parada.
-getbrolls queue --action status --project /caminho/meu-video
+# status · how many are left, how many are done and whether it is paused or stopped.
+getbrolls queue --action status --project /path/my-video
 
-# resume · só VOCÊ roda, depois de confirmar que o acesso voltou. AT é o "stopped.at" do status.
-getbrolls queue --action resume --provider instagram --by "Seu nome" --phrase "Sua frase exata" --expect AT --project /caminho/meu-video
+# resume · YOU decide it: say in the chat that access is back, and the agent runs it with your name and your exact words
+#   (or run it yourself). AT is the "stopped.at" from status.
+getbrolls queue --action resume --provider instagram --by "Your name" --phrase "Your exact words" --expect AT --project /path/my-video
 ```
 
-Um limite de ritmo (429) pausa a fila por um tempo. Login, desafio, CAPTCHA ou recusa de acesso **param** a fila daquela fonte: esperar não libera nada, e só o `resume` tira a parada.
+A pacing limit (429) pauses the queue for a while. A login, a challenge, a CAPTCHA or an access refusal **stops** the queue of that source: waiting does not clear anything, and only `resume` lifts the stop.
 
 ## Plugins
 
-> **Experimental:** o contrato do SDK (`sdk_api` 1) pode mudar em versão minor.
+> **Experimental:** the SDK contract (`sdk_api` 1) may change in a minor version.
 
-Um plugin acrescenta ao getbrolls uma fonte de busca, uma rota de download, um comando próprio ou um exportador. Não é o plugin do Claude Code: é uma extensão do próprio getbrolls. Nenhum liga sozinho, e se o código mudar ele para até você revisar.
+A plugin adds a search source, a download route, a command of its own or an exporter to getbrolls. It is not the Claude Code plugin: it extends getbrolls itself. No plugin turns itself on, and if its code changes it stops until you review it.
 
-**De onde vêm.** No repositório, `plugins/bridges/` guarda as pontes oficiais (hoje, a do HyperFrames), `plugins/getbrolls/` os plugins oficiais feitos para o getbrolls (hoje nenhum), `plugins/community/` o lugar dos plugins da comunidade, que chegam por um marketplace, e `plugins/examples/` os modelos para copiar. Na sua máquina, todo plugin instalado mora numa pasta só: `$GB_HOME/plugins/` (padrão `~/.getbrolls/plugins/`).
+**Where they come from.** In the repository, `plugins/bridges/` holds the official bridges (today, the HyperFrames one) and `plugins/getbrolls/` holds the official plugins made for getbrolls (none today). `plugins/community/` is the place for community plugins, which arrive through a marketplace, and `plugins/examples/` has the models to copy. On your machine, every installed plugin lives in a single folder: `$GB_HOME/plugins/` (default `~/.getbrolls/plugins/`).
 
-**Instalar é sempre em dois passos:**
+**Installing always takes two steps:**
 
 ```bash
-getbrolls plugins --action install --source <pasta ou URL git do plugin>
-getbrolls plugins --action install --source <pasta ou URL git do plugin> --yes --expect <sha256 da prévia>
+getbrolls plugins --action install --source <plugin folder or git URL>
+getbrolls plugins --action install --source <plugin folder or git URL> --yes --expect <sha256 from the preview>
 ```
 
-O primeiro só mostra o manifesto, as permissões, a origem e o `sha256` do conteúdo. Depois de ler o código e as permissões, o segundo instala e habilita.
+The first one only shows the manifest, the permissions, the origin and the content `sha256`. After you read the code and the permissions, the second one installs and enables it.
 
 ```bash
-# list · os plugins instalados, com estado e origem. As pontes oficiais aparecem à parte.
-#   Estados: disabled · enabled · suspended · invalid · incompatible
+# list · the installed plugins, with state and origin. The official bridges are listed apart.
+#   States: disabled · enabled · suspended · invalid · incompatible
 getbrolls plugins --action list
 
-# install de um repositório git · --commit fixa um sha; --subdir aponta a pasta dentro do repositório.
-getbrolls plugins --action install --source "https://example.org/meus-plugins.git" --subdir "plugins/demo"
+# install from a git repository · --commit pins a sha; --subdir points to the folder inside the repository.
+getbrolls plugins --action install --source "https://example.org/my-plugins.git" --subdir "plugins/demo"
 
-# enable / disable · liga ou desliga um plugin que já está na pasta. O enable mostra o manifesto
-#   primeiro; com --yes, liga. Plugin suspenso (a pasta mudou) pede --yes --expect <sha256>.
+# enable / disable · turns on or off a plugin that is already in the folder. enable shows the manifest
+#   first; with --yes, it turns it on. A suspended plugin (the folder changed) needs --yes --expect <sha256>.
 getbrolls plugins --action enable --id "<id>"
 getbrolls plugins --action enable --id "<id>" --yes
 getbrolls plugins --action disable --id "<id>"
 
-# update · compara com a origem gravada no install; confirma com --yes --expect: o sha256 da prévia ou, num
-#   plugin de marketplace, o `expect` da prévia (o comando pronto vem em `next`; com permissão nova, o sha256 é recusado).
+# update · compares with the origin recorded at install; confirm with --yes --expect: the sha256 from the preview
+#   or, for a marketplace plugin, the `expect` from the preview (the ready-made command is in `next`; with a new permission, the sha256 is refused).
 getbrolls plugins --action update --id "<id>"
 
-# remove · em dois passos; os dados em plugin-data/ ficam.
+# remove · in two steps; the data in plugin-data/ stays.
 getbrolls plugins --action remove --id "<id>"
 getbrolls plugins --action remove --id "<id>" --yes
 
-# x · roda um comando próprio de um plugin habilitado. Só lê o projeto.
+# x · runs a command that an enabled plugin adds. It only reads the project, except for analysis/ when the plugin has
+#   that permission.
 getbrolls x --list
-getbrolls x pasta_local recentes --arg limite=5 --project /caminho/meu-video
+getbrolls x pasta_local recentes --arg limite=5 --project /path/my-video
 ```
 
-**Marketplaces.** Um marketplace é um repositório git com um índice (`getbrolls-marketplace.json`), fixado num commit. Qualquer pessoa pode publicar um. O selo (`tier`) de cada plugin é o que o dono do índice declara, não uma verificação.
+**Marketplaces.** A marketplace is a git repository with an index (`getbrolls-marketplace.json`), pinned to a commit. Anyone can publish one. The label (`tier`) of each plugin is what the owner of the index declares, not a verification.
 
 ```bash
-getbrolls plugins --action marketplace-add --source "<url-git-do-marketplace>"
+getbrolls plugins --action marketplace-add --source "<marketplace-git-url>"
 getbrolls plugins --action marketplace-list
-getbrolls plugins --action search --query "banco"
+getbrolls plugins --action search --query "stock"
 getbrolls plugins --action install --id "<id>@<marketplace>"
-getbrolls plugins --action install --id "<id>@<marketplace>" --yes --expect "<expect da prévia>"
-getbrolls plugins --action marketplace-update --marketplace "<nome>"
-getbrolls plugins --action marketplace-remove --marketplace "<nome>"
+getbrolls plugins --action install --id "<id>@<marketplace>" --yes --expect "<expect from the preview>"
+getbrolls plugins --action marketplace-update --marketplace "<name>"
+getbrolls plugins --action marketplace-remove --marketplace "<name>"
 ```
 
-O `search` lê só os índices em cache, sem rede. O `marketplace-update` não atualiza plugin nenhum: use `update`.
+`search` reads only the cached indexes, with no network. `marketplace-update` does not update any plugin: use `update`.
 
-No `install` de um marketplace, a prévia traz `expect`, o valor a confirmar, e `next`, o comando de confirmação pronto. Plugin sem permissões: o `expect` é o próprio `sha256` do conteúdo. Plugin com permissões (listadas em `permissions_added`): o `expect` é outro valor, que amarra o conteúdo às permissões, e o `sha256` sozinho é recusado.
+When you `install` from a marketplace, the preview brings `expect`, the value to confirm, and `next`, the ready-made confirmation command. Plugin without permissions: `expect` is the content `sha256` itself. Plugin with permissions (listed in `permissions_added`): `expect` is another value, which binds the content to the permissions, and the `sha256` alone is refused.
 
-- Um plugin local não tem a verificação de ninguém: o getbrolls só confere que o conteúdo é o que você aprovou. Uma pasta copiada à mão para `$GB_HOME/plugins/` fica `disabled` até o `enable`.
-- Um plugin local com o id de uma ponte ou de um plugin oficial é recusado.
-- **Plugin não é caixa de areia:** roda com as suas permissões. Instale só o que você revisou.
+- A local plugin is not verified by anyone: getbrolls only checks that the content is what you approved. A folder copied by hand into `$GB_HOME/plugins/` stays `disabled` until you run `enable`.
+- A local plugin with the id of a bridge or of an official plugin is refused.
+- **There is no sandbox:** a plugin runs with your permissions. Install only what you have reviewed.
 
-Quer criar um? `getbrolls plugins --action new --id meu_exportador --kind exporter --path <pasta>` gera um plugin mínimo que já passa no teste (`--kind`: `provider`, `route`, `command` ou `exporter`), e `plugins --action check --path <pasta>/meu_exportador` o valida, **executando** o código dele. O caminho curto está no [guia rápido de plugins](PLUGIN_DEV_QUICKSTART.md); a referência, no [SDK](SDK.md).
+Want to create one? `getbrolls plugins --action new --id my_exporter --kind exporter --path <folder>` generates a minimal plugin that already passes the test (`--kind`: `provider`, `route`, `command` or `exporter`), and `plugins --action check --path <folder>/my_exporter` validates it by **running** its code. The short path is in the [plugin quickstart](PLUGIN_DEV_QUICKSTART.md); the reference is in the [SDK](SDK.md).
 
-## Levar para o editor
+## Take it to your editor
 
-O getbrolls coleta, mostra a prévia e entrega os clipes com origem e condições de uso. A montagem e o render acontecem no seu editor.
+getbrolls collects, shows the preview and delivers the clips with their origin and conditions of use. Assembly and rendering happen in your editor.
 
-**Qualquer editor (Premiere, DaVinci, Final Cut, CapCut…).** Você não precisa de ponte nenhuma. Rode `fetch` e `verify`: os clipes aprovados caem em `broll/`. No editor, importe essa pasta. Para mandar para alguém ou conferir por beat, use a `entrega/`, onde cada clipe vem com o `ORIGEM.md` (fonte, autor, trecho e uso).
+**Any editor (Premiere, DaVinci, Final Cut, CapCut…).** You do not need any bridge. Run `fetch` and `verify`: the approved clips land in `broll/` (`brolls/clips/` in a 2.5 project). In the editor, import that folder. To send the clips to someone or to check them beat by beat, use `entrega/`, where each clip comes with its `ORIGEM.md` (source, creator, time range and use).
 
-**HyperFrames.** Quem monta e renderiza é o próprio HyperFrames. A ponte HyperFrames (`plugins/bridges/hyperframes`) só faz a passagem entre os dois: o getbrolls não exporta uma timeline do HyperFrames, e isso é de propósito. Ela vem no pacote, conferida por sha256, e você vê a versão e o estado dela com:
+**HyperFrames.** HyperFrames itself assembles and renders the video. The HyperFrames bridge (`plugins/bridges/hyperframes`) only hands off between the two: getbrolls does not export a HyperFrames timeline, and that is by design. The bridge ships in the package, checked by sha256, and you can see its version and state with:
 
 ```bash
 getbrolls environment --action list
 ```
 
-Para desligá-la, use `GB_PLUGINS=off` ou `plugins = []` no perfil. O que ela é, em detalhe: [README da ponte](../plugins/bridges/hyperframes/README.md).
+To turn it off, use `GB_PLUGINS=off` or `plugins = []` in the profile. What it is, in detail: [README of the bridge](../plugins/bridges/hyperframes/README.md).
 
-**Um exportador de plugin.** Com o roteiro revisado, `export --to <exportador>` gera o projeto do editor que o plugin sabe montar, numa pasta nova. Veja [Do roteiro ao projeto de edição](#do-roteiro-ao-projeto-de-edição).
+**A plugin exporter.** Once the script is reviewed, `export --to <exporter>` generates the editor project that the plugin knows how to build, in a new folder. See [From the script to the editing project](#from-the-script-to-the-editing-project).
 
-## Perfil do workspace
+## Workspace profile
 
-Um `getbrolls.toml` na pasta do workspace fixa pastas, executáveis e plugins para quem trabalha ali, sem script de variáveis de ambiente:
+A `getbrolls.toml` in the workspace folder pins folders, executables and plugins for whoever works there, with no script to set environment variables:
 
 ```toml
-requires = ">=2.6,<3"                           # versão do getbrolls que este workspace aceita
-home = "/caminho/fora-do-repositorio/.getbrolls" # o GB_HOME deste workspace
+requires = ">=2.6,<3"                           # getbrolls version that this workspace accepts
+home = "/path/outside-the-repository/.getbrolls" # the GB_HOME of this workspace
 cache_dir = ".cache/getbrolls"
-plugins = []                                     # teto: só estes plugins podem valer ([] = nenhum)
+plugins = []                                     # ceiling: only these plugins can apply ([] = none)
 
-[tools]                                          # só caminhos absolutos
+[tools]                                          # absolute paths only
 ffmpeg = "/usr/local/bin/ffmpeg"
 ffprobe = "/usr/local/bin/ffprobe"
 ```
 
-O perfil pode apontar executáveis, então só vale depois que você confia nele, em dois passos:
+The profile can point to executables, so it applies only after you trust it, in two steps:
 
 ```bash
 getbrolls profile --action trust
@@ -654,71 +676,71 @@ getbrolls profile --action show
 getbrolls profile --action untrust
 ```
 
-O primeiro mostra o que ele fixaria e o `sha256`; o segundo confirma. Editou o arquivo? Precisa confiar de novo. O `show` lista cada campo com o valor e a origem. A precedência é flag > ambiente (e `.env`) > perfil > padrão. Num repositório compartilhado, ponha o `home` fora dele. As regras completas: [GUIDE](GUIDE.md#perfil-do-workspace-getbrollstoml) e [SECURITY](SECURITY.md#perfil-getbrollstoml).
+The first one shows what it would pin and the `sha256`; the second one confirms. Edited the file? You must trust it again. `show` lists each field with its value and where it came from. The precedence is flag > environment (and `.env`) > profile > default. In a shared repository, put `home` outside it. The complete rules: [GUIDE](GUIDE.md#workspace-profile-getbrollstoml) and [SECURITY](SECURITY.md#getbrollstoml-profile).
 
-## Ajuda
+## Help
 
 ```bash
-# Lista todos os comandos
+# Lists all the commands
 getbrolls --help
 
-# Mostra a versão, o Python e de onde vêm os dados: getbrolls 2.6.5 (Python 3.12.4; dados: wheel)
-# (num clone, o script dele diz dados: checkout)
+# Shows the version, the Python and where the data comes from: getbrolls 2.6.6 (Python 3.12.4; data: wheel)
+# (in a clone, its script says data: checkout)
 getbrolls --version
 
-# Mostra tudo o que um comando aceita (troque "search" por qualquer um)
+# Shows everything a command accepts (replace "search" with any other)
 getbrolls search --help
 
-# Descreve em JSON todos os comandos, flags, o que só lê, códigos de saída e comandos de plugin.
-# Não precisa de projeto e não grava nada.
+# Describes in JSON all the commands, flags, what is read-only, exit codes and plugin commands.
+# It does not need a project and writes nothing.
 getbrolls capabilities --json
 ```
 
-## Como ler a resposta
+## How to read the answer
 
-Todo comando responde em **JSON**. Pensa como o **relatório de render**: um texto organizado que diz o que aconteceu. Três campos resolvem quase tudo.
+Every command answers in **JSON**. Think of it as a **render report**: organized text that says what happened. Three fields cover almost everything.
 
 ```json
 {
   "summary": {
-    "line": "Coletei o corte final de nasa:abc em broll/abc.mp4."
+    "line": "Collected the final cut of nasa:abc in clips/64dc88a686458b50-r1.mp4."
   }
 }
 ```
 
-- **`summary.line`** é sempre uma frase em português dizendo o que acabou de acontecer. **Se for ler uma coisa só, leia essa.**
-- No **`status`**, o **`summary.do`** traz o próximo passo: `command` (o comando pronto), `why` (o motivo) e `blocking_human` (`true` quando o próximo passo depende de **você**).
-- **Deu erro?** A mensagem sai em stderr, numa linha JSON, com `error` (o que houve) e `error_code` (o tipo). Nunca sai traceback: os detalhes ficam em `brolls/diagnostics.jsonl`.
+- **`summary.line`**, in the commands of the path from `init` to `deliver` and in `status` and `export`, is one sentence in English that says what just happened (in the example, `clips/` is the name in the record: in a project created with `init`, the file is in `broll/`). **If you read only one thing, read this one.**
+- In **`status`**, **`summary.do`** gives the next step: `command` (the ready-made command), `why` (the reason) and `blocking_human` (`true` when the next step depends on **you**).
+- **Got an error?** The message goes to stderr, as one JSON line, with `error` (what happened) and `error_code` (the type); in a terminal, a usage error comes out as plain text. A traceback is never printed: the details are in `brolls/diagnostics.jsonl` (without a project, in `~/.getbrolls/diagnostics.jsonl`).
 
-**Código de saída** (o número que o terminal guarda depois de cada comando):
+**Exit code** (the number the terminal keeps after each command):
 
-| Código | Significa |
+| Code | Meaning |
 |---|---|
-| `0` | Deu certo |
-| `1` | Erro de operação ou de dados: ID errado, falta aprovação, link fora do ar. Com `LOCKED`, outro comando está usando o projeto: espere e repita |
-| `2` | Erro de uso: comando ou flag digitado errado. Vem com "Você quis dizer…?" |
-| `3` | Erro interno (bug). Abra uma issue com o `brolls/diagnostics.jsonl` |
-| `4` | Falta um pré-requisito da instalação (ffmpeg, yt-dlp, arquivos de dados). Rode `getbrolls setup` |
-| `130` | Interrompido com Ctrl+C |
+| `0` | It worked |
+| `1` | Operation or data error: wrong ID, missing approval, unreachable link. With `LOCKED`, another command is using the project: wait and try again |
+| `2` | Usage error: a mistyped command or flag. When there is a similar name, it comes with "Did you mean: …?" |
+| `3` | Internal error (bug). Open an issue with the `type` and the `traceback` of that run, copied from the `diagnostics.jsonl` that the message names. Issues are public and that file keeps names, titles and lines of the script: never attach it whole, and take those out of what you copy |
+| `4` | An installation prerequisite is missing (ffmpeg, yt-dlp, data files). Run `getbrolls setup` |
+| `130` | Interrupted with Ctrl+C (`serve` in the foreground ends with `0`) |
 
-> Até a 2.5, erro de operação ou de dados também saía com `2`. Script que testava `$? -eq 2` para esses erros agora testa `1`.
+> Up to 2.5, an operation or data error also exited with `2`. A script that tested `$? -eq 2` for those errors must now test `1`.
 
-O contrato completo (stdout e stderr, todos os `error_code`, os avisos, `--yes`/`--expect`) está em [CLI_CONTRACT.md](CLI_CONTRACT.md). Os formatos dos arquivos gravados estão em [SCHEMAS.md](SCHEMAS.md).
+The complete contract (stdout and stderr, every `error_code`, the warnings, `--yes`/`--expect`) is in [CLI_CONTRACT.md](CLI_CONTRACT.md). The formats of the files it writes are in [SCHEMAS.md](SCHEMAS.md).
 
-## Os arquivos que você edita
+## The files you edit
 
-Dois arquivos na pasta do projeto guardam as suas escolhas. Os dois são Markdown com **um bloco JSON dentro**. **Edite só o bloco JSON.**
+Two files in the project folder keep your choices. Both are Markdown with **one JSON block inside**. **Edit only the JSON block.**
 
-### BRIEF.md: o plano de B-rolls deste vídeo
+### BRIEF.md: the B-roll plan for this video
 
-Criado pelo `init-brief` ou pela entrevista do `/get-brolls:get-brolls-brief`.
+Created by `init-brief` or by the interview of `/get-brolls:get-brolls-brief`.
 
 ```json
 {
   "version": 1,
   "video": {
-    "title": "Nome do vídeo",
-    "objective": "O que o vídeo precisa provar pra quem assiste",
+    "title": "Name of the video",
+    "objective": "What the video has to prove to whoever watches it",
     "delivery": { "format": "reels", "duration_s": null, "platform": null }
   },
   "rights": { "posture": "per_item_evidence", "stock_allowed": false },
@@ -730,9 +752,9 @@ Criado pelo `init-brief` ou pela entrevista do `/get-brolls:get-brolls-brief`.
   },
   "beats": [
     {
-      "id": "abertura",
-      "narration": "A fala exata deste trecho",
-      "target": "O que precisa aparecer na tela",
+      "id": "opening",
+      "narration": "The exact line for this beat",
+      "target": "What must appear on screen",
       "queries": [],
       "blocked_reason": null
     }
@@ -740,24 +762,24 @@ Criado pelo `init-brief` ou pela entrevista do `/get-brolls:get-brolls-brief`.
 }
 ```
 
-| Campo | O que você coloca |
+| Field | What you put in it |
 |---|---|
-| `video.title` / `video.objective` | **Obrigatórios.** Nome do vídeo e o que ele precisa mostrar |
-| `delivery.format` | `reels` (9:16), `horizontal` (16:9) ou `native` |
-| `rights.posture` | `per_item_evidence` (direitos um por um) ou `user_declaration` (você assume tudo) |
-| `stock_allowed` | `true` libera Pexels e Pixabay. Padrão: `false` (fonte real primeiro) |
-| `defaults` | O que vale para todo beat: fontes, `intent`, duração sugerida |
-| `intent` | `literal` (a coisa exata citada) ou `illustrative` (ideia genérica) |
-| `beats[].id` | Nome curto do beat: letras minúsculas, números e hífen. Ex.: `abertura` |
-| `beats[].target` | **Obrigatório.** O que precisa aparecer na tela |
-| `beats[].queries` | Buscas que já funcionaram. A primeira vira a busca sugerida |
-| `beats[].blocked_reason` | O beat depende de algo que só você tem. A ferramenta não o busca até você apagar |
+| `video.title` / `video.objective` | **Required.** Name of the video and what it must show |
+| `delivery.format` | `reels` (9:16), `horizontal` (16:9) or `native` |
+| `rights.posture` | `per_item_evidence` (rights one by one) or `user_declaration` (you take responsibility for everything) |
+| `stock_allowed` | `true` allows Pexels and Pixabay. Default: `false` (real sources first) |
+| `defaults` | What applies to every beat: sources, `intent`, suggested duration |
+| `intent` | `literal` (the exact thing mentioned) or `illustrative` (a generic idea) |
+| `beats[].id` | Short name of the beat: lowercase letters, numbers and hyphens. Example: `opening` |
+| `beats[].target` | **Required.** What must appear on screen |
+| `beats[].queries` | Searches that already worked. The first one becomes the suggested search |
+| `beats[].blocked_reason` | The beat depends on something only you have. The tool does not search for it until you delete this |
 
-Com roteiro, os beats `cNN` nascem do `roteiro --action sync`: não escreva esses à mão. Depois de editar, rode `brief --validate`. O formato completo: [BRIEF.md](BRIEF.md).
+With a script, the `cNN` beats come from `roteiro --action sync`: do not write those by hand. After you edit, run `brief --validate`. The complete format: [BRIEF.md](BRIEF.md).
 
-### RULES.md: o padrão do seu canal
+### RULES.md: the standard for your channel
 
-Criado pelo `init-rules`. Vale para todo o projeto.
+Created by `init-rules`. It applies to the whole project.
 
 ```json
 {
@@ -776,112 +798,116 @@ Criado pelo `init-rules`. Vale para todo o projeto.
 }
 ```
 
-| Campo | O que você coloca |
+| Field | What you put in it |
 |---|---|
-| `video_format` | `native`, `reels` ou `horizontal` |
-| `preferred_providers` | A ordem das fontes para busca literal e para busca ilustrativa |
-| `blocked_domains` | Sites que nunca podem entrar. Ex.: `["exemplo.com"]` |
-| `copyright.mode` | `per_item_evidence` ou `user_declaration` |
-| `responsible_person` / `declaration` | Seu nome e a frase, se usar `user_declaration` |
+| `video_format` | `native`, `reels` or `horizontal` |
+| `preferred_providers` | The order of the sources for a literal search and for an illustrative search |
+| `blocked_domains` | Sites that can never be used. Example: `["example.com"]` |
+| `copyright.mode` | `per_item_evidence` or `user_declaration` |
+| `responsible_person` / `declaration` | Your name and the sentence of your declaration, if you use `user_declaration` |
 
-> **Quer uma regra para todos os projetos?** Crie `~/.getbrolls/RULES.md`. A ordem é: global → arquivo em `GB_RULES_FILE` → RULES do projeto. Num valor único, o último vence; numa lista, as camadas se somam. O `copyright` vale só no RULES do projeto. Detalhes: [RULES.md](RULES.md).
+> **Want one rule for every project?** Create `~/.getbrolls/RULES.md`. The order is: global → file in `GB_RULES_FILE` → the project's RULES. For a single value, the last one wins; for a list, the layers add up. `copyright` applies only in the project's RULES. Details: [RULES.md](RULES.md).
 
-### .env: configurações da ferramenta
+### .env: tool settings
 
-Opcional. Fica em `~/.getbrolls/.env`. Copie o [`.env.example.pt-BR`](../.env.example.pt-BR) e tire o `#` só da linha que quiser mudar. A lista completa das variáveis `GB_*` está em [CLI_CONTRACT.md](CLI_CONTRACT.md#variáveis-de-ambiente).
+Optional. It lives in `~/.getbrolls/.env`. Copy [`.env.example`](../.env.example) and remove the `#` only from the line you want to change. The complete list of the `GB_*` variables is in [CLI_CONTRACT.md](CLI_CONTRACT.md#environment-variables).
 
-**Qual `.env` vale** (só um é lido, nunca se misturam): `--env-file`, depois `GB_ENV_FILE`, depois o `.env` da pasta da instalação (clone ou plugin) e por fim `$GB_HOME/.env`. Com dois, o primeiro vale e todo comando avisa `ENV_FILE_SHADOWED`. Defina `GB_HOME` no ambiente do terminal; `GB_ENV_FILE` e `GB_PROFILE` dentro de um `.env` são recusados.
+**Which `.env` applies** (only one is read, they are never merged): `--env-file`, then `GB_ENV_FILE`, then the `.env` in the installation folder (clone or plugin) and, last, `$GB_HOME/.env`. If there are two, the first one applies and every command warns with `ENV_FILE_SHADOWED`. Set `GB_HOME` in the terminal environment; `GB_ENV_FILE` and `GB_PROFILE` inside a `.env` are refused.
 
 ```bash
-# Chaves dos bancos de imagem (grátis nos sites deles)
-PEXELS_API_KEY=sua_chave
-PIXABAY_API_KEY=sua_chave
+# Keys of the stock libraries (free on their sites)
+PEXELS_API_KEY=your_key
+PIXABAY_API_KEY=your_key
 
-# Prévia: gif (padrão) ou static (só imagens paradas)
+# Preview: gif (default) or static (still images only)
 GB_PREVIEW_MODE=gif
 
-# Largura do GIF em pixels (160 a 720; padrão 360). Aumente para ver texto pequeno
+# GIF width in pixels (160 to 720; default 360). Raise it to see small text
 GB_GIF_WIDTH=480
 
-# Entrega com cópias independentes, que você pode editar em entrega/
+# Delivery with independent copies, which you can edit in entrega/
 GB_DELIVERY_COPY=1
 
-# Quanto detalhe vai para o brolls/getbrolls.log: DEBUG, INFO (padrão), WARNING, ERROR, off
+# How much detail goes to brolls/getbrolls.log: DEBUG, INFO (default), WARNING, ERROR, off
 GB_LOG_LEVEL=INFO
 ```
 
-## Automação
+## Automation
 
-Como toda resposta é JSON, dá para **encadear comandos num script**. Pensa como uma **action do Photoshop**: você monta uma vez e roda quando quiser. Você vai precisar do `jq`, que lê JSON no terminal (no Mac, `brew install jq`).
+Since every answer is JSON, you can **chain commands in a script**. Think of a **Photoshop action**: you build it once and run it whenever you want. You will need `jq`, which reads JSON in the terminal (on a Mac, `brew install jq`).
 
-**Pegar o ID sem copiar na mão:**
-
-```bash
-ID=$(getbrolls search --provider nasa --query "Artemis launch" --media video --limit 1 --project /caminho/meu-video | jq -r '.items[0].id')
-getbrolls preview --candidate "$ID" --start 0 --end 4 --project /caminho/meu-video
-```
-
-**Perguntar qual é o próximo passo:**
+**Get the ID without copying it by hand:**
 
 ```bash
-getbrolls status --project /caminho/meu-video | jq -r '.summary.line, .summary.do.command'
+ID=$(getbrolls search --provider nasa --query "Artemis launch" --media video --limit 1 --project /path/my-video | jq -r '.items[0].id')
+getbrolls preview --candidate "$ID" --start 0 --end 4 --project /path/my-video
 ```
 
-**Buscar todos os beats de uma vez** (num arquivo `buscar_beats.sh`, rodado com `bash buscar_beats.sh`):
+**Ask what the next step is:**
+
+```bash
+getbrolls status --project /path/my-video | jq -r '.summary.line, .summary.do.command'
+```
+
+**Search for all the beats at once** (in a file `search_beats.sh`, run with `bash search_beats.sh`):
 
 ```bash
 #!/bin/bash
-set -e   # para no primeiro comando que falhar
-PROJETO="/caminho/meu-video"
-getbrolls search --provider youtube --query "rocket launch" --limit 5 --shot "abertura" --project "$PROJETO"
-getbrolls search --provider nasa --query "Artemis crew" --limit 5 --shot "tripulacao" --project "$PROJETO"
-getbrolls status --project "$PROJETO" | jq -r '.summary.line'
+set -e   # stops at the first command that fails
+PROJECT="/path/my-video"
+getbrolls search --provider youtube --query "rocket launch" --limit 5 --shot "opening" --project "$PROJECT"
+getbrolls search --provider nasa --query "Artemis crew" --limit 5 --shot "crew" --project "$PROJECT"
+getbrolls status --project "$PROJECT" | jq -r '.summary.line'
 ```
 
-> **O que NUNCA automatizar:** a aprovação e os direitos. `approve` e `permit` registram uma **decisão sua**. Um script que aprova tudo sozinho derruba justamente a trava que protege o seu vídeo.
+> **What to NEVER automate:** the approval and the rights. `approve` and `permit` record **your decision**. A script that approves everything by itself takes away exactly the lock that protects your video.
 
-## Deu erro?
+## Got an error?
 
-| Aconteceu | Faça |
+| What happened | What to do |
 |---|---|
-| `getbrolls: command not found` | Com o pacote instalado, rode `uv tool update-shell` (ou `pipx ensurepath`) e abra um terminal novo. Num clone ou no plugin não existe `getbrolls`: o comando é o script da instalação |
-| Falta alguma ferramenta | Rode `getbrolls doctor`, depois `getbrolls setup` |
-| `fetch` recusou | Faltou aprovar (passo 5) ou registrar os direitos (passo 6) |
-| Busca vazia | Menos palavras, no idioma do vídeo |
-| "excede o teto de prévia" | A prévia aceita até 10 s por padrão (GB_PREVIEW_MAX_SECONDS, até 30) |
-| Salvei no Storyboard e nada | Rode `import-review` |
-| Não sei onde parei | Rode `status` |
-| `LOCKED` | Outro comando está usando o projeto. Espere e repita |
-| `jq` não existe | `brew install jq` (Mac) |
-| Erro estranho | Olhe as últimas linhas de `brolls/getbrolls.log`. Comandos sem projeto (`plugins`, `client`, `recipe`, `profile`, `setup`) gravam em `~/.getbrolls/logs/getbrolls.log` |
+| `getbrolls: command not found` | With the package installed, run `uv tool update-shell` (or `pipx ensurepath`) and open a new terminal. In a clone or in the plugin there is no `getbrolls`: the command is the installation's own script |
+| A tool is missing | Run `getbrolls doctor`, then `getbrolls setup` |
+| `fetch` refused | You still have to approve (step 5) or record the rights (step 6) |
+| Empty search | Fewer words, in the language of the video |
+| "is over the preview limit" | A preview accepts up to 10 s by default (GB_PREVIEW_MAX_SECONDS, up to 30) |
+| I saved in the Storyboard and nothing happened | Run `import-review` |
+| My choices are not in the Storyboard | Open it in the same browser and with the same link as before (`localhost` and `127.0.0.1` are two different links). What you saved shows in any of them |
+| The Storyboard downloaded a file | Run `import-review --file` with that file (`getbrolls-review-<date>-<time>.json`) |
+| I do not know where I left off | Run `status` |
+| `LOCKED` | Another command is using the project. Wait and try again |
+| `jq` is not found | `brew install jq` (Mac) |
+| Strange error | Look at the last lines of `brolls/getbrolls.log`. Commands without a project (`plugins`, `client`, `recipe`, `profile`, `setup`) write to `~/.getbrolls/logs/getbrolls.log` |
 
-## Perguntas frequentes
+## Frequently asked questions
 
-**O getbrolls edita ou renderiza o meu vídeo?** Não. Ele acha a fonte, mostra a prévia, espera a sua aprovação e entrega os trechos com a origem anotada. A montagem e o render são do seu editor (ou do HyperFrames).
+**Does getbrolls edit or render my video?** No. It finds the source, shows the preview, waits for your approval and delivers the clips with their origin on record. Assembly and rendering belong to your editor (or to HyperFrames).
 
-**Preciso de chave de API ou de login?** Para começar, não. YouTube, TikTok, Commons e NASA funcionam sem chave. Pexels e Pixabay usam a chave de cada banco e só entram quando você pede stock. O Instagram passa pelo navegador autorizado, com a sua sessão.
+**Do I need an API key or a login?** Not to start. YouTube, TikTok, Commons and NASA work without a key. Pexels and Pixabay each need that library's key and are used only when you ask for stock. Instagram goes through the browser you authorize, with your session.
 
-**O getbrolls confere a licença por mim?** Não. Ele registra a decisão e a origem; quem responde pelo uso é você. Mesmo com o `--preset`, confira a página do vídeo.
+**Does getbrolls check the license for me?** No. It records the decision and the origin; you are responsible for the use. Even with `--preset`, check the video's page.
 
-**Dá para buscar por palavra no Instagram e no TikTok?** Não. Nos dois você precisa da URL do post, achada no navegador. Se o site pedir login ou desafio, o getbrolls relata o erro real em vez de contornar.
+**Can I search by keyword on Instagram and TikTok?** No. For both you need the URL of the post, found in the browser. If the site asks for a login or shows a challenge, getbrolls reports the real error instead of working around it.
 
-**Qual pasta levo para o editor: `broll/` ou `entrega/`?** `broll/`. A `entrega/` é renumerada quando a ordem dos beats muda: use para conferir ou mandar para alguém.
+**Which folder do I take to the editor: `broll/` or `entrega/`?** `broll/`. `entrega/` is renumbered when the order of the beats changes: use it to check or to send to someone.
 
-**Meu projeto é da 2.5. Preciso migrar?** Não. Sem `project.json`, ele segue igual. Se quiser o layout novo, `migrate --action plan` mostra o que mudaria. Projeto no layout novo exige getbrolls 2.6 ou mais novo.
+**My project is from 2.5. Do I need to migrate?** No. Without `project.json`, it stays as it is. If you want the new layout, `migrate --action plan` shows what would change. A project in the new layout needs getbrolls 2.6 or newer.
 
-**O plugin do getbrolls é o plugin do Claude Code?** Não. O do Claude Code traz os atalhos `/get-brolls:…` para o chat. O do getbrolls é uma extensão do próprio programa e fica em `~/.getbrolls/plugins/`.
+**Is the getbrolls plugin the Claude Code plugin?** No. The Claude Code one brings the `/get-brolls:…` shortcuts to the chat. The getbrolls one extends the program itself and is in `~/.getbrolls/plugins/`.
 
-## Reinstalar
+## Reinstall
 
-Reinstalar não mexe nos seus projetos. Refaça a instalação pelo mesmo caminho em que instalou:
+Reinstalling does not touch your projects. Install again by the same route you used:
 
-- **Comando no terminal:** `uv tool install --reinstall --python 3.13 getbrolls` (com o pipx, `pipx install --force --python python3 getbrolls`; o pipx não baixa Python sozinho e usa o `python3` do `PATH`, e com `--force` mantém o Python do ambiente que já existe; no Windows, troque por `--python 3.13`, que o pipx acha pelo `py`). O comando traz a versão mais nova do PyPI e serve também para quem instalou pelo Git.
-- **Atualizar para a versão mais nova:** `uv tool upgrade getbrolls` (com o pipx, `pipx upgrade getbrolls`). Uma instalação feita pelo Git não vê o PyPI: `uv tool upgrade getbrolls` e um `uv tool install getbrolls` simples a deixam na versão que estava; use o comando de reinstalar acima. Não fixe a versão (`getbrolls==<versão>`): o `uv tool` guarda a fixação e o `uv tool upgrade` não sai dela.
-- **Plugin do Claude Code:** `/plugin marketplace remove engenheirodevideo`, depois `/plugin marketplace add engenheirodevideo/get-brolls#v2.6.5` e `/plugin install get-brolls@engenheirodevideo`.
-- **Skill (clone):** o clone fica preso na tag, sem branch para puxar. Clone de novo numa pasta nova com `git clone --branch v2.6.5 --depth 1 https://github.com/engenheirodevideo/get-brolls.git`, copie para a pasta de skills e rode o instalador do seu sistema.
+- **Terminal command:** `uv tool install --reinstall --python 3.13 getbrolls` (with pipx, `pipx install --force --python python3 getbrolls`; pipx does not download Python by itself and uses the `python3` in `PATH`, and with `--force` it keeps the Python of the environment that already exists; on Windows, use `--python 3.13` instead, which pipx finds through `py`). The command brings the latest version from PyPI and also works if you installed from Git.
+- **Update to the latest version:** `uv tool upgrade getbrolls` (with pipx, `pipx upgrade getbrolls`). An installation made from Git does not see PyPI: `uv tool upgrade getbrolls` and a plain `uv tool install getbrolls` leave it on the version it had; use the reinstall command above. Do not pin the version (`getbrolls==<version>`): `uv tool` keeps the pin and `uv tool upgrade` does not move past it.
+- **Claude Code plugin:** `/plugin marketplace remove engenheirodevideo`, then `/plugin marketplace add engenheirodevideo/get-brolls#v2.6.6` and `/plugin install get-brolls@engenheirodevideo`.
+- **Skill (clone):** the clone stays on the tag, with no branch to pull. Clone again into a new folder with `git clone --branch v2.6.6 --depth 1 https://github.com/engenheirodevideo/get-brolls.git`, copy it to the skills folder and run the installer for your system.
 
-Depois, rode o `setup` de novo (o que já está pronto não é refeito) e confira com o `doctor`.
+Then run `setup` again (what is already in place is not redone) and check with `doctor`.
+
+To remove getbrolls instead, and the folders it leaves behind, see [Uninstall](GUIDE.md#uninstall).
 
 ---
 
-Referência completa: [GUIDE.md](GUIDE.md) · Formato do brief: [BRIEF.md](BRIEF.md) · Regras: [RULES.md](RULES.md) · Contrato da CLI: [CLI_CONTRACT.md](CLI_CONTRACT.md) · Formatos de arquivo: [SCHEMAS.md](SCHEMAS.md) · Plugins: [SDK.md](SDK.md)
+Complete reference: [GUIDE.md](GUIDE.md) · Brief format: [BRIEF.md](BRIEF.md) · Rules: [RULES.md](RULES.md) · CLI contract: [CLI_CONTRACT.md](CLI_CONTRACT.md) · File formats: [SCHEMAS.md](SCHEMAS.md) · Plugins: [SDK.md](SDK.md)

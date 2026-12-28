@@ -1,6 +1,6 @@
-"""`environment --action list`: as pontes de ambiente desta instalação (nesta versão, só as oficiais).
+"""`environment --action list`: the environment bridges of this installation (only the official ones in this version).
 
-Lê só o inventário da origem oficial (`official.entries`): nenhum código de plugin roda, nada é gravado.
+It reads only the inventory of the official origin (`official.entries`): no plugin code runs, nothing is written.
 """
 
 from . import official
@@ -8,7 +8,7 @@ from .official_pins import PINS
 
 
 def rows():
-    """Uma linha por ponte oficial: id, versão, tipo, como a volta é lida, procedência e estado."""
+    """One row per official bridge: id, version, kind, how the return is read, origin and status."""
     return [
         {
             "id": row["id"],
@@ -25,5 +25,5 @@ def rows():
 
 
 def run(_args):
-    """`environment --action list` (a única ação: o argparse recusa as outras)."""
+    """`environment --action list` (the only action: argparse refuses the others)."""
     return {"environments": rows()}

@@ -1,39 +1,47 @@
-"""`entrega/`: a mesma coleta, organizada por beat, em nomes que uma pessoa lê.
+"""`entrega/`: the same collection, organized by beat, under names that a person can read.
 
-`brolls/` continua canônico — nada aqui apaga, renomeia ou move o que está lá. Esta
-camada é derivada e regenerável: cada arquivo de `clips/` aparece em `entrega/` por
-hardlink (ou symlink, ou cópia, nessa ordem), com o contact sheet ao lado e um
-`ORIGEM.md` dizendo de onde veio. Rodar de novo não estraga nada, e uma mídia que a
-pessoa editou à mão nunca é sobrescrita: o comando termina o trabalho e então falha
-nomeando todos os arquivos em conflito. O `ORIGEM.md` é derivado e refeito a cada rodada;
-o contact sheet também, enquanto ainda tiver os bytes que o `deliver` entregou (o sha256
-fica em `c["delivery"]["sheet_sha256"]`): um sheet editado é conflito, como a mídia.
+`brolls/` stays canonical: nothing here deletes, renames or moves what is there. This
+layer is derived and can be rebuilt: each file of `clips/` appears in `entrega/` by
+hardlink (or symlink, or copy, in that order), with the contact sheet next to it and an
+`ORIGEM.md` saying where it came from. What goes in is the file that `fetch` collected, with the
+recorded sha256, of a shot that an approval covers now.
 
-Hardlink é o padrão porque vídeo pesa e duas cópias de cada corte dobram o projeto —
-mas hardlink é o *mesmo* arquivo, com dois nomes: editar em `entrega/` editaria o
-original em `brolls/clips/`. Por isso a mídia entregue nasce somente-leitura (a
-proteção vale para o inode compartilhado, e nenhum comando reescreve esse arquivo no
-lugar: `fetch` grava um `-r<N>` novo e `verify` só lê) e tanto o `README.md` quanto o
-`ORIGEM.md` dizem isso em uma frase. Quem quiser editar dentro de `entrega/` define
-`GB_DELIVERY_COPY=1` e recebe cópias independentes.
+Running it again breaks nothing, and what the person edited by hand is never overwritten. The
+three files of a clip are checked first, only reading, and then change together or not at all: with
+an edited media or contact sheet, the earlier set stays, the command finishes the other clips and
+then fails, naming every file in conflict. The contact sheet is ours while it still has the bytes
+that `deliver` delivered (the sha256 is in `c["delivery"]["sheet_sha256"]`). `ORIGEM.md` and
+`README.md` are written again on every run; one that the person changed gets another name first.
 
-`c["delivery"]["path"]` é relativo à **raiz do projeto** (começa em `entrega/`), ao
-contrário de `c["output"]["path"]`, que é relativo a `brolls/`.
+Hardlink is the default because video is heavy and two copies of each cut double the project,
+but a hardlink is the *same* file with two names: editing in `entrega/` would edit the
+original in `brolls/clips/`. That is why the delivered media is created read-only (the
+protection holds for the shared inode, and no command rewrites this file in
+place: `fetch` writes a new `-r<N>` and `verify` only reads) and both `README.md` and
+`ORIGEM.md` say so in one sentence. Whoever wants to edit inside `entrega/` sets
+`GB_DELIVERY_COPY=1` and gets independent copies.
+
+`c["delivery"]["path"]` is relative to the **project root** (it starts with `entrega/`),
+unlike `c["output"]["path"]`, which is relative to `brolls/`.
 """
 
+import functools
 import logging
 import os
 from pathlib import Path
 
-from . import delivery_files, delivery_render, delivery_sweep, effects, labels, logs
-from ._paths import strict_exists, strict_is_dir, strict_is_file
-from .delivery_sweep import INDEX, Pristine, confined
+from . import delivery_files, delivery_plan, delivery_render, delivery_slot, delivery_sweep, effects, labels, logs
+from ._paths import strict_exists, strict_is_file
+from .delivery_slot import ClipChangedError, ClipMissingError, ClipUnprovenError, GoodCopyError, WaitingError
+from .delivery_sweep import DELIVERY_DIR, INDEX, Pristine, confined, delivered_name
 from .delivery_sweep import sweep as _sweep
-from .delivery_sweep import unlink_keeping_mode as _unlink_keeping_mode
-from .runtime import record_delivery_conflicts
+from .layout import is_linked_file
+from .models import approval_in_force
+from .runtime import one_line, record_delivery_conflicts, record_warning
 
-# Nomes que moraram aqui e continuam valendo (a mesma função, o mesmo objeto): quem chama
-# `delivery.link_or_copy` e afins não muda, e um teste que troca o nome aqui troca o que `deliver` usa.
+# Names that used to live here and still work (the same function, the same object): whoever calls
+# `delivery.link_or_copy` and the like does not change, and a test that replaces the name here replaces what
+# `deliver` uses.
 MAX_NAME = delivery_files.MAX_NAME
 slug = delivery_files.slug
 beat_dir_name = delivery_files.beat_dir_name
@@ -49,641 +57,736 @@ evidence_line = delivery_render.evidence_line
 source_label = delivery_render.source_label
 render_origin = delivery_render.render_origin
 render_index = delivery_render.render_index
+NO_BEAT = delivery_plan.NO_BEAT
+RETIRED_REASON = delivery_plan.RETIRED_REASON
+deliverable = delivery_plan.deliverable
+_brief_beats = delivery_plan.brief_beats
+_plan = delivery_plan.plan
+_unlink_keeping_mode = delivery_sweep.unlink_keeping_mode
 
 log = logs.get("delivery")
 
-# Pasta derivada, na raiz do projeto — irmã de `brolls/`, nunca dentro dela.
-DELIVERY_DIR = "entrega"
-# Onde ficam os trechos coletados que nenhum beat reivindicou.
-NO_BEAT = "00-sem-beat"
-ORIGIN = "ORIGEM.md"
-SHEET = "contact-sheet"
-
-
-def _brief_beats(project, rules=None):
-    """Beats do BRIEF.md validado com o RULES.md (`rules`, lido do projeto quando falta).
-
-    Sem BRIEF.md, lista vazia: a entrega segue a ordem do manifesto. Com um BRIEF.md
-    inválido, recusa: a ordem e o nome das pastas sairiam do manifesto, e a varredura
-    apagaria a entrega que o brief tinha organizado.
-    """
-    from .brief import brief_path, load_brief, validate_brief
-
-    if not os.environ.get("GB_BRIEF_FILE") and not strict_exists(brief_path(project)):
-        return []
-    if rules is None:
-        from .rules import load_rules
-
-        rules = load_rules(project)
-    try:
-        data, _ = validate_brief(load_brief(project), rules, project=project)
-    except ValueError as exc:
-        raise ValueError(
-            f"Não refiz entrega/ (nada foi mexido nela): o BRIEF.md é que diz a ordem e o nome "
-            f"das pastas, e ele não está válido. {labels.reason(exc)}"
-        ) from exc
-    return [b["resolved"] for b in data["beats"]]
-
-
-RETIRED_REASON = "beat aposentado pelo roteiro"
-
-
-def _drop_retired(project, collected, retired=None, log_event="deliver_skipped"):
-    """`collected` sem os clipes de beat aposentado; cada um vai para `retired`, se for lista.
-
-    `log_event` nomeia o evento de log de cada clipe deixado de fora (o export usa o dele).
-    """
-    from .brief import retired_beat_ids
-
-    gone = retired_beat_ids(project)
-    if not gone:
-        return collected
-    kept = []
-    for c in collected:
-        if c.get("shot") not in gone:
-            kept.append(c)
-            continue
-        if retired is not None:
-            retired.append({"id": c["id"], "shot": c["shot"], "reason": RETIRED_REASON})
-        logs.event(log, logging.INFO, log_event, candidate=c["id"], reason="retired_beat")
-    return kept
-
-
-def deliverable(project, items, retired=None, log_event="deliver_skipped"):
-    """(clipes entregáveis na ordem do manifesto, pulados com o motivo): o predicado do `deliver`.
-
-    Clipe cujo `shot` é um beat aposentado (`"retired": true`, gravado pelo sync do
-    roteiro) sai e, quando `retired` é uma lista, entra nela com o motivo. O arquivo
-    em `brolls/` fica como está.
-
-    Fica de fora quem não tem `output.path`, quem tem a chave `output.verified`
-    presente com um valor falso (`False`, `0`, `None` — verificação de sha256 que
-    falhou ou nunca rodou) e quem foi rejeitado na aprovação — mesmo que `reject` já
-    limpe `output` nesses casos, a checagem aqui é defesa extra. Um item sem a chave
-    `verified` (manifesto antigo) segue endereçado normalmente; a mesma regra que
-    `STAGE_TESTS["verified"]` usa em `summaries.py`. `log_event` nomeia o evento de
-    log de cada pulo (`deliver_skipped` no `deliver`, `export_skipped` no export).
-    """
-    collected, skipped = [], []
-    for c in items:
-        output = c.get("output") or {}
-        if not output.get("path"):
-            continue
-        if "verified" in output and not output["verified"]:
-            skipped.append(
-                {
-                    "id": c["id"],
-                    "reason": (
-                        "o arquivo em brolls/ não confere mais com o que foi coletado: restaure o "
-                        "original, ou apague esse arquivo e rode `fetch` de novo; depois, `verify`."
-                    ),
-                }
-            )
-            logs.event(log, logging.INFO, log_event, candidate=c["id"], reason="unverified")
-            continue
-        if (c.get("approval") or {}).get("status") == "rejected":
-            skipped.append({"id": c["id"], "reason": "candidato foi rejeitado: não entra na entrega."})
-            logs.event(log, logging.INFO, log_event, candidate=c["id"], reason="rejected")
-            continue
-        collected.append(c)
-    return _drop_retired(project, collected, retired, log_event), skipped
-
-
-def _plan_group_order(project, collected, rules=None):
-    """Ordem dos beats (do brief, mais os shots extras que não estão nele) e seus metadados."""
-    beats = _brief_beats(project, rules)
-    order = [b["id"] for b in beats]
-    meta = {b["id"]: b for b in beats}
-    for c in collected:
-        shot = c.get("shot")
-        if shot and shot not in order:
-            order.append(shot)
-    return order, meta
-
-
-def _plan_beat_group(position, beat_id, beat, collected):
-    """Grupo de um beat: membros, alvo (com plugin inerte quando vem do título) e pasta; None se vazio."""
-    members = [c for c in collected if c.get("shot") == beat_id]
-    if not members:
-        return None
-    target = beat.get("target") or members[0].get("title") or beat_id
-    # Alvo que veio do título na fonte de um plugin: sai inerte na tabela do README
-    # (a pasta continua saindo do texto original, por `slug`).
-    from_title = not beat.get("target") and members[0].get("title")
-    title_plugin = plugin_label(members[0]) if from_title else None
-    return {
-        "beat": beat_id,
-        "narration": beat.get("narration"),
-        "target": target,
-        "target_label": inert(target, title_plugin) if title_plugin else target,
-        # O alvo é texto humano (do brief, ou o título do candidato quando o beat
-        # não tem alvo): "AC/DC ao vivo" tem barra e não é caminho. A pasta sai do
-        # slug; o texto de verdade segue em `target` e no ORIGEM.md.
-        "dir": beat_dir_name(position, beat_id, slug(target)),
-        "items": members,
-    }
-
-
-def _plan(project, items, retired=None, rules=None):
-    """Um grupo por beat, na ordem do brief; sem brief, na ordem do manifesto.
-
-    Quem entra é decidido por `deliverable` (o mesmo predicado do export).
-    """
-    collected, skipped = deliverable(project, items, retired)
-    order, meta = _plan_group_order(project, collected, rules)
-    groups = []
-    for position, beat_id in enumerate(order, start=1):
-        group = _plan_beat_group(position, beat_id, meta.get(beat_id) or {}, collected)
-        if group is not None:
-            groups.append(group)
-    orphans = [c for c in collected if not c.get("shot")]
-    if orphans:
-        groups.append(
-            {
-                "beat": None,
-                "narration": None,
-                "target": "trechos sem beat no brief",
-                "dir": NO_BEAT,
-                "items": orphans,
-            }
-        )
-    return groups, skipped
-
-
-def _names(group_dir, index, source_suffix, sheet_suffix):
-    tail = "" if index == 1 else f"-{index}"
-    return {
-        "media": f"{group_dir}{tail}{source_suffix}",
-        "sheet": f"{SHEET}{tail}{sheet_suffix}",
-        "origin": ORIGIN if index == 1 else f"ORIGEM{tail}.md",
-    }
-
 
 def _deliver_refuse_symlink(root):
-    """Recusa `deliver` se `entrega/` já existe como link simbólico (varrer seguiria o alvo)."""
+    """Refuse `deliver` if `entrega/` already exists as a symbolic link (the sweep would follow the target)."""
     # lenient: refuses entrega/ as a link; a locked entrega/ fails in the sweep's strict_is_dir
     if not root.is_symlink():
         return
     logs.event(log, logging.WARNING, "deliver_refusal", reason="entrega_is_symlink")
     raise ValueError(
-        f"{labels.shown(root)} é um link simbólico: apague o link antes de rodar `deliver`. A pasta "
-        "de entrega precisa ser uma pasta real dentro do projeto, nunca um atalho para "
-        "outro lugar."
+        f"{labels.shown(root)} is a symbolic link. Delete that link before you run `deliver`. The delivery "
+        "folder must be a real folder inside the project, never a shortcut to another place."
     )
 
 
-class _DeliverCtx:  # pylint: disable=too-few-public-methods
-    # Contêiner simples de estado, não um objeto com comportamento.
-    """Ledger, pasta de entrega e modo dry-run, compartilhados por todo `build_delivery`."""
+class _DeliverCtx:  # pylint: disable=too-few-public-methods,too-many-instance-attributes
+    # A plain state container, not an object with behavior.
+    """Ledger, delivery folder and dry-run mode, shared by the whole `build_delivery`."""
 
-    def __init__(self, ledger, root, dry_run, pristine=None):
+    def __init__(self, ledger, root, dry_run):
         self.ledger = ledger
         self.root = root
         self.dry_run = dry_run
-        # Os clipes de `brolls/` (todas as revisões) que um arquivo de `entrega/` pode ainda ser.
-        self.pristine = pristine or Pristine(())
+        items = ledger.data["items"]
+        # Folders that a link of `entrega/` made by us may lead to.
+        self.link_roots = _clip_link_roots(ledger)
+        # The clips of `brolls/` (all revisions) that a file of `entrega/` may still be.
+        self.pristine = Pristine(_mirrored_sources(ledger, items))
+        # {file: item} of the media that the records say that was delivered, also read before they change.
+        self.delivered = {rel: c for rel, c in ((delivered_name(c), c) for c in items) if rel}
+        # The contact sheets that a sheet of `entrega/` may still be: the ones that `deliver` left, of any item (read
+        # before the records change), and the previews as they are now.
+        self.sheets_left = {(c.get("delivery") or {}).get("sheet_sha256") for c in items} - {None}
+        # And the names that they have in `entrega/`.
+        self.sheets_at = {left for left in map(_delivered_sheet, items) if left}
+        self.previews = Pristine([path for path in (_sheet_file(ledger, c) for c in items) if path])
 
 
-class _ClipMissingError(ValueError):
-    """O manifesto diz que o clipe foi coletado e conferido, mas o arquivo não está no disco."""
+class _Entry:  # pylint: disable=too-few-public-methods,too-many-instance-attributes
+    # The state of one item of the plan: one attribute for each thing that a later step reads.
+    """One clip of the plan, the names that it gets in `entrega/` and what the check and the placing say of it."""
 
-    def __init__(self, label):
-        # Linha curta para o README; a mensagem inteira vai para o erro do `deliver`.
-        self.note = f"o clipe `{label}` sumiu; rode `verify` e depois `fetch` de novo"
-        super().__init__(
-            f"O clipe {label} sumiu: o manifesto diz que ele foi coletado e conferido, mas o "
-            "arquivo não está lá. Restaure o arquivo, ou rode `verify` (ele marca o clipe "
-            "como não conferido) e depois `fetch` de novo."
+    def __init__(self, ctx, group, index, c):
+        self.group, self.c = group, c
+        # Without its file, there is no contact sheet to deliver.
+        self.sheet = _sheet_file(ctx.ledger, c)
+        suffix = Path(c["output"]["path"]).suffix or ".mp4"
+        names = delivery_plan.names(group["dir"], index, suffix, self.sheet.suffix if self.sheet else ".jpg")
+        self.media, self.sheet_to, self.origin = (
+            f"{group['dir']}/{names[key]}" for key in ("media", "sheet", "origin")
         )
+        self.slot = delivery_sweep.slot_of(self.origin)
+        # The sheet that was delivered with this clip stays when its preview is gone from the project.
+        left = _delivered_sheet(c)
+        self.left_sheet = left if left and delivery_sweep.slot_of(left) == self.slot else None
+        self.source = None
+        # Is the media already this clip? Then a problem of the sheet alone does not undo the delivery.
+        self.in_place = False
+        self.method = None
+        self.sheet_sha = None
+        # Files of the clip that had these names before, with no new one in their place.
+        self.cleared = []
+        # (message, file in conflict, reason for the README or None), or None.
+        self.conflict = None
+
+    def files(self):
+        """What the plan puts in `entrega/` for this clip."""
+        return {self.media, self.origin} | {self.sheet_to if self.sheet else self.left_sheet} - {None}
+
+
+def _sheet_file(ledger, c):
+    """The contact sheet of this item, or `None`: only a file that is really inside `brolls/`."""
+    rel = (c.get("preview") or {}).get("contact_sheet_path")
+    if not isinstance(rel, str) or not rel:
+        return None
+    path = ledger.root / rel
+    if not strict_is_file(path) or is_linked_file(path):
+        return None
+    return path if ledger.root.resolve() in path.resolve().parents else None
+
+
+def _delivered_sheet(c):
+    """The contact sheet that the record of `c` says that `deliver` left in `entrega/` (relative to it), or `None`."""
+    slot = delivery_slot.delivered_slot(c)
+    if not slot or not c["delivery"].get("sheet_sha256"):
+        return None
+    suffix = Path(str((c.get("preview") or {}).get("contact_sheet_path") or "")).suffix or ".jpg"
+    return f"{slot[0]}/{delivery_plan.SHEET}{slot[1]}{suffix}"
+
+
+def _good_copy(ctx, path, shown):
+    """`GoodCopyError` when `path` is the intact copy of a clip that is missing or changed in the project, or `None`.
+
+    Of any item: a clip that left the plan may have its last good copy under a name that another clip takes.
+    """
+    from .ledger import digest
+
+    try:
+        held = digest(path)
+    except OSError:
+        return None
+    for c in ctx.ledger.data["items"]:
+        output = c.get("output") or {}
+        if not output.get("path") or output.get("sha256") != held:
+            continue
+        try:
+            with logs.handled():
+                source = _clip_source(ctx, c)
+            missing = not strict_exists(source)
+            if missing or digest(source) != held:
+                return GoodCopyError(_clip_label(ctx, c, source), shown, True, missing)
+        except (OSError, ValueError):
+            continue
+    return None
 
 
 def _clip_label(ctx, c, source):
-    """Onde o clipe deveria estar, relativo ao projeto, para a mensagem."""
+    """Where the clip should be, relative to the project, for the message."""
     try:
-        return source.resolve().relative_to(ctx.ledger.root.parent.resolve()).as_posix()
+        # The folder, and not the file: a link in the place of the clip is named, and not where it leads.
+        return (source.parent.resolve() / source.name).relative_to(ctx.ledger.root.parent.resolve()).as_posix()
     except (OSError, ValueError):
         return f"brolls/{c['output']['path']}"
 
 
-def _deliver_materialize_item(ctx, group, c, names, sheet):
-    """Liga/copia mídia e contact sheet deste item (no ensaio, só confere o destino).
+def _check_clip(ctx, entry):
+    """The clip is in the project and has the recorded bytes: only the cut that the person approved is delivered."""
+    from .ledger import digest
 
-    Devolve (método ou None, conflito ou None, motivo para o README ou None, sha256 do
-    contact sheet entregue ou None): o motivo só existe quando o conflito não é um
-    arquivo editado pela pessoa.
-    """
-    media_rel = f"{group['dir']}/{names['media']}"
-    sheet_rel_out = f"{group['dir']}/{names['sheet']}" if sheet else None
-    method = sheet_sha = None
+    c = entry.c
+    # The same name in `broll/` and in the old `brolls/clips/`, with no tie-break by
+    # sha256, becomes a named conflict, like the file edited by hand.
+    entry.source = source = _clip_source(ctx, c)
+    if not strict_is_file(source):
+        # A silent skip left the item "delivered" with `method: None` and nothing in
+        # `entrega/`: it becomes a conflict, and the delivery record stays as it was.
+        raise ClipMissingError(_clip_label(ctx, c, source), c)
+    recorded = c["output"].get("sha256")
+    if is_linked_file(source) or not recorded:
+        raise ClipUnprovenError(_clip_label(ctx, c, source), c, is_linked_file(source))
     try:
-        # O `ValueError` daqui vira conflito do item, e o `deliver` segue: a recusa que
-        # chegar ao log não traz `error_code` (`logs.handled`).
-        with logs.handled():
-            # O mesmo nome em `broll/` e na antiga `brolls/clips/` sem desempate pelo
-            # sha256 vira conflito nomeado, como o arquivo editado à mão.
-            source = _clip_source(ctx, c)
-            if not strict_is_file(source):
-                # Pular calado deixava o item "entregue" com `method: None` e nada em
-                # `entrega/`: vira conflito, e o registro de entrega fica como estava.
-                raise _ClipMissingError(_clip_label(ctx, c, source))
-            if ctx.dry_run:
-                # O ensaio só lê, mas vê o mesmo conflito que a rodada real levantaria,
-                # na mídia e no contact sheet (`_place_sheet` também só confere).
-                try:
-                    delivery_files.refuse_if_edited(source, ctx.root / media_rel)
-                except delivery_files.EditedError:
-                    if not _drop_stale_revision(ctx, ctx.root / media_rel):
-                        raise
-                method = "planned"
-            else:
-                # Só hardlink/symlink são congelados: cópia é independente.
-                method = _place_media(ctx, source, ctx.root / media_rel)
-                logs.event(
-                    log,
-                    logging.INFO,
-                    "deliver_item",
-                    beat=group["beat"] or "no_beat",
-                    mode=method,
-                    # `link_or_copy` doesn't report a per-attempt failure reason
-                    # (its signature is shared with tests that stub it out with a
-                    # 3-arg fake), so only the one fallback cause this call site
-                    # can know for certain — a forced copy — is named here.
-                    reason="env_copy" if copies_forced() else None,
-                )
-            if sheet and sheet_rel_out and strict_is_file(sheet):
-                # O contact sheet não é congelado: `preview` regrava o arquivo
-                # de origem no mesmo caminho quando a pessoa muda o intervalo.
-                sheet_sha = _place_sheet(ctx, c, sheet, ctx.root / sheet_rel_out)
-    except ValueError as exc:
-        from .layout import ClipConflictError
-
-        conflict = str(exc)
-        if isinstance(exc, ClipConflictError):
-            kind = "clip_conflict"
-        elif isinstance(exc, _ClipMissingError):
-            kind = "clip_missing"
-        else:
-            kind = "foreign_file" if "parece edição sua" in conflict else "io_error"
-        logs.event(log, logging.WARNING, "deliver_conflict", beat=group["beat"] or "no_beat", kind=kind)
-        return method, conflict, getattr(exc, "note", None), None
-    return method, None, None, sheet_sha
-
-
-def _drop_stale_revision(ctx, dest):
-    """Tira de `entrega/` o arquivo planejado que ainda é outra revisão de um clipe; diz se tirou.
-
-    O nome em `entrega/` não muda entre revisões do mesmo item: depois de um corte novo
-    (ou de `reject` e outro `fetch`), o que está ali ainda é o link ou a cópia intocada do
-    clipe antigo, que continua em `brolls/` — nosso, não edição da pessoa. No ensaio, só
-    diz. Um hardlink sai sem destravar o clipe que compartilha o inode. Só dentro da
-    `entrega/` real: atrás de uma pasta de beat virada link, o arquivo fica e é conflito.
-    """
-    if not _inside_delivery(ctx, dest):
-        return False
-    match = ctx.pristine.match(dest)
-    if match is None:
-        return False
-    clip, same_inode = match
-    if not ctx.dry_run:
-        _make_room(dest, "a revisão nova", clip if same_inode else None)
-    return True
-
-
-def _make_room(dest, what, linked=None):
-    """Tira `dest` de `entrega/` (sem destravar `linked`, o clipe do mesmo inode); a falha é conflito do item.
-
-    No Windows, um arquivo aberto no editor não sai (e uma pasta de beat sem escrita, em
-    qualquer sistema): o `OSError` passaria por cima do `except ValueError` do item e
-    abortaria o `deliver` antes dos outros beats, do manifesto e do README.
-    """
-    try:
-        if linked is None:
-            delivery_sweep.thaw_unlink(dest)
-        else:
-            _unlink_keeping_mode(dest, linked)
+        if digest(source) == recorded:
+            return
     except OSError as exc:
         raise ValueError(
-            f"Não consegui tirar {labels.shown(dest)} de entrega/ para pôr {what} ({labels.reason(exc)}): "
-            "se ele está aberto num "
-            "editor, feche e rode `deliver` de novo."
+            f"Could not read the collected clip {_clip_label(ctx, c, source)} ({labels.reason(exc)}). Check the "
+            "permissions and that the file is available, and run `deliver` again."
+        ) from exc
+    dest, label = ctx.root / entry.media, _clip_label(ctx, c, source)
+    if not strict_exists(dest):
+        raise ClipChangedError(label, c)
+    good = _good_copy(ctx, dest, labels.shown(dest))
+    if good:
+        raise good
+    try:
+        delivery_files.refuse_if_edited(source, dest)
+    except delivery_files.EditedError:
+        raise GoodCopyError(label, labels.shown(dest), False) from None
+    raise ClipChangedError(label, c)
+
+
+def _old_media(ctx, path):
+    """`path` is still another clip of the project (its link, or its untouched copy): the new one may take its name.
+
+    The name in `entrega/` does not change between revisions of the same item, and a clip that leaves a beat gives
+    its name to the next one. The clip itself stays in `brolls/`. A link counts by where it leads: one to another
+    place is the person's, even if the file there has the same bytes.
+    """
+    # lenient: link test of a file that the check above already compared
+    if path.is_symlink():
+        return delivery_sweep.targets_brolls(path, ctx.link_roots)
+    return ctx.pristine(path)
+
+
+def _known_sheet(ctx, path):
+    """`path` still has the bytes of a contact sheet of this project: replacing or deleting it loses nothing.
+
+    Of any item: when the first clip of a beat leaves, the second one takes its names. With no record that
+    matches (a delivery of an earlier version, a preview written again since), nothing proves it.
+    """
+    from .ledger import digest
+
+    # lenient: link test; the digest below raises for a file that cannot be read
+    if path.is_symlink():
+        return delivery_sweep.targets_brolls(path, ctx.link_roots)
+    return ctx.previews(path) or digest(path) in ctx.sheets_left
+
+
+def _old_sheet(ctx, path):
+    """`_known_sheet` of a sheet that is about to be replaced; one that cannot be read is a conflict of the item."""
+    try:
+        return _known_sheet(ctx, path)
+    except OSError as exc:
+        raise ValueError(
+            f"Could not compare {labels.shown(path)} with the contact sheet delivered before "
+            f"({labels.reason(exc)}). Check the permissions and that the file is available, and run "
+            "`deliver` again."
         ) from exc
 
 
-def _place_media(ctx, source, dest):
-    """`link_or_copy` da mídia; o link ou a cópia intocada de outra revisão dá lugar à revisão nova.
+def _there(ctx, src, dest, ours):
+    """Is `src` already at `dest` (`True`), or may it go there (`False`)? A file that is not ours is a conflict.
 
-    Uma linha `deliver.place` por mídia posta em `entrega/`, além das de cada link ou cópia."""
-    with effects.op("deliver.place", dest):
+    The name is free, or holds a file that `ours(ctx, dest)` says that `deliver` left there. Only inside the real
+    `entrega/`: behind a beat folder turned into a link, a file is never replaced.
+    """
+    try:
+        there = delivery_files.refuse_if_edited(src, dest)
+    except delivery_files.EditedError:
+        if _inside_delivery(ctx, dest) and ours(ctx, dest):
+            return False
+        raise
+    # lenient: link test of a file that was just compared; `GB_DELIVERY_COPY` puts a copy in the place of a link
+    return there and not (copies_forced() and dest.is_symlink())
+
+
+def _check_media(ctx, entry):
+    """`_there` of the media, with the right name for a file that may be the last good copy of another clip."""
+    dest = ctx.root / entry.media
+    try:
+        return _there(ctx, entry.source, dest, _old_media)
+    except delivery_files.EditedError as exc:
+        raise _good_copy(ctx, dest, labels.shown(dest)) or exc from None
+
+
+def _check_neighbors(ctx, entry):
+    """Refuse a slot that holds another file changed by the person: a cut with another extension, a contact sheet.
+
+    The clip would go in next to a file of another shot, and the sweep would not take that one away.
+    """
+    for rel in sorted(delivery_slot.slot_files(ctx.root, entry.slot) - entry.files() - {entry.origin}):
+        path = ctx.root / rel
+        if not (_old_sheet if delivery_sweep.is_sheet(rel) else _old_media)(ctx, path):
+            raise _NeighborError(*_orphan(ctx, rel, ctx.delivered.get(rel)), rel)
+
+
+class _NeighborError(ValueError):
+    """A file of the slot that is not the planned media is in conflict: `rel` is its name for the README."""
+
+    def __init__(self, message, note, kind, rel):
+        self.note, self.kind, self.rel = note, kind, rel
+        super().__init__(message)
+
+
+def _check(ctx, entry):
+    """Everything that stops this clip from getting its names, reading only: nothing changes before all of it passes."""
+    _check_clip(ctx, entry)
+    entry.in_place = _check_media(ctx, entry)
+    if not entry.in_place:
+        _check_neighbors(ctx, entry)
+    if entry.sheet:
+        dest = ctx.root / entry.sheet_to
         try:
-            return link_or_copy(source, dest, read_only=True)
-        except delivery_files.EditedError:
-            if not _drop_stale_revision(ctx, dest):
-                raise
-        return link_or_copy(source, dest, read_only=True)
+            _there(ctx, entry.sheet, dest, _old_sheet)
+        except ValueError as exc:
+            raise _NeighborError(str(exc), None, None, entry.sheet_to) from exc
+    if not _inside_delivery(ctx, ctx.root / entry.media):
+        folder = labels.shown(ctx.root / entry.slot[0])
+        raise ValueError(
+            f"{folder} leads out of the delivery folder (it is a link), so nothing was written there. Delete the "
+            "link, or give it another name, and run `deliver` again."
+        )
 
 
 def _inside_delivery(ctx, dest):
-    """`dest` mora de fato dentro de `entrega/`: o mesmo confinamento da varredura antes de apagar."""
+    """`dest` really lives inside `entrega/`: the same confinement as the sweep before it deletes."""
     return confined(dest, ctx.root.resolve())
 
 
-def _place_sheet(ctx, c, sheet, dest):
-    """`link_or_copy` do contact sheet; o sheet que o `deliver` deixou ali dá lugar ao novo.
+def _in_conflict(ctx, entry, exc, changed):
+    """Record in `entry` why it was not delivered; the reason for the README only when it is not an edited file."""
+    from .layout import ClipConflictError
 
-    O `preview` regrava o sheet no mesmo caminho (inode novo) quando o intervalo muda; o
-    que estava em `entrega/` só é a prévia velha quando ainda tem os bytes que o último
-    `deliver` deste item entregou (`delivery.sheet_sha256`). Um sheet que a pessoa editou
-    (a cópia do `GB_DELIVERY_COPY=1`, ou salvo por cima do link) não bate com isso e é
-    conflito, como a mídia; atrás de uma pasta de beat virada link para fora de
-    `entrega/`, também. No ensaio, só confere. Devolve o sha256 do sheet entregue.
+    conflict = str(exc)
+    if isinstance(exc, ClipConflictError):
+        kind = "clip_conflict"
+    else:
+        kind = getattr(exc, "kind", None) or ("foreign_file" if "it looks like your edit" in conflict else "io_error")
+    logs.event(log, logging.WARNING, "deliver_conflict", beat=entry.group["beat"] or "no_beat", kind=kind)
+    entry.conflict = (conflict, getattr(exc, "rel", entry.media), getattr(exc, "note", None))
+    if isinstance(exc, ClipChangedError) and entry.c["output"].get("verified") and not ctx.dry_run:
+        # What `verify` records for it: `status` then names `fetch`, which brings the clip back. Not when a good copy
+        # is in `entrega/`: the message says to put that one back.
+        entry.c["output"]["verified"] = False
+        if entry.c.get("state") == "verified":
+            entry.c["state"] = "approved"
+        _note_change(changed, entry.c)
+
+
+def _place(ctx, entry):
+    """Put the clip, its contact sheet and its `ORIGEM.md` in place, together: an error gives the earlier set back."""
+    with delivery_slot.Replacement() as files:
+        cleared, created = ([], None) if entry.in_place else _clear_neighbors(ctx, entry, files)
+        entry.method = _place_media(ctx, entry, files)
+        logs.event(
+            log,
+            logging.INFO,
+            "deliver_item",
+            beat=entry.group["beat"] or "no_beat",
+            mode=entry.method,
+            # `link_or_copy` doesn't report a per-attempt failure reason
+            # (its signature is shared with tests that stub it out with a
+            # 3-arg fake), so only the one fallback cause this call site
+            # can know for certain, a forced copy, is named here.
+            reason="env_copy" if copies_forced() else None,
+        )
+        if entry.sheet and not entry.conflict:
+            entry.sheet_sha = _place_sheet(ctx, entry, files)
+        _write_origin(ctx, entry, files, created)
+    entry.cleared = cleared
+
+
+def _clear_neighbors(ctx, entry, files):
+    """Take away what the clip that had these names leaves there: its `ORIGEM.md`, a sheet, another extension.
+
+    Before the clip goes in, so that it never stands next to the origin or the sheet of another shot: a file that
+    cannot go stops it. Returns the names with no new file in their place, and the date of the `ORIGEM.md`.
     """
-    try:
-        if ctx.dry_run:
-            delivery_files.refuse_if_edited(sheet, dest)
-            return None
-        link_or_copy(sheet, dest)
-    except delivery_files.EditedError:
-        if not (_inside_delivery(ctx, dest) and _sheet_we_left(c, dest)):
-            raise
-        if ctx.dry_run:
-            return None
-        _make_room(dest, "o contact sheet novo")
-        link_or_copy(sheet, dest)
+    stale = sorted(delivery_slot.slot_files(ctx.root, entry.slot) - entry.files())
+    for rel in stale:
+        if delivery_sweep.is_sheet(rel):
+            files.make_room(ctx.root / rel, "another clip", functools.partial(_old_sheet, ctx))
+        else:
+            _make_media_room(ctx, ctx.root / rel, "another clip", files)
+    origin = ctx.root / entry.origin
+    ours = functools.partial(delivery_render.untouched, kind=delivery_render.ORIGIN_TYPE)
+    # lenient: one that is not ours stays until its new text is ready, and a locked folder fails there
+    if not os.path.lexists(origin) or not ours(origin):
+        return stale, None
+    created = delivery_render.created_in(origin)
+    files.make_room(origin, "the one of another clip", ours)
+    return stale, created
+
+
+def _make_media_room(ctx, dest, what, files):
+    """`make_room` of a media file; the clip that shares its inode stays read-only."""
+    clip, same_inode = ctx.pristine.match(dest) or (None, False)
+    files.make_room(dest, what, functools.partial(_old_media, ctx), clip if same_inode else None)
+
+
+def _place_media(ctx, entry, files):
+    """`link_or_copy` of the media; the link or the untouched copy of another clip gives way.
+
+    One `deliver.place` line per media file placed in `entrega/`, besides the lines of each link or copy."""
+    dest = ctx.root / entry.media
+    with effects.op("deliver.place", dest):
+        there = _check_media(ctx, entry)
+        # lenient: a link in the way counts as a file; the check above raised for a folder that cannot be read
+        if not there and os.path.lexists(dest):
+            _make_media_room(ctx, dest, "the new revision", files)
+        # Only hardlink/symlink are frozen: a copy is independent.
+        method = link_or_copy(entry.source, dest, read_only=True)
+        if not there:
+            files.placed(dest, entry.source)
+    return method
+
+
+def _place_sheet(ctx, entry, files):
+    """`link_or_copy` of the contact sheet; the sheet that `deliver` left there gives way. Returns its sha256.
+
+    `preview` rewrites the sheet at the same path (new inode) when the range changes; what
+    was in `entrega/` is only the old preview while it still has the bytes that a
+    `deliver` left there. The sheet is not frozen for the same reason.
+    """
     from .ledger import digest
 
+    dest = ctx.root / entry.sheet_to
+    there = _there(ctx, entry.sheet, dest, _old_sheet)
+    # lenient: a link in the way counts as a file; the check above raised for a folder that cannot be read
+    if not there and os.path.lexists(dest):
+        files.make_room(dest, "the new contact sheet", functools.partial(_old_sheet, ctx))
+    link_or_copy(entry.sheet, dest)
+    if not there:
+        files.placed(dest, None)
     try:
-        return digest(sheet)
+        return digest(entry.sheet)
     except OSError:
-        # Sem o sha256 no registro, a próxima troca do sheet vira conflito: o lado seguro.
+        # Without the sha256 in the record, the next change of the sheet becomes a conflict: the safe side.
         return None
 
 
-def _sheet_we_left(c, dest):
-    """`dest` ainda tem os bytes do contact sheet que o último `deliver` deste item entregou."""
-    from .ledger import digest
-
-    recorded = (c.get("delivery") or {}).get("sheet_sha256")
-    if not recorded:
-        # Entrega de uma versão anterior, sem o registro: nada prova que é a prévia velha.
-        return False
-    try:
-        return digest(dest) == recorded
-    except OSError as exc:
-        raise ValueError(
-            f"Não consegui comparar {labels.shown(dest)} com o contact sheet entregue antes "
-            f"({labels.reason(exc)}): confira "
-            "permissão ou disponibilidade do arquivo e rode `deliver` de novo."
-        ) from exc
-
-
 def _clip_source(ctx, c):
-    """Arquivo coletado deste item, na pasta de clipes do layout do projeto."""
+    """Collected file of this item, in the clips folder of the project layout."""
     from . import layout
 
     return layout.output_file(ctx.ledger.root.parent, c["output"]["path"], sha256=c["output"].get("sha256"))
 
 
-def _canonical_label(ctx, c):
-    """Onde o original está, relativo ao projeto, só quando não é `brolls/<caminho lógico>`."""
-    source = _clip_source(ctx, c)
+def _canonical_label(ctx, entry):
+    """Where the original is, relative to the project, only when it is not `brolls/<logical path>`."""
     project = ctx.ledger.root.parent
-    if source == ctx.ledger.root / c["output"]["path"]:
+    if entry.source == ctx.ledger.root / entry.c["output"]["path"]:
         return None
     try:
-        return source.relative_to(project).as_posix()
+        return entry.source.relative_to(project).as_posix()
     except ValueError:
         return None
 
 
-def _deliver_write_origin(ctx, origin_rel, c, names, method):
-    """Grava ORIGEM.md deste item, com a data de criação preservada se o arquivo já existia."""
+def _write_text(target, kind, files, text, created=None):
+    """Write a text of `entrega/` again, keeping its creation date; one that the person changed gets another name."""
     from .ledger import atomic_write
 
-    target = ctx.root / origin_rel
-    atomic_write(
-        target,
-        render_origin(
-            c,
-            names["media"],
-            delivery_render.created_in(target),
-            method or "hardlink",
-            canonical=_canonical_label(ctx, c),
+    # lenient: a link in the place of the text counts as the person's; writing raises for a locked folder
+    if os.path.lexists(target):
+        if delivery_render.untouched(target, kind):
+            created = delivery_render.created_in(target)
+        else:
+            kept = files.keep_aside(target)
+            record_warning(
+                "DELIVERY_KEPT_ASIDE",
+                f"{labels.shown(target)} is not as `deliver` wrote it (it may have your notes), so it was not "
+                f"overwritten: it is now `{kept.name}`, in the same folder, and a new `{target.name}` was written.",
+            )
+    try:
+        atomic_write(target, text(created))
+    except PermissionError as exc:
+        raise ValueError(
+            f"Could not write {labels.shown(target)} ({labels.reason(exc)}). If it is open in an editor, close it and "
+            "run `deliver` again."
+        ) from exc
+
+
+def _write_origin(ctx, entry, files, created):
+    """Write the ORIGEM.md of this item: it always describes the media next to it."""
+    _write_text(
+        ctx.root / entry.origin,
+        delivery_render.ORIGIN_TYPE,
+        files,
+        lambda created: render_origin(
+            entry.c,
+            entry.media.rpartition("/")[2],
+            created,
+            entry.method or "hardlink",
+            canonical=_canonical_label(ctx, entry),
         ),
+        created,
     )
 
 
-def _deliver_process_item(ctx, group, index, c, acc):
-    """Processa um item do grupo: liga/copia arquivos, grava ORIGEM.md e atualiza os acumuladores."""
-    sheet_rel = (c.get("preview") or {}).get("contact_sheet_path")
-    sheet = ctx.ledger.root / sheet_rel if sheet_rel else None
-    names = _names(
-        group["dir"],
-        index,
-        Path(c["output"]["path"]).suffix or ".mp4",
-        Path(sheet_rel).suffix if sheet_rel else ".jpg",
-    )
-    media_rel = f"{group['dir']}/{names['media']}"
-    acc["expected"].add(media_rel)
-    sheet_rel_out = f"{group['dir']}/{names['sheet']}" if sheet else None
-    if sheet_rel_out:
-        acc["expected"].add(sheet_rel_out)
-    # No ensaio, o método sai `"planned"` e o conflito é o mesmo da rodada real.
-    method, conflict, note, sheet_sha = _deliver_materialize_item(ctx, group, c, names, sheet)
-    if conflict:
-        acc["conflicts"].append(conflict)
-        acc["conflicted"].append((media_rel, note) if note else media_rel)
-        # O que já estava entregue deste item fica, mesmo que o nome planejado mude.
-        acc["expected"].update(_delivered_files(ctx.root, c))
-    origin_rel = f"{group['dir']}/{names['origin']}"
-    acc["expected"].add(origin_rel)
-    if not ctx.dry_run and not conflict:
-        _deliver_write_origin(ctx, origin_rel, c, names, method)
-    if conflict:
-        # Não entregamos este: manter o registro antigo (ou nenhum) é o que
-        # mantém o item fora de "entregue" no `status` e fora da tabela.
-        return
-    if not ctx.dry_run:
-        _record_delivery(c, media_rel, method, sheet_sha, acc["changed"])
-    acc["listed"].append(
-        {
-            "id": c["id"],
-            "beat": group["beat"],
-            "path": f"{DELIVERY_DIR}/{media_rel}",
-            "method": method,
-        }
-    )
-    acc["rows"].append(
-        {
-            "beat": group["beat"] or "sem beat",
-            "narration": group["narration"],
-            "target": group.get("target_label", group["target"]),
-            "file": f"{group['dir']}/{names['media']}",
-            "state": c.get("state"),
-            "rights": (c.get("rights") or {}).get("status"),
-            # Como este arquivo chegou aqui: é o que decide se editar nele
-            # editaria o original.
-            "method": method,
-        }
-    )
+def _add_conflict(acc, message, name, note=None):
+    """A conflict for the error of the command (`message`) and for the README (`name` of the file and the reason)."""
+    acc["conflicts"].append(message)
+    acc["conflicted"].append((name, note) if note else name)
 
 
-def _record_delivery(c, media_rel, method, sheet_sha, changed):
-    """Grava em `c["delivery"]` o que foi entregue; o item entra em `changed` só quando o registro mudou."""
-    record = {"path": f"{DELIVERY_DIR}/{media_rel}", "method": method}
-    if sheet_sha:
-        # O que prova, na próxima rodada, que o sheet em `entrega/` ainda é o que entregamos.
-        record["sheet_sha256"] = sheet_sha
+def _record_delivery(entry, changed):
+    """Write what was delivered into `c["delivery"]`; the item goes into `changed` only when the record changed.
+
+    `sha256` is the one of the clip that was delivered: another one in `output` means that the file in `entrega/` is
+    not the current cut. A record of an earlier version has none.
+    """
+    c = entry.c
+    record = {"path": f"{DELIVERY_DIR}/{entry.media}", "method": entry.method}
+    if c["output"].get("sha256"):
+        record["sha256"] = c["output"]["sha256"]
+    if entry.sheet_sha:
+        # What proves, in the next run, that the sheet in `entrega/` is still the one we delivered.
+        record["sheet_sha256"] = entry.sheet_sha
     if c.get("delivery") != record:
         c["delivery"] = record
+        _note_change(changed, c)
+
+
+def _note_change(changed, c):
+    """Add `c` to the items to save, once."""
+    if all(c is not other for other in changed):
         changed.append(c)
 
 
 def _delivered_files(root, c):
-    """Caminhos (relativos a `entrega/`) do que já foi entregue deste item: mídia, ORIGEM e contact sheet."""
-    recorded = (c.get("delivery") or {}).get("path") or ""
-    if not recorded.startswith(DELIVERY_DIR + "/"):
-        return set()
-    media = recorded[len(DELIVERY_DIR) + 1 :]
-    folder, _, name = media.rpartition("/")
-    stem = Path(name).stem
-    tail = stem[len(folder) :] if folder and stem.startswith(folder) else ""
-    found = {media, f"{folder}/ORIGEM{tail}.md"}
-    # lenient: link test after strict_is_dir on the same line
-    if strict_is_dir(root / folder) and not (root / folder).is_symlink():
-        found.update(f"{folder}/{p.name}" for p in (root / folder).glob(f"{SHEET}{tail}.*"))
-    return found
+    """Paths (relative to `entrega/`) of what was already delivered of this item: media, ORIGEM and contact sheet."""
+    media, slot = delivered_name(c), delivery_slot.delivered_slot(c)
+    return ({media} if media else set()) | (delivery_slot.slot_files(root, slot) if slot else set())
 
 
-def _unresolved_conflicts(ctx, skipped, acc):
-    """Itens pulados como não verificados cujo clipe está em conflito de pasta: viram conflito, não pulo.
+def _hold(ctx, c, slot, held):
+    """The files that are in `slot` now stay there: no other clip takes these names while `c` is in conflict."""
+    if slot and delivery_slot.slot_files(ctx.root, slot):
+        held.setdefault(slot, c["id"])
 
-    O `verify` derruba `verified` quando as duas cópias divergem; sem isto o `deliver`
-    seguinte pularia o item e a varredura apagaria o link já entregue, calado.
+
+def _unresolved_conflicts(ctx, skipped, held):
+    """(skipped items, conflicts) where a clip that `verify` refused for being in two folders is a conflict.
+
+    `verify` drops `verified` when the two copies differ; without this, the next `deliver`
+    would skip the item and the sweep would silently delete the link already delivered.
     """
     from .layout import ClipConflictError
 
     by_id = {c["id"]: c for c in ctx.ledger.data["items"]}
-    kept = []
+    kept, conflicts = [], []
     for entry in skipped:
         c = by_id.get(entry["id"])
-        if c is None or not (c.get("output") or {}).get("path"):
+        if c is None or not approval_in_force(c):
             kept.append(entry)
             continue
         try:
-            with logs.handled():  # o conflito vai para `conflicts`; o `deliver` decide no fim
+            with logs.handled():  # the conflict goes to `conflicts`; `deliver` decides at the end
                 _clip_source(ctx, c)
         except ClipConflictError as exc:
-            acc["conflicts"].append(f"{c['id']}: {labels.reason(exc)}")
-            acc["expected"].update(_delivered_files(ctx.root, c))
+            conflicts.append((c, labels.reason(exc)))
+            _hold(ctx, c, delivery_slot.delivered_slot(c), held)
             logs.event(log, logging.WARNING, "deliver_conflict", beat=c.get("shot") or "no_beat", kind="clip_conflict")
             continue
         except ValueError:
             pass
         kept.append(entry)
-    return kept
+    return kept, conflicts
 
 
-def _deliver_write_index(root, for_human, rows, conflicted, listed):
-    """Grava o índice (README) da entrega, com o próximo passo já refletindo o estado novo."""
-    from .ledger import atomic_write
+# The next step of the index when something is in conflict: the ladder of `status` could say that all is done.
+CONFLICT_NEXT = "Resolve the conflicts listed above, then run `deliver` again."
 
+
+def _deliver_write_index(root, for_human, acc):
+    """Write the index (README) of the delivery, with the next step already reflecting the new state."""
     index = root / INDEX
-    # O "próximo passo" é lido agora, com `c["delivery"]` já preenchido: senão o
-    # índice mandaria a pessoa rodar exatamente o comando que acabou de rodar.
+    # The "next step" is read now, with `c["delivery"]` already filled in: otherwise the
+    # index would tell the person to run exactly the command that just ran.
     text = for_human() if callable(for_human) else for_human
-    atomic_write(
-        index,
-        render_index(
-            rows,
-            text,
-            delivery_render.created_in(index),
-            conflicted,
-            # Quando tudo virou cópia, o aviso de "é o mesmo arquivo" seria mentira.
-            copies=bool(listed) and all(i["method"] == "copy" for i in listed),
-        ),
-    )
+    listed = acc["listed"]
+    try:
+        with logs.handled(), delivery_slot.Replacement() as files:
+            _write_text(
+                index,
+                delivery_render.INDEX_TYPE,
+                files,
+                lambda created: render_index(
+                    acc["rows"],
+                    CONFLICT_NEXT if acc["conflicts"] else text,
+                    created,
+                    acc["conflicted"],
+                    # When everything became a copy, the warning that these are the same files would be a lie.
+                    copies=bool(listed) and all(i["method"] == "copy" for i in listed),
+                ),
+            )
+    except ValueError as exc:
+        # A locked index is one more conflict: what was delivered is recorded before the command fails.
+        acc["conflicts"].append(str(exc))
 
 
 def _deliver_forget_retired(items, retired, changed):
-    """Apaga o registro de entrega dos itens de beats aposentados, para reativar pedir `deliver` de novo."""
+    """Delete the delivery record of the items of retired beats, so that reactivating one asks for `deliver` again."""
     gone = {entry["id"] for entry in retired}
     for c in items:
         if c["id"] in gone and "delivery" in c:
             del c["delivery"]
-            changed.append(c)
+            _note_change(changed, c)
 
 
-def _deliver_forget_swept(items, removed, changed):
-    """Apaga o registro de entrega de todo item cuja mídia a varredura acabou de tirar de `entrega/`.
+def _deliver_forget_swept(items, removed, listed, changed):
+    """Delete the delivery record of every item whose media the sweep just removed from `entrega/`.
 
-    Sem isso, um item entregue que deixou de valer (desverificado, rejeitado) mantinha o registro de
-    um arquivo que não existe mais, e o fluxo nunca voltava a oferecer `deliver` para ele. O arquivo
-    que ficou (edição da pessoa) não está em `removed`, e o registro dele fica.
+    Without this, a delivered item that stopped counting (no longer verified, rejected) kept the record of
+    a file that no longer exists, and the flow never offered `deliver` for it again. The same goes for a
+    name that another clip of the beat (`listed`) has taken. The file that stayed (the person's edit) is
+    not in `removed`, and its record stays.
     """
     gone = {f"{DELIVERY_DIR}/{rel}" for rel in removed}
+    taken = {entry["path"]: entry["id"] for entry in listed}
     for c in items:
-        if (c.get("delivery") or {}).get("path") in gone:
+        path = (c.get("delivery") or {}).get("path")
+        if path in gone or taken.get(path, c["id"]) != c["id"]:
             del c["delivery"]
-            if all(c is not other for other in changed):
-                changed.append(c)
+            _note_change(changed, c)
 
 
-def _deliver_process_groups(ctx, groups, acc):
-    """Processa todos os grupos do plano, item a item, preenchendo os acumuladores."""
-    for group in groups:
-        acc["expected"].add(group["dir"])
-        for index, c in enumerate(group["items"], start=1):
-            _deliver_process_item(ctx, group, index, c, acc)
+def _must_wait(entry, held):
+    """The names of this clip still belong to another one, which is in conflict and keeps its earlier files."""
+    ident = entry.c["id"]
+    return not entry.conflict and not entry.in_place and held.get(entry.slot, ident) != ident
 
 
-def _deliver_owned_paths(items):
-    """Caminhos relativos a `entrega/` que o próprio manifesto já diz que foram entregues."""
-    return {
-        (c.get("delivery") or {}).get("path", "")[len(DELIVERY_DIR) + 1 :]
-        for c in items
-        if (c.get("delivery") or {}).get("path", "").startswith(DELIVERY_DIR + "/")
-    }
+def _attempt(ctx, entry, step, acc, held):
+    """Run one step of a clip; its `ValueError` is a conflict of the item, and `deliver` goes on with the others."""
+    try:
+        # The refusal that reaches the log carries no `error_code` (`logs.handled`).
+        with logs.handled():
+            if step is not _check and _must_wait(entry, held):
+                raise WaitingError(entry.media, entry.c, held[entry.slot])
+            step(ctx, entry)
+    except ValueError as exc:
+        entry.method = None
+        if not entry.conflict:
+            _in_conflict(ctx, entry, exc, acc["changed"])
+            for slot in (entry.slot, delivery_slot.delivered_slot(entry.c)):
+                _hold(ctx, entry.c, slot, held)
+
+
+def _placing_order(entries):
+    """Each clip after the one that has to leave its names: what was delivered is replaced only when it is safe.
+
+    When a clip leaves a beat, or a new one comes in, the others move one number down or up.
+    """
+    leaving = {delivery_slot.delivered_slot(entry.c): entry for entry in entries}
+    order, seen = [], set()
+    for entry in entries:
+        chain, step = [], entry
+        while step and step.slot not in seen:
+            seen.add(step.slot)
+            chain.append(step)
+            step = leaving.get(step.slot)
+        order += reversed(chain)
+    return order
+
+
+def _deliver_process_groups(ctx, groups, skipped, acc):
+    """Check every clip, only reading; then place the ones that have nothing in the way, and fill in the accumulators.
+
+    Returns the skipped items that are not a conflict. `held` is {slot: id of the clip in conflict whose earlier files
+    are there}. A clip that waits for a slot keeps its own earlier files too, so another one may have to wait for it.
+    """
+    held = {}
+    skipped, unresolved = _unresolved_conflicts(ctx, skipped, held)
+    entries = [_Entry(ctx, group, index, c) for group in groups for index, c in enumerate(group["items"], start=1)]
+    acc["expected"].update(group["dir"] for group in groups)
+    for entry in entries:
+        _attempt(ctx, entry, _check, acc, held)
+    while waiting := [entry for entry in entries if _must_wait(entry, held)]:
+        for entry in waiting:
+            _attempt(ctx, entry, _place, acc, held)  # it only says why: nothing is placed while it has to wait
+    for entry in _placing_order(entries):
+        # A clip that is already in its place stays delivered when the problem is only its contact sheet.
+        if entry.conflict and not (entry.in_place and _inside_delivery(ctx, ctx.root / entry.media)):
+            continue
+        if entry.conflict or not entry.sheet:
+            entry.sheet_sha = (entry.c.get("delivery") or {}).get("sheet_sha256") if entry.left_sheet else None
+        if ctx.dry_run:
+            entry.method = "planned"
+        else:
+            _attempt(ctx, entry, _place, acc, held)
+    for entry in entries:
+        _report(ctx, entry, acc)
+    for c, reason in unresolved:
+        _add_conflict(acc, f"{c['id']}: {reason}", one_line(c["id"]), reason)
+        acc["expected"].update(_delivered_files(ctx.root, c))
+    return skipped
+
+
+def _report(ctx, entry, acc):
+    """Fill in the accumulators with what happened to one clip."""
+    group, c = entry.group, entry.c
+    acc["expected"].update(entry.files())
+    acc["cleared"].update(entry.cleared)
+    if entry.conflict:
+        _add_conflict(acc, *entry.conflict)
+        # The earlier set stays whole, there and where this clip was delivered before.
+        acc["expected"].update(delivery_slot.slot_files(ctx.root, entry.slot), _delivered_files(ctx.root, c))
+    if not entry.method:
+        # We did not deliver this one: keeping the old record (or none) is what
+        # keeps the item out of "delivered" in `status` and out of the table.
+        return
+    if not ctx.dry_run:
+        _record_delivery(entry, acc["changed"])
+    acc["listed"].append(
+        {
+            "id": c["id"],
+            "beat": group["beat"],
+            "path": f"{DELIVERY_DIR}/{entry.media}",
+            "method": entry.method,
+        }
+    )
+    acc["rows"].append(
+        {
+            "beat": group["beat"] or "no beat",
+            "narration": group["narration"],
+            "target": group.get("target_label", group["target"]),
+            "file": entry.media,
+            "state": c.get("state"),
+            "rights": (c.get("rights") or {}).get("status"),
+            # How this file got here: it is what decides whether editing it
+            # would edit the original.
+            "method": entry.method,
+        }
+    )
+
+
+def _deliver_owned_paths(ctx, items):
+    """Paths relative to `entrega/` that the manifest says that were delivered, now or before: media and sheets."""
+    return {delivered_name(c) for c in items} - {None} | set(ctx.delivered) | ctx.sheets_at
 
 
 def _clip_link_roots(ledger):
-    """Pastas para onde um symlink de `entrega/` gerado por nós pode apontar: `brolls/` e as de clipe."""
+    """Folders that a symlink of `entrega/` made by us may point to: `brolls/` and the clip folders."""
     from . import layout
 
     try:
         with logs.handled():
             return (ledger.root, *layout.clip_roots(ledger.root.parent))
     except ValueError:
-        # Pasta de clipes recusada (link): só `brolls/` conta, e nenhum link para fora é nosso.
+        # Clips folder refused (a link): only `brolls/` counts, and no link to outside is ours.
         return (ledger.root,)
 
 
 def _mirrored_sources(ledger, items):
-    """Clipes de `brolls/` que a mídia de `entrega/` pode espelhar: todo arquivo das pastas de clipe.
+    """Clips of `brolls/` that the media of `entrega/` may mirror: every file of the clip folders.
 
-    Não só o `output.path` de agora: `reject`, um corte novo, a troca de formato e o
-    `fetch` de outra revisão tiram o caminho do manifesto, mas o clipe nunca sai de
-    `brolls/` — e o link (ou a cópia) que sobrou dele em `entrega/` continua sendo nosso.
-    Também o caminho do manifesto, para um `output.path` fora de `clips/`; com `..` ou
-    barra invertida, fica de fora. Gerador: só é percorrido se a varredura achar mídia
-    fora do plano.
+    Not only the current `output.path`: `reject`, a new cut, a change of format and the
+    `fetch` of another revision take the path out of the manifest, but the clip never leaves
+    `brolls/`, and the link (or the copy) left over from it in `entrega/` is still ours.
+    Also the manifest path, for an `output.path` outside `clips/`; with `..` or a
+    backslash, or one that leads out of `brolls/`, it is left out. A generator: it is only walked if there is
+    media to compare.
     """
     for folder in _clip_link_roots(ledger)[1:]:
         try:
             # lenient(2): best-effort mirror listing inside try/except OSError (see below)
             if folder.is_dir() and not folder.is_symlink():
-                # Uma fonte que não dá para conferir não entra como intocada: o espelho dela fica.
+                # A source that cannot be checked does not count as untouched: its mirror stays.
                 # lenient(2): the except OSError below catches it as on 3.11; its mirror is kept
                 yield from (p for p in folder.iterdir() if p.is_file() and not p.is_symlink())
         except OSError:
             continue
     for c in items:
         value = (c.get("output") or {}).get("path")
-        if isinstance(value, str) and value and "\\" not in value and ".." not in Path(value).parts:
+        plain = isinstance(value, str) and value and "\\" not in value and ".." not in Path(value).parts
+        if plain and confined(ledger.root / value, ledger.root.resolve()):
             yield ledger.root / value
 
 
 def _vanished_clip(ctx, c):
-    """Onde estava o clipe de `c`, relativo ao projeto, quando ele sumiu de `brolls/`; senão `None`."""
+    """Where the clip of `c` was, relative to the project, when it is missing from `brolls/`; otherwise `None`."""
     if c is None or not (c.get("output") or {}).get("path"):
         return None
     try:
@@ -695,72 +798,101 @@ def _vanished_clip(ctx, c):
 
 
 def _edited_orphan(ctx, rel, c):
-    """(mensagem do erro, motivo para o README) de mídia nossa, fora do plano, que não bate com nenhum clipe.
+    """(error message, reason for the README) of a file of ours, outside the plan, that is not as `deliver` left it."""
+    message, note, kind = _orphan(ctx, rel, c)
+    logs.event(log, logging.WARNING, "deliver_conflict", beat="orphan", kind=kind)
+    return message, note
 
-    Ela fica e o `deliver` falha. Sem um clipe que confira, apagar poderia perder a
-    edição da pessoa — ou a única cópia de um clipe que sumiu de `brolls/` —, então
-    nenhuma das duas mensagens sugere apagar.
+
+def _orphan(ctx, rel, c):
+    """(error message, reason for the README, kind for the log) of a file that `_edited_orphan` reports.
+
+    It stays and `deliver` fails. Without a clip that matches, deleting could lose the
+    person's edit, or the only copy of a clip that is missing from `brolls/`, so
+    neither of the two messages suggests deleting.
     """
+    if delivery_sweep.is_sheet(rel):
+        return (
+            (
+                f"{(ctx.root / rel).as_posix()} is no longer in the delivery plan and is not the contact sheet that "
+                "`deliver` left there (it may have your notes), so it was not deleted. Move this file out of "
+                "`entrega/` and run `deliver` again."
+            ),
+            "no longer in the plan, and it is not the contact sheet delivered (it may have your notes), so it stays",
+            "foreign_file",
+        )
     vanished = _vanished_clip(ctx, c)
-    logs.event(
-        log, logging.WARNING, "deliver_conflict", beat="orphan", kind="clip_missing" if vanished else "foreign_file"
-    )
+    good = None if vanished else _good_copy(ctx, ctx.root / rel, (ctx.root / rel).as_posix())
     if vanished:
         return (
-            f"{(ctx.root / rel).as_posix()} saiu do plano da entrega e o clipe dele sumiu de brolls/ ({vanished}): "
-            "este arquivo pode ser a única cópia, e eu não apago. Copie esse arquivo de volta para "
-            f"{vanished} e rode `verify`, ou guarde-o fora de `entrega/`; depois rode `deliver` de novo."
-        ), (f"o clipe `{vanished}` sumiu e este pode ser a única cópia dele; não apaguei")
+            (
+                f"{(ctx.root / rel).as_posix()} is no longer in the delivery plan, and its clip is missing "
+                f"({vanished}). This file may be the only copy, so it was not deleted. Copy it back to "
+                f"{vanished} and run `verify`, or move it out of `entrega/`; then run `deliver` again."
+            ),
+            f"the clip `{vanished}` is missing and this may be its only copy, so it was not deleted",
+            "clip_missing",
+        )
+    if good:
+        return str(good), good.note, good.kind
     return (
-        f"{(ctx.root / rel).as_posix()} saiu do plano da entrega e não bate com nenhum arquivo de brolls/ "
-        "(pode ser edição sua): eu não apago. Guarde esse arquivo fora de `entrega/` e rode "
-        "`deliver` de novo."
-    ), "saiu do plano e não bate com nenhum arquivo de `brolls/` (pode ser edição sua); não apaguei"
+        (
+            f"{(ctx.root / rel).as_posix()} is no longer in the delivery plan and does not match any "
+            "collected clip (it may be your edit), so it was not deleted. Move this file out of `entrega/` and run "
+            "`deliver` again."
+        ),
+        "no longer in the plan, and it does not match any collected clip (it may be your edit), so it was not deleted",
+        "foreign_file",
+    )
 
 
 def _deliver_sweep(ctx, items, acc):
-    """Varre `entrega/`; cada cópia editada fora do plano vira conflito. Devolve (removidos, mantidos)."""
+    """Sweep `entrega/`; each edited copy outside the plan becomes a conflict. Returns (removed, kept).
+
+    `removed` counts what was taken away to put another clip there too, in the order of the sweep.
+    """
     edited = []
     removed, kept = _sweep(
         ctx.root,
         acc["expected"],
         ctx.dry_run,
-        _deliver_owned_paths(items),
-        _clip_link_roots(ctx.ledger),
+        _deliver_owned_paths(ctx, items),
+        ctx.link_roots,
         sources=_mirrored_sources(ctx.ledger, items),
         edited=edited,
+        known_sheet=functools.partial(_known_sheet, ctx),
     )
-    by_path = {(c.get("delivery") or {}).get("path"): c for c in items if c.get("delivery")}
     for rel in edited:
-        conflict, note = _edited_orphan(ctx, rel, by_path.get(f"{DELIVERY_DIR}/{rel}"))
-        acc["conflicts"].append(conflict)
-        acc["conflicted"].append((rel, note))
+        conflict, note = _edited_orphan(ctx, rel, ctx.delivered.get(rel))
+        _add_conflict(acc, conflict, rel, note)
+    if acc["cleared"]:
+        removed = sorted({*removed, *acc["cleared"]}, key=Path, reverse=True)
     return removed, kept
 
 
 def build_delivery(project, dry_run=False, ledger=None, for_human=None, rules=None):
-    """Refaz `entrega/` a partir do que já está coletado em `brolls/`.
+    """Rebuild `entrega/` from what is already collected in `brolls/`.
 
-    Não toca em `brolls/`, não decide nada e não inventa direito de uso: só reorganiza
-    o que `fetch` já produziu. Com `dry_run`, devolve o mesmo relatório sem escrever
-    um byte — nem na pasta, nem no manifesto, e o método de cada item sai como
-    `"planned"`, porque só a escrita diz qual o sistema aceita.
+    It does not touch `brolls/`, decides nothing and invents no right to use a clip: it only
+    reorganizes what `fetch` already produced. With `dry_run`, it returns the same report without
+    writing a byte, neither in the folder nor in the manifest, and the method of each item comes out
+    as `"planned"`, because only writing tells which one the system accepts.
 
-    `for_human` pode ser um texto ou uma função sem argumentos: ela é chamada **depois**
-    da materialização, para que o "próximo passo" do índice fale do estado novo e não do
-    passo que acabou de ser executado.
+    `for_human` can be a string or a function without arguments: the function is called **after**
+    the materialization, so that the "next step" of the index is about the new state and not about
+    the step that just ran.
 
-    Um arquivo que a pessoa editou não interrompe o trabalho pela metade: o conflito é
-    anotado, os demais itens são materializados, a varredura roda, o índice e o manifesto
-    são gravados, e só então o comando falha nomeando todos os arquivos em conflito.
+    A file that the person edited does not interrupt the work halfway: the conflict is
+    noted, the other items are materialized, the sweep runs, the index and the manifest
+    are written, and only then does the command fail, naming every file in conflict.
 
-    `rules` é o RULES.md já carregado (o `deliver` e o `verify` passam o deles); sem ele,
-    é lido do projeto. Com ele, o BRIEF.md é validado como o `brief` valida: um BRIEF.md
-    inválido recusa antes de tocar em `entrega/`.
+    `rules` is the RULES.md already loaded (`deliver` and `verify` pass theirs); without it,
+    it is read from the project. With it, BRIEF.md is validated the way `brief` validates it: an
+    invalid BRIEF.md is refused before `entrega/` is touched.
 
-    `entrega/` precisa ser uma pasta real: se o caminho já existe como link simbólico,
-    seguir ele poderia varrer e apagar arquivos de outro lugar (o alvo do link), então o
-    comando recusa antes de tocar em qualquer arquivo, mesmo em `dry_run`.
+    `entrega/` has to be a real folder: if the path already exists as a symbolic link,
+    following it could sweep and delete files of another place (the target of the link), so the
+    command refuses before it touches any file, even in `dry_run`.
     """
     from .ledger import Ledger
 
@@ -770,26 +902,32 @@ def build_delivery(project, dry_run=False, ledger=None, for_human=None, rules=No
     _deliver_refuse_symlink(root)
     retired = []
     groups, skipped = _plan(project, items, retired, rules)
-    ctx = _DeliverCtx(ledger, root, dry_run, Pristine(_mirrored_sources(ledger, items)))
-    acc = {"expected": set(), "listed": [], "rows": [], "changed": [], "conflicts": [], "conflicted": []}
-    _deliver_process_groups(ctx, groups, acc)
-    skipped = _unresolved_conflicts(ctx, skipped, acc)
+    ctx = _DeliverCtx(ledger, root, dry_run)
+    acc = {
+        "expected": set(),
+        "cleared": set(),
+        "listed": [],
+        "rows": [],
+        "changed": [],
+        "conflicts": [],
+        "conflicted": [],
+    }
+    skipped = _deliver_process_groups(ctx, groups, skipped, acc)
     acc["expected"].add(INDEX)
-    # A varredura vem antes do índice: a cópia editada que ela preserva entra em "Conflitos".
+    # The sweep comes before the index: the edited copy that it preserves goes into "Conflicts".
     removed, kept = _deliver_sweep(ctx, items, acc)
     if not dry_run:
-        effects.mkdir(root, parents=True, exist_ok=True)
-        _deliver_write_index(root, for_human, acc["rows"], acc["conflicted"], acc["listed"])
-    if not dry_run and retired:
-        # A pasta do beat aposentado acabou de ser varrida: o registro de entrega dela
-        # sai também, senão o beat reativado depois nunca pediria `deliver` de novo.
+        # The folder of the retired beat was just swept: its delivery record is removed
+        # too, otherwise the beat reactivated later would never ask for `deliver` again.
         _deliver_forget_retired(items, retired, acc["changed"])
-    if not dry_run:
-        _deliver_forget_swept(items, removed, acc["changed"])
+        _deliver_forget_swept(items, removed, acc["listed"], acc["changed"])
+        effects.mkdir(root, parents=True, exist_ok=True)
+        # The index comes last: it says how many clips the folder holds now.
+        _deliver_write_index(root, for_human, acc)
     if acc["changed"]:
         ledger.save_many("deliver", acc["changed"])
     if acc["conflicts"] and not dry_run:
-        # Só esta falha leva a dica do conflito; uma recusa anterior (brief, link) leva a de sempre.
+        # Only this failure carries the conflict hint; an earlier refusal (brief, link) carries the usual one.
         record_delivery_conflicts()
         raise ValueError(" ".join(acc["conflicts"]))
     return {
@@ -801,8 +939,8 @@ def build_delivery(project, dry_run=False, ledger=None, for_human=None, rules=No
         "removed": removed,
         "kept": kept,
         "skipped": skipped,
-        # Só aparece com beat aposentado no brief: sem ele, o relatório é o de sempre.
+        # It only appears with a retired beat in the brief: without one, the report is the usual one.
         **({"retired": retired} if retired else {}),
-        # Só no dry-run: fora dele, um conflito faz o comando falhar nomeando cada um.
+        # Only in a dry run: outside it, a conflict makes the command fail, naming each one.
         **({"conflicts": acc["conflicts"]} if acc["conflicts"] else {}),
     }

@@ -1,4 +1,4 @@
-"""Nomes reservados do SDK: tipos de contribuição, chave `engines` e ids de plugin."""
+"""Reserved names of the SDK: contribution kinds, the `engines` key and plugin ids."""
 
 import json
 import shutil
@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import side effect: defines GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
 from test_sdk_loader import MANIFEST, LoaderTestCase
 from test_sdk_manifest import BASE, write_plugin
@@ -50,7 +50,7 @@ class ReservedContributionTests(unittest.TestCase):
                 manifest = {**BASE, "contributes": {kind: ["acme_drive"]}}
                 with tempfile.TemporaryDirectory() as tmp, self.assertRaises(ManifestError) as caught:
                     read_manifest(write_plugin(tmp, manifest))
-                self.assertIn(f"contributes.{kind} ainda não é suportado nesta versão", str(caught.exception))
+                self.assertIn(f"contributes.{kind} is not supported yet in this version", str(caught.exception))
 
     def test_an_empty_future_kind_is_accepted(self):
         manifest = {**BASE, "contributes": {**BASE["contributes"], **{kind: [] for kind in FUTURE_KINDS}}}
@@ -66,7 +66,7 @@ class ReservedContributionTests(unittest.TestCase):
                     manifest = {**BASE, "contributes": {**BASE["contributes"], old: names}}
                     with tempfile.TemporaryDirectory() as tmp, self.assertRaises(ManifestError) as caught:
                         read_manifest(write_plugin(tmp, manifest))
-                    self.assertIn(f"contributes.{old} saiu", str(caught.exception))
+                    self.assertIn(f"contributes.{old} was removed", str(caught.exception))
                     self.assertIn(new, str(caught.exception))
 
 
@@ -75,8 +75,8 @@ class EnginesKeyTests(unittest.TestCase):
         manifest = {**BASE, "engines": {"hyperframes": ">=0.8.73,<0.9"}}
         with tempfile.TemporaryDirectory() as tmp, self.assertRaises(ManifestError) as caught:
             read_manifest(write_plugin(tmp, manifest))
-        self.assertIn("engines foi substituído por requires (requires.runtimes)", str(caught.exception))
-        self.assertNotIn("campo desconhecido", str(caught.exception))
+        self.assertIn("engines was replaced by requires (requires.runtimes)", str(caught.exception))
+        self.assertNotIn("unknown field", str(caught.exception))
 
     def test_empty_engines_is_accepted_like_schema(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -94,7 +94,7 @@ class ReservedIdTests(LoaderTestCase):
                 folder = write_plugin(tmp, {**BASE, "id": ident, "contributes": {}})
                 with self.assertRaises(ManifestError) as caught:
                     read_manifest(folder)
-                self.assertIn(f'id "{ident}" é reservado do getbrolls', str(caught.exception))
+                self.assertIn(f'id "{ident}" is reserved by getbrolls', str(caught.exception))
 
     def test_new_refuses_a_reserved_id(self):
         parent = Path(tempfile.mkdtemp(prefix="gb-new-"))
@@ -103,10 +103,10 @@ class ReservedIdTests(LoaderTestCase):
             with self.subTest(ident=ident):
                 with self.assertRaises(ValueError) as caught:
                     scaffold.new(ident, "provider", parent=parent)
-                self.assertIn("reservado", str(caught.exception))
+                self.assertIn("reserved", str(caught.exception))
                 self.assertFalse((parent / ident).exists())
         out = run_cli("plugins", "--action", "new", "--id", "direcao", "--kind", "command", "--path", parent, expect=1)
-        self.assertIn("reservado", out["message"])
+        self.assertIn("reserved", out["message"])
 
     def test_install_refuses_a_reserved_id(self):
         source = Path(tempfile.mkdtemp(prefix="gb-src-")) / "cliente"
@@ -117,7 +117,7 @@ class ReservedIdTests(LoaderTestCase):
         )
         (source / "plugin.py").write_text("def register(api):\n    pass\n", encoding="utf-8")
         out = run_cli("plugins", "--action", "install", "--source", source, expect=1, env={"GB_HOME": str(self.home)})
-        self.assertIn('id "cliente" é reservado do getbrolls', out["message"])
+        self.assertIn('id "cliente" is reserved by getbrolls', out["message"])
         self.assertFalse((self.home / "plugins" / "cliente").exists())
 
     def test_enable_refuses_a_reserved_id(self):
@@ -126,7 +126,7 @@ class ReservedIdTests(LoaderTestCase):
         self.assertEqual("invalid", rows["projeto"]["status"])
         with self.assertRaises(ValueError) as caught:
             loader.enable("projeto", confirm=True)
-        self.assertIn('id "projeto" é reservado do getbrolls', str(caught.exception))
+        self.assertIn('id "projeto" is reserved by getbrolls', str(caught.exception))
         self.assertFalse(loader.state_path().exists())
 
 
@@ -147,14 +147,14 @@ class OfficialIdTests(LoaderTestCase):
         for ident in OFFICIAL_IDS:
             with self.subTest(ident=ident), self.assertRaises(ValueError) as caught:
                 scaffold.new(ident, "exporter", parent=parent)
-            self.assertIn("plugin oficial do getbrolls", str(caught.exception))
+            self.assertIn("reserved for official getbrolls plugins", str(caught.exception))
             self.assertFalse((parent / ident).exists())
         out = run_cli("plugins", "--action", "new", "--id", "davinci", "--kind", "command", "--path", parent, expect=1)
-        self.assertIn("plugin oficial do getbrolls", out["message"])
+        self.assertIn("reserved for official getbrolls plugins", out["message"])
 
     def test_a_manifest_with_an_official_id_is_refused_outside_the_installation(self):
-        # Plugin oficial só carrega da instalação do getbrolls (a origem oficial); de qualquer pasta de
-        # plugins, inclusive a cópia do antigo exemplo `hyperframes`, o manifesto é recusado.
+        # An official plugin only loads from the getbrolls installation (the official origin). From any plugins
+        # folder the manifest is refused, including the copy of the old `hyperframes` example.
         for ident in OFFICIAL_IDS:
             with (
                 self.subTest(ident=ident),
@@ -162,20 +162,20 @@ class OfficialIdTests(LoaderTestCase):
                 self.assertRaises(ManifestError) as caught,
             ):
                 read_manifest(write_plugin(tmp, {**BASE, "id": ident}))
-            self.assertIn("reservado para plugin oficial do getbrolls", str(caught.exception))
+            self.assertIn("reserved for official getbrolls plugins", str(caught.exception))
 
     def test_an_installed_copy_of_the_old_example_is_invalid_and_the_others_still_load(self):
         noop = "def register(api):\n    pass\n"
         self.install({**MANIFEST, "id": "hyperframes", "contributes": {}}, code=noop)
-        self.install({**MANIFEST, "id": "vizinho", "contributes": {}}, code=noop)
+        self.install({**MANIFEST, "id": "neighbor", "contributes": {}}, code=noop)
         rows = {row["id"]: row for row in loader.inventory()}
         self.assertEqual("invalid", rows["hyperframes"]["status"])
-        self.assertIn("reservado para plugin oficial do getbrolls", rows["hyperframes"]["reason"])
-        self.assertNotEqual("invalid", rows["vizinho"]["status"])
+        self.assertIn("reserved for official getbrolls plugins", rows["hyperframes"]["reason"])
+        self.assertNotEqual("invalid", rows["neighbor"]["status"])
 
     def test_official_prefixes_are_reserved_too_and_lookalikes_are_not(self):
-        # `<oficial>_x` fica de fora (ninguém se passa por irmão de plugin oficial); `davinci2` e `hyper_frames`
-        # não começam por `<oficial>_` e seguem livres.
+        # `<official>_x` is refused (nobody can pose as a sibling of an official plugin); `davinci2` and
+        # `hyper_frames` do not start with `<official>_` and are still free.
         for ident in ("hyperframes_x", "davinci_media", "asr_cloud", "analysis_vision_x", "analysis_game_plus"):
             with (
                 self.subTest(ident=ident),
@@ -183,7 +183,7 @@ class OfficialIdTests(LoaderTestCase):
                 self.assertRaises(ManifestError) as caught,
             ):
                 read_manifest(write_plugin(tmp, {**BASE, "id": ident}))
-            self.assertIn("reservado para plugin oficial do getbrolls", str(caught.exception))
+            self.assertIn("reserved for official getbrolls plugins", str(caught.exception))
             self.assertIn(ident, str(caught.exception))
         for ident in ("davinci2", "hyper_frames", "asrx", "analysis_other", "hyperframe"):
             with self.subTest(free=ident), tempfile.TemporaryDirectory() as tmp:
@@ -195,7 +195,7 @@ class OfficialIdTests(LoaderTestCase):
         for ident in ("hyperframes_x", "analysis_vision_x"):
             with self.subTest(ident=ident), self.assertRaises(ValueError) as caught:
                 scaffold.new(ident, "exporter", parent=parent)
-            self.assertIn("plugin oficial do getbrolls", str(caught.exception))
+            self.assertIn("reserved for official getbrolls plugins", str(caught.exception))
             self.assertFalse((parent / ident).exists())
         scaffold.new("davinci2", "exporter", parent=parent)
         self.assertTrue((parent / "davinci2").is_dir())
@@ -213,7 +213,7 @@ class OfficialIdTests(LoaderTestCase):
                 out = run_cli(
                     "plugins", "--action", "install", "--source", source, expect=1, env={"GB_HOME": str(self.home)}
                 )
-                self.assertIn("reservado para plugin oficial do getbrolls", out["message"])
+                self.assertIn("reserved for official getbrolls plugins", out["message"])
                 self.assertFalse((self.home / "plugins" / ident).exists())
 
     def test_enable_of_an_installed_official_id_is_refused_and_its_code_never_runs(self):
@@ -225,13 +225,16 @@ class OfficialIdTests(LoaderTestCase):
         for ident in ("hyperframes", "analysis_ocr_x"):
             with self.subTest(ident=ident):
                 self.assertEqual("invalid", rows[ident]["status"])
-                self.assertIn("reservado para plugin oficial do getbrolls", rows[ident]["reason"])
+                self.assertIn("reserved for official getbrolls plugins", rows[ident]["reason"])
                 with self.assertRaises(ValueError) as caught:
                     loader.enable(ident, confirm=True)
-                self.assertIn("reservado para plugin oficial do getbrolls", str(caught.exception))
-                # `hyperframes` vem com o getbrolls: a porta única recusa antes (uso, 2); o prefixo segue recusado (1).
+                self.assertIn("reserved for official getbrolls plugins", str(caught.exception))
+                # `hyperframes` comes with getbrolls: the only door refuses it first (usage, 2).
+                # The prefix is still refused (1).
                 expect, phrase = (
-                    (2, "é plugin oficial e vem com o getbrolls") if ident == "hyperframes" else (1, "reservado")
+                    (2, "is an official plugin and comes with getbrolls")
+                    if ident == "hyperframes"
+                    else (1, "reserved for")
                 )
                 out = run_cli(
                     "plugins",
@@ -258,7 +261,7 @@ class RetiredPermissionTests(unittest.TestCase):
                     self.assertRaises(ManifestError) as caught,
                 ):
                     read_manifest(write_plugin(tmp, {**BASE, "permissions": {key: value}}))
-                self.assertIn(f"permissions.{key} saiu nesta versão", str(caught.exception))
+                self.assertIn(f"permissions.{key} was removed in this version", str(caught.exception))
 
     def test_the_four_permission_keys_remain(self):
         self.assertEqual(("network", "env", "paths", "project_write"), PERMISSION_KEYS)

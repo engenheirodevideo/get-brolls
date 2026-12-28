@@ -1,7 +1,6 @@
-"""`gb export --to <exporter>` pela CLI: portões, exporter de plugin, pastas numeradas, mídia, resolvedor e envelope.
+"""`gb export --to <exporter>` through the CLI: gates, plugin exporter, numbered folders, media, resolver and envelope.
 
-O exporter aqui é um plugin de teste mínimo (`demo_export`): o HyperFrames de verdade
-tem o próprio teste de ponta a ponta.
+The exporter here is a minimal test plugin (`demo_export`): the real HyperFrames has its own end-to-end test.
 """
 
 import argparse
@@ -20,7 +19,7 @@ import urllib.parse
 from pathlib import Path, PureWindowsPath
 from unittest import mock
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
 from _listing import is_platform_lock
 from _media import skip_unless_ffmpeg, synth_video
@@ -37,9 +36,9 @@ from getbrolls.sdk.exporters import ValidatedExport, find_local_paths, run_expor
 from getbrolls.sdk.jsonschema import errors
 from getbrolls.sdk.registry import get_registry, reset_registry
 
-# No Windows o core nunca clona (`export_place.can_clone`): o dry-run prevê cópia para a mídia gravável.
+# On Windows the core never clones (`export_place.can_clone`): the dry run predicts a copy for writable media.
 WRITABLE_METHOD = "copy" if os.name == "nt" else "clone"
-# O que um comando que grava deixa em brolls/ mesmo no ensaio: a trava e os logs.
+# What a command that writes leaves in brolls/ even in a dry run: the lock and the logs.
 RUNTIME_FILES = {"brolls/.command.lock", "brolls/diagnostics.jsonl", "brolls/getbrolls.log"}
 DEMO_CODE = """
 from pathlib import Path
@@ -51,7 +50,7 @@ MEDIA_DIR = Path({media_dir!r})
 
 def export(plan, options):
     files = {{
-        "index.html": "<p>" + str(len(plan["scenes"])) + " cenas</p>\\n",
+        "index.html": "<p>" + str(len(plan["scenes"])) + " scenes</p>\\n",
         "EXPORT.md": "# Export " + plan["out_dir"] + "\\n",
     }}
     media = [
@@ -59,19 +58,19 @@ def export(plan, options):
         for media_id, row in plan["media"].items()
         if row["available"]
     ]
-    return ExportResult(files=files, media=media, notes=["nota do demo"])
+    return ExportResult(files=files, media=media, notes=["note from the demo"])
 
 
 def resolve(kind, name):
     path = MEDIA_DIR / (name + ".mp3")
-    return ResolverHit(str(path), "Trilha livre do demo") if path.is_file() else None
+    return ResolverHit(str(path), "Free track from the demo") if path.is_file() else None
 
 
 def register(api):
-    api.exporter("demo_export", export, "Exporter de teste")
+    api.exporter("demo_export", export, "Test exporter")
     api.resolver("demo_export_media", resolve, ["sfx", "musica"])
 """
-# Exporter que copia a fala do roteiro para o arquivo, como todo exporter de verdade faz.
+# An exporter that copies the script line into the file, as every real exporter does.
 SPEECH_CODE = """
 from getbrolls.sdk import ExportResult
 
@@ -85,10 +84,10 @@ def resolve(kind, name):
 
 
 def register(api):
-    api.exporter("demo_export", export, "Exporter de teste")
+    api.exporter("demo_export", export, "Test exporter")
     api.resolver("demo_export_media", resolve, ["sfx", "musica"])
 """
-# Exporter que copia os avisos do plano para o EXPORT.md, como o HyperFrames faz nas pendências.
+# An exporter that copies the warnings of the plan into EXPORT.md, as HyperFrames does with the open items.
 WARNINGS_CODE = """
 from getbrolls.sdk import ExportResult
 
@@ -102,10 +101,10 @@ def resolve(kind, name):
 
 
 def register(api):
-    api.exporter("demo_export", export, "Exporter de teste")
+    api.exporter("demo_export", export, "Test exporter")
     api.resolver("demo_export_media", resolve, ["sfx", "musica"])
 """
-# Dois arquivos que só diferem na caixa: num disco que não diferencia caixa, o mesmo arquivo.
+# Two files that differ only in case: on a disk that ignores case, the same file.
 CASE_CODE = """
 from getbrolls.sdk import ExportResult
 
@@ -119,12 +118,10 @@ def resolve(kind, name):
 
 
 def register(api):
-    api.exporter("demo_export", export, "Exporter de teste")
+    api.exporter("demo_export", export, "Test exporter")
     api.resolver("demo_export_media", resolve, ["sfx", "musica"])
 """
-
-
-# Exporter que guarda uma cópia do plano que recebeu: o `getbrolls-plan.json` tem que ser igual.
+# An exporter that keeps a copy of the plan it received: `getbrolls-plan.json` must be equal.
 PLAN_COPY_CODE = """
 import json
 
@@ -140,7 +137,7 @@ def resolve(kind, name):
 
 
 def register(api):
-    api.exporter("demo_export", export, "Exporter de teste")
+    api.exporter("demo_export", export, "Test exporter")
     api.resolver("demo_export_media", resolve, ["sfx", "musica"])
 """
 
@@ -155,7 +152,7 @@ def tree(root):
 
 @skip_unless_ffmpeg
 class ExportCase(SyncCase):
-    """Projeto revisado e sincronizado, com A-ROLL gravado e um clipe coletado; plugin demo instalável."""
+    """Reviewed and synced project, with a recorded A-ROLL and one collected clip; the demo plugin can be installed."""
 
     def setUp(self):
         super().setUp()
@@ -176,7 +173,7 @@ class ExportCase(SyncCase):
         self.clip_id = self.collected("c02")
 
     def collected(self, shot, frozen=True):
-        """Clipe verificado em `brolls/clips/`; `frozen` (padrão) imita o que o `deliver` já deixaria."""
+        """Verified clip in `brolls/clips/`; `frozen` (the default) mimics what `deliver` would have left."""
         clip = self.project / "brolls" / "clips" / f"{shot}-clip.mp4"
         clip.parent.mkdir(parents=True, exist_ok=True)
         synth_video(clip, size="160x284", duration=3)
@@ -184,10 +181,10 @@ class ExportCase(SyncCase):
             clip.chmod(0o444)
             self.addCleanup(clip.chmod, 0o644)
         ledger = Ledger(self.project)
-        c = models.candidate("youtube", "abc", "Timeline cheia", "https://www.youtube.com/watch?v=abc")
+        c = models.candidate("youtube", "abc", "Full timeline", "https://www.youtube.com/watch?v=abc")
         c["shot"] = shot
         models.set_segment(c, 0, 3)
-        models.approve(c, "reviewer", "chat", "aprovo")
+        models.approve(c, "reviewer", "chat", "I approve")
         c["output"] = {
             "path": f"clips/{clip.name}",
             "sha256": hashlib.sha256(clip.read_bytes()).hexdigest(),
@@ -233,7 +230,7 @@ class ExportHappyPathTests(ExportCase):
             (out["exporter"], out["plugin"], out["out"], out["number"], out["latest"], out["dry_run"]),
         )
         self.assertEqual(["EXPORT.md", "index.html"], out["files"])
-        self.assertEqual(["Nota do plugin demo_export: nota do demo"], out["notes"])
+        self.assertEqual(["Note from the plugin demo_export: note from the demo"], out["notes"])
         self.assertEqual("001\n", (folder.parent / "LATEST").read_text(encoding="utf-8"))
         self.assertEqual("# Export exports/demo_export/001\n", (folder / "EXPORT.md").read_text(encoding="utf-8"))
         methods = {m["dest"]: m["method"] for m in out["media"]}
@@ -249,16 +246,14 @@ class ExportHappyPathTests(ExportCase):
             ("complete", "demo_export", "0.1.0"), (marker["state"], marker["plugin"], marker["plugin_version"])
         )
         self.assertRegex(
-            out["summary"]["line"], r"^Export 001 em exports/demo_export/001: 2 arquivo\(s\), 2 mídia\(s\)"
+            out["summary"]["line"], r"^Export 001 in exports/demo_export/001: 2 file\(s\), 2 media file\(s\)"
         )
 
     def test_writable_clip_is_cloned_never_hardlinked_and_keeps_its_mode(self):
-        """Clipe ainda gravável (nenhum `deliver` passou por ele) segue o caminho de A-ROLL: clone/cópia.
+        """A clip that is still writable (no `deliver` went over it) follows the A-ROLL path: clone/copy.
 
-        O original em `brolls/clips/` nunca vira o mesmo inode do export, e o export
-        nunca mexe no modo do arquivo (congelado ou gravável, o modo é sempre o mesmo
-        antes e depois).
-        """
+        The original in `brolls/clips/` never becomes the same inode as the export, and the export never touches
+        the mode of the file (frozen or writable, the mode is always the same before and after)."""
         self.install()
         clip = self.project / "brolls" / "clips" / "c02-clip.mp4"
         clip.chmod(0o644)
@@ -290,13 +285,13 @@ class ExportHappyPathTests(ExportCase):
         out = run_cli("export", "--to", "demo_export", project=self.project, env=DEBUG_ENV)
         text = _log_path(self.project).read_text(encoding="utf-8")
         event = _events(text, "export_done")[-1]
-        self.assertIsNone(event["projeto_id"])  # projeto sem plugin/board nunca ganhou id
+        self.assertIsNone(event["projeto_id"])  # a project without a plugin/board never got an id
         self.assertEqual("demo_export", event["exporter"])
         self.assertEqual("demo_export", event["plugin"])
         self.assertEqual(out["number"], event["number"])
         self.assertEqual(str(len(out["files"])), event["files"])
         self.assertEqual(str(len(out["media"])), event["media"])
-        # O clipe (congelado) é hardlink (0 byte); só o clone do A-ROLL conta bytes.
+        # The (frozen) clip is a hardlink (0 bytes); only the clone of the A-ROLL counts bytes.
         voice_size = (self.project / "aroll" / "c01.mp4").stat().st_size
         self.assertEqual(str(voice_size), event["bytes"])
         self.assertNotIn(str(self.project), text)
@@ -305,16 +300,16 @@ class ExportHappyPathTests(ExportCase):
         self.install()
         out = self.export()
         voice = (self.project / "aroll" / "c01.mp4").stat().st_size
-        shown = f"{voice / 1_000_000:.1f}".replace(".", ",")
+        shown = f"{voice / 1_000_000:.1f}"
         method = {m["dest"]: m["method"] for m in out["media"]}["assets/aroll-c01.mp4"]
-        # O clone conta inteiro (num disco que não clona o `cp` copia de verdade): "até N MB".
-        prefix = "até " if method in ("clone", "reflink-auto") else ""
-        self.assertIn(f"({prefix}{shown} MB copiados", out["summary"]["line"])
+        # The clone counts whole (on a disk that does not clone, `cp` really copies): "up to N MB".
+        copied = f"up to {shown} MB copied" if method in ("clone", "reflink-auto") else f"{shown} MB actually copied"
+        self.assertIn(f"({copied})", out["summary"]["line"])
 
     def test_warnings_carry_the_plan_warnings(self):
         self.install()
         out = self.export()
-        self.assertIn("c03: b-roll sem clipe coletado (beat c03-a)", out["warnings"])
+        self.assertIn("c03: B-roll without a collected clip (beat c03-a)", out["warnings"])
 
     def test_written_files_have_no_absolute_path(self):
         self.install()
@@ -329,7 +324,7 @@ class ExportHappyPathTests(ExportCase):
         self.install()
         self.export()
         first = self.folder("001")
-        (first / "index.html").write_text("editado", encoding="utf-8")
+        (first / "index.html").write_text("edited", encoding="utf-8")
         (first / "renders").mkdir()
         before = tree(first)
         self.assertEqual("002", self.export()["number"])
@@ -347,13 +342,13 @@ class ExportHappyPathTests(ExportCase):
         self.assertIn(
             {"media_id": "aroll:c01", "dest": "assets/aroll-c01.mp4", "method": WRITABLE_METHOD}, out["media"]
         )
-        self.assertIn("nada foi gravado", out["summary"]["line"])
+        self.assertIn("nothing was written", out["summary"]["line"])
 
     def test_dry_run_holds_the_project_lock(self):
         self.install()
         with project_lock(self.project):
             out = self.export("--dry-run", expect=1)
-        self.assertIn("Outro comando está usando este projeto", out["message"])
+        self.assertIn("Another command is using this project", out["message"])
 
     def test_changed_voice_since_latest_is_a_warning_naming_the_new_folder(self):
         self.install()
@@ -361,13 +356,15 @@ class ExportHappyPathTests(ExportCase):
         voice = self.project / "aroll" / "c01.mp4"
         voice.unlink()
         synth_video(voice, size="160x284", duration=3)
-        self.assertIn("aroll/c01.mp4 mudou depois do export 001: o 002 usa a versão atual", self.export()["warnings"])
+        self.assertIn(
+            "aroll/c01.mp4 changed after export 001: export 002 uses the current version", self.export()["warnings"]
+        )
 
     def test_pending_music_comes_from_the_plugin_resolver_as_a_copy(self):
         self.install()
         track = self.media_dir / "lofi.mp3"
         track.write_bytes(b"ID3" + b"\x00" * 64)
-        self.edit("Todo mundo trava.", "Todo mundo trava.\n[MUSICA: lofi]")
+        self.edit("Everybody gets stuck.", "Everybody gets stuck.\n[MUSICA: lofi]")
         self.review()
         self.sync()
         out = self.export()
@@ -387,32 +384,32 @@ class ExportHappyPathTests(ExportCase):
 class ExportRefusalTests(ExportCase):
     def test_exporter_not_installed(self):
         out = self.export(expect=1)
-        self.assertIn("Não há exporter demo_export instalado", out["message"])
+        self.assertIn("There is no exporter demo_export installed", out["message"])
         self.assertNotIn("traceback", out)
 
     def test_installed_but_disabled(self):
         self.install(enable=False)
         out = self.export(expect=1)
-        self.assertIn("Plugin demo_export está disabled", out["message"])
+        self.assertIn("Plugin demo_export is disabled", out["message"])
         self.assertIn("plugins --action enable --id demo_export", out["message"])
 
     def test_outside_gb_plugins_points_at_the_variable(self):
         self.install()
-        with mock.patch.dict(os.environ, {"GB_PLUGINS": "outro"}):
+        with mock.patch.dict(os.environ, {"GB_PLUGINS": "other"}):
             out = self.export(expect=1)
         self.assertIn("GB_PLUGINS", out["message"])
 
     def test_suspended_after_the_content_changed(self):
         folder = self.install()
         with (folder / "plugin.py").open("a", encoding="utf-8") as stream:
-            stream.write("\n# mudou depois do enable\n")
-        self.assertIn("Plugin demo_export está suspended", self.export(expect=1)["message"])
+            stream.write("\n# changed after the enable\n")
+        self.assertIn("Plugin demo_export is suspended", self.export(expect=1)["message"])
 
     def test_gates_run_before_the_registry(self):
         self.install()
-        self.edit("Todo mundo trava.", "Todo mundo trava muito.")
+        self.edit("Everybody gets stuck.", "Everybody always gets stuck.")
         self.review()
-        self.assertIn("O BRIEF.md não reflete o roteiro", self.export(expect=1)["message"])
+        self.assertIn("BRIEF.md does not match the script", self.export(expect=1)["message"])
         self.assertFalse((self.project / "exports").exists())
 
     def test_invalid_brief_after_sync_gets_an_export_message(self):
@@ -420,7 +417,7 @@ class ExportRefusalTests(ExportCase):
         brief = self.project / "BRIEF.md"
         brief.write_text(brief.read_text(encoding="utf-8").replace('"version": 1', '"version": 2'), encoding="utf-8")
         out = self.export(expect=1)
-        self.assertIn("O export não conseguiu conferir o BRIEF.md contra o roteiro", out["message"])
+        self.assertIn("The export could not check BRIEF.md against the script", out["message"])
         self.assertIn('"version"', out["message"])
         self.assertNotIn("traceback", out)
         self.assertFalse((self.project / "exports").exists())
@@ -432,9 +429,9 @@ class ExportRefusalTests(ExportCase):
         self.assertEqual("copy", {m["dest"]: m["method"] for m in out["media"]}[clip_dest])
 
     def test_dry_run_on_windows_predicts_copy_for_person_media(self):
-        # No Windows não há `cp` que clone: o `place` copia, e o ensaio tem de dizer o mesmo.
+        # On Windows there is no `cp` that clones: `place` copies, and the dry run must say the same.
         self.install()
-        with mock.patch.object(export.export_place.sys, "platform", "win32"):
+        with mock.patch.object(export.export_place, "sys", types.SimpleNamespace(platform="win32")):
             out = export.run(self.args(dry_run=True))
         methods = {m["media_id"]: m["method"] for m in out["media"]}
         self.assertEqual("copy", methods["aroll:c01"])
@@ -442,16 +439,16 @@ class ExportRefusalTests(ExportCase):
 
     def test_bad_exporter_name_is_refused_before_loading_plugins(self):
         out = run_cli("export", "--to", "../x", project=self.project, expect=1)
-        self.assertIn("--to espera o nome de um exporter", out["message"])
+        self.assertIn("--to needs the name of an exporter", out["message"])
 
     def test_path_like_speech_exports_with_one_warning(self):
         self.install(code=SPEECH_CODE)
-        self.edit("Todo mundo trava.", "Todo mundo trava. Salve em ~/Movies/aula.")
+        self.edit("Everybody gets stuck.", "Everybody gets stuck. Save it in ~/Movies/lesson.")
         self.review()
         self.sync()
         out = self.export()
-        self.assertIn("~/Movies/aula.", (self.folder("001") / "index.html").read_text(encoding="utf-8"))
-        flagged = [w for w in out["warnings"] if "cara de caminho" in w]
+        self.assertIn("~/Movies/lesson.", (self.folder("001") / "index.html").read_text(encoding="utf-8"))
+        flagged = [w for w in out["warnings"] if "looks like a disk path" in w]
         self.assertEqual(1, len(flagged), out["warnings"])
         self.assertIn("index.html", flagged[0])
         self.assertNotIn("Plugin demo_export", flagged[0])
@@ -459,7 +456,7 @@ class ExportRefusalTests(ExportCase):
     def test_paths_equal_but_for_case_are_a_clear_refusal(self):
         self.install(code=CASE_CODE)
         out = self.export(expect=1)
-        self.assertIn("mesmo caminho", out["message"])
+        self.assertIn("same path", out["message"])
         self.assertNotIn("FileExistsError", json.dumps(out))
         self.assertFalse((self.project / "exports").exists())
 
@@ -470,7 +467,7 @@ class ExportRefusalTests(ExportCase):
 
 
 class ExportPlanFileTests(ExportCase):
-    """Cada export guarda o plano que o exporter recebeu, e a pasta sabe de que projeto veio."""
+    """Each export keeps the plan that the exporter received, and the folder knows which project it came from."""
 
     def saved(self, number="001"):
         return json.loads((self.folder(number) / export_folder.PLAN_FILE).read_text(encoding="utf-8"))
@@ -505,13 +502,13 @@ class ExportPlanFileTests(ExportCase):
 
     def test_estilo_from_the_roteiro_reaches_the_plan_and_the_marker(self):
         self.install()
-        self.edit("tema:", "estilo: rampa-e-whip\ntema:")
+        self.edit("tema:", "estilo: ramp-and-whip\ntema:")
         self.review()
         self.sync()
         self.export()
-        self.assertEqual("rampa-e-whip", self.saved()["meta"]["estilo"])
+        self.assertEqual("ramp-and-whip", self.saved()["meta"]["estilo"])
         marker = json.loads((self.folder("001") / export_folder.MARKER).read_text(encoding="utf-8"))
-        self.assertEqual("rampa-e-whip", marker["estilo"])
+        self.assertEqual("ramp-and-whip", marker["estilo"])
 
     def test_a_pending_journal_and_the_ledger_stay_byte_identical(self):
         self.install()
@@ -522,24 +519,24 @@ class ExportPlanFileTests(ExportCase):
         before = {p: p.read_bytes() for p in watched}
         for extra in ((), ("--dry-run",)):
             with self.subTest(extra=extra):
-                self.assertIn("gravação interrompida", self.export(*extra, expect=1)["message"].lower())
+                self.assertIn("interrupted write", self.export(*extra, expect=1)["message"].lower())
                 self.assertEqual(before, {p: p.read_bytes() for p in watched})
         self.assertFalse((self.project / "exports").exists())
 
     def test_an_existing_project_id_is_reused(self):
         self.install()
         ledger = Ledger(self.project, recover=False)
-        ledger.data["project_id"] = "id-que-ja-existia"
+        ledger.data["project_id"] = "id-that-already-existed"
         ledger.save("test")
         run_cli("export", "--to", "demo_export", project=self.project, env=DEBUG_ENV)
-        self.assertEqual("id-que-ja-existia", self.saved()["meta"]["projeto_id"])
+        self.assertEqual("id-that-already-existed", self.saved()["meta"]["projeto_id"])
         marker = json.loads((self.folder("001") / export_folder.MARKER).read_text(encoding="utf-8"))
-        self.assertEqual("id-que-ja-existia", marker["projeto_id"])
-        # Não é um uuid, então o log nunca ganha esse valor (só o plano/marcador, que são dado local).
+        self.assertEqual("id-that-already-existed", marker["projeto_id"])
+        # It is not a uuid, so the log never gets this value (only the plan/marker, which are local data).
         text = _log_path(self.project).read_text(encoding="utf-8")
         self.assertIsNone(_events(text, "export_done")[-1]["projeto_id"])
         self.export()
-        self.assertEqual("id-que-ja-existia", self.saved("002")["meta"]["projeto_id"])
+        self.assertEqual("id-that-already-existed", self.saved("002")["meta"]["projeto_id"])
 
     def test_a_uuid_project_id_is_reused_and_logged(self):
         self.install()
@@ -562,28 +559,28 @@ class ExportPlanFileTests(ExportCase):
                 self.assertRaises(ValueError) as caught,
             ):
                 export.run(self.args())
-            self.assertIn(f"{name}, nome reservado do getbrolls", str(caught.exception))
+            self.assertIn(f"{name}, a name reserved by getbrolls", str(caught.exception))
         self.assertFalse((self.project / "exports").exists())
 
     def test_a_machine_path_in_the_plan_is_refused_even_if_no_file_has_it(self):
-        self.install(code=SPEECH_CODE.replace('s["speech_clean"]', '"cena"'))
+        self.install(code=SPEECH_CODE.replace('s["speech_clean"]', '"scene"'))
         real_build = export.export_plan.build
 
         def build(*args, **kwargs):
             plan, sources = real_build(*args, **kwargs)
-            plan["meta"]["tema"] = f"Salve em {self.project.resolve()}/x"
+            plan["meta"]["tema"] = f"Save it in {self.project.resolve()}/x"
             return plan, sources
 
         with mock.patch.object(export.export_plan, "build", side_effect=build), self.assertRaises(ValueError) as caught:
             export.run(self.args())
         message = str(caught.exception)
-        self.assertIn("caminho desta máquina", message)
+        self.assertIn("a path of this computer", message)
         self.assertIn(export_folder.PLAN_FILE, message)
         self.assertFalse((self.project / "exports").exists())
 
 
 class ExportWriteGuardTests(ExportCase):
-    """No mesmo processo: o que acontece entre o exporter do plugin e a gravação."""
+    """In the same process: what happens between the exporter of the plugin and the writing."""
 
     def test_exporter_root_is_checked_again_after_the_plugin_ran(self):
         self.install()
@@ -598,7 +595,7 @@ class ExportWriteGuardTests(ExportCase):
 
         with mock.patch.object(export, "run_exporter", side_effect=swap_root), self.assertRaises(ValueError) as caught:
             export.run(self.args())
-        self.assertIn("exports/demo_export/ é um link", str(caught.exception))
+        self.assertIn("exports/demo_export/ is a link", str(caught.exception))
         self.assertEqual([], list(elsewhere.iterdir()))
 
     def test_io_error_while_writing_is_short_and_has_no_absolute_path(self):
@@ -611,7 +608,7 @@ class ExportWriteGuardTests(ExportCase):
         with mock.patch.object(export_folder, "_write_new", side_effect=denied), self.assertRaises(OSError) as caught:
             export.run(self.args())
         message = str(caught.exception)
-        self.assertIn("sem permissão", message)
+        self.assertIn("permission denied", message)
         self.assertIn("exports/demo_export/x", message)
         self.assertNotIn(str(self.project), message)
         self.assertNotIn("Errno", message)
@@ -631,12 +628,12 @@ class ExportWriteGuardTests(ExportCase):
         }  # fmt: skip
         with self.assertRaises(ValueError) as caught:
             export.copy_plugin(registry, row, dest)
-        self.assertIn("lofi.mp3 mudou durante o export", str(caught.exception))
+        self.assertIn("lofi.mp3 changed during the export", str(caught.exception))
         self.assertNotIn(str(self.media_dir), str(caught.exception))
         self.assertFalse(dest.exists())
         export.copy_plugin(registry, {**row, "st_size": info.st_size}, dest)
         self.assertEqual(track.read_bytes(), dest.read_bytes())
-        if os.name == "nt":  # no Windows não há umask e arquivo gravável é 0o666
+        if os.name == "nt":  # on Windows there is no umask and a writable file is 0o666
             self.assertTrue(dest.stat().st_mode & stat.S_IWRITE)
         else:
             umask = os.umask(0)
@@ -654,11 +651,11 @@ class ExportWriteGuardTests(ExportCase):
         self.install()
         track = self.media_dir / "lofi.mp3"
         track.write_bytes(b"ID3" + b"\x00" * 64)
-        os.link(track, self.media_dir / "outro-nome.mp3")
-        dest = self.project / "copia.mp3"
+        os.link(track, self.media_dir / "other-name.mp3")
+        dest = self.project / "copy.mp3"
         with self.assertRaises(ValueError) as caught:
             export.copy_plugin(get_registry(), self.plugin_row(track), dest)
-        self.assertIn("lofi.mp3 tem mais de um nome no disco (hardlink)", str(caught.exception))
+        self.assertIn("lofi.mp3 has more than one name on disk (hardlink)", str(caught.exception))
         self.assertFalse(dest.exists())
 
     def test_plugin_copy_refuses_a_hit_swapped_for_a_link(self):
@@ -666,14 +663,14 @@ class ExportWriteGuardTests(ExportCase):
         track = self.media_dir / "lofi.mp3"
         track.write_bytes(b"ID3" + b"\x00" * 64)
         row = self.plugin_row(track)
-        other = self.media_dir / "outro.mp3"
+        other = self.media_dir / "other.mp3"
         other.write_bytes(b"ID3" + b"\x01" * 64)
         track.unlink()
         track.symlink_to(other)
-        dest = self.project / "copia.mp3"
+        dest = self.project / "copy.mp3"
         with self.assertRaises(ValueError) as caught:
             export.copy_plugin(get_registry(), row, dest)
-        self.assertIn("lofi.mp3 mudou durante o export", str(caught.exception))
+        self.assertIn("lofi.mp3 changed during the export", str(caught.exception))
         self.assertNotIn(str(self.media_dir), str(caught.exception))
         self.assertFalse(dest.exists())
 
@@ -684,12 +681,12 @@ class ExportWriteGuardTests(ExportCase):
         self.install()
         voice = self.project / "aroll" / "c01.mp4"
         machine = {
-            "projeto": str(self.project.resolve()),
-            "projeto sem resolver": str(self.project),
-            "pasta pessoal": str(Path.home()) + "/Movies",
+            "project": str(self.project.resolve()),
+            "unresolved project": str(self.project),
+            "personal folder": str(Path.home()) + "/Movies",
             "GB_HOME": str(self.home),
             "permissions.paths": str(self.media_dir),
-            "fonte": str(voice.resolve()),
+            "source": str(voice.resolve()),
         }
         for label, text in machine.items():
             with self.subTest(label):
@@ -700,16 +697,16 @@ class ExportWriteGuardTests(ExportCase):
                 ):
                     export.run(self.args())
                 message = str(caught.exception)
-                self.assertIn("caminho desta máquina", message)
+                self.assertIn("a path of this computer", message)
                 self.assertIn("index.html", message)
                 self.assertNotIn(text, message)
                 self.assertFalse((self.project / "exports").exists())
 
     def test_a_windows_short_name_spelling_of_the_project_is_refused(self):
-        # O TEMP do Windows vem com o nome curto (`C:\\Users\\RUNNER~1\\...`) e o `realpath`, com o longo.
+        # On Windows, TEMP comes with the short name (`C:\\Users\\RUNNER~1\\...`) and `realpath` with the long one.
         self.install()
         real = str(self.project.resolve())
-        short = str(Path(real).parent / "PROJET~1")
+        short = str(Path(real).parent / "PROJEC~1")
         files = {"index.html": f"<video src='{short}/x.mp4'></video>\n"}
 
         def spellings(path):
@@ -722,30 +719,30 @@ class ExportWriteGuardTests(ExportCase):
         ):
             export.run(self.args())
         message = str(caught.exception)
-        self.assertIn("caminho desta máquina (a pasta do projeto)", message)
+        self.assertIn("a path of this computer (the project folder)", message)
         self.assertNotIn(short, message)
         self.assertFalse((self.project / "exports").exists())
         if Path(real).is_relative_to(Path.home().resolve()):
-            return  # o TEMP dentro da pasta pessoal (Windows) já recusa pela pasta pessoal
-        # Sem a grafia do Windows, o mesmo texto não é um caminho conhecido: é ela que recusa.
+            return  # TEMP inside the personal folder (Windows) is already refused because of the personal folder
+        # Without the Windows spelling, the same text is not a known path: that spelling is what refuses it.
         with mock.patch.object(export, "run_exporter", return_value=self.validated(files)):
             self.assertEqual("001", export.run(self.args())["number"])
 
     def test_notes_never_show_a_machine_path(self):
         self.install()
-        note = f"Abra {self.project.resolve()}/exports e {self.home}/plugins"
+        note = f"Open {self.project.resolve()}/exports and {self.home}/plugins"
         with mock.patch.object(export, "run_exporter", return_value=self.validated(notes=[note])):
             out = export.run(self.args(dry_run=True))
-        # Sem os escapes de Markdown do `note_line` (`_` vira `\_`), que esconderiam o caminho.
+        # Without the Markdown escapes of `note_line` (`_` becomes `\_`), which would hide the path.
         shown = " ".join(out["notes"]).replace("\\", "")
         for text in (str(self.project.resolve()), str(self.project), str(self.home)):
             self.assertNotIn(text, shown)
-        self.assertIn("Nota do plugin demo_export:", shown)
+        self.assertIn("Note from the plugin demo_export:", shown)
 
     def test_a_known_path_inside_a_longer_word_is_not_a_machine_path(self):
-        # HOME=/root não é "/root" dentro de "github.com/rootless-containers".
+        # HOME=/root is not "/root" inside "github.com/rootless-containers".
         self.install()
-        files = {"index.html": "<a>github.com/rootless-containers</a> e /rootfs\n"}
+        files = {"index.html": "<a>github.com/rootless-containers</a> and /rootfs\n"}
         with (
             mock.patch.object(export, "run_exporter", return_value=self.validated(files)),
             mock.patch.object(export.Path, "home", return_value=Path("/root")),
@@ -757,8 +754,8 @@ class ExportWriteGuardTests(ExportCase):
     def test_a_plugin_warning_with_a_machine_path_is_scrubbed_not_refused(self):
         self.install(code=WARNINGS_CODE)
         real_build = export.export_plan.build
-        # `erro:` antes do caminho escapa do filtro de texto do plano; o filtro de caminhos conhecidos pega.
-        warning = f"Plugin demo_export: falhou em erro:{self.media_dir}/lofi.mp3"
+        # `error:` before the path escapes the text filter of the plan; the filter of known paths catches it.
+        warning = f"Plugin demo_export: failed at error:{self.media_dir}/lofi.mp3"
 
         def build(*args, **kwargs):
             plan, sources = real_build(*args, **kwargs)
@@ -769,7 +766,7 @@ class ExportWriteGuardTests(ExportCase):
             out = export.run(self.args())
         text = (self.folder("001") / "EXPORT.md").read_text(encoding="utf-8")
         self.assertNotIn(str(self.media_dir), text)
-        self.assertIn("erro:<permissions.paths>/lofi.mp3", text)
+        self.assertIn("error:<permissions.paths>/lofi.mp3", text)
         self.assertNotIn(str(self.media_dir), " ".join(out["warnings"]))
 
     def test_plugin_copy_refuses_a_file_outside_the_plugin_paths(self):
@@ -777,41 +774,44 @@ class ExportWriteGuardTests(ExportCase):
         outside = self.project / "lofi.mp3"
         outside.write_bytes(b"ID3" + b"\x00" * 64)
         info = outside.stat()
-        dest = self.project / "copia.mp3"
+        dest = self.project / "copy.mp3"
         row = {
             "path": str(outside), "st_dev": info.st_dev, "st_ino": info.st_ino, "st_mtime_ns": None,
             "st_size": info.st_size, "method": "plugin", "store": "demo_export", "resolver": "demo_export_media",
         }  # fmt: skip
         with self.assertRaises(ValueError) as caught:
             export.copy_plugin(get_registry(), row, dest)
-        self.assertIn("fora de permissions.paths do plugin demo_export", str(caught.exception))
+        self.assertIn("outside permissions.paths of the plugin demo_export", str(caught.exception))
         self.assertFalse(dest.exists())
 
 
 class ExportTextTests(unittest.TestCase):
-    """Texto que o export mostra: resumo e erro do sistema."""
+    """Text that the export shows: the summary and the system error."""
 
     def test_summary_points_at_export_md_only_when_it_was_written(self):
         written = {"number": "001", "media": [], "copied_bytes": 0}
         self.assertNotIn("EXPORT.md", export._summary("exports/x/001", {"index.html": ""}, written))
-        self.assertIn("Abra exports/x/001/EXPORT.md.", export._summary("exports/x/001", {"EXPORT.md": ""}, written))
+        self.assertIn("Open exports/x/001/EXPORT.md.", export._summary("exports/x/001", {"EXPORT.md": ""}, written))
 
     def test_summary_says_up_to_when_a_clone_ran_and_exact_otherwise(self):
         cloned = {"number": "001", "media": [{"method": "clone"}], "copied_bytes": 2_500_000}
         linked = {"number": "001", "media": [{"method": "hardlink"}, {"method": "copy"}], "copied_bytes": 1_000_000}
-        self.assertIn("(até 2,5 MB copiados)", export._summary("exports/x/001", {"index.html": ""}, cloned))
-        self.assertIn("(1,0 MB copiados de fato)", export._summary("exports/x/001", {"index.html": ""}, linked))
+        self.assertIn("(up to 2.5 MB copied)", export._summary("exports/x/001", {"index.html": ""}, cloned))
+        self.assertIn("(1.0 MB actually copied)", export._summary("exports/x/001", {"index.html": ""}, linked))
 
     def test_official_environment_names_the_tool_that_assembles_the_timeline(self):
         project = Path(tempfile.mkdtemp(prefix="gb-export-env-")).resolve()
         self.addCleanup(shutil.rmtree, project, ignore_errors=True)
-        tail = "O getbrolls não monta a timeline: quem monta e renderiza é o HyperFrames (ou o seu editor). Use os "
-        tail += "cortes finais em broll/ (brolls/clips/ no layout 0); `export --to` fica para exporters de plugin."
+        tail = "getbrolls does not assemble the timeline: HyperFrames (or your editor) assembles and renders the "
+        tail += "video. Use the final cuts in broll/ (brolls/clips/ in layout 0); "
+        tail += "`export --to` is only for plugin exporters."
         for name in ("hyperframes", "DaVinci"):
             with self.subTest(name=name):
                 out = run_cli("export", "--to", name, project=project, expect=2)
                 self.assertEqual("USAGE_ERROR", out["error_code"])
-                self.assertEqual(f"`export --to {name}` saiu e não tem substituto nesta versão. {tail}", out["error"])
+                self.assertEqual(
+                    f"`export --to {name}` was removed and has no replacement in this version. {tail}", out["error"]
+                )
                 self.assertFalse((project / "exports").exists())
 
     def test_predicted_method_follows_the_platform(self):
@@ -821,16 +821,16 @@ class ExportTextTests(unittest.TestCase):
                 self.assertEqual("hardlink", export._predicted({"method": "hardlink"}))
                 self.assertEqual("copy", export._predicted({"method": "plugin"}))
 
-    def test_os_errors_are_pt_br_without_errno_type_or_absolute_path(self):
+    def test_os_errors_are_english_without_errno_type_or_absolute_path(self):
         project = Path(tempfile.mkdtemp(prefix="gb-export-oserr-")).resolve()
         self.addCleanup(shutil.rmtree, project, ignore_errors=True)
         inside = str(project / "exports" / "x" / "001")
         cases = (
-            (FileExistsError(errno.EEXIST, "File exists", inside), "já existe"),
-            (FileNotFoundError(errno.ENOENT, "No such file or directory", inside), "não existe"),
-            (NotADirectoryError(errno.ENOTDIR, "Not a directory", inside), "não é uma pasta"),
-            (OSError(errno.EIO, "Input/output error", inside), "erro do sistema: Input/output error"),
-            (OSError("sem detalhe"), "erro do sistema"),
+            (FileExistsError(errno.EEXIST, "File exists", inside), "the file already exists"),
+            (FileNotFoundError(errno.ENOENT, "No such file or directory", inside), "the file or folder does not exist"),
+            (NotADirectoryError(errno.ENOTDIR, "Not a directory", inside), "a part of the path is not a folder"),
+            (OSError(errno.EIO, "Input/output error", inside), "system error: Input/output error"),
+            (OSError("no detail"), "system error with no description"),
         )
         for exc, fragment in cases:
             with self.subTest(fragment):
@@ -843,23 +843,23 @@ class ExportTextTests(unittest.TestCase):
 
 
 class MachinePathMatchTests(unittest.TestCase):
-    """Caminho conhecido só vale inteiro: não casa dentro de outra palavra, URL ou nome maior."""
+    """A known path only counts whole: it does not match inside another word, a URL or a longer name."""
 
-    # Montados em tempo de execução: o guarda do repositório recusa caminho de máquina escrito no código.
+    # Built at run time: the repository guard refuses a machine path written in the code.
     ROOT_HOME = "/root"
-    BO = "/".join(("", "srv", "bo"))  # noqa: FLY002 - ver o comentário acima
-    AN = "/".join(("", "home", "an"))  # noqa: FLY002 - ver o comentário acima
+    BO = "/".join(("", "srv", "bo"))  # noqa: FLY002 - see the comment above
+    AN = "/".join(("", "home", "an"))  # noqa: FLY002 - see the comment above
 
-    def machine(self, path, tag="<pasta pessoal>"):
-        return {path: ("a pasta pessoal", tag)}
+    def machine(self, path, tag="<personal folder>"):
+        return {path: ("the personal folder", tag)}
 
     def hits(self, text, path):
         return export._machine_hits({"index.html": text}, self.machine(path), "files")
 
     def test_a_path_inside_a_longer_name_or_url_is_not_a_hit(self):
         cases = (
-            ("veja github.com/rootless-containers", self.ROOT_HOME),
-            ("/rootfs e /root-old e /root.bak", self.ROOT_HOME),
+            ("see github.com/rootless-containers", self.ROOT_HOME),
+            ("/rootfs and /root-old and /root.bak", self.ROOT_HOME),
             (f"{self.BO}b/Movies", self.BO),
             ("https://site.com/home/announcements", self.AN),
             (f"https://site.com{self.AN}/x", self.AN),
@@ -871,68 +871,69 @@ class MachinePathMatchTests(unittest.TestCase):
 
     def test_the_whole_path_is_a_hit_even_before_a_sentence_dot(self):
         cases = (
-            (f"Salve em {self.BO}.", self.BO),
-            (f"Salve em {self.BO}/aula.mov", self.BO),
+            (f"Save it in {self.BO}.", self.BO),
+            (f"Save it in {self.BO}/lesson.mov", self.BO),
             (f"<video src='{self.ROOT_HOME}/x.mp4'>", self.ROOT_HOME),
-            (f"caminho: {self.AN}", self.AN),
-            (f"erro:{self.AN}/x", self.AN),
-            (f"SALVE EM {self.BO.upper()}.", self.BO),
+            (f"path: {self.AN}", self.AN),
+            (f"error:{self.AN}/x", self.AN),
+            (f"SAVE IT IN {self.BO.upper()}.", self.BO),
         )
         for text, path in cases:
             with self.subTest(text=text):
-                self.assertEqual([("files['index.html']", "a pasta pessoal")], self.hits(text, path))
+                self.assertEqual([("files['index.html']", "the personal folder")], self.hits(text, path))
                 self.assertNotIn(path.casefold(), export._scrub(text, self.machine(path)).casefold())
 
     def test_scrub_keeps_the_sentence_dot_and_the_rest_of_the_path(self):
         self.assertEqual(
-            "Salve em <pasta pessoal>. E <pasta pessoal>/aula.mov",
-            export._scrub(f"Salve em {self.BO}. E {self.BO}/aula.mov", self.machine(self.BO)),
+            "Save it in <personal folder>. And <personal folder>/lesson.mov",
+            export._scrub(f"Save it in {self.BO}. And {self.BO}/lesson.mov", self.machine(self.BO)),
         )
 
     def test_a_relative_path_through_dots_is_still_a_hit(self):
-        # Caminho relativo tipo "../../<pasta>/x": um "." logo antes não deve mais blindar o caminho.
+        # A relative path like "../../<folder>/x": a "." right before must no longer shield the path.
         text = f"../..{self.AN}/x"
-        self.assertEqual([("files['index.html']", "a pasta pessoal")], self.hits(text, self.AN))
+        self.assertEqual([("files['index.html']", "the personal folder")], self.hits(text, self.AN))
         self.assertNotIn(self.AN.casefold(), export._scrub(text, self.machine(self.AN)).casefold())
 
 
 class MachinePathSpellingTests(unittest.TestCase):
-    """Outra grafia do mesmo caminho (URI, percent-encoded, NFD, `//`, `\\/`, Windows) também é recusada."""
+    """Another spelling of the same path (URI, percent-encoded, NFD, `//`, `\\/`, Windows) is refused too."""
 
-    # Montados em tempo de execução: o guarda do repositório recusa caminho de máquina escrito no código.
-    POSIX = "/".join(("", "home", "review team"))  # noqa: FLY002 - ver o comentário acima
-    ACCENT = "/".join(("", "home", "revis\u00e3o"))  # noqa: FLY002 - ver o comentário acima
-    WINDOWS = "\\".join(("C:", "Users", "Review Team"))  # noqa: FLY002 - ver o comentário acima
+    # Built at run time: the repository guard refuses a machine path written in the code.
+    POSIX = "/".join(("", "home", "review team"))  # noqa: FLY002 - see the comment above
+    ACCENT = "/".join(("", "home", "revis\u00e3o"))  # noqa: FLY002 - see the comment above
+    WINDOWS = "\\".join(("C:", "Users", "Review Team"))  # noqa: FLY002 - see the comment above
 
     def machine(self, *paths):
-        return dict.fromkeys(paths, ("a pasta pessoal", "<pasta pessoal>"))
+        return dict.fromkeys(paths, ("the personal folder", "<personal folder>"))
 
     def assert_refused_and_scrubbed(self, text, path):
         machine = self.machine(path)
         self.assertEqual(
-            [("files['index.html']", "a pasta pessoal")], export._machine_hits({"index.html": text}, machine, "files")
+            [("files['index.html']", "the personal folder")],
+            export._machine_hits({"index.html": text}, machine, "files"),
         )
         scrubbed = export._scrub(text, machine)
-        self.assertIn("<pasta pessoal>", scrubbed)
+        self.assertIn("<personal folder>", scrubbed)
         self.assertEqual([], export._machine_hits({"index.html": scrubbed}, machine, "files"))
 
     def test_each_alternative_spelling_is_refused(self):
         cases = {
-            "file URI com espaço": (Path(self.POSIX).as_posix().replace(" ", "%20"), self.POSIX),
+            "file URI with a space": (Path(self.POSIX).as_posix().replace(" ", "%20"), self.POSIX),
             "file:// URI": ("file://" + self.POSIX.replace(" ", "%20") + "/x.mp4", self.POSIX),
-            "percent-encoded inteiro": (urllib.parse.quote(self.POSIX + "/x.mp4", safe=""), self.POSIX),
-            "percent-encoded duas vezes": (
+            "fully percent-encoded": (urllib.parse.quote(self.POSIX + "/x.mp4", safe=""), self.POSIX),
+            "percent-encoded twice": (
                 urllib.parse.quote(urllib.parse.quote(self.POSIX, safe=""), safe=""),
                 self.POSIX,
             ),
-            "acento em %XX": (urllib.parse.quote(self.ACCENT) + "/x.mp4", self.ACCENT),
+            "accent in %XX": (urllib.parse.quote(self.ACCENT) + "/x.mp4", self.ACCENT),
             "NFD": (unicodedata.normalize("NFD", self.ACCENT) + "/x.mp4", self.ACCENT),
-            "barra dupla": (self.POSIX.replace("/", "//") + "//x.mp4", self.POSIX),
-            "JSON com \\/": (json.dumps({"src": self.POSIX + "/x.mp4"}).replace("/", "\\/"), self.POSIX),
-            "Windows com /": ("C:/Users/Review Team/x.mp4", self.WINDOWS),
+            "double slash": (self.POSIX.replace("/", "//") + "//x.mp4", self.POSIX),
+            "JSON with \\/": (json.dumps({"src": self.POSIX + "/x.mp4"}).replace("/", "\\/"), self.POSIX),
+            "Windows with /": ("C:/Users/Review Team/x.mp4", self.WINDOWS),
             "Windows file URI": ("file:///C:/Users/Review%20Team/x.mp4", self.WINDOWS),
-            "Windows com \\\\ (JSON)": (json.dumps(self.WINDOWS + "\\x.mp4"), self.WINDOWS),
-            "Windows em outra caixa": ("c:/users/review team/x.mp4", self.WINDOWS),
+            "Windows with \\\\ (JSON)": (json.dumps(self.WINDOWS + "\\x.mp4"), self.WINDOWS),
+            "Windows in another case": ("c:/users/review team/x.mp4", self.WINDOWS),
         }
         for label, (text, path) in cases.items():
             with self.subTest(label, text=text):
@@ -954,8 +955,8 @@ class SamplePlanTests(unittest.TestCase):
 
 
 def fake_kernel32(short_names):
-    """`GetShortPathNameW`/`GetLongPathNameW` de mentira, pasta por pasta (`{nome longo: nome curto}`), com o
-    contrato da API: sem espaço no buffer, devolve o tamanho com o NUL; com espaço, grava e devolve sem ele."""
+    """A fake `GetShortPathNameW`/`GetLongPathNameW`, folder by folder (`{long name: short name}`), with the API
+    contract: a buffer too small returns the size with the NUL; a large enough one is written and returns it without."""
     long_names = {short: long for long, short in short_names.items()}
 
     def api(table):

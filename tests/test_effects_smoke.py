@@ -1,12 +1,12 @@
-"""Uma rodada de verdade por área deixa no getbrolls.log as linhas `event=op` que a área promete.
+"""One real run per area leaves in getbrolls.log the `event=op` lines that the area promises.
 
-Cada teste roda o comando real (a CLI num subprocesso, com `GB_HOME` temporário) e confere só a
-estrutura: as operações esperadas estão contidas nas que o comando registrou (subconjunto, nunca
-a lista inteira nem a ordem) e toda linha `event=op` segue o esquema de `getbrolls.effects`. Nenhum
-texto de mensagem é conferido.
+Each test runs the real command (the CLI in a subprocess, with a temporary `GB_HOME`) and checks only the
+structure: the expected operations are contained in the ones the command recorded (a subset, never
+the whole list or the order) and every `event=op` line follows the schema of `getbrolls.effects`. No
+message text is checked.
 
-O ouro da 2.5 (`tests/fixtures/golden_v25/expected`) guarda as linhas do getbrolls.log de cada
-caso: o esquema de toda linha `event=op` gravada ali também é conferido.
+The 2.5 golden files (`tests/fixtures/golden_v25/expected`) keep the getbrolls.log lines of each
+case: the schema of every `event=op` line recorded there is checked too.
 """
 
 import json
@@ -20,7 +20,7 @@ from pathlib import Path
 from unittest import mock
 
 import _golden
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
 from _logs import events, home_log_lines
 from _media import skip_unless_ffmpeg
@@ -30,43 +30,43 @@ from test_logging_trail import APPROVAL_STATEMENT, APPROVER_NAME, EVIDENCE_TEXT,
 
 from getbrolls import effects
 
-# Campos que toda linha do getbrolls.log tem além dos do evento.
+# Fields that every getbrolls.log line has besides the ones of the event.
 LINE_FIELDS = {"level", "logger", "event"}
 SERVE_WAIT_S = 20.0
 
 
 def op_rows(lines):
-    """As linhas `event=op`, como dicionários."""
+    """The `event=op` lines, as dictionaries."""
     return events(lines, "op")
 
 
 def schema_problems(row):
-    """O que a linha `event=op` tem de errado contra o esquema de `effects` (lista vazia: nada)."""
+    """What is wrong in the `event=op` line against the schema of `effects` (empty list: nothing)."""
     problems = []
     missing = set(effects.FIELDS) - set(row)
     if missing:
-        problems.append(f"faltam {sorted(missing)}")
+        problems.append(f"missing {sorted(missing)}")
     extra = set(row) - set(effects.FIELDS) - effects.EXTRAS - LINE_FIELDS
     if extra:
-        problems.append(f"chaves fora do esquema {sorted(extra)}")
+        problems.append(f"keys outside the schema {sorted(extra)}")
     if row.get("operation") not in effects.OPERATIONS:
-        problems.append(f"operação desconhecida {row.get('operation')!r}")
+        problems.append(f"unknown operation {row.get('operation')!r}")
     if row.get("outcome") not in effects.OUTCOMES:
         problems.append(f"outcome {row.get('outcome')!r}")
     if not re.fullmatch(r"\d+|<MS>", str(row.get("duration_ms"))):
         problems.append(f"duration_ms {row.get('duration_ms')!r}")
     failed = row.get("outcome") in ("error", "refused")
     if failed != (row.get("error_code") is not None) or failed != (row.get("error") is not None):
-        problems.append("error_code/error só (e sempre) numa falha")
+        problems.append("error_code/error only (and always) in a failure")
     target = str(row.get("target") or "")
     if target.startswith(("/", "http:", "https:")) or re.match(r"^[A-Za-z]:[\\/]", target) or "?" in target:
-        problems.append(f"alvo sem redação {target!r}")
+        problems.append(f"target without redaction {target!r}")
     return problems
 
 
 class SchemaMixin(unittest.TestCase):
     def assert_schema(self, rows):
-        self.assertTrue(rows, "nenhuma linha event=op")
+        self.assertTrue(rows, "no event=op line")
         problems = {f"{row.get('operation')} {row.get('target')}": schema_problems(row) for row in rows}
         self.assertEqual({}, {key: value for key, value in problems.items() if value})
 
@@ -94,7 +94,7 @@ class FetchDeliverTests(SchemaMixin):
         self.assert_ops(rows, {"deliver.place", "fs.mkdir", "ledger.commit"}, command="deliver")
         placed = {row["operation"] for row in rows if row.get("command") == "deliver"}
         self.assertTrue(placed & {"fs.link", "fs.copy"}, placed)
-        # Projeto em pasta temporária: o alvo é relativo a ele, nunca o caminho absoluto.
+        # Project in a temporary folder: the target is relative to it, never the absolute path.
         self.assertTrue(all(not str(row["target"]).startswith(str(root)) for row in rows))
 
 
@@ -158,7 +158,7 @@ class ServeTests(SchemaMixin):
             log = _log_path(project)
             started = run_cli("serve", "--background", project=project)
             try:
-                # `server.start` vem do processo do servidor, que pode escrever depois do pai responder.
+                # `server.start` comes from the server process, which may write after the parent answers.
                 deadline = time.monotonic() + SERVE_WAIT_S
                 while time.monotonic() < deadline and not any(
                     row["operation"] == "server.start" for row in op_rows(log.read_text(encoding="utf-8").splitlines())
@@ -184,7 +184,7 @@ class ServeTests(SchemaMixin):
 
 
 class GoldenSchemaTests(SchemaMixin):
-    """Toda linha `event=op` que o ouro gravou (dezenas de comandos reais) segue o esquema."""
+    """Every `event=op` line that the golden files recorded (dozens of real commands) follows the schema."""
 
     def test_every_op_line_recorded_in_the_golden_follows_the_schema(self):
         rows = []

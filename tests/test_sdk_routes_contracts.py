@@ -1,15 +1,15 @@
-"""Rotas e comandos de plugin: contratos, registro, manifesto e o que o `finish()` confere."""
+"""Plugin routes and commands: contracts, registry, manifest and what `finish()` checks."""
 
 import os
 import tempfile
 import unittest
 from pathlib import Path
 
-# Any só aparece citado em cast("Any", ...); o pyright resolve a string, o pylint não.
+# Any appears only quoted in cast("Any", ...); pyright resolves the string, pylint does not.
 from typing import Any, cast  # pylint: disable=unused-import
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _plugin_pins import pin_plugins
 from test_sdk_loader import MANIFEST, LoaderTestCase
 from test_sdk_manifest import BASE, write_plugin
@@ -20,14 +20,14 @@ from getbrolls.sdk.registry import Registry, RegistryError, get_registry
 
 ROUTE_MANIFEST = {
     **MANIFEST,
-    "contributes": {"providers": ["demo"], "routes": ["demo"], "commands": ["ola"]},
+    "contributes": {"providers": ["demo"], "routes": ["demo"], "commands": ["hello"]},
 }
 
 ROUTE_CODE = """
 from getbrolls.sdk import ProviderCapabilities, RouteResult
 
 
-class Fonte:
+class Source:
     name = "demo"
     capabilities = ProviderCapabilities(search=True, url_hosts=("demo.example",), route=ROUTE_NAME)
 
@@ -44,7 +44,7 @@ class Fonte:
         return item
 
 
-class Copia:
+class Copy:
     name = "demo"
     stage = "preview"
 
@@ -52,14 +52,14 @@ class Copia:
         return RouteResult(workdir / "v.mp4")
 
 
-def ola(args, ctx):
-    return {"ola": args.get("nome", "mundo")}
+def hello(args, ctx):
+    return {"hello": args.get("name", "world")}
 
 
 def register(api):
-    api.provider(Fonte(api))
-    api.route(Copia())
-    api.command("ola", ola, "Diz olá")
+    api.provider(Source(api))
+    api.route(Copy())
+    api.command("hello", hello, "Says hello")
 """
 
 
@@ -81,8 +81,8 @@ class ContractTests(unittest.TestCase):
         result = RouteResult(Path("a.mp4"))
         self.assertIsNone(result.license)
         self.assertIsNone(ProviderCapabilities().route)
-        spec = CommandSpec("ola", "Diz olá", lambda args, ctx: {})
-        self.assertEqual("ola", spec.name)
+        spec = CommandSpec("hello", "Says hello", lambda args, ctx: {})
+        self.assertEqual("hello", spec.name)
 
     def test_command_context_reads_copies_only(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -102,31 +102,31 @@ class RegistryRouteTests(unittest.TestCase):
 
     def test_bad_stage_name_or_missing_prepare_is_refused(self):
         reg = Registry()
-        for bad in (FakeRoute("demo", "sempre"), FakeRoute("Demo Ruim"), object()):
+        for bad in (FakeRoute("demo", "always"), FakeRoute("Bad Demo"), object()):
             with self.subTest(bad=bad), self.assertRaises(RegistryError):
                 reg.add_route(cast("Any", bad), owner="demo")
 
     def test_commands_are_namespaced_by_plugin(self):
         reg = Registry()
-        reg.add_command(CommandSpec("sync", "Sincroniza", lambda a, c: {}), owner="um")
-        reg.add_command(CommandSpec("sync", "Sincroniza", lambda a, c: {}), owner="dois")
-        self.assertEqual((("um", "sync"), ("dois", "sync")), reg.command_keys())
-        self.assertIsNotNone(reg.command("dois", "sync"))
+        reg.add_command(CommandSpec("sync", "Syncs", lambda a, c: {}), owner="one")
+        reg.add_command(CommandSpec("sync", "Syncs", lambda a, c: {}), owner="two")
+        self.assertEqual((("one", "sync"), ("two", "sync")), reg.command_keys())
+        self.assertIsNotNone(reg.command("two", "sync"))
         with self.assertRaises(RegistryError):
-            reg.add_command(CommandSpec("sync", "Outra vez", lambda a, c: {}), owner="um")
+            reg.add_command(CommandSpec("sync", "Once more", lambda a, c: {}), owner="one")
         with self.assertRaises(RegistryError):
-            reg.add_command(CommandSpec("vazio", " ", lambda a, c: {}), owner="um")
+            reg.add_command(CommandSpec("empty", " ", lambda a, c: {}), owner="one")
 
     def test_remove_owner_drops_routes_and_commands(self):
         reg = Registry()
         reg.add_route(FakeRoute("demo"), owner="demo")
-        reg.add_command(CommandSpec("ola", "Diz olá", lambda a, c: {}), owner="demo")
+        reg.add_command(CommandSpec("hello", "Says hello", lambda a, c: {}), owner="demo")
         self.assertEqual(
             {
                 "provider": [],
                 "preset": [],
                 "route": ["demo"],
-                "command": ["demo:ola"],
+                "command": ["demo:hello"],
                 "exporter": [],
                 "resolver": [],
                 "environment": [],
@@ -157,7 +157,7 @@ class ManifestRouteTests(unittest.TestCase):
             self.assertEqual([], read_manifest(write_plugin(tmp, BASE))["permissions"]["paths"])
 
     def test_relative_parent_or_user_paths_are_refused(self):
-        for bad in ("relativa/pasta", "/Volumes/../etc", "~outro/Movies", "", 3):
+        for bad in ("relative/folder", "/Volumes/../etc", "~other/Movies", "", 3):
             manifest = {**BASE, "permissions": {"paths": [bad]}}
             with (
                 self.subTest(bad=bad),
@@ -169,7 +169,7 @@ class ManifestRouteTests(unittest.TestCase):
 
 
 class PluginApiRouteTests(LoaderTestCase):
-    # ROUTE_MANIFEST nunca é mutado; serve só de fixture padrão compartilhada.
+    # ROUTE_MANIFEST is never mutated; it is only a shared default fixture.
     def load(self, manifest=ROUTE_MANIFEST, code=None):  # pylint: disable=dangerous-default-value
         self.install(manifest, code=code or route_code())
         pin_plugins("demo")
@@ -181,23 +181,23 @@ class PluginApiRouteTests(LoaderTestCase):
         self.assertEqual("enabled", reg.plugins["demo"]["status"], reg.plugins["demo"]["reason"])
         self.assertEqual("demo", reg.owner("route", "demo"))
         self.assertEqual("preview", reg.route_stage("demo"))
-        spec = reg.command("demo", "ola")
+        spec = reg.command("demo", "hello")
         self.assertIsNotNone(spec)
-        self.assertEqual("Diz olá", cast("CommandSpec", spec).help)
+        self.assertEqual("Says hello", cast("CommandSpec", spec).help)
 
     def test_route_name_follows_the_prefix_rule(self):
-        # A capability aponta de fato para a rota `alheia` (antes o `.replace`
-        # de `route=ROUTE_NAME` não achava nada — `route_code()` já tinha trocado o nome).
-        code = route_code('"alheia"').replace('class Copia:\n    name = "demo"', 'class Copia:\n    name = "alheia"')
-        self.assertNotEqual(route_code('"alheia"'), code)
-        self.assertIn('route="alheia"', code)
-        manifest = {**ROUTE_MANIFEST, "contributes": {**ROUTE_MANIFEST["contributes"], "routes": ["alheia"]}}
+        # The capability really points to the route `foreign` (before, the `.replace`
+        # of `route=ROUTE_NAME` found nothing: `route_code()` had already replaced the name).
+        code = route_code('"foreign"').replace('class Copy:\n    name = "demo"', 'class Copy:\n    name = "foreign"')
+        self.assertNotEqual(route_code('"foreign"'), code)
+        self.assertIn('route="foreign"', code)
+        manifest = {**ROUTE_MANIFEST, "contributes": {**ROUTE_MANIFEST["contributes"], "routes": ["foreign"]}}
         reg = self.load(manifest, code)
         self.assertEqual("failed", reg.plugins["demo"]["status"])
-        self.assertIn("começar por demo_", reg.plugins["demo"]["reason"])
+        self.assertIn("start with demo_", reg.plugins["demo"]["reason"])
 
     def test_capability_must_point_to_a_route_of_the_same_plugin(self):
-        reg = self.load(code=route_code('"demo_outra"'))
+        reg = self.load(code=route_code('"demo_other"'))
         self.assertEqual("failed", reg.plugins["demo"]["status"])
         self.assertIn("capabilities.route", reg.plugins["demo"]["reason"])
         self.assertIsNone(reg.route("demo"))

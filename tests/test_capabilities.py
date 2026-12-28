@@ -1,4 +1,4 @@
-"""`capabilities --json`: o manifesto de comandos é derivado do parser, nunca escrito à mão."""
+"""`capabilities --json`: the command manifest comes from the parser, never written by hand."""
 
 import contextlib
 import json
@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
 from _paths import ROOT
 from _plugin_pins import pin_plugins
@@ -24,8 +24,8 @@ from getbrolls.errors import DataRootError
 from getbrolls.sdk import marketplace, schemas
 
 WHEEL = _paths.Install("wheel", Path("site") / "getbrolls", Path("site") / "getbrolls" / "_data", None)
-BROKEN_CODE = "raise SystemExit('não devia rodar')\n"
-COMMAND_MANIFEST = {**MANIFEST, "contributes": {"commands": ["contar", "lista"]}}
+BROKEN_CODE = "raise SystemExit('this must not run')\n"
+COMMAND_MANIFEST = {**MANIFEST, "contributes": {"commands": ["count", "list"]}}
 
 
 def subcommands():
@@ -84,7 +84,7 @@ class ManifestShapeTests(unittest.TestCase):
         self.assertIs(False, commands["fetch"]["read_only"])
         self.assertEqual([], commands["fetch"]["read_only_actions"])
         self.assertIs(True, commands["providers"]["read_only"])
-        # `check` executa o `register()` do plugin (código de terceiros): o core não promete que só lê.
+        # `check` runs the plugin's `register()` (third-party code): the core does not promise that it only reads.
         self.assertEqual(["list", "marketplace-list", "search"], commands["plugins"]["read_only_actions"])
 
     def test_exit_codes_come_from_cli_constants(self):
@@ -111,7 +111,7 @@ class ManifestShapeTests(unittest.TestCase):
 
 
 class InvocationTests(unittest.TestCase):
-    """`invocation` é orientação que roda, sem caminho desta máquina, por origem da instalação."""
+    """`invocation` is a command that really runs, with no path from this machine, for each kind of installation."""
 
     def setUp(self):
         _paths.install.cache_clear()
@@ -170,33 +170,33 @@ class PluginCommandTests(LoaderTestCase):
         rows = capabilities.describe(build_parser())["plugin_commands"]
         self.assertEqual(
             [
-                {"plugin": "demo", "command": "contar", "status": "enabled", "argv": ["x", "demo", "contar"]},
-                {"plugin": "demo", "command": "lista", "status": "enabled", "argv": ["x", "demo", "lista"]},
+                {"plugin": "demo", "command": "count", "status": "enabled", "argv": ["x", "demo", "count"]},
+                {"plugin": "demo", "command": "list", "status": "enabled", "argv": ["x", "demo", "list"]},
             ],
             rows,
         )
 
     def test_broken_plugins_are_listed_as_problems_in_order(self):
         self.install(COMMAND_MANIFEST)
-        for ident in ("zeta", "alfa"):
+        for ident in ("zeta", "alpha"):
             folder = self.home / "plugins" / ident
             folder.mkdir(parents=True)
             (folder / "getbrolls-plugin.json").write_text("{", encoding="utf-8")
         manifest = capabilities.describe(build_parser())
         problems = manifest["plugins_problems"]
-        self.assertEqual(["alfa", "zeta"], [row["plugin"] for row in problems])
+        self.assertEqual(["alpha", "zeta"], [row["plugin"] for row in problems])
         self.assertEqual({"invalid"}, {row["status"] for row in problems})
         self.assertTrue(all(row["reason"] for row in problems))
         self.assertEqual({"plugin", "status", "reason"}, set(problems[0]))
-        self.assertNotIn("demo", [row["plugin"] for row in problems], "disabled não é problema")
+        self.assertNotIn("demo", [row["plugin"] for row in problems], "disabled is not a problem")
 
     def test_a_problem_reason_names_the_plugin_folder_under_gb_home_not_the_machine_path(self):
-        # GB_HOME fora da pasta pessoal (o TMPDIR padrão do macOS, um disco externo): `~` não cobre.
-        folder = self.home.resolve() / "plugins" / "quebrado"
-        row = {"id": "quebrado", "status": "failed", "reason": f"FileNotFoundError: {folder}/dados.json"}
+        # GB_HOME outside the personal folder (the default TMPDIR of macOS, an external disk): `~` does not cover it.
+        folder = self.home.resolve() / "plugins" / "broken"
+        row = {"id": "broken", "status": "failed", "reason": f"FileNotFoundError: {folder}/data.json"}
         with patch.object(capabilities.loader, "inventory", return_value=[row]):
             problems = capabilities.describe(build_parser())["plugins_problems"]
-        self.assertEqual("FileNotFoundError: $GB_HOME/plugins/quebrado/dados.json", problems[0]["reason"])
+        self.assertEqual("FileNotFoundError: $GB_HOME/plugins/broken/data.json", problems[0]["reason"])
 
     def test_no_problems_is_an_empty_list(self):
         self.assertEqual([], capabilities.describe(build_parser())["plugins_problems"])
@@ -213,11 +213,11 @@ class MarketplaceRowsTests(MarketplaceTestCase):
     def test_capabilities_lists_marketplaces_offline_and_sorted(self):
         self.assertEqual([], capabilities.describe(build_parser())["marketplaces"])
         marketplace.add(str(self.index_repo(name="zeta", folder="z")))
-        marketplace.add(str(self.index_repo(name="alfa", folder="a")))
-        marketplace.set_policy(frozenset({"alfa"}))
+        marketplace.add(str(self.index_repo(name="alpha", folder="a")))
+        marketplace.set_policy(frozenset({"alpha"}))
         with self.no_network():
             rows = capabilities.describe(build_parser())["marketplaces"]
-        self.assertEqual(["alfa", "zeta"], [row["name"] for row in rows])
+        self.assertEqual(["alpha", "zeta"], [row["name"] for row in rows])
         self.assertEqual({"name", "commit", "plugins", "allowed", "official", "problem"}, set(rows[0]))
         self.assertEqual([True, False], [row["allowed"] for row in rows])
         self.assertEqual([1, 1], [row["plugins"] for row in rows])
@@ -250,9 +250,9 @@ class CapabilitiesCliTests(unittest.TestCase):
         self.assertEqual(run_cli("capabilities"), run_cli("capabilities", "--json"))
 
     def test_missing_install_data_is_a_prerequisite_error(self):
-        # Sem os arquivos de dados não há schema nem plugins para descrever: sai 4, como os outros comandos.
+        # Without the data files there is no schema and no plugin to describe: exit 4, like the other commands.
         def missing(*_args, **_kwargs):
-            raise DataRootError("dados ausentes")
+            raise DataRootError("missing data")
 
         # `schemas.load` is cached per process: a schema an earlier test already read would never touch the
         # missing data root. Start cold (and leave it cold) so the result does not depend on the test order.

@@ -8,8 +8,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 from getbrolls import acquisition, commands, providers, runtime
 from getbrolls.acquisition import prepare_source
@@ -105,7 +105,7 @@ class IntervalCacheIndexTests(unittest.TestCase):
             ledger = Ledger(project)
             c = self._candidate()
 
-            def fake_download_segment(url, target, start, end):
+            def fake_download_segment(url, target, start, end, *, creator=None):
                 Path(target).write_bytes(b"fake-video-bytes")
                 return target
 
@@ -144,7 +144,7 @@ class IntervalCacheIndexTests(unittest.TestCase):
             ledger = Ledger(project)
             c = self._candidate()
 
-            def fake_download_segment(url, target, start, end):
+            def fake_download_segment(url, target, start, end, *, creator=None):
                 Path(target).write_bytes(f"bytes-{start}-{end}".encode())
                 return target
 
@@ -178,13 +178,13 @@ class SearchSummaryMentionsFailedSourcesTests(unittest.TestCase):
             "excluded_by_rules": 0,
         }
         line = commands.FLOW_SUMMARIES["search"](result)
-        self.assertIn("2 fonte(s) falharam", line)
+        self.assertIn("2 source(s) failed", line)
 
     def test_summary_line_omits_failed_suffix_when_no_errors(self):
 
         result = {"items": [{"id": "a"}], "errors": [], "excluded_by_rules": 0}
         line = commands.FLOW_SUMMARIES["search"](result)
-        self.assertNotIn("falharam", line)
+        self.assertNotIn("failed", line)
 
 
 class CoversGuardTests(unittest.TestCase):
@@ -264,7 +264,7 @@ class IndexRobustnessTests(unittest.TestCase):
             cache = Path(tmp)
             acquisition._save_index(cache, {"a": []})
             mode = stat.S_IMODE((cache / acquisition.INDEX_NAME).stat().st_mode)
-            if os.name != "nt":  # Windows não tem bits POSIX de permissão
+            if os.name != "nt":  # Windows has no POSIX permission bits
                 self.assertEqual(mode, 0o600)
 
 

@@ -1,9 +1,10 @@
-"""Leitura do `plugins.json`: conteúdo ruim é dado inválido, arquivo que não dá para ler é E/S.
+"""Reading `plugins.json`: bad content is invalid data, a file that cannot be read is I/O.
 
-- JSON quebrado ou fora do schema continua `ValueError` (`INVALID_DATA`), com a dica de corrigir ou apagar;
-- pasta, FIFO ou arquivo sem permissão no lugar do `plugins.json` é `OSError` (`IO_ERROR`), sem mandar apagar;
-- um `plugins.json` válido lê igual;
-- `doctor` e `capabilities` continuam relatando, com `plugins_error` de E/S no lugar de parar.
+- broken JSON or JSON outside the schema is still `ValueError` (`INVALID_DATA`), with the hint to fix or delete it;
+- a folder, a FIFO or a file without permission in place of `plugins.json` is `OSError` (`IO_ERROR`), and the message
+  does not say to delete it;
+- a valid `plugins.json` reads the same;
+- `doctor` and `capabilities` still report, with an I/O `plugins_error` instead of stopping.
 """
 
 import errno
@@ -16,7 +17,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import side effect: defines GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
 from _posix import POSIX_OS, effective_uid
 
@@ -42,7 +43,7 @@ class PluginStateReadTests(unittest.TestCase):
         if expected_errno is not None:
             self.assertEqual(expected_errno, caught.exception.errno)
         self.assertEqual(str(self.path), str(caught.exception.filename))
-        self.assertNotIn("apague", str(caught.exception))
+        self.assertNotIn("delete", str(caught.exception))
         return caught.exception
 
     def unreadable(self):
@@ -54,12 +55,12 @@ class PluginStateReadTests(unittest.TestCase):
         self.path.mkdir()
         self.assert_io_refusal(errno.EINVAL)
 
-    @unittest.skipIf(WINDOWS, "FIFO não existe no Windows")
+    @unittest.skipIf(WINDOWS, "Windows has no FIFO")
     def test_a_fifo_at_plugins_json_is_an_io_refusal(self):
         POSIX_OS.mkfifo(self.path)
         self.assert_io_refusal(errno.EINVAL)
 
-    @unittest.skipIf(WINDOWS or ROOT_USER, "chmod 000 não barra o root nem vale no Windows")
+    @unittest.skipIf(WINDOWS or ROOT_USER, "chmod 000 does not stop root and has no effect on Windows")
     def test_an_unreadable_plugins_json_is_an_io_refusal(self):
         self.unreadable()
         self.assert_io_refusal(errno.EACCES)
@@ -70,8 +71,8 @@ class PluginStateReadTests(unittest.TestCase):
                 self.path.write_bytes(raw)
                 with self.assertRaises(ValueError) as caught:
                     plugin_state.read_state()
-                self.assertIn("plugins.json inválido em $GB_HOME/plugins.json", str(caught.exception))
-                self.assertIn("apague", str(caught.exception))
+                self.assertIn("plugins.json is not valid at $GB_HOME/plugins.json", str(caught.exception))
+                self.assertIn("delete", str(caught.exception))
 
     def test_a_valid_state_reads_the_same(self):
         state = {"enabled": {"demo": {"sha256": "a" * 64, "version": "0.1.0"}}, "sources": {}}
@@ -84,7 +85,7 @@ class PluginStateReadTests(unittest.TestCase):
 
 
 class PluginStateCliTests(unittest.TestCase):
-    """A CLI relata a pasta ou o arquivo sem permissão como `IO_ERROR` (saída 1), sem mandar apagar."""
+    """The CLI reports the folder or the file without permission as `IO_ERROR` (exit 1), without saying to delete it."""
 
     def setUp(self):
         self.home = Path(tempfile.mkdtemp(prefix="gb-home-"))
@@ -97,7 +98,7 @@ class PluginStateCliTests(unittest.TestCase):
     def assert_io_error(self, error):
         self.assertEqual("IO_ERROR", error["error_code"])
         self.assertIn("$GB_HOME/plugins.json", error["error"])
-        self.assertNotIn("apague", error["error"])
+        self.assertNotIn("delete", error["error"])
         self.assertNotIn(str(self.home), error["error"])
 
     def test_list_and_disable_report_a_folder_as_io_error(self):
@@ -106,7 +107,7 @@ class PluginStateCliTests(unittest.TestCase):
             with self.subTest(args=args):
                 self.assert_io_error(self.run_plugins(*args))
 
-    @unittest.skipIf(WINDOWS or ROOT_USER, "chmod 000 não barra o root nem vale no Windows")
+    @unittest.skipIf(WINDOWS or ROOT_USER, "chmod 000 does not stop root and has no effect on Windows")
     def test_list_reports_an_unreadable_file_as_io_error(self):
         self.path.write_text(json.dumps({"enabled": {}}), encoding="utf-8")
         self.path.chmod(0)
@@ -117,14 +118,14 @@ class PluginStateCliTests(unittest.TestCase):
         self.path.write_text("{", encoding="utf-8")
         error = self.run_plugins("--action", "list")
         self.assertEqual("INVALID_DATA", error["error_code"])
-        self.assertIn("plugins.json inválido em $GB_HOME/plugins.json", error["error"])
+        self.assertIn("plugins.json is not valid at $GB_HOME/plugins.json", error["error"])
 
 
 class PluginStateDiagnosticsTests(unittest.TestCase):
-    """`doctor` e `capabilities` não param quando o `plugins.json` não dá para ler: relatam `plugins_error`."""
+    """`doctor` and `capabilities` do not stop when `plugins.json` cannot be read: they report `plugins_error`."""
 
     def fresh_home(self):
-        """Um `$GB_HOME` novo por caso, com `plugins/` (o `capabilities` só lê o inventário com a pasta)."""
+        """A new `$GB_HOME` per case, with `plugins/` (`capabilities` only reads the inventory with that folder)."""
         home = Path(tempfile.mkdtemp(prefix="gb-home-"))
         self.addCleanup(shutil.rmtree, home, ignore_errors=True)
         (home / "plugins").mkdir()
@@ -144,7 +145,7 @@ class PluginStateDiagnosticsTests(unittest.TestCase):
         self.addCleanup(path.chmod, 0o600)
 
     def unreadable_cases(self):
-        cases = [("pasta", self.folder)]
+        cases = [("folder", self.folder)]
         if not WINDOWS:
             cases.append(("FIFO", self.fifo))
         if not (WINDOWS or ROOT_USER):
@@ -159,7 +160,7 @@ class PluginStateDiagnosticsTests(unittest.TestCase):
                 payload = run_cli(command, env={"GB_HOME": str(home)})
                 error = payload["plugins_error"]
                 self.assertIn("$GB_HOME/plugins.json", error)
-                self.assertNotIn("apague", error)
+                self.assertNotIn("delete", error)
                 self.assertNotIn(str(home), error)
                 yield payload
 

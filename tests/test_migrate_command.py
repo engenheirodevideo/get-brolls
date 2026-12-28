@@ -1,4 +1,4 @@
-"""`migrate`: adota o layout 1 num projeto antigo só acrescentando `project.json`."""
+"""`migrate`: adopts layout 1 in an old project just by adding `project.json`."""
 
 import json
 import shutil
@@ -7,19 +7,19 @@ import unittest
 import uuid
 from pathlib import Path
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
 from _listing import is_platform_lock
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 from getbrolls import layout
 from getbrolls.sdk import schemas
 from getbrolls.sdk.jsonschema import errors
 
-# Infraestrutura de auditoria e trava: `audited()` as grava em qualquer comando que escreve.
+# Audit and lock infrastructure: `audited()` writes them in any command that writes.
 INFRA = {"diagnostics.jsonl", ".command.lock", "getbrolls.log"}
 OLD_ID = str(uuid.uuid4())
-ROTEIRO = "---\ntype: roteiro\ngenero: reels\ntema: Teste\ncliente: acme-corp\n---\n\n## Cena 1\n"
+ROTEIRO = "---\ntype: roteiro\ngenero: reels\ntema: Test\ncliente: acme-corp\n---\n\n## Scene 1\n"
 
 
 def snapshot(root):
@@ -84,7 +84,7 @@ class MigrateCommandTests(unittest.TestCase):
         (self.project / "project.json").write_text("{", encoding="utf-8")
         found = run_cli("status", project=self.project)["layout"]
         self.assertEqual(0, found["version"])
-        self.assertIn("JSON inválido", found["problem"])
+        self.assertIn("is not valid JSON", found["problem"])
 
     def test_invalid_manifest_id_gets_a_new_uuid(self):
         self.write_manifest({"schema_version": 1, "project_id": "not-a-uuid", "items": []})
@@ -95,7 +95,7 @@ class MigrateCommandTests(unittest.TestCase):
         self.assertEqual(plan["doc"]["id"], doc["id"])
 
     def test_plan_shows_the_id_that_apply_writes(self):
-        for raw in (OLD_ID, OLD_ID.upper(), "proj-antigo", None):
+        for raw in (OLD_ID, OLD_ID.upper(), "old-proj", None):
             with self.subTest(raw=raw):
                 (self.project / "project.json").unlink(missing_ok=True)
                 self.write_manifest({"schema_version": 1, "items": [], **({"project_id": raw} if raw else {})})
@@ -103,7 +103,7 @@ class MigrateCommandTests(unittest.TestCase):
                 applied = run_cli("migrate", "--action", "apply", project=self.project)
                 if raw is None:
                     self.assertIsNone(plan["doc"]["id"])
-                    self.assertTrue(any("gerado" in note for note in plan["notes"]), plan["notes"])
+                    self.assertTrue(any("will be generated" in note for note in plan["notes"]), plan["notes"])
                 else:
                     self.assertEqual(plan["doc"]["id"], applied["id"])
                 self.assertEqual(applied["id"], layout.project_id(self.project))
@@ -112,21 +112,21 @@ class MigrateCommandTests(unittest.TestCase):
         self.write_manifest(upper)
         plan = run_cli("migrate", "--action", "plan", project=self.project)
         self.assertEqual(OLD_ID, plan["doc"]["id"])
-        self.assertTrue(any("minúsculas" in note for note in plan["notes"]), plan["notes"])
+        self.assertTrue(any("lowercase" in note for note in plan["notes"]), plan["notes"])
 
     def test_nonexistent_project_is_refused_and_nothing_is_created(self):
-        ghost = self.base / "nao-existe"
+        ghost = self.base / "missing"
         for action in ("plan", "apply"):
             with self.subTest(action=action):
                 refused = run_cli("migrate", "--action", action, project=ghost, expect=1)
-                self.assertIn("não é uma pasta", refused["error"])
+                self.assertIn("is not a folder", refused["error"])
                 self.assertFalse(ghost.exists())
 
     def test_plan_warns_about_a_user_broll_folder(self):
         (self.project / "broll").mkdir()
-        (self.project / "broll" / "meu-corte.mp4").write_bytes(b"da pessoa")
+        (self.project / "broll" / "my-cut.mp4").write_bytes(b"from the person")
         plan = run_cli("migrate", "--action", "plan", project=self.project)
-        self.assertTrue(any("broll/" in note and "clipes finais" in note for note in plan["notes"]), plan["notes"])
+        self.assertTrue(any("broll/" in note and "final clips" in note for note in plan["notes"]), plan["notes"])
         applied = run_cli("migrate", "--action", "apply", project=self.project)
         self.assertTrue(any(w["code"] == "MIGRATE_BROLL_EXISTS" for w in applied["warnings"]), applied)
 
@@ -139,7 +139,7 @@ class MigrateCommandTests(unittest.TestCase):
 
     def test_unregistered_client_is_a_warning_not_an_error(self):
         plan = run_cli("migrate", "--action", "plan", "--client", "ghost-co", project=self.project)
-        self.assertTrue(any("ghost-co" in note and "registr" in note for note in plan["notes"]))
+        self.assertTrue(any("ghost-co" in note and "not registered" in note for note in plan["notes"]))
 
     def test_bad_client_slug_is_a_usage_error(self):
         refused = run_cli("migrate", "--action", "plan", "--client", "ACME", project=self.project, expect=2)
@@ -160,22 +160,23 @@ class MigrateCommandTests(unittest.TestCase):
         before = snapshot(self.project)
         again = run_cli("migrate", "--action", "apply", project=self.project)
         self.assertEqual((False, first["id"]), (again["changed"], again["id"]))
-        self.assertIn("nada a migrar", again["summary"]["line"])
+        self.assertIn("nothing to migrate", again["summary"]["line"])
         self.assertEqual(before, snapshot(self.project))
         plan = run_cli("migrate", "--action", "plan", project=self.project)
         self.assertFalse(plan["changed"])
-        self.assertIn("nada a migrar", plan["summary"]["line"])
+        self.assertIn("nothing to migrate", plan["summary"]["line"])
 
     def test_broken_project_json_is_refused_and_preserved(self):
         (self.project / "project.json").write_text("{", encoding="utf-8")
         refused = run_cli("migrate", "--action", "apply", project=self.project, expect=1)
         self.assertIn("project.json", refused["error"])
         self.assertEqual("{", (self.project / "project.json").read_text(encoding="utf-8"))
+        self.assertIn("restore a valid copy). migrate does not overwrite it", refused["error"])
 
     def test_pending_journal_is_refused(self):
         (self.project / "brolls" / ".pending-transaction.json").write_text("{}", encoding="utf-8")
         refused = run_cli("migrate", "--action", "apply", project=self.project, expect=1)
-        self.assertIn("interrompida", refused["error"])
+        self.assertIn("interrupted", refused["error"])
         self.assertFalse((self.project / "project.json").exists())
         self.assertTrue((self.project / "brolls" / ".pending-transaction.json").exists())
 

@@ -51,8 +51,8 @@ from getbrolls.rendering import render
 from getbrolls.review import latest_review_file
 from getbrolls.runtime import OperationError
 
-EVIDENCE = "Material próprio de teste sintético."
-APPROVAL_STATEMENT = "Aprovo este trecho para o vídeo."
+EVIDENCE = "Own synthetic test material."
+APPROVAL_STATEMENT = "I approve this shot for the video."
 
 
 def _project(tmp, duration=3):
@@ -92,7 +92,7 @@ def _item(root, cid):
 
 def _review_payload(page):
     match = re.search(r"window.GETBROLLS_REVIEW=(.*?);</script>", page)
-    assert match, "review.html sem o payload embutido"
+    assert match, "review.html without the embedded payload"
     return json.loads(match.group(1))
 
 
@@ -118,13 +118,14 @@ class RejectAfterFetchClearsOutputTests(unittest.TestCase):
             clip = root / "brolls" / out["output"]["path"]
             self.assertTrue(clip.exists())
 
-            run_cli("reject", "--candidate", cid, "--reason", "Não serve mais.", "--project", root)
+            run_cli("reject", "--candidate", cid, "--reason", "It does not work anymore.", "--project", root)
 
             item = _item(root, cid)
             self.assertEqual("rejected", item["approval"]["status"])
             self.assertEqual("rejected", item["state"])
             self.assertIsNone(item["output"]["path"])
-            self.assertIsNone(item["output"]["sha256"])
+            # Not a clip in the record: only what lets `fetch` use this file again after a new approval.
+            self.assertEqual(out["output"]["sha256"], item["output"]["sha256"])
             self.assertFalse(item["output"]["verified"])
             # The canonical clip under brolls/ is never deleted; only the manifest
             # stops pointing at it.
@@ -138,7 +139,7 @@ class RejectAfterFetchClearsOutputTests(unittest.TestCase):
             self.assertEqual(0, status["counts"]["verified"])
 
     def test_deliver_after_reject_sweeps_the_untouched_delivered_link(self):
-        """O hardlink que sobrou em `entrega/` é nosso; o `deliver` seguinte o varre com exit 0."""
+        """The hardlink left in `entrega/` is ours; the next `deliver` sweeps it with exit 0."""
         with tempfile.TemporaryDirectory() as tmp:
             root, src = _project(tmp)
             cid, _base, out = _collected_candidate(root, src)
@@ -146,13 +147,13 @@ class RejectAfterFetchClearsOutputTests(unittest.TestCase):
             delivered = root / first["items"][0]["path"]
             self.assertTrue(delivered.is_file())
 
-            run_cli("reject", "--candidate", cid, "--reason", "Não serve mais.", "--project", root)
+            run_cli("reject", "--candidate", cid, "--reason", "It does not work anymore.", "--project", root)
             again = run_cli("deliver", project=root)
 
             self.assertFalse(delivered.exists())
             self.assertIn(delivered.relative_to(root / "entrega").as_posix(), again["removed"])
             self.assertEqual([], again["kept"])
-            # O clipe canônico continua em brolls/.
+            # The canonical clip is still in brolls/.
             self.assertTrue((root / "brolls" / out["output"]["path"]).is_file())
 
     def test_import_review_rejection_clears_output_too(self):
@@ -174,7 +175,8 @@ class RejectAfterFetchClearsOutputTests(unittest.TestCase):
             self.assertEqual("rejected", item["approval"]["status"])
             self.assertEqual("rejected", item["state"])
             self.assertIsNone(item["output"]["path"])
-            self.assertIsNone(item["output"]["sha256"])
+            # Not a clip in the record: only what lets `fetch` use this file again after a new approval.
+            self.assertEqual(out["output"]["sha256"], item["output"]["sha256"])
             self.assertFalse(item["output"]["verified"])
 
             status = run_cli("status", project=root)
@@ -195,7 +197,7 @@ class ApproveClearsStaleRejectionTests(unittest.TestCase):
             ledger.add(item)
             ledger.save("fixture")
 
-            run_cli("reject", "--candidate", "local:x", "--reason", "Motivo do descarte.", "--project", tmp)
+            run_cli("reject", "--candidate", "local:x", "--reason", "Reason for the rejection.", "--project", tmp)
             self.assertIn("rejection", Ledger(tmp).get("local:x"))
 
             run_cli(
@@ -219,10 +221,11 @@ class ApproveClearsStaleRejectionTests(unittest.TestCase):
             ledger = Ledger(tmp)
             item = candidate("local", "y", "Reject then approve via review")
             set_segment(item, 0, 1)
+            item["preview"]["poster_path"] = "previews/shot.jpg"
             ledger.add(item)
             ledger.save("fixture")
 
-            run_cli("reject", "--candidate", "local:y", "--reason", "Motivo do descarte.", "--project", tmp)
+            run_cli("reject", "--candidate", "local:y", "--reason", "Reason for the rejection.", "--project", tmp)
             self.assertIn("rejection", Ledger(tmp).get("local:y"))
 
             page = Path(render(Ledger(tmp))).read_text(encoding="utf-8")
@@ -352,6 +355,7 @@ class LatestReviewFileTieBreakTests(unittest.TestCase):
             ledger = Ledger(tmp)
             item = candidate("local", "one", "Synthetic")
             set_segment(item, 0, 1)
+            item["preview"]["poster_path"] = "previews/shot.jpg"
             ledger.add(item)
             ledger.save("fixture")
 
@@ -395,7 +399,7 @@ class ManifestItemSchemaVersionTests(unittest.TestCase):
     def test_an_item_without_a_schema_version_key_still_loads(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = self._manifest_path(tmp)
-            item = candidate("local", "legacy", "Manifesto antigo")
+            item = candidate("local", "legacy", "Old manifest")
             del item["schema_version"]
             raw = json.dumps({"schema_version": 1, "items": [item]})
             path.write_text(raw, encoding="utf-8")
@@ -406,14 +410,14 @@ class ManifestItemSchemaVersionTests(unittest.TestCase):
     def test_an_item_with_an_unknown_schema_version_is_refused(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = self._manifest_path(tmp)
-            item = candidate("local", "future", "Manifesto de versão futura")
+            item = candidate("local", "future", "Manifest of a future version")
             item["schema_version"] = 2
             raw = json.dumps({"schema_version": 1, "items": [item]})
             path.write_text(raw, encoding="utf-8")
 
             error = run_cli("status", project=tmp, expect=1)
             self.assertEqual("INVALID_DATA", error["error_code"])
-            self.assertIn("manifest.json inválido", error["error"])
+            self.assertIn("manifest.json is not valid", error["error"])
             self.assertEqual(raw, path.read_text(encoding="utf-8"))
 
     def test_an_item_schema_version_of_true_or_a_float_is_refused(self):
@@ -424,19 +428,19 @@ class ManifestItemSchemaVersionTests(unittest.TestCase):
         for bad_value in (True, 1.0):
             with self.subTest(schema_version=bad_value), tempfile.TemporaryDirectory() as tmp:
                 path = self._manifest_path(tmp)
-                item = candidate("local", "future", "Manifesto de versão futura")
+                item = candidate("local", "future", "Manifest of a future version")
                 item["schema_version"] = bad_value
                 raw = json.dumps({"schema_version": 1, "items": [item]})
                 path.write_text(raw, encoding="utf-8")
 
                 error = run_cli("status", project=tmp, expect=1)
                 self.assertEqual("INVALID_DATA", error["error_code"])
-                self.assertIn("manifest.json inválido", error["error"])
+                self.assertIn("manifest.json is not valid", error["error"])
 
     def test_an_item_schema_version_of_the_real_int_1_still_loads(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = self._manifest_path(tmp)
-            item = candidate("local", "legacy", "Manifesto com schema_version 1")
+            item = candidate("local", "legacy", "Manifest with schema_version 1")
             item["schema_version"] = 1
             raw = json.dumps({"schema_version": 1, "items": [item]})
             path.write_text(raw, encoding="utf-8")
@@ -449,7 +453,7 @@ class ReviewTemplateVersionTypeConfusionTests(unittest.TestCase):
     """Item 5 (review side): `import_review` compared `templateVersion` with plain
     `!=`, so a float like `2.0` (`2.0 == 2`) silently passed as if it were the real
     int `REVIEW_TEMPLATE_VERSION`. Must mirror `validate_manifest`'s `type(...) is
-    int` strictness and still be refused with the usual "outra coleta" message."""
+    int` strictness and still be refused with the usual "another collection" message."""
 
     def _payload(self, ledger):
         page = Path(render(ledger)).read_text(encoding="utf-8")
@@ -469,7 +473,7 @@ class ReviewTemplateVersionTypeConfusionTests(unittest.TestCase):
             payload["templateVersion"] = 2.0
             path = _save_review(ledger, payload, "20260918-100000.json")
             error = run_cli("import-review", "--file", str(path), "--by", "reviewer", project=tmp, expect=1)
-            self.assertIn("outra coleta", error["error"])
+            self.assertIn("another collection", error["error"])
 
     def test_a_boolean_template_version_is_refused(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -482,13 +486,14 @@ class ReviewTemplateVersionTypeConfusionTests(unittest.TestCase):
             payload["templateVersion"] = True
             path = _save_review(ledger, payload, "20260918-100000.json")
             error = run_cli("import-review", "--file", str(path), "--by", "reviewer", project=tmp, expect=1)
-            self.assertIn("outra coleta", error["error"])
+            self.assertIn("another collection", error["error"])
 
     def test_the_real_int_template_version_still_works(self):
         with tempfile.TemporaryDirectory() as tmp:
             ledger = Ledger(tmp)
             item = candidate("local", "one", "Synthetic")
             set_segment(item, 0, 1)
+            item["preview"]["poster_path"] = "previews/shot.jpg"
             ledger.add(item)
             ledger.save("fixture")
             path = _save_review(ledger, self._payload(ledger), "20260918-100000.json")
@@ -518,7 +523,7 @@ class PermitOnPendingCandidateTests(unittest.TestCase):
 
             refused = run_cli("fetch", *base, expect=1)
             self.assertEqual("INVALID_DATA", refused["error_code"])
-            self.assertIn("Aprovação humana ausente ou inválida", refused["message"])
+            self.assertIn("There is no valid human approval", refused["message"])
             self.assertIsNone(_item(root, cid)["output"]["path"])
 
 

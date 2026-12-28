@@ -191,7 +191,7 @@ def _ensure_private_file(path):
 
 
 def _writable(target):
-    """Liga a escrita do dono em `target` (e leitura/entrada, se for pasta); link não é tocado."""
+    """Turn on the owner's write permission on `target` (and read/enter, for a folder); a link is not touched."""
     with contextlib.suppress(OSError):
         mode = target.lstat().st_mode
         if stat.S_ISLNK(mode):
@@ -205,9 +205,9 @@ _REMOVE_FUNCS = (os.unlink, os.remove, os.rmdir)
 
 
 def _removable(target):
-    """Libera leitura+execução+escrita do dono numa pasta (0o700) ou escrita numa
-    entrada comum (0o600); link não é tocado. Só precisa ser permissivo o
-    suficiente para apagar — chamada apenas na retentativa do force_rmtree."""
+    """Give the owner read+execute+write on a folder (0o700) or write on a common
+    entry (0o600); a link is not touched. It only has to be permissive enough
+    to delete: it is called only in the retry of force_rmtree."""
     with contextlib.suppress(OSError):
         mode = target.lstat().st_mode
         if stat.S_ISLNK(mode):
@@ -216,23 +216,23 @@ def _removable(target):
 
 
 def force_rmtree(path, *, target=None):
-    """Apaga `path` inteiro mesmo com entrada somente-leitura; pasta ausente não é erro.
+    """Delete the whole `path` even with a read-only entry in it; a missing folder is not an error.
 
-    O Git para Windows grava objetos (`.git/objects/**`) como somente-leitura, e o
-    Windows não apaga arquivo somente-leitura — `rmtree(..., ignore_errors=True)`
-    deixava um `.git` dentro do plugin instalado e `.install-*` acumulando. Na
-    falha, libera a escrita da entrada (e da pasta de cima, se ela ainda é parte da
-    árvore — nunca a pasta que CONTÉM `path`) e tenta de novo.
+    Git for Windows writes objects (`.git/objects/**`) as read-only, and Windows does
+    not delete a read-only file: `rmtree(..., ignore_errors=True)` left a `.git` inside
+    the installed plugin and `.install-*` piling up. On a failure, it gives write
+    permission on the entry (and on the folder above it, if that is still part of the
+    tree, never the folder that CONTAINS `path`) and tries again.
 
-    Numa pasta sem leitura/execução (uma pasta comum plantada pelo dono do plugin,
-    não um objeto git), o walk por fd do `rmtree` chama a retentativa com
-    `func=os.open`/`os.scandir`/`os.lstat` (não `os.unlink`/`os.rmdir`/`os.remove`)
-    — chamar `func(failed)` sem os argumentos certos levantaria `TypeError`. Nesse
-    caso, depois de liberar a permissão, a subárvore é apagada por conta própria
-    (`shutil.rmtree` recursivo) em vez de repetir a chamada original.
+    In a folder without read/execute (an ordinary folder planted by the plugin's author,
+    not a git object), the fd walk of `rmtree` calls the retry with
+    `func=os.open`/`os.scandir`/`os.lstat` (not `os.unlink`/`os.rmdir`/`os.remove`):
+    calling `func(failed)` without the right arguments would raise `TypeError`. In that
+    case, once the permission is given, the subtree is deleted on its own
+    (a recursive `shutil.rmtree`) instead of repeating the original call.
 
-    Nunca levanta (guarda `Exception`, não só `OSError`): o que sobrar fica para a
-    varredura seguinte (`sdk.staging._sweep_stale_staging`)."""
+    It never raises (it catches `Exception`, not only `OSError`): what is left stays for
+    the next sweep (`sdk.staging._sweep_stale_staging`)."""
     from . import effects  # local: effects imports this module
 
     root = Path(path)
@@ -259,13 +259,12 @@ def force_rmtree(path, *, target=None):
         failure = None
         try:
             if sys.version_info >= (3, 12):
-                # O pylint infere a assinatura de `shutil.rmtree` pela stdlib do
-                # interpretador que roda o lint, não pelo `sys.version_info` deste
-                # ramo: `onexc` existe a partir do 3.12, mas o CI faz lint em
-                # 3.11, que não conhece o kwarg. `**kwargs` monta fora da chamada
-                # engana o pylint mas confunde o pyright (perde a distinção entre
-                # os overloads de `onexc`/`onerror`), então a chamada fica direta
-                # com a supressão na linha.
+                # The signature of `shutil.rmtree` that pylint infers comes from the stdlib of
+                # the interpreter that runs the lint, not from the `sys.version_info` of this
+                # branch: `onexc` exists from 3.12 on, but CI lints on 3.11, which does not
+                # know the kwarg. A `**kwargs` built outside the call gets past pylint but
+                # confuses pyright (it loses the distinction between the `onexc`/`onerror`
+                # overloads), so the call stays direct, with the suppression on the line.
                 shutil.rmtree(root, onexc=retry)  # pylint: disable=unexpected-keyword-arg  # pragma: no cover - 3.12+
             else:
                 shutil.rmtree(root, onerror=retry)  # pylint: disable=deprecated-argument

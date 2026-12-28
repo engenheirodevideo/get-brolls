@@ -1,4 +1,4 @@
-"""O caminho de quem chega pelo README: cada instrução bate com o código que ela descreve."""
+"""The path of a person who starts from the README: each instruction matches the code that it describes."""
 
 import re
 import shlex
@@ -7,7 +7,7 @@ import sys
 import tomllib
 import unittest
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _paths import ROOT
 
 from getbrolls import __version__, _paths, install_report
@@ -15,8 +15,10 @@ from getbrolls.bootstrap_messages import MIN_NODE_MAJOR
 from getbrolls.cli_parser import parse_args
 
 READMES = ("README.pt-BR.md", "README.md")
+MANUALS = ("docs/MANUAL.pt-BR.md", "docs/MANUAL.md")
 FENCE = re.compile(r"^```[^\n]*\n(.*?)^```", re.MULTILINE | re.DOTALL)
-# O que muda de um README para o outro dentro dos blocos de comando: só os marcadores de lugar.
+COMMAND = re.compile(r"(?:ID=\$\()?(?:getbrolls|uv) ")
+# What changes from one README to the other inside the command blocks: only the placeholders.
 PLACEHOLDERS = (
     ("/caminho/meu-video", "/path/my-video"),
     ('"Seu nome"', '"Your name"'),
@@ -24,7 +26,30 @@ PLACEHOLDERS = (
     ("<sha256 da prévia>", "<sha256 from the preview>"),
     ("<expect da prévia>", "<expect from the preview>"),
 )
-# Os instaladores oficiais do uv, um por sistema (docs.astral.sh/uv, Installation).
+# Flags whose value is free text, in the language of each manual. Every other value is compared.
+FREE_TEXT = re.compile(
+    r"(--(?:creator|declaration|declaration-text|declared-by|evidence|narration|note|phrase|preference|query|reason"
+    r'|responsible|search|statement|tema|title)) "[^"]*"'
+)
+# Only in the manuals.
+MANUAL_PLACEHOLDERS = (
+    ("/caminho/Clientes", "/path/Clients"),
+    ("/caminho/video-novo", "/path/new-video"),
+    ("/caminho/arquivo.mp4", "/path/file.mp4"),
+    ("/caminho/print.png", "/path/screenshot.png"),
+    ("/caminho/decisoes.json", "/path/decisions.json"),
+    ("quadro.jpg", "frame.jpg"),
+    ("<ID_DO_BEAT>", "<BEAT_ID>"),
+    ("<ID_DA_FILA>", "<QUEUE_ID>"),
+    ("URL_PUBLICA", "PUBLIC_URL"),
+    ("URL_DA_PAGINA", "PAGE_URL"),
+    ("URL_DO_REEL", "REEL_URL"),
+    ("$PROJETO", "$PROJECT"),
+    ("/meus-plugins.git", "/my-plugins.git"),
+    ("<url-git-do-marketplace>", "<marketplace-git-url>"),
+    ("<nome>", "<name>"),
+)
+# The official installers of uv, one per system (docs.astral.sh/uv, Installation).
 UV_INSTALLERS = (
     "brew install uv",
     "winget install --id=astral-sh.uv -e",
@@ -37,17 +62,17 @@ def _read(relative):
 
 
 def _code_lines(text):
-    """Linhas de comando de todos os blocos cercados, sem comentário nem linha vazia."""
+    """Command lines of all the fenced blocks, without comments or empty lines."""
     lines = []
     for block in FENCE.findall(text):
-        if "├──" in block:  # a árvore de pastas é desenho, não comando
+        if "├──" in block:  # the folder tree is a drawing, not a command
             continue
         lines += [line.strip() for line in block.splitlines() if line.strip() and not line.lstrip().startswith("#")]
     return lines
 
 
 def _search_lines(relative):
-    """As buscas `getbrolls search` dos blocos de código, no argv que a CLI recebe."""
+    """The `getbrolls search` calls of the code blocks, as the argv that the CLI receives."""
     found = []
     for line in _code_lines(_read(relative)):
         command = line.split("$(", 1)[1].split("|", 1)[0] if "$(" in line else line
@@ -74,6 +99,18 @@ class ReadmeParityTests(unittest.TestCase):
         self.assertEqual(portuguese, english)
 
 
+class ManualParityTests(unittest.TestCase):
+    def test_both_manuals_run_the_same_commands(self):
+        portuguese, english = (
+            [FREE_TEXT.sub(r'\1 "…"', line) for line in _code_lines(_read(name)) if COMMAND.match(line)]
+            for name in MANUALS
+        )
+        for source, target in (*PLACEHOLDERS, *MANUAL_PLACEHOLDERS):
+            portuguese = [line.replace(source, target) for line in portuguese]
+        self.assertGreater(len(english), 80)
+        self.assertEqual(portuguese, english)
+
+
 class InstallerToolTests(unittest.TestCase):
     def test_each_system_gets_uv_before_the_package_install(self):
         for name in READMES:
@@ -81,7 +118,7 @@ class InstallerToolTests(unittest.TestCase):
             install = readme.index("uv tool install ")
             for command in UV_INSTALLERS:
                 self.assertIn(command, readme, f"{name}: {command}")
-                self.assertLess(readme.index(command), install, f"{name}: {command} depois do uv tool install")
+                self.assertLess(readme.index(command), install, f"{name}: {command} after uv tool install")
 
     def test_a_mac_without_homebrew_is_told_how_to_get_it(self):
         official = '/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"'
@@ -93,25 +130,25 @@ class InstallerToolTests(unittest.TestCase):
 
 class PythonVersionTests(unittest.TestCase):
     def test_requires_python_matches_the_classifiers_floor_and_ceiling(self):
-        """Acima do último minor validado o `setup` falha (sem wheel das dependências): o metadado fecha a faixa."""
+        """Above the last validated minor `setup` fails (no dependency wheels): the metadata closes the range."""
         low, high = _validated_python_range()
         requires = tomllib.loads(_read("pyproject.toml"))["project"]["requires-python"]
         self.assertEqual(f">=3.{low},<3.{high + 1}", requires)
 
     def test_docs_name_the_validated_range_and_never_an_open_ended_floor(self):
         low, high = _validated_python_range()
-        for relative in (*READMES, "docs/GUIDE.md", "docs/MANUAL.md"):
+        for relative in (*READMES, "docs/GUIDE.md", *MANUALS):
             text = _read(relative)
             self.assertNotRegex(text, r"Python 3\.\d+\+", relative)
             self.assertRegex(text, rf"Python 3\.{low} (a|to) 3\.{high}\b", relative)
 
     def test_install_examples_pin_a_recommended_python_inside_the_range(self):
-        """O uv baixa o Python pedido: o exemplo dele fixa uma versão recomendada da faixa."""
+        """uv downloads the Python asked for: its example pins a recommended version of the range."""
         low, high = _validated_python_range()
-        for relative in (*READMES, "docs/GUIDE.md", "docs/MANUAL.md"):
+        for relative in (*READMES, "docs/GUIDE.md", *MANUALS):
             text = _read(relative)
             pinned = re.findall(r"uv tool install[^\n`]*?--python (3\.\d+)", text)
-            self.assertTrue(pinned, f"{relative}: exemplo de instalação sem --python")
+            self.assertTrue(pinned, f"{relative}: installation example without --python")
             for version in pinned:
                 minor = int(version.split(".")[1])
                 self.assertIn(minor, (high - 1, high), f"{relative}: --python {version}")
@@ -119,8 +156,8 @@ class PythonVersionTests(unittest.TestCase):
             self.assertNotRegex(text, r"(?:uv tool install|pipx install) git\+", relative)
 
     def test_pipx_examples_use_the_python3_the_prerequisites_put_on_path(self):
-        """O pipx não baixa Python: `--python 3.13` falha sem um `python3.13` no PATH (macOS usa o 3.14)."""
-        for relative in (*READMES, "docs/GUIDE.md", "docs/MANUAL.md"):
+        """pipx does not download Python: `--python 3.13` fails without a `python3.13` on PATH (macOS uses 3.14)."""
+        for relative in (*READMES, "docs/GUIDE.md", *MANUALS):
             text = _read(relative)
             commands = re.findall(r"pipx install [^\n`]*", text)
             self.assertTrue(commands, relative)
@@ -135,7 +172,7 @@ class PythonVersionTests(unittest.TestCase):
                 self.assertRegex(paragraph, r"Windows[^.]*`--python 3\.\d+`[^.]*`py`", f"{relative}: {paragraph[:80]}")
 
     def test_the_linux_route_gets_a_python3_in_the_range_the_way_the_installer_finds_it(self):
-        """O instalador só usa o `python3` do PATH: a dica do Linux põe um `python3` da faixa nele."""
+        """The installer only uses the `python3` on PATH: the Linux hint puts a `python3` of the range there."""
         shell = _read("scripts/install.sh")
         self.assertIn('python3 "$ROOT/scripts/gb.py" setup', shell)
         self.assertNotRegex(shell, r"\$\{?(PYTHON|GB_PYTHON)\b")
@@ -165,8 +202,8 @@ class NodeVersionTests(unittest.TestCase):
 
 class TutorialSearchTests(unittest.TestCase):
     def test_tutorial_searches_ask_the_parser_for_video_only(self):
-        """A prévia com intervalo recusa imagem: a busca do tutorial só pode trazer vídeo."""
-        for relative in (*READMES, "docs/MANUAL.md"):
+        """A preview with a range refuses an image: the tutorial search must bring only video."""
+        for relative in (*READMES, *MANUALS):
             searches = [(line, argv) for line, argv in _search_lines(relative) if "Artemis launch" in line]
             self.assertTrue(searches, relative)
             for line, argv in searches:
@@ -177,31 +214,31 @@ class PackageIsolationTests(unittest.TestCase):
     def test_the_field_the_guide_names_is_the_running_interpreter(self):
         guide = _read("docs/GUIDE.md")
         self.assertIn("install.cli.argv[0]", guide)
-        self.assertNotIn("`python -m getbrolls` também funciona", guide)
+        self.assertNotRegex(guide, r"`python -m getbrolls` (?:also |will also )?works")
         self.assertNotIn("`python -P -m getbrolls.instagram_pairs`", guide)
         argv = install_report.install_report()["cli"]["argv"]
         self.assertEqual(sys.executable, argv[0])
 
     def test_the_quoted_interpreter_example_tells_powershell_to_call_it(self):
-        """Uma linha que começa com um caminho entre aspas é só um texto no PowerShell: falta o operador `&`."""
+        """A line that starts with a path in quotes is just text in PowerShell: the `&` operator is missing."""
         guide = _read("docs/GUIDE.md")
-        paragraph = next(block for block in guide.split("\n\n") if '`"<esse caminho>" -P -m' in block)
+        paragraph = next(block for block in guide.split("\n\n") if '`"<that path>" -P -m' in block)
         self.assertRegex(paragraph, r"PowerShell[^.`]*`&`")
 
     def test_wheel_uses_the_installed_playwright_and_its_own_env(self):
         guide = _read("docs/GUIDE.md")
-        section = guide.split("### Navegador / Instagram", 1)[1].split("### Configuração", 1)[0]
+        section = guide.split("### Browser / Instagram\n", 1)[1].split("### Configuration\n", 1)[0]
         self.assertIn("getbrolls setup --where tools", section)
         self.assertIn(".in_use.executable", section)
         self.assertIn("& $playwright --version", section)
-        # Como o `install.ps1`: a CLI escreve UTF-8 e o JSON chega inteiro ao `ConvertFrom-Json`.
+        # Like `install.ps1`: the CLI writes UTF-8 and the JSON reaches `ConvertFrom-Json` whole.
         powershell = section.split("```powershell\n", 1)[1].split("```", 1)[0]
         self.assertIn("[Console]::OutputEncoding = [System.Text.Encoding]::UTF8", powershell)
         self.assertIn("| Out-String | ConvertFrom-Json", powershell)
 
     def test_the_playwright_lookup_snippet_prints_empty_without_in_use(self):
         guide = _read("docs/GUIDE.md")
-        section = guide.split("### Navegador / Instagram", 1)[1].split("### Configuração", 1)[0]
+        section = guide.split("### Browser / Instagram\n", 1)[1].split("### Configuration\n", 1)[0]
         shell = section.split("```sh\n", 1)[1].split("```", 1)[0]
         code = re.search(r"python3 -c '([^']*)'", shell)
         assert code, shell
@@ -220,15 +257,15 @@ class PackageIsolationTests(unittest.TestCase):
                     check=False,
                 )
                 self.assertEqual((0, expected), (done.returncode, done.stdout.strip()), done.stderr)
-        self.assertIn("No pacote instalado com uv ou pipx, crie", guide)
-        self.assertNotIn("Git é opcional", guide)
+        self.assertIn("In the package installed with uv or pipx, create", guide)
+        self.assertNotRegex(guide, r"(?i)\bGit is (?:also )?optional\b")
 
 
 class SlashCommandTests(unittest.TestCase):
     def test_every_plugin_slash_command_exists(self):
         names = {path.stem for path in (ROOT / "commands").glob("*.md")}
         names |= {path.name for path in (ROOT / "skills").iterdir() if (path / "SKILL.md").is_file()}
-        for relative in (*READMES, "docs/GUIDE.md", "docs/MANUAL.md"):
+        for relative in (*READMES, "docs/GUIDE.md", *MANUALS):
             for name in re.findall(r"/get-brolls:([a-z][a-z-]*)", _read(relative)):
                 self.assertIn(name, names, f"{relative}: /get-brolls:{name}")
 
@@ -238,12 +275,13 @@ class SlashCommandTests(unittest.TestCase):
             section = readme[readme.index(heading) : readme.index("\n## ", readme.index(heading))]
             self.assertIn("`/get-brolls:get-brolls ", section, name)
             self.assertNotRegex(section, r"`/get-brolls ", name)
-        self.assertNotRegex(_read("docs/MANUAL.md"), r"`/get-brolls` \+")
+        for name in MANUALS:
+            self.assertNotRegex(_read(name), r"`/get-brolls` \+", name)
 
 
 class MarketplaceExpectTests(unittest.TestCase):
     def test_marketplace_confirmations_use_the_expect_of_the_preview(self):
-        for relative in (*READMES, "docs/GUIDE.md", "docs/MANUAL.md"):
+        for relative in (*READMES, "docs/GUIDE.md", *MANUALS):
             text = _read(relative)
             confirms = [line for line in _code_lines(text) if "@<marketplace>" in line and "--yes" in line]
             self.assertTrue(confirms, relative)
@@ -253,27 +291,27 @@ class MarketplaceExpectTests(unittest.TestCase):
             self.assertIn("`permissions_added`", text, relative)
 
     def test_the_update_comment_confirms_a_marketplace_plugin_with_the_expect_of_the_preview(self):
-        """Com permissão nova, o `update` de marketplace recusa o sha256 e pede o `expect` da prévia."""
-        manual = _read("docs/MANUAL.md")
-        lines = manual.splitlines()
-        (start,) = [index for index, line in enumerate(lines) if line.startswith("# update ·")]
-        end = start + 1
-        while lines[end].startswith("#   "):
-            end += 1
-        comment = " ".join(lines[start:end])
-        self.assertNotRegex(comment, r"--expect <sha256>", comment)
-        self.assertIn("`expect`", comment)
-        self.assertIn("`next`", comment)
-        self.assertIn("marketplace", comment)
+        """With a new permission, a marketplace `update` refuses the sha256 and asks for the `expect` of the preview."""
+        for name in MANUALS:
+            lines = _read(name).splitlines()
+            (start,) = [index for index, line in enumerate(lines) if line.startswith("# update ·")]
+            end = start + 1
+            while lines[end].startswith("#   "):
+                end += 1
+            comment = " ".join(lines[start:end])
+            self.assertNotRegex(comment, r"--expect <sha256>", name)
+            self.assertIn("`expect`", comment, name)
+            self.assertIn("`next`", comment, name)
+            self.assertIn("marketplace", comment, name)
 
 
 class UpgradeYtdlpTests(unittest.TestCase):
     def test_the_guide_says_doctor_accepts_the_upgraded_ytdlp(self):
-        """`venv_check._upgraded_pins`: a versão que o `setup --upgrade ytdlp` registrou não deixa a venv `stale`."""
+        """`venv_check._upgraded_pins`: the version `setup --upgrade ytdlp` recorded does not make the venv `stale`."""
         (bullet,) = [
             line for line in _read("docs/GUIDE.md").splitlines() if line.startswith("- **`--upgrade ytdlp`:**")
         ]
-        self.assertIn("O `doctor` aceita a versão do yt-dlp que esse comando registrou", bullet)
+        self.assertIn("`doctor` accepts the yt-dlp version that this command recorded", bullet)
         self.assertIn("`stale`", bullet)
 
 
@@ -285,18 +323,22 @@ class DocsTableTests(unittest.TestCase):
 
 class ReinstallTests(unittest.TestCase):
     def test_reinstall_follows_the_pinned_routes(self):
-        manual = _read("docs/MANUAL.md")
-        section = manual[manual.index("## Reinstalar") :]
-        section = section[: section.index("\n---")]
-        self.assertNotIn("git pull", section)
-        self.assertNotIn("/plugin update", section)
-        self.assertNotIn("versão nova", section)
-        tag = f"v{__version__}"
-        self.assertIn(f"git clone --branch {tag} --depth 1", section)
-        self.assertIn(f"/plugin marketplace add engenheirodevideo/get-brolls#{tag}", section)
-        # O manual e a dica do `setup --check`/`doctor` mandam os mesmos comandos.
-        self.assertIn(f"`{_paths.REINSTALL_COMMAND}`", section)
-        self.assertIn(f"`{_paths.REINSTALL_PIPX}`", section)
+        for name, heading, new_version in (
+            ("docs/MANUAL.md", "\n## Reinstall\n", r"(?i)\bnew(?:er)?\s+version\b"),
+            ("docs/MANUAL.pt-BR.md", "\n## Reinstalar\n", "versão nova"),
+        ):
+            manual = _read(name)
+            section = manual[manual.index(heading) :]
+            section = section[: section.index("\n---")]
+            self.assertNotIn("git pull", section, name)
+            self.assertNotIn("/plugin update", section, name)
+            self.assertNotRegex(section, new_version, name)
+            tag = f"v{__version__}"
+            self.assertIn(f"git clone --branch {tag} --depth 1", section, name)
+            self.assertIn(f"/plugin marketplace add engenheirodevideo/get-brolls#{tag}", section, name)
+            # The manual and the hint of `setup --check`/`doctor` give the same commands.
+            self.assertIn(f"`{_paths.REINSTALL_COMMAND}`", section, name)
+            self.assertIn(f"`{_paths.REINSTALL_PIPX}`", section, name)
 
 
 if __name__ == "__main__":

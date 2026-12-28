@@ -1,4 +1,4 @@
-"""Pastas de export numeradas: nunca apaga nem mistura, `LATEST`, staging, varredura e corrida."""
+"""Numbered export folders: never deletes or mixes, `LATEST`, staging, sweep and race."""
 
 import errno
 import json
@@ -10,8 +10,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 from _posix import open_follows_links
 from _symlink import needs_symlink
 
@@ -30,7 +30,7 @@ FILES = {
 
 
 def tree(root):
-    """{caminho relativo: bytes} de tudo abaixo de `root` (pastas vazias viram entrada vazia)."""
+    """{relative path: bytes} of everything below `root` (empty folders become an empty entry)."""
     found = {}
     for path in sorted(Path(root).rglob("*")):
         rel = path.relative_to(root).as_posix()
@@ -47,7 +47,7 @@ class FolderTestCase(unittest.TestCase):
         self.addCleanup(env.stop)
         self.clip = self.project / "brolls" / "clips" / "a.mp4"
         self.clip.parent.mkdir(parents=True)
-        self.clip.write_bytes(b"clipe")
+        self.clip.write_bytes(b"clip")
         self.clip.chmod(0o444)
         self.addCleanup(self.clip.chmod, 0o644)
 
@@ -98,7 +98,7 @@ class NumberingTests(FolderTestCase):
         (first / "transcript.json").write_text("[]", encoding="utf-8")
         (first / ".thumbnails").mkdir()
         (first / ".DS_Store").write_bytes(b"\x00")
-        (first / "compositions" / "scene-c01.html").write_text("editado à mão", encoding="utf-8")
+        (first / "compositions" / "scene-c01.html").write_text("edited by hand", encoding="utf-8")
         before = tree(first)
         result = self.export()
         self.assertEqual("002", result["number"])
@@ -109,7 +109,7 @@ class NumberingTests(FolderTestCase):
         self.export()
         self.export()
         second = self.project / "exports" / "exporter_example" / "002"
-        # O clipe congelado entrou por hardlink: o Windows só apaga o somente leitura depois de degelar.
+        # The frozen clip came in by hardlink: Windows deletes a read-only file only after a thaw.
         force_rmtree(second)
         self.assertFalse(second.exists())
         self.assertEqual("003", self.export()["number"])
@@ -117,25 +117,25 @@ class NumberingTests(FolderTestCase):
     def test_latest_that_is_garbage_or_a_folder_is_ignored_with_a_warning(self):
         self.export()
         latest = self.project / "exports" / "exporter_example" / "LATEST"
-        latest.write_text("lixo\n", encoding="utf-8")
+        latest.write_text("garbage\n", encoding="utf-8")
         self.assertEqual("002", self.export()["number"])
         latest.unlink()
         latest.mkdir()
         result = self.export()
         self.assertEqual("003", result["number"])
-        self.assertIn("exports/exporter_example/LATEST não é um arquivo: não mexi nele", result["warnings"])
+        self.assertIn("exports/exporter_example/LATEST is not a file: it was not changed", result["warnings"])
         self.assertTrue(latest.is_dir())
 
     def test_folder_created_in_the_middle_moves_to_the_next_number(self):
         root = self.root()
         number = export_folder.next_number(root)
         (root / "001").mkdir(parents=True)
-        (root / "001" / "da-pessoa.txt").write_text("minha", encoding="utf-8")
+        (root / "001" / "from-the-person.txt").write_text("mine", encoding="utf-8")
         content = {"files": FILES, "placements": []}
         result = export_folder.write_export(root, number, content, BASE, export_place.place)
         self.assertEqual("002", result["number"])
-        self.assertEqual("minha", (root / "001" / "da-pessoa.txt").read_text(encoding="utf-8"))
-        self.assertIn("troque 001 por 002", result["warnings"][0])
+        self.assertEqual("mine", (root / "001" / "from-the-person.txt").read_text(encoding="utf-8"))
+        self.assertIn("replace 001 with 002", result["warnings"][0])
         marker = json.loads((root / "002" / export_folder.MARKER).read_text(encoding="utf-8"))
         self.assertEqual("002", marker["number"])
 
@@ -144,7 +144,7 @@ class NumberingTests(FolderTestCase):
         for n in range(1, 6):
             (root / f"{n:03d}").mkdir(parents=True)
         content = {"files": FILES, "placements": []}
-        with self.assertRaisesRegex(ValueError, "5 números seguidos"):
+        with self.assertRaisesRegex(ValueError, "5 numbers in a row"):
             export_folder.write_export(root, 1, content, BASE, export_place.place)
         self.assertEqual([f"{n:03d}" for n in range(1, 6)], sorted(p.name for p in root.iterdir()))
 
@@ -152,9 +152,9 @@ class NumberingTests(FolderTestCase):
 class FailureAndSweepTests(FolderTestCase):
     def test_failure_in_the_middle_removes_staging_and_creates_nothing(self):
         def broken(source, dest):
-            raise ValueError("a.mp4 mudou durante o export: repita.")
+            raise ValueError("a.mp4 changed during the export. Try again.")
 
-        with self.assertRaisesRegex(ValueError, "mudou durante o export"):
+        with self.assertRaisesRegex(ValueError, "changed during the export"):
             self.export(place=broken)
         root = self.project / "exports" / "exporter_example"
         self.assertEqual([], sorted(p.name for p in root.iterdir()))
@@ -167,12 +167,12 @@ class FailureAndSweepTests(FolderTestCase):
         def stubborn(path, missing_ok=False):
             if path.name == "c02-main.mp4" and not state["raised"]:
                 state["raised"] = True
-                raise PermissionError("somente-leitura (Windows)")
+                raise PermissionError("read-only (Windows)")
             return real_unlink(path, missing_ok=missing_ok)
 
         def place_then_fail(source, dest):
             export_place.place(source, dest)
-            raise ValueError("falhou depois de ligar o clipe")
+            raise ValueError("failed after linking the clip")
 
         with (
             mock.patch.object(Path, "unlink", autospec=True, side_effect=stubborn),
@@ -187,10 +187,10 @@ class FailureAndSweepTests(FolderTestCase):
         self.assertEqual(0o444, stat.S_IMODE(self.clip.stat().st_mode))
 
     def test_sweep_never_thaws_an_unregistered_hardlink_to_a_file_outside(self):
-        # Staging plantado com marcador válido e um hardlink para um arquivo somente-leitura alheio:
-        # no Windows o `unlink` levanta `PermissionError`, e degelar tiraria a proteção do arquivo de fora.
-        outside = self.project / "alheio.txt"
-        outside.write_text("de outra pessoa", encoding="utf-8")
+        # Planted staging with a valid marker and a hardlink to a read-only file that is not ours:
+        # on Windows the `unlink` raises `PermissionError`, and a thaw would take the protection off the outside file.
+        outside = self.project / "not-ours.txt"
+        outside.write_text("from someone else", encoding="utf-8")
         outside.chmod(0o444)
         self.addCleanup(outside.chmod, 0o644)
         planted = self.root() / ".staging-cccc3333"
@@ -198,19 +198,19 @@ class FailureAndSweepTests(FolderTestCase):
         (planted / export_folder.MARKER).write_text(
             json.dumps({"marker": "getbrolls-export", "state": "staging"}), encoding="utf-8"
         )
-        os.link(outside, planted / "alheio.txt")
+        os.link(outside, planted / "not-ours.txt")
         real_unlink = Path.unlink
 
         def windows_like(path, missing_ok=False):
-            if path.name == "alheio.txt" and path.parent == planted:
-                raise PermissionError("somente-leitura (Windows)")
+            if path.name == "not-ours.txt" and path.parent == planted:
+                raise PermissionError("read-only (Windows)")
             return real_unlink(path, missing_ok=missing_ok)
 
         with mock.patch.object(Path, "unlink", autospec=True, side_effect=windows_like):
             result = self.export()
         self.assertEqual(0o444, stat.S_IMODE(outside.stat().st_mode))
-        self.assertTrue((planted / "alheio.txt").exists())
-        self.assertTrue(any(".staging-cccc3333 é um export abandonado" in w for w in result["warnings"]))
+        self.assertTrue((planted / "not-ours.txt").exists())
+        self.assertTrue(any(".staging-cccc3333 is an abandoned getbrolls export" in w for w in result["warnings"]))
 
     def test_sweep_removes_only_staging_with_the_core_marker(self):
         root = self.root()
@@ -222,31 +222,31 @@ class FailureAndSweepTests(FolderTestCase):
         (ours / "index.html").write_text("x", encoding="utf-8")
         theirs = root / ".staging-bbbb2222"
         theirs.mkdir()
-        (theirs / "meu.txt").write_text("meu", encoding="utf-8")
+        (theirs / "mine.txt").write_text("mine", encoding="utf-8")
         result = self.export()
         self.assertFalse(ours.exists())
-        self.assertEqual("meu", (theirs / "meu.txt").read_text(encoding="utf-8"))
+        self.assertEqual("mine", (theirs / "mine.txt").read_text(encoding="utf-8"))
         self.assertIn(
-            "exports/exporter_example/.staging-bbbb2222 não tem o marcador do getbrolls: "
-            "ficou onde está (apague se for seu)",
+            "exports/exporter_example/.staging-bbbb2222 does not have the getbrolls marker: "
+            "it stayed where it is (delete it if it is yours)",
             result["warnings"],
         )
 
     def test_paths_outside_the_folder_are_refused(self):
-        for bad in ("../fora.html", "/abs.html", "a\\b.html"):
-            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "Caminho de export inválido"):
+        for bad in ("../outside.html", "/abs.html", "a\\b.html"):
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "The export path is not valid"):
                 self.export(files={bad: "x"}, placements=[])
 
     def test_lone_surrogate_in_text_is_refused_with_a_clear_message(self):
-        # Transcrição quebrada pode trazer um surrogate solto ("\ud800"): nunca UnicodeEncodeError.
-        files = {**FILES, "compositions/scene-c01.html": "fala \ud800 cortada"}
+        # A broken transcript can bring a lone surrogate ("\ud800"): never UnicodeEncodeError.
+        files = {**FILES, "compositions/scene-c01.html": "line \ud800 cut short"}
         with self.assertRaisesRegex(ValueError, r"compositions/scene-c01\.html.*UTF-8"):
             self.export(files=files, placements=[])
         self.assertEqual([], sorted(p.name for p in self.root().iterdir()))
 
     def test_lone_surrogate_in_a_path_or_in_the_marker_is_refused(self):
-        with self.assertRaisesRegex(ValueError, "Caminho de export inválido"):
-            self.export(files={"cena-\ud800.html": "x"}, placements=[])
+        with self.assertRaisesRegex(ValueError, "The export path is not valid"):
+            self.export(files={"scene-\ud800.html": "x"}, placements=[])
         placements = [("clip:\udcff", "assets/clips/c02-main.mp4", self.source(self.clip))]
         with self.assertRaisesRegex(ValueError, "UTF-8"):
             self.export(placements=placements)
@@ -256,17 +256,17 @@ class FailureAndSweepTests(FolderTestCase):
     def test_links_and_files_in_place_of_the_export_folders_are_refused(self):
         exports = self.project / "exports"
         exports.mkdir()
-        (exports / "exporter_example").write_text("não sou pasta", encoding="utf-8")
-        with self.assertRaisesRegex(ValueError, "exports/exporter_example/ é um arquivo"):
+        (exports / "exporter_example").write_text("I am not a folder", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "exports/exporter_example/ is a file"):
             self.root()
         shutil.rmtree(exports)
-        elsewhere = self.project / "outro"
+        elsewhere = self.project / "elsewhere"
         elsewhere.mkdir()
         try:
             exports.symlink_to(elsewhere)
         except OSError:
-            self.skipTest("este sistema não cria symlink")
-        with self.assertRaisesRegex(ValueError, "exports/ é um link"):
+            self.skipTest("this system does not create symlinks")
+        with self.assertRaisesRegex(ValueError, "exports/ is a link"):
             self.root()
 
 
@@ -274,14 +274,14 @@ class ChangedSourceTests(FolderTestCase):
     def test_source_changed_since_latest_is_a_warning(self):
         voice = self.project / "aroll" / "c01.mov"
         voice.parent.mkdir()
-        voice.write_bytes(b"voz")
+        voice.write_bytes(b"voice")
         source = self.source(voice, "clone")
         self.export(placements=[("aroll:c01", "assets/aroll/c01.mov", source)])
         marker = export_folder.latest_marker(self.root())
         self.assertEqual([], export_folder.changed_sources(marker, {"aroll:c01": source}, self.project))
-        voice.write_bytes(b"voz gravada de novo")
+        voice.write_bytes(b"voice recorded again")
         warnings = export_folder.changed_sources(marker, {"aroll:c01": self.source(voice, "clone")}, self.project)
-        self.assertEqual(["aroll/c01.mov mudou depois do export 001: este export usa a versão atual"], warnings)
+        self.assertEqual(["aroll/c01.mov changed after export 001: this export uses the current version"], warnings)
 
     def test_no_latest_no_warning(self):
         self.assertIsNone(export_folder.latest_marker(self.root()))
@@ -290,17 +290,17 @@ class ChangedSourceTests(FolderTestCase):
     def test_warning_names_the_new_folder_number_when_given(self):
         voice = self.project / "aroll" / "c01.mov"
         voice.parent.mkdir()
-        voice.write_bytes(b"voz")
+        voice.write_bytes(b"voice")
         self.export(placements=[("aroll:c01", "assets/aroll/c01.mov", self.source(voice, "clone"))])
         marker = export_folder.latest_marker(self.root())
-        voice.write_bytes(b"voz gravada de novo")
+        voice.write_bytes(b"voice recorded again")
         sources = {"aroll:c01": self.source(voice, "clone")}
         warnings = export_folder.changed_sources(marker, sources, self.project, number=3)
-        self.assertEqual(["aroll/c01.mov mudou depois do export 001: o 003 usa a versão atual"], warnings)
+        self.assertEqual(["aroll/c01.mov changed after export 001: export 003 uses the current version"], warnings)
 
 
 def staging_of(path):
-    """A pasta `.staging-*` que contém `path`."""
+    """The `.staging-*` folder that contains `path`."""
     return next(p for p in Path(path).parents if p.name.startswith(export_folder.STAGING_PREFIX))
 
 
@@ -314,9 +314,9 @@ def marked_staging(root, name=".staging-aaaa1111", media=None):
 
 class CrashSafeRemovalTests(FolderTestCase):
     def locked_subfolder(self, staging):
-        """Subpasta somente-leitura com um arquivo dentro: apagar esse arquivo falha no POSIX."""
+        """Read-only subfolder with a file inside: deleting that file fails on POSIX."""
         if os.name == "nt":
-            self.skipTest("no Windows, pasta somente-leitura não impede apagar o arquivo de dentro")
+            self.skipTest("on Windows, a read-only folder does not stop the file inside from being deleted")
         locked = staging / "compositions"
         locked.mkdir()
         (locked / "scene.html").write_text("x", encoding="utf-8")
@@ -332,7 +332,7 @@ class CrashSafeRemovalTests(FolderTestCase):
         self.assertEqual("001", result["number"])
         warning = next(w for w in result["warnings"] if ".staging-aaaa1111" in w)
         self.assertTrue(warning.startswith("exports/exporter_example/.staging-aaaa1111 "), warning)
-        self.assertIn("apague à mão", warning)
+        self.assertIn("delete it by hand", warning)
         self.assertNotIn(str(self.project), " ".join(result["warnings"]))
         self.assertTrue((staging / export_folder.MARKER).is_file())
 
@@ -346,7 +346,7 @@ class CrashSafeRemovalTests(FolderTestCase):
     def test_numbered_folders_are_never_swept_even_with_a_staging_marker(self):
         root = self.root()
         numbered = marked_staging(root, name="002")
-        (numbered / "index.html").write_text("da pessoa", encoding="utf-8")
+        (numbered / "index.html").write_text("from the person", encoding="utf-8")
         before = tree(numbered)
         self.assertEqual("003", self.export()["number"])
         self.assertEqual(before, tree(numbered))
@@ -356,8 +356,8 @@ class CrashSafeRemovalTests(FolderTestCase):
         root.mkdir(parents=True)
         stray = root / "LATEST.tmp-abcd1234"
         stray.write_text("009\n", encoding="utf-8")
-        other = root / "LATEST.tmp-meu"
-        other.write_text("meu", encoding="utf-8")
+        other = root / "LATEST.tmp-mine"
+        other.write_text("mine", encoding="utf-8")
         self.export()
         self.assertFalse(stray.exists())
         self.assertTrue(other.exists())
@@ -365,20 +365,20 @@ class CrashSafeRemovalTests(FolderTestCase):
     def test_thaw_that_still_fails_refreezes_the_source(self):
         def place_then_fail(source, dest):
             export_place.place(source, dest)
-            self.clip.chmod(0o644)  # o que o `_thaw_unlink` faz no Windows antes de falhar de novo
-            raise ValueError("falhou depois de ligar o clipe")
+            self.clip.chmod(0o644)  # what `_thaw_unlink` does on Windows before it fails again
+            raise ValueError("failed after linking the clip")
 
         real_unlink = Path.unlink
 
         def locked(path, missing_ok=False):
             if path.name == "c02-main.mp4":
-                raise PermissionError("em uso (Windows)")
+                raise PermissionError("in use (Windows)")
             return real_unlink(path, missing_ok=missing_ok)
 
         with (
             mock.patch.object(Path, "unlink", autospec=True, side_effect=locked),
-            mock.patch.object(export_folder.delivery_sweep, "thaw_unlink", side_effect=PermissionError("em uso")),
-            self.assertRaisesRegex(ValueError, "falhou depois de ligar o clipe"),
+            mock.patch.object(export_folder.delivery_sweep, "thaw_unlink", side_effect=PermissionError("in use")),
+            self.assertRaisesRegex(ValueError, "failed after linking the clip"),
         ):
             self.export(place=place_then_fail)
         self.assertEqual(0o444, stat.S_IMODE(self.clip.stat().st_mode))
@@ -407,7 +407,7 @@ class CrashSafeRemovalTests(FolderTestCase):
         def stubborn(path, missing_ok=False):
             if path.name == "c02-main.mp4" and not state["raised"]:
                 state["raised"] = True
-                raise PermissionError("somente-leitura (Windows)")
+                raise PermissionError("read-only (Windows)")
             return real_unlink(path, missing_ok=missing_ok)
 
         with (
@@ -422,8 +422,8 @@ class CrashSafeRemovalTests(FolderTestCase):
         self.assertEqual(0o444, stat.S_IMODE(self.clip.stat().st_mode))
 
     def test_sweep_never_refreezes_a_recorded_path_that_is_not_the_staged_link(self):
-        # Fora do projeto, ou dentro dele mas sem ser o mesmo inode do arquivo no staging.
-        for index, recorded in enumerate(("../fora.mp4", "brolls/clips/a.mp4")):
+        # Outside the project, or inside it but not the same inode as the file in the staging folder.
+        for index, recorded in enumerate(("../outside.mp4", "brolls/clips/a.mp4")):
             with self.subTest(recorded=recorded):
                 media = {"assets/x.mp4": {"media_id": "m", "refreeze_source": recorded}}
                 staging = marked_staging(self.root(), name=f".staging-0000000{index}", media=media)
@@ -448,8 +448,8 @@ class RenameTests(FolderTestCase):
 
     def test_busy_folder_is_an_honest_message_not_a_collision(self):
         with (
-            mock.patch.object(Path, "rename", autospec=True, side_effect=PermissionError("em uso")) as rename,
-            self.assertRaisesRegex(ValueError, "Feche o preview ou o antivírus"),
+            mock.patch.object(Path, "rename", autospec=True, side_effect=PermissionError("in use")) as rename,
+            self.assertRaisesRegex(ValueError, "Close the preview or the antivirus"),
         ):
             self.export()
         targets = {call.args[1].name for call in rename.call_args_list}
@@ -463,18 +463,18 @@ class RenameTests(FolderTestCase):
         def busy_once(path, target):
             if not state["raised"]:
                 state["raised"] = True
-                raise PermissionError("em uso")
+                raise PermissionError("in use")
             return real_rename(path, target)
 
         with mock.patch.object(Path, "rename", autospec=True, side_effect=busy_once):
             result = self.export()
         self.assertEqual("001", result["number"])
-        self.assertFalse(any("troque" in w for w in result["warnings"]))
+        self.assertFalse(any("replace" in w for w in result["warnings"]))
 
     def test_other_rename_errors_are_honest_and_leave_nothing(self):
         with (
             mock.patch.object(Path, "rename", autospec=True, side_effect=OSError(5, "Input/output error")),
-            self.assertRaisesRegex(ValueError, r"Não consegui renomear a pasta do export \(Input/output error\)"),
+            self.assertRaisesRegex(ValueError, r"Could not rename the export folder \(Input/output error\)"),
         ):
             self.export()
         self.assertEqual([], sorted(p.name for p in self.root().iterdir()))
@@ -496,7 +496,7 @@ class LatestAndMarkerTests(FolderTestCase):
         self.assertFalse(result["latest"])
         self.assertTrue((root / "001" / "index.html").is_file())
         warning = next(w for w in result["warnings"] if "LATEST" in w)
-        self.assertTrue(warning.endswith(": não mexi nele"), warning)
+        self.assertTrue(warning.endswith(", and LATEST was not changed"), warning)
         self.assertNotIn(str(self.project), warning)
         self.assertEqual(["001"], sorted(p.name for p in root.iterdir()))
 
@@ -505,16 +505,16 @@ class LatestAndMarkerTests(FolderTestCase):
         root = self.root()
         latest = root / export_folder.LATEST
         latest.unlink()
-        target = self.project / "meu-latest.txt"
+        target = self.project / "my-latest.txt"
         target.write_text("001\n", encoding="utf-8")
         try:
             latest.symlink_to(target)
         except OSError:
-            self.skipTest("este sistema não cria symlink")
+            self.skipTest("this system does not create symlinks")
         result = self.export()
         self.assertEqual("002", result["number"])
         self.assertFalse(result["latest"])
-        self.assertIn("exports/exporter_example/LATEST não é um arquivo: não mexi nele", result["warnings"])
+        self.assertIn("exports/exporter_example/LATEST is not a file: it was not changed", result["warnings"])
         self.assertTrue(latest.is_symlink())
         self.assertEqual("001\n", target.read_text(encoding="utf-8"))
 
@@ -525,7 +525,7 @@ class LatestAndMarkerTests(FolderTestCase):
         self.assertNotIn(Path(self.project).as_posix(), text)
 
     def test_marker_base_cannot_override_the_identity_keys(self):
-        base = {**BASE, "marker": "outro", "state": "complete", "number": "999", "media": "x"}
+        base = {**BASE, "marker": "other", "state": "complete", "number": "999", "media": "x"}
         seen = {}
 
         def spy(source, dest):
@@ -551,7 +551,7 @@ class LatestAndMarkerTests(FolderTestCase):
     def test_marker_names_are_reserved(self):
         names = (export_folder.MARKER, f"{export_folder.MARKER}.tmp", ".GETBROLLS-EXPORT.json")
         for name in (*names, export_folder.PLAN_FILE, "GetBrolls-Plan.JSON"):
-            with self.subTest(name=name), self.assertRaisesRegex(ValueError, "nome reservado do getbrolls"):
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, "a name reserved by getbrolls"):
                 self.export(files={**FILES, name: "{}"}, placements=[])
         self.assertEqual([], sorted(p.name for p in self.root().iterdir()))
 
@@ -567,7 +567,7 @@ class LatestAndMarkerTests(FolderTestCase):
     def test_every_written_file_and_the_marker_are_fsynced(self):
         with mock.patch.object(export_folder.os, "fsync", wraps=os.fsync) as fsync:
             self.export()
-        # 3 textos + marcador staging + regravação antes do hardlink + marcador complete + LATEST
+        # 3 texts + staging marker + rewrite before the hardlink + complete marker + LATEST
         self.assertGreaterEqual(fsync.call_count, len(FILES) + 3)
 
 
@@ -576,37 +576,37 @@ class WriteNewLinkTests(FolderTestCase):
 
     @needs_symlink
     def test_a_dangling_link_is_refused_where_the_open_would_follow_it(self):
-        planted = self.project / "plantado.txt"
-        target = self.project / "marcador.txt"
+        planted = self.project / "planted.txt"
+        target = self.project / "marker.txt"
         target.symlink_to(planted)
         with open_follows_links(), self.assertRaises(FileExistsError):
-            export_folder._write_new(target, b"dados")
+            export_folder._write_new(target, b"data")
         self.assertFalse(planted.exists())
         self.assertTrue(target.is_symlink())
 
     @needs_symlink
     def test_a_link_to_a_file_leaves_the_file_alone(self):
-        victim = self.project / "da-pessoa.txt"
-        victim.write_bytes(b"da pessoa")
-        target = self.project / "marcador.txt"
+        victim = self.project / "from-the-person.txt"
+        victim.write_bytes(b"from the person")
+        target = self.project / "marker.txt"
         target.symlink_to(victim)
         with open_follows_links(), self.assertRaises(FileExistsError):
-            export_folder._write_new(target, b"dados")
-        self.assertEqual(b"da pessoa", victim.read_bytes())
+            export_folder._write_new(target, b"data")
+        self.assertEqual(b"from the person", victim.read_bytes())
 
     def test_a_new_name_is_written(self):
-        target = self.project / "novo.txt"
-        export_folder._write_new(target, b"dados")
-        self.assertEqual(b"dados", target.read_bytes())
+        target = self.project / "new.txt"
+        export_folder._write_new(target, b"data")
+        self.assertEqual(b"data", target.read_bytes())
 
     def test_a_failed_fdopen_closes_the_descriptor_once_and_keeps_the_error(self):
-        target = self.project / "novo.txt"
+        target = self.project / "new.txt"
         with (
-            mock.patch.object(export_folder.os, "fdopen", side_effect=OSError(errno.ENOSPC, "cheio")),
+            mock.patch.object(export_folder.os, "fdopen", side_effect=OSError(errno.ENOSPC, "full")),
             mock.patch.object(export_folder.os, "close", wraps=os.close) as closed,
             self.assertRaises(OSError) as caught,
         ):
-            export_folder._write_new(target, b"dados")
+            export_folder._write_new(target, b"data")
         self.assertEqual(errno.ENOSPC, caught.exception.errno)
         self.assertEqual(1, closed.call_count)
         with self.assertRaises(OSError):  # the descriptor was given back

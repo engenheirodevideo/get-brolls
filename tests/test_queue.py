@@ -1,4 +1,4 @@
-"""Fila com ritmo: `queue` nunca dorme, respeita tetos por hora/dia e registra cooldown."""
+"""A paced queue: `queue` never sleeps, respects the hour/day limits and records the cooldown."""
 
 import json
 import os
@@ -11,10 +11,10 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 
-# efeito de import: insere scripts/ em sys.path
+# import effect: puts scripts/ on sys.path
 from _paths import CLI, CLI_ARGV, ROOT  # noqa: F401  # pylint: disable=unused-import
 
 from getbrolls import queue
@@ -29,7 +29,7 @@ TIKTOK = "https://www.tiktok.com/@user/video/1234567890"
 
 
 def rng(value=0.0):
-    """Sorteio determinístico: `uniform(a, b)` devolve a + value * (b - a)."""
+    """A deterministic draw: `uniform(a, b)` returns a + value * (b - a)."""
     generator = random.Random(1)
     generator.uniform = lambda a, b: a + value * (b - a)
     return generator
@@ -120,7 +120,7 @@ class QueueStateTests(unittest.TestCase):
         self.assertEqual("instagram:ABC123xyz", first["item"]["id"])
         self.assertEqual(0, first["wait_seconds"])
         self.assertEqual("active", first["item"]["status"])
-        # Repetir sem marcar devolve o mesmo item ativo, sem reiniciar o relógio.
+        # Asking again without a mark returns the same active item and does not restart the clock.
         same = queue.next_item(data, at=T0 + timedelta(seconds=1), rng=rng(0.0))
         self.assertEqual("instagram:ABC123xyz", same["item"]["id"])
         queue.mark(data, "instagram:ABC123xyz", "done", at=T0 + timedelta(seconds=10))
@@ -130,7 +130,7 @@ class QueueStateTests(unittest.TestCase):
         self.assertEqual((T0 + timedelta(seconds=45)).isoformat(), early["resume_at"])
         later = queue.next_item(data, at=T0 + timedelta(seconds=45), rng=rng(1.0))
         self.assertEqual("instagram:DEF456uvw", later["item"]["id"])
-        # O sorteio vale para o próximo intervalo: 120 s a partir deste retorno.
+        # The draw counts for the next interval: 120 s from this answer.
         state = data["providers"]["instagram"]
         self.assertEqual((T0 + timedelta(seconds=45)).isoformat(), state["last_action_at"])
         self.assertEqual((T0 + timedelta(seconds=165)).isoformat(), state["next_allowed_at"])
@@ -184,7 +184,7 @@ class QueueStateTests(unittest.TestCase):
             self.assertIsNone(done["cooldown"])
             self.assertEqual(0, data["providers"]["instagram"]["cooldown_strikes"])
             got = queue.next_item(data, at=at, rng=rng())
-            plain = queue.mark(data, got["item"]["id"], "failed", reason="ffmpeg sem stream", at=at)
+            plain = queue.mark(data, got["item"]["id"], "failed", reason="ffmpeg without a stream", at=at)
             self.assertIsNone(plain["cooldown"])
             got = queue.next_item(data, at=at, rng=rng())
             challenge = queue.mark(data, got["item"]["id"], "skipped", reason="login challenge", at=at)
@@ -215,8 +215,8 @@ class QueueStateTests(unittest.TestCase):
             self.assertEqual(until, report["providers"]["instagram"]["next_allowed_at"])
 
     def test_record_cooldown_stamps_active_items_at_now_not_at_cooldown_until(self):
-        # Achado 56: gravar finished_at=cooldown["until"] (futuro) inflava as contagens
-        # de hora/dia; o item falhou agora, não daqui a 30 min.
+        # Writing finished_at=cooldown["until"] (the future) inflated the hour/day
+        # counts; the item failed now, not 30 min from now.
         with tempfile.TemporaryDirectory() as tmp:
             path = queue.queue_path(tmp)
             data = queue.empty_state()
@@ -278,7 +278,7 @@ class QueueCliTests(unittest.TestCase):
                 REEL,
             )
             self.assertEqual(2, len(added["added"]))
-            self.assertIn("Enfileirei", added["summary"]["line"])
+            self.assertIn("Added 2 URL(s) to the queue", added["summary"]["line"])
             self.assertTrue((Path(tmp) / "work/queue.json").is_file())
             first = self.run_cli("queue", "--project", tmp, "--action", "next")
             self.assertEqual("instagram:ABC123xyz", first["item"]["id"])
@@ -289,7 +289,7 @@ class QueueCliTests(unittest.TestCase):
             self.assertGreater(waiting["wait_seconds"], 0)
             self.assertLessEqual(waiting["wait_seconds"], 30)
             self.assertTrue(waiting["resume_at"])
-            self.assertIn("Aguarde", waiting["summary"]["line"])
+            self.assertIn("Wait ", waiting["summary"]["line"])
             failed = self.run_cli(
                 "queue",
                 "--project",
@@ -318,8 +318,8 @@ class QueueCliTests(unittest.TestCase):
             before = (path.stat().st_mtime_ns, path.read_bytes())
             payload = self.run_cli("status", "--project", tmp)
             self.assertEqual(1, payload["queue"]["counts"]["pending"])
-            self.assertIn("Fila", payload["summary"]["line"])
-            self.assertIn("1 pendente", payload["summary"]["line"])
+            self.assertIn("Queue:", payload["summary"]["line"])
+            self.assertIn("1 pending", payload["summary"]["line"])
             self.assertEqual(before, (path.stat().st_mtime_ns, path.read_bytes()))
             empty = tempfile.mkdtemp()
             Ledger(empty)
@@ -328,7 +328,7 @@ class QueueCliTests(unittest.TestCase):
 
 class QueueProvidersComeFromTheRegistryTests(unittest.TestCase):
     def test_every_queued_provider_is_a_builtin_that_resolves_urls(self):
-        from getbrolls.sdk import registry  # pylint: disable=import-outside-toplevel  # só aqui
+        from getbrolls.sdk import registry  # pylint: disable=import-outside-toplevel  # only here
 
         builtins = registry._builtins_only()  # pylint: disable=protected-access
         for name in queue.PROVIDERS:
@@ -341,7 +341,7 @@ class QueueProvidersComeFromTheRegistryTests(unittest.TestCase):
         self.assertEqual(tuple(queue.DEFAULT_PACE), queue.PROVIDERS)
 
     def test_brief_has_no_static_source_lists(self):
-        from getbrolls import brief  # pylint: disable=import-outside-toplevel  # só aqui
+        from getbrolls import brief  # pylint: disable=import-outside-toplevel  # only here
 
         for name in ("SOURCES", "STOCK_SOURCES", "SEARCHABLE", "STILL_SOURCES"):
             self.assertFalse(hasattr(brief, name), name)

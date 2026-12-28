@@ -7,9 +7,9 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _media import synth_video
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 from getbrolls import media
 from getbrolls.config import settings
@@ -45,7 +45,7 @@ class WorkflowTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / ".env"
             p.write_text("UNKNOWN=secret", encoding="utf-8")
-            with self.assertRaisesRegex(ValueError, "variável desconhecida"):
+            with self.assertRaisesRegex(ValueError, "unknown variable"):
                 load_env(p)
 
     def test_review_atomic_validation_stale_and_rights(self):
@@ -54,6 +54,7 @@ class WorkflowTests(unittest.TestCase):
             for i in range(2):
                 c = candidate("local", str(i), "Synthetic")
                 set_segment(c, 0, 1)
+                c["preview"]["poster_path"] = "previews/shot.jpg"
                 ledger.add(c)
             ledger.save("fixture")
             pid = project_id(ledger)
@@ -69,8 +70,8 @@ class WorkflowTests(unittest.TestCase):
             path = Path(d) / "review.json"
             payload["items"][1]["signature"] = "stale"
             path.write_text(json.dumps(payload), encoding="utf-8")
-            # Importação parcial: o trecho que mudou é pulado com o motivo, e
-            # só ele — o outro segue valendo, porque a decisão humana dele continua de pé.
+            # Partial import: the shot that changed is skipped with its reason, and only
+            # that one. The other still counts, because its human decision still stands.
             result = import_review(ledger, path, "reviewer")
             self.assertEqual(1, result["imported"])
             self.assertEqual(
@@ -85,7 +86,7 @@ class WorkflowTests(unittest.TestCase):
             path.write_text(json.dumps(payload), encoding="utf-8")
             import_review(ledger, path, "reviewer")
             self.assertEqual(ledger.get("local:0")["approval"]["status"], "approved")
-            with self.assertRaisesRegex(ValueError, "autorização"):
+            with self.assertRaisesRegex(ValueError, "authorization"):
                 require_fetch(ledger.get("local:0"))
             set_segment(ledger.get("local:0"), 0, 2)
             with self.assertRaises(ValueError):
@@ -129,7 +130,7 @@ class WorkflowTests(unittest.TestCase):
             cfg["max_mb"] = 0.000001
             result = review_preview(src, root / "previews", "large", 0, 2, cfg)
             self.assertIsNone(result["gif_path"])
-            self.assertIn("excedeu", result["warning"])
+            self.assertIn("over the size limit", result["warning"])
             cfg["max_seconds"] = 1
             with self.assertRaises(ValueError):
                 review_preview(src, root / "previews", "long", 0, 2, cfg)
@@ -142,7 +143,7 @@ if __name__ == "__main__":
 class ContactSheetTests(unittest.TestCase):
     """The CLI contact sheet mirrors gb_contact.sh: padded grid, cell times, labels when possible."""
 
-    # Preenchido pelo fake de ffmpeg antes do diretório temporário sumir.
+    # Filled in by the fake ffmpeg before the temporary directory goes away.
     banner_text = ""
 
     def make_source(self, root, seconds=4):
@@ -178,7 +179,7 @@ class ContactSheetTests(unittest.TestCase):
 
         calls = []
 
-        def fake_run(args):
+        def fake_run(args, **_more):
             calls.append(args)
             out = Path(args[-1])
             out.write_bytes(b"")
@@ -202,7 +203,7 @@ class ContactSheetTests(unittest.TestCase):
                 2,
                 5,
                 cfg,
-                label={"title": "Foguete", "id": "youtube:abc"},
+                label={"title": "Rocket", "id": "youtube:abc"},
             )
             self.assertTrue(result["sheet_labels"])
             sheet_filter = next(a for a in calls if "tile=3x1" in " ".join(a))
@@ -217,7 +218,7 @@ class ContactSheetTests(unittest.TestCase):
 
         calls = []
 
-        def fake_run(args):
+        def fake_run(args, **_more):
             calls.append(args)
             vf = args[args.index("-vf") + 1] if "-vf" in args else ""
             if "textfile=" in vf:
@@ -251,13 +252,14 @@ class ContactSheetTests(unittest.TestCase):
             self.assertEqual(result["frame_times_s"], [59.0, 60.5, 62.0, 63.5])
             banner = calls[-1][calls[-1].index("-vf") + 1]
             self.assertIn("textfile=", banner)
-            self.assertIn("corte 0:59.0–1:05.0 de 2:02.4", self.banner_text)
-            # ffmpeg still cuts the working file at 0–6.
-            self.assertEqual(calls[-1][calls[-1].index("-ss") + 1], "0")
+            self.assertIn("cut 0:59.0–1:05.0 of 2:02.4", self.banner_text)
+            # ffmpeg still cuts the working file at 0–6: from its start, without a seek.
+            self.assertNotIn("-ss", calls[-1])
+            self.assertEqual("6", calls[-1][calls[-1].index("-t") + 1])
 
     def test_font_pin_must_exist(self):
 
-        with patch.dict(os.environ, {"GB_FONT_FILE": "/nao/existe.ttf"}), self.assertRaises(ValueError):
+        with patch.dict(os.environ, {"GB_FONT_FILE": "/does/not/exist.ttf"}), self.assertRaises(ValueError):
             find_font()
 
 
@@ -279,7 +281,7 @@ class RejectedDecisionImportTest(unittest.TestCase):
                         "signature": signature(c),
                         "reviewEpoch": review_epoch(c),
                         "state": "rejected",
-                        "comment": "Não é o foguete certo",
+                        "comment": "Not the right rocket",
                         "suggestion": "",
                     }
                 ],

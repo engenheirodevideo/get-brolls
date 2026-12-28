@@ -2,92 +2,98 @@
 type: documentation
 status: current
 created: 2026-09-15
-updated: 2026-12-15
+updated: 2026-12-28
 tags: [get-brolls, guide, installation, providers, storyboard]
 ---
 
-# Guia completo — getbrolls
+# getbrolls: full guide
 
-Este é o manual operacional único do **GET B-ROLLS — ENGENHEIRO DE VÍDEO**: instalação, atualização, compatibilidade, fluxo editorial, provedores, plugins, pastas do projeto, roteiro, clientes, navegador, Instagram e Storyboard. Para o primeiro uso, comece pelo [manual e tutorial](MANUAL.md).
+This is the single operating manual of **GET B-ROLLS — ENGENHEIRO DE VÍDEO**: installation, updates, compatibility, editorial workflow, sources, plugins, project folders, script, clients, browser, Instagram and Storyboard. For your first use, start with the [manual and tutorial](MANUAL.md).
 
-## Navegação rápida
+## Quick navigation
 
-- [Instalação](#instalação)
-- [Compatibilidade](#compatibilidade)
-- [Fluxo editorial](#fluxo-editorial)
-- [Perfil do workspace](#perfil-do-workspace-getbrollstoml)
-- [Estado do projeto e progresso](#estado-do-projeto-e-progresso)
-- [Comandos de apoio](#comandos-de-apoio)
-- [Fontes e transportes](#fontes-e-transportes)
+- [Installation](#installation)
+- [Compatibility](#compatibility)
+- [Editorial workflow](#editorial-workflow)
+- [Workspace profile](#workspace-profile-getbrollstoml)
+- [Project status and progress](#project-status-and-progress)
+- [Supporting commands](#supporting-commands)
+- [Sources and transports](#sources-and-transports)
 - [Plugins](#plugins)
-- [Tipos de assets](#tipos-de-assets-e-formatos)
-- [Roteiro e componentes](#roteiro-e-componentes)
-- [Clientes e receitas](#clientes-e-receitas)
-- [Captura pelo navegador](#captura-de-notícias-e-páginas-pelo-navegador)
-- [Instagram](#instagram--navegadorplaywright-dois-streams-e-mp4)
+- [Asset types](#asset-types-and-formats)
+- [Script and components](#script-and-components)
+- [Clients and recipes](#clients-and-recipes)
+- [Browser capture](#capture-news-and-pages-in-the-browser)
+- [Instagram](#instagram-browserplaywright-two-streams-and-mp4)
 - [Storyboard](#storyboard)
-- [Apêndice — utilitários legados](#apêndice--utilitários-legados)
+- [Appendix: legacy utilities](#appendix-legacy-utilities)
 
-## Instalação
+<a id="instalação"></a>
 
-Instale a stack inteira antes de rodar o instalador: Python 3.11 a 3.14 (recomendado: 3.13 ou 3.14), FFmpeg/ffprobe com libfreetype (`drawtext`), Node 22+ com npm/npx, curl e Git. O README traz o comando por sistema; `doctor` confirma com `ready: true` (só depende de `summary.missing` vazio) e, com a stack inteira, `contact_sheet.labels: true` — opcional: sem libfreetype ou fonte TrueType o `ready` continua `true`, só o contact sheet sai sem número e timecode.
+## Installation
 
-### Dependências por capacidade
+Install the whole stack before you run the installer: Python 3.11 to 3.14 (recommended: 3.13 or 3.14), FFmpeg/ffprobe with libfreetype (`drawtext`), Node 22+ with npm/npx, curl and Git. The README has the command for each system. `doctor` confirms with `ready: true` (it depends only on an empty `summary.missing`) and, with the whole stack, `contact_sheet.labels: true`. That one is optional: without libfreetype or a TrueType font, `ready` stays `true` and only the contact sheet comes out without numbers and timecodes.
 
-| Componente | Necessário para |
+### Dependencies by capability
+
+| Component | Needed for |
 |---|---|
-| Python 3.11 a 3.14 | CLI e coletor de pares Instagram |
-| FFmpeg e ffprobe, executáveis | Prévia, cortes, vídeo+áudio e validação |
-| yt-dlp com extras `default` (inclui EJS) | Busca YouTube e aquisição de URLs sociais |
-| Node 22+ | Playwright CLI e EJS do yt-dlp; Deno 2.3+ é alternativa apenas ao runtime EJS |
-| Node/npm/npx + Playwright CLI + navegador | Captura de streams Instagram e inspeção pelo navegador |
-| curl | Baixar os dois streams Instagram capturados |
-| Bash e awk | Somente os helpers opcionais em `scripts/getbrolls/tools/youtube/`; a CLI principal não depende deles |
-| FFmpeg com `drawtext` (libfreetype) + fonte DejaVu, Liberation ou Arial | Índice por célula e banner (título, ID, janela) no contact sheet da CLI e dos helpers Bash; use `GB_FONT_FILE` para indicar outra fonte TrueType. Sem `drawtext`, o sheet sai sem rótulos e o Storyboard imprime a legenda de tempos; `doctor` mostra o estado em `contact_sheet` |
+| Python 3.11 to 3.14 | CLI and Instagram pair collector |
+| FFmpeg and ffprobe, executable | Preview, cuts, video+audio and validation |
+| yt-dlp with the `default` extras (includes EJS) | YouTube search and download from social URLs |
+| Node 22+ | Playwright CLI and the yt-dlp EJS; Deno 2.3+ is an alternative for the EJS runtime only |
+| Node/npm/npx + Playwright CLI + browser | Capture of Instagram streams and inspection in the browser |
+| curl | Downloading the two captured Instagram streams |
+| Bash and awk | Only the optional helpers in `scripts/getbrolls/tools/youtube/`; the main CLI does not depend on them |
+| FFmpeg with `drawtext` (libfreetype) + a DejaVu, Liberation or Arial font | Number on each cell and banner (title, ID, time range) in the contact sheet of the CLI and of the Bash helpers; use `GB_FONT_FILE` to point to another TrueType font. Without `drawtext`, the sheet comes out without labels and the Storyboard prints the list of frame times; `doctor` shows the state in `contact_sheet` |
 
-### Instalar como pacote
+The minimum versions in the table are about compatibility, not security: keep Node on the latest patch of a supported LTS line, and Deno on its latest release.
 
-Além do checkout e do plugin, o getbrolls instala como comando: `uv tool install --python 3.13 getbrolls` (ou `pipx install --python python3 getbrolls`), seguido de `getbrolls setup` e `getbrolls doctor`. Para só experimentar, sem instalar o comando de forma permanente, `npx getbrolls <comando>` precisa apenas do `uvx` (que vem com o `uv`) no `PATH`: o `uvx` baixa o pacote e o guarda em cache e, se faltar, baixa também o Python; o `setup` guarda o runtime em `$GB_HOME`, então as chamadas seguintes o encontram, mas para o uso diário prefira a instalação acima. O `--python 3.13` escolhe um Python da faixa validada, 3.11 a 3.14, e o `uv` baixa esse Python se ele faltar; o pipx não baixa Python sozinho e usa o `python3` do `PATH`, que precisa estar na faixa (no Windows, troque por `--python 3.13`, que o pipx acha pelo `py`). O `uv tool` e o `pipx` instalam o pacote num ambiente isolado, com um Python próprio: o Python global não importa `getbrolls` nem `getbrolls.instagram_pairs`. Para rodar um módulo, use o Python desse ambiente, que o `doctor` mostra em `install.cli.argv[0]` (com `jq`: `getbrolls doctor | jq -r '.install.cli.argv[0]'`), por exemplo `"<esse caminho>" -P -m getbrolls.instagram_pairs --help` (no PowerShell, a linha começa com `&`). Os exemplos deste guia usam o comando `getbrolls …`. Num clone, sem instalar o pacote, `python3 scripts/gb.py …` roda os mesmos comandos (no Windows, `python scripts/gb.py …`; de outra pasta, use o caminho absoluto de `scripts/gb.py`). No plugin do Claude Code nada muda: o agente roda a CLI pela raiz do plugin. No pacote não existe `.env` de checkout: use `$GB_HOME/.env`. O runtime (yt-dlp e Playwright) fica em `$GB_RUNTIME_DIR` ou, sem ela, em `$GB_HOME/runtime/<versão das dependências>/`.
+### Install as a package
 
-`getbrolls setup` instala esse runtime, sem perguntar nada:
+Besides the checkout and the plugin, getbrolls installs as a command: `uv tool install --python 3.13 getbrolls` (or `pipx install --python python3 getbrolls`), followed by `getbrolls setup` and `getbrolls doctor`. To just try it, without installing the command permanently, `npx getbrolls <command>` needs only `uvx` (it comes with `uv`) on the `PATH`: `uvx` downloads the package and caches it and, if it is missing, also downloads Python; `setup` keeps the runtime in `$GB_HOME`, so the next calls find it, but for daily use prefer the installation above. `--python 3.13` picks a Python in the validated range, 3.11 to 3.14, and `uv` downloads that Python if it is missing; pipx does not download a Python by itself and uses the `python3` on the `PATH`, which must be in the range (on Windows, use `--python 3.13` instead, which pipx finds through `py`). `uv tool` and `pipx` install the package in an isolated environment, with its own Python: the global Python cannot import `getbrolls` or `getbrolls.instagram_pairs`. To run a module, use the Python of that environment, which `doctor` shows in `install.cli.argv[0]` (with `jq`: `getbrolls doctor | jq -r '.install.cli.argv[0]'`), for example `"<that path>" -P -m getbrolls.instagram_pairs --help` (in PowerShell, the line starts with `&`). The examples in this guide use the `getbrolls …` command. In a clone, without installing the package, `python3 scripts/gb.py …` runs the same commands (on Windows, `python scripts/gb.py …`; from another folder, use the absolute path of `scripts/gb.py`). In the Claude Code plugin nothing changes: the agent runs the CLI from the plugin root. The package has no checkout `.env`: use `$GB_HOME/.env`. The runtime (yt-dlp and Playwright) lives in `$GB_RUNTIME_DIR` or, when that is not set, in `$GB_HOME/runtime/<dependency version>/`.
 
-- **yt-dlp:** uma venv criada com o Python que roda o getbrolls, com o `requirements.txt` fixado, em `.venv/`.
-- **Playwright CLI:** `npm ci --ignore-scripts` a partir do `package.json`/`package-lock.json` fixados, em `.tools/`; precisa de Node 22+ e npm no `PATH` (sem eles, essa parte fica de fora, com a dica de instalação).
-- **Onde:** cada parte numa pasta própria, `$GB_HOME/runtime/<versão>/`, com a versão calculada dos arquivos de dependência dela; com `GB_RUNTIME_DIR`, as duas vão para essa pasta. `getbrolls setup --where` mostra os caminhos e qual está em uso, sem instalar nada.
-- **Sistema:** FFmpeg, ffprobe, curl e Node só são conferidos, com o comando do sistema operacional (`brew install ffmpeg`, `sudo apt install ffmpeg`, `winget install Gyan.FFmpeg`).
-- **Idempotente:** rodar de novo não refaz o que está pronto; uma instalação interrompida é refeita na próxima. Nunca mexe no projeto nem na pasta da instalação.
-- **Depois de atualizar o getbrolls, rode `getbrolls setup` de novo:** só a parte cuja versão das dependências mudou é instalada. `getbrolls setup --upgrade ytdlp` atualiza o yt-dlp além da versão fixada.
-- **Saída:** progresso no stderr, JSON no stdout; código `0` pronto, `4` se ainda falta algo. `getbrolls setup --check` só confere, com os mesmos itens obrigatórios do `doctor` (yt-dlp, Playwright CLI, FFmpeg, ffprobe, curl, Node, npx e os arquivos de dados); o `ready` dos dois bate.
-- **Segredos:** o ambiente dos passos não leva `*_API_KEY`, `*_TOKEN` nem `*_SECRET`, com uma exceção: o `npm ci` recebe o `NPM_TOKEN`, que o `.npmrc` de um registro privado costuma ler.
-- **Venv quebrada se refaz sozinha.** A venv só conta como pronta se o Python dela ainda existe e importa o yt-dlp (`python -I -c "import yt_dlp"`, com tempo curto). Python do sistema removido ou atualizado: o `setup` refaz a venv, e o `setup --check`/`doctor` dão o yt-dlp como ausente, mesmo com outro yt-dlp no `PATH`.
-- **Qual yt-dlp vale:** o do pin `GB_YTDLP_PATH`, depois o da venv (a do runtime ou `GB_VENV_PATH`), depois o do `PATH`. Em `setup --check`, `steps[ytdlp].found` é o que está em uso e `source` diz de onde veio (`env`, `venv` ou `path`).
-- **`--upgrade ytdlp`:** `upgrade.status` é `upgraded` (mudou o yt-dlp, o yt-dlp-ejs ou ambos), `unchanged` (o pip terminou com as mesmas versões, com o motivo em `upgrade.warnings`; sai `0`) ou `failed`. Na falha, a venv é refeita na versão fixada e o `setup` sai `1`; se nem isso der, a venv é removida e o `setup` sai `4`. O `doctor` aceita a versão do yt-dlp que esse comando registrou e a versão registrada do yt-dlp-ejs. Se o marcador não registrar o EJS, como nos gravados por versões anteriores, vale o EJS instalado enquanto o yt-dlp instalado for o registrado; caso contrário, vale o pino original dele. Se uma versão divergir, o `doctor` indica `stale`. Rode `getbrolls setup` para restaurar as dependências fixadas da venv gerenciada.
-- **`--where`** mostra, sem instalar nada, onde cada parte fica e qual está em uso (`--where venv` ou `--where tools` para uma só). Uma pasta que não dá para ver traz `exists: null` e `problem` (`sem_permissao` ou `ilegivel`).
-- **Python antigo:** abaixo do 3.11, `scripts/gb.py` e os instaladores param com "getbrolls precisa de Python 3.11 ou mais novo; você tem X.Y" e código `4`.
-- **Dois `setup` ao mesmo tempo:** o segundo para com `error_code: "LOCKED"` e código `1`. A pasta `runtime/<versão>` nunca pode ser um link: o `setup` recusa.
-- **Windows:** os comandos sugeridos pela ferramenta (`summary.do.command`) usam `python` e aspas duplas e rodam colados no PowerShell, no cmd e no Git Bash quando nenhum caminho tem `$`, `%` ou `"`; com esses caracteres, ajuste as aspas à mão.
+`getbrolls setup` installs that runtime and asks no questions:
 
-Instale Git para usar `git clone`, o plugin do Claude Code ou plugins do getbrolls instalados por URL git. As coletas locais dispensam Git. API key YouTube não é necessária. Pexels/Pixabay usam apenas suas próprias chaves opcionais. `curl-cffi` é extra opcional do yt-dlp, não requisito universal.
+- **yt-dlp:** a venv created with the Python that runs getbrolls, with the pinned `requirements.txt`, in `.venv/`.
+- **Playwright CLI:** `npm ci --ignore-scripts` from the pinned `package.json` and `package-lock.json` in `assets/playwright/`, in `.tools/`; it needs Node 22+ and npm on the `PATH` (without them, this part is left out, with an installation hint).
+- **Where:** each part in its own folder, `$GB_HOME/runtime/<version>/`, with the version computed from the dependency files of that part; with `GB_RUNTIME_DIR`, both go to that folder. `getbrolls setup --where` shows the paths and which one is in use, and installs nothing.
+- **System:** FFmpeg, ffprobe, curl and Node are only checked, and you get the command for your operating system (`brew install ffmpeg`, `sudo apt install ffmpeg`, `winget install Gyan.FFmpeg`).
+- **Idempotent:** running it again does not redo what is ready; an interrupted installation is redone the next time. It never touches the project or the installation folder.
+- **After you update getbrolls, run `getbrolls setup` again:** only the part whose dependency version changed is installed. `getbrolls setup --upgrade ytdlp` updates yt-dlp beyond the pinned version.
+- **Output:** progress on stderr, JSON on stdout; code `0` when ready, `4` if something is still missing. `getbrolls setup --check` only checks, with the same required items as `doctor` (yt-dlp, Playwright CLI, FFmpeg, ffprobe, curl, Node, npx and the data files); the `ready` of the two matches.
+- **Secrets:** the environment of the steps does not carry `*_API_KEY`, `*_TOKEN` or `*_SECRET`, with one exception: `npm ci` receives `NPM_TOKEN`, which the `.npmrc` of a private registry usually reads.
+- **A broken venv rebuilds itself.** The venv only counts as ready if its Python still exists and imports yt-dlp (`python -I -c "import yt_dlp"`, with a short timeout). If the system Python was removed or updated, `setup` rebuilds the venv, and `setup --check`/`doctor` report yt-dlp as missing, even with another yt-dlp on the `PATH`.
+- **Which yt-dlp is used:** the one from the `GB_YTDLP_PATH` pin, then the one in the venv (the runtime venv or `GB_VENV_PATH`), then the one on the `PATH`. The Playwright CLI follows the same order: the runtime, then the `PATH`. In `setup --check`, `steps[ytdlp].found` is the one in use and `source` says where it came from (`env`, `venv` or `path`).
+- **`--upgrade ytdlp`:** `upgrade.status` is `upgraded` (yt-dlp, yt-dlp-ejs or both changed), `unchanged` (pip finished with the same versions, with the reason in `upgrade.warnings`; it exits with `0`) or `failed`. On failure, the venv is rebuilt at the pinned version and `setup` exits with `1`; if not even that works, the venv is removed and `setup` exits with `4`. `doctor` accepts the yt-dlp version that this command recorded and the recorded version of yt-dlp-ejs. If the marker does not record EJS, as in markers written by earlier versions, the installed EJS is accepted while the installed yt-dlp is the recorded one; otherwise, the original EJS pin applies. If any version differs from the pinned or recorded one, `doctor` reports `stale`, and `getbrolls setup` rebuilds the venv with the pinned versions. A venv that `--upgrade ytdlp` updated is not `stale`: `getbrolls setup` answers `already` and keeps the newer yt-dlp. **To go back to the pinned yt-dlp,** delete the `.venv` folder that `getbrolls setup --where venv` shows and run `getbrolls setup`.
+- **`--where`** shows where each part is and which one is in use, and installs nothing (`--where venv` or `--where tools` for just one). `in_use.executable` is the program that runs, and `in_use.path` is the runtime folder it came from, or `null` when it comes from a pin or from the `PATH`. A folder that cannot be seen has `exists: null` and `problem` (`sem_permissao`, no permission, or `ilegivel`, unreadable); one that exists but does not open has `exists: true` and `problem: "sem_permissao"`.
+- **Python out of range:** below 3.11, `scripts/gb.py` and the installers stop with "getbrolls needs Python 3.11 or newer; you have X.Y" and code `4`. Above 3.14, the installers and `setup` also stop, and `doctor` and `setup --check` show `python` as the first missing item, with the command that fixes it: a clone or a plugin needs a `python3` from 3.11 to 3.14 first on the `PATH`, and the package needs a reinstall with one of them.
+- **Two `setup` runs at the same time:** the second one stops with `error_code: "LOCKED"` and code `1`. The `runtime/<version>` folder can never be a link: `setup` refuses it.
+- **Windows:** the commands suggested by the tool (`summary.do.command`) use `python` and double quotes. They run when pasted into PowerShell, cmd and Git Bash. With one exception: when neither `getbrolls` nor the `python` that runs it is on the `PATH`, the command starts with the full path of that Python in quotes, and PowerShell needs `& ` before it. Those three read some characters even inside the quotes (`"`, a backtick, `$` before a name, `!` before a word, `%NAME%`), so none of them goes into a command: a search loses them, a line of the script becomes the word `NARRATION` for you to replace, and in a folder name or an id each one shows as `?`, which you replace with your own quotes. A link that somebody typed in the Storyboard goes in with those characters in their `%` form, so it needs no change; one that has no such form stays as `PUBLIC_URL`.
+
+Install Git to use `git clone`, the Claude Code plugin or getbrolls plugins installed from a git URL. Local collections do not need Git. A YouTube API key is not needed. Pexels/Pixabay use only their own optional keys. `curl-cffi` is an optional extra of yt-dlp, not a universal requirement.
 
 ### macOS
 
-Instale Python, FFmpeg, curl e Node pelo gerenciador de pacotes do sistema. Em macOS com Homebrew:
+Install Python, FFmpeg, curl and Node with the system's package manager. On macOS with Homebrew:
 
 ```sh
 brew install python@3.14 ffmpeg node git curl
 echo 'export PATH="$(brew --prefix python@3.14)/libexec/bin:$PATH"' >> ~/.zprofile
+brew install ffmpeg-full
+echo 'export PATH="$(brew --prefix ffmpeg-full)/bin:$PATH"' >> ~/.zprofile
 ```
 
-O `python@3.14` do Homebrew só põe `python3.14` no `PATH`; a segunda linha põe o `python3` dele na frente: abra um terminal novo e confira com `python3 --version`.
+Homebrew's `python@3.14` only puts `python3.14` on the `PATH`; the second line puts its `python3` first. Homebrew's regular `ffmpeg` is built without libfreetype, so it has no `drawtext`, and reinstalling it changes nothing. `ffmpeg-full` has the filter, but Homebrew does not put it on the `PATH`: the last line does. Open a new terminal and check with `python3 --version`.
 
-Dentro da pasta da skill `get-brolls/`:
+Inside the `get-brolls/` skill folder:
 
 ```sh
 bash scripts/install.sh --check
 bash scripts/install.sh
 ```
 
-O instalador confere Python 3.11 ou mais novo, Node 22+, npm/npx e os executáveis base e delega ao `setup` do clone (`python3 scripts/gb.py setup`, que também pode ser rodado direto): `yt-dlp[default]`/EJS do PyPI via `requirements.txt` e `@playwright/cli@0.1.21` do npm vão para `$GB_HOME/runtime/<versão>/` (ou `GB_RUNTIME_DIR`), compartilhados entre instalações e versões do plugin, fora do repositório. No fim ele roda o `doctor` e sai com o código dele (`4` = faltam itens, listados). Não instala executáveis do sistema nem altera a instalação do agente. Uma `.venv`/`.tools` antiga na pasta da skill continua valendo enquanto o runtime compartilhado não existe. A CLI procura o yt-dlp do runtime em uso, depois o `PATH`; o `setup --where` do clone mostra qual é (o `getbrolls` do `PATH`, se houver, pode ser outra instalação):
+The installer checks Python 3.11 or newer, Node 22+, npm/npx and the base executables, and hands over to the `setup` of the clone (`python3 scripts/gb.py setup`, which you can also run directly): `yt-dlp[default]`/EJS from PyPI through `requirements.txt` and `@playwright/cli@0.1.21` from npm go to `$GB_HOME/runtime/<version>/` (or `GB_RUNTIME_DIR`), shared between installations and plugin versions, outside the repository. At the end it runs `doctor` and exits with its code (`4` = items are missing, and they are listed). It does not install system executables or change the agent's installation. An old `.venv`/`.tools` in the skill folder still counts while the shared runtime does not exist. The CLI looks for the yt-dlp of the runtime in use, then the `PATH`; the `setup --where` of the clone shows which one it is (the `getbrolls` on the `PATH`, if any, may be another installation):
 
 ```sh
 python3 scripts/gb.py setup --where
@@ -96,7 +102,7 @@ python3 scripts/gb.py doctor
 
 ### Windows
 
-Instale Python 3.11 a 3.14 (recomendado: 3.13 ou 3.14), FFmpeg e Node 22+ pelos instaladores oficiais ou pelo gerenciador de pacotes da sua preferência. Durante a instalação, habilite o `PATH`. Abra PowerShell na pasta `get-brolls/` e execute:
+Install Python 3.11 to 3.14 (recommended: 3.13 or 3.14), FFmpeg and Node 22+ with the official installers or the package manager you prefer. During the installation, enable the `PATH` option. Open PowerShell in the `get-brolls/` folder and run:
 
 ```powershell
 powershell -ExecutionPolicy RemoteSigned -File scripts/install.ps1 -Check
@@ -104,24 +110,24 @@ powershell -ExecutionPolicy RemoteSigned -File scripts/install.ps1
 python scripts/gb.py doctor
 ```
 
-Uma pasta que veio de um zip baixado pode precisar de `Unblock-File -Path scripts\*.ps1` uma vez; esse passo é da pessoa, não do agente, e nada aqui altera a política de execução da máquina. Se a política recusar `.ps1`, `python scripts/gb.py setup --check` e `setup` rodam sem executar script. O instalador delega ao `python scripts/gb.py setup`, com o runtime em `$GB_HOME\runtime` (layout `.venv\Scripts`), e o launcher `.cmd` do Playwright; não exige Git Bash nem WSL. Se a política local já permite scripts, também é possível executar `& .\scripts\install.ps1`. Os helpers `.sh` de YouTube são opcionais; no Windows, use `search`, `preview`, `fetch` e `verify` pela CLI principal.
+A folder that came from a downloaded zip may need `Unblock-File -Path scripts\*.ps1` once; that step is for the person, not the agent, and nothing here changes the machine's execution policy. If the policy refuses `.ps1` files, `python scripts/gb.py setup --check` and `setup` run without a PowerShell script. The installer hands over to `python scripts/gb.py setup`, with the runtime in `$GB_HOME\runtime` (`.venv\Scripts` layout) and the Playwright `.cmd` launcher; it needs neither Git Bash nor WSL. If the local policy already allows scripts, you can also run `& .\scripts\install.ps1`. The YouTube `.sh` helpers are optional; on Windows, use `search`, `preview`, `fetch` and `verify` in the main CLI.
 
-Linux continua compatível como plataforma secundária. Em Ubuntu/Debian, instale `python3` (3.11 a 3.14), `python3-venv`, `ffmpeg` e `curl`, além de Node 22+, e use `scripts/install.sh` como no macOS. Quando o apt traz um Node mais velho, o [README](../README.pt-BR.md#0-instale-a-stack-inteira) mostra como instalar pelo nvm.
+Linux is still supported as a secondary platform. On Ubuntu/Debian, install `python3` (3.11 to 3.14), `python3-venv`, `ffmpeg` and `curl`, plus Node 22+, and use `scripts/install.sh` as on macOS. When apt ships an older Node, the [README](../README.md#0-install-the-whole-stack) shows how to install it with nvm.
 
-`doctor` lista executáveis e transporte e confere a venv que a CLI usa — a do runtime, a `.venv` antiga do checkout enquanto o runtime compartilhado não existe, ou a de `GB_VENV_PATH` — contra os pinos de `requirements-bootstrap.txt` e `requirements.txt`: venv quebrada ou com versão diferente (por exemplo, código atualizado por `git pull` ou `/plugin update` sem rodar o `setup` de novo) aparece em `summary.missing` como `venv`, e `summary.do` traz o conserto (o `setup`; com `GB_VENV_PATH`, atualizar essa venv ou remover a variável). O bloco `venv` do JSON só aparece quando há venv em uso (não com `GB_YTDLP_PATH`). Não certifica login, acesso a cada site ou extração ao vivo. `doctor --live` faz buscas remotas explicitamente e pode consumir quota dos bancos configurados.
+`doctor` lists executables and transports and checks the venv the CLI uses against the pins in `requirements-bootstrap.txt` and `requirements.txt`. That venv is the one in the runtime, the old `.venv` of the checkout while the shared runtime does not exist, or the one in `GB_VENV_PATH`. A venv that is broken or has a different version (for example, code updated by `git pull` or `/plugin update` without running `setup` again) appears in `summary.missing` as `venv`, and `summary.do` has the fix (`setup`; with `GB_VENV_PATH`, update that venv or remove the variable). The `venv` block of the JSON only appears when a venv is in use (not with `GB_YTDLP_PATH`). `doctor` does not certify login, access to each site or live extraction. `doctor --live` explicitly runs remote searches and may use the quota of the configured stock libraries.
 
-### Navegador / Instagram
+### Browser / Instagram
 
-**Pacote instalado com uv ou pipx.** Depois do `getbrolls setup`, consulte `getbrolls setup --where tools`. O campo `in_use.executable` aponta para o Playwright CLI instalado. Se estiver vazio, rode `getbrolls doctor` e corrija os itens de `summary.missing` antes de continuar.
+**Package installed with uv or pipx.** After `getbrolls setup`, check `getbrolls setup --where tools`. The `in_use.executable` field points to the installed Playwright CLI. If it is empty, run `getbrolls doctor` and fix the items in `summary.missing` before you continue.
 
-No macOS ou Linux, guarde esse caminho e confira a versão.
+On macOS or Linux, save that path and check the version.
 
 ```sh
 playwright="$(getbrolls setup --where tools | python3 -c 'import json, sys; print((json.load(sys.stdin).get("in_use") or {}).get("executable") or "")')"
 "$playwright" --version
 ```
 
-No PowerShell, leia a saída como UTF-8 e use o operador de chamada `&`.
+In PowerShell, read the output as UTF-8 and use the call operator `&`.
 
 ```powershell
 $encoding = [Console]::OutputEncoding
@@ -135,484 +141,516 @@ $playwright = $tools.in_use.executable
 & $playwright --version
 ```
 
-Nos exemplos de navegador deste guia, substitua a chamada ao lançador `scripts/playwright.sh` por `"$playwright"` e a do `scripts/playwright.ps1` por `& $playwright`. Mantenha os argumentos que vêm em seguida. Os lançadores ficam no clone e no plugin.
+In the browser examples in this guide, replace the call to the `scripts/playwright.sh` launcher with `"$playwright"` and the call to `scripts/playwright.ps1` with `& $playwright`. Keep the arguments that follow. The launchers are in the clone and in the plugin.
 
 
-Use primeiro o navegador autorizado já conectado ao agente. Se o usuário indicou Chrome logado, selecione esse Chrome no plugin e abra o Reel ali; não troque silenciosamente para navegador integrado sem login.
+Use the authorized browser already connected to the agent first. If the person named a signed-in Chrome, select that Chrome in the plugin and open the Reel there; do not switch silently to a built-in browser that is not signed in.
 
-Alternativa com a extensão oficial Playwright já instalada no Chrome:
+An alternative, with the official Playwright extension already installed in Chrome:
 
 ```sh
 bash scripts/playwright.sh -s=getbrolls-instagram attach --extension=chrome
 bash scripts/playwright.sh -s=getbrolls-instagram tab-list
-bash scripts/playwright.sh -s=getbrolls-instagram tab-select INDICE_OBSERVADO
+bash scripts/playwright.sh -s=getbrolls-instagram tab-select OBSERVED_INDEX
 ```
 
-No Windows PowerShell, use os mesmos argumentos pelo launcher nativo:
+In Windows PowerShell, use the same arguments with the native launcher:
 
 ```powershell
 & .\scripts\playwright.ps1 -s=getbrolls-instagram attach --extension=chrome
 & .\scripts\playwright.ps1 -s=getbrolls-instagram tab-list
-& .\scripts\playwright.ps1 -s=getbrolls-instagram tab-select INDICE_OBSERVADO
+& .\scripts\playwright.ps1 -s=getbrolls-instagram tab-select OBSERVED_INDEX
 ```
 
-A extensão Playwright e o plugin de navegador do agente são integrações diferentes. Use a que estiver disponível; não tente conectar a extensão de uma ferramenta com a CLI da outra. A instalação da CLI não instala extensões nem importa cookies. Consulte a [documentação oficial da extensão](https://github.com/microsoft/playwright/blob/main/packages/extension/README.md) quando precisar configurar essa alternativa.
+The Playwright extension and the agent's browser plugin are different integrations. Use the one that is available; do not try to connect the extension of one tool with the CLI of the other. Installing the CLI does not install extensions or import cookies. See the [official extension documentation](https://github.com/microsoft/playwright/blob/main/packages/extension/README.md) when you need to set up that alternative.
 
-Sem navegador existente, as ferramentas e a política do host decidem: uma sessão própria só se o host permitir rodar a CLI do Playwright e a pessoa entrar sozinha nela; senão, explique e aceite o MP4 dela:
+Without an existing browser, the host's tools and policy decide: a separate session is an option only if the host allows running the Playwright CLI and the person signs in to it on their own; otherwise, explain and accept the person's MP4:
 
 ```sh
 bash scripts/playwright.sh -s=getbrolls-instagram open https://www.instagram.com/ --headed
 ```
 
-Se faltar o navegador, execute `bash scripts/playwright.sh install-browser chrome` no macOS ou `& .\scripts\playwright.ps1 install-browser chrome` no Windows, conforme `--help` da CLI. Login ocorre nessa sessão e depende da conta do usuário. Nunca distribua perfis, cookies ou sessões de outra pessoa.
+If the browser is missing, run `bash scripts/playwright.sh install-browser chrome` on macOS or `& .\scripts\playwright.ps1 install-browser chrome` on Windows, following the `--help` of the CLI. Login happens in that session and depends on the person's account. Never distribute another person's profiles, cookies or sessions.
 
-O método completo está na seção [Instagram pelo navegador](#instagram--navegadorplaywright-dois-streams-e-mp4): navegador → streams vídeo/áudio → configs privados → curl → FFmpeg → ffprobe. O script de pares não substitui a etapa de captura operada pelo agente.
+The full method is in the section [Instagram in the browser](#instagram-browserplaywright-two-streams-and-mp4): browser → video/audio streams → private configs → curl → FFmpeg → ffprobe. The pair script does not replace the capture step, which the agent operates.
 
-Referências de instalação: [yt-dlp/EJS](https://github.com/yt-dlp/yt-dlp/wiki/EJS), [Playwright CLI](https://github.com/microsoft/playwright-cli). Não há bibliotecas dessas ferramentas distribuídas junto da skill; o instalador obtém as distribuições oficiais.
+Installation references: [yt-dlp/EJS](https://github.com/yt-dlp/yt-dlp/wiki/EJS), [Playwright CLI](https://github.com/microsoft/playwright-cli). No libraries of these tools are distributed with the skill; the installer gets the official distributions.
 
-### Configuração
+### Configuration
 
-No pacote instalado com uv ou pipx, crie `$GB_HOME/.env` somente se precisar de configurações privadas. Veja a pasta em `install.gb_home` no `doctor`. O padrão é `~/.getbrolls/.env`. Os modelos ficam no repositório.
+In the package installed with uv or pipx, create `$GB_HOME/.env` only if you need private settings. `doctor` shows the folder in `install.gb_home`. The default is `~/.getbrolls/.env`. The templates are in the repository.
 
-No clone, copiar `.env.example` para `.env` é opcional (`cp .env.example .env` no macOS; `Copy-Item .env.example .env` no PowerShell). O mesmo arquivo existe comentado em português, `.env.example.pt-BR`: as variáveis e os valores são idênticos, só os comentários mudam de língua. O `.env` que vale é, do mais forte ao mais fraco: `--env-file`, `GB_ENV_FILE` (só no ambiente do processo), o `.env` da raiz da skill (checkout ou plugin, independentemente da pasta atual) e `$GB_HOME/.env`. Só um é lido: havendo dois, vale o de cima e todo comando avisa `ENV_FILE_SHADOWED`; o `doctor` mostra o escolhido em `install.env_file`. `GB_HOME` dentro de `$GB_HOME/.env` é recusado e, em outro `.env`, sai com o aviso `DEPRECATED` (a leitura some na 2.7). Ambiente do processo prevalece. Além das variáveis do core, o `.env` aceita as de `permissions.env` de cada plugin instalado que ficam no espaço de nomes dele — o id em maiúsculas seguido de `_` (ex.: `BANCO_HTTP_TOKEN` do `banco_http`); qualquer outro nome é recusado. Essas variáveis de plugin chegam só ao plugin, por `api.env`: nunca vão para o ambiente do processo nem para ffmpeg, yt-dlp, git ou qualquer outro subprocesso. `--env-file` é opção da raiz do parser e vem antes do subcomando: `getbrolls --env-file CAMINHO <subcomando> …`. Nunca distribua `.env`, cookies, configs CDN ou perfis do navegador.
+In the clone, copying `.env.example` to `.env` is optional (`cp .env.example .env` on macOS; `Copy-Item .env.example .env` in PowerShell). The same file exists with comments in Portuguese, `.env.example.pt-BR`: the variables and values are identical, only the language of the comments changes. The `.env` in effect is, from strongest to weakest: `--env-file`, `GB_ENV_FILE` (only in the process environment), the `.env` in the skill root (checkout or plugin, regardless of the current folder) and `$GB_HOME/.env`. Only one is read: when there are two, the stronger one is used and every command warns with `ENV_FILE_SHADOWED`; `doctor` shows the chosen one in `install.env_file`. `GB_HOME` inside `$GB_HOME/.env` is refused and, in another `.env`, it produces the `DEPRECATED` warning (it stops being read in 2.7). The process environment wins. Besides the core variables, `.env` accepts the ones in `permissions.env` of each installed plugin that are in the plugin's namespace: the id in uppercase followed by `_` (for example, `BANCO_HTTP_TOKEN` of `banco_http`); any other name is refused. These plugin variables reach only the plugin, through `api.env`: they never go to the process environment or to ffmpeg, yt-dlp, git or any other subprocess. `--env-file` is an option of the parser root and comes before the subcommand: `getbrolls --env-file PATH <subcommand> …`. Never distribute `.env`, cookies, CDN configs or browser profiles.
 
-Duas variáveis da 2.6 valem para qualquer comando. `GB_LOCK_WAIT_S` (0 a 3600 segundos; padrão 0) faz um comando esperar o projeto ocupado por outro antes de sair com `LOCKED`; com 0, ele recusa na hora. Fora do intervalo, ou sem ser um número, o comando para e diz o que corrigir. `GB_LIBRARY=off` desliga a biblioteca entre projetos: `learn` e `library` respondem `enabled: false` e não leem nem gravam nada. A tabela completa das variáveis `GB_*` está em [CLI_CONTRACT.md](CLI_CONTRACT.md).
+Two variables from 2.6 apply to more than one command. `GB_LOCK_WAIT_S` (0 to 3600 seconds; default 0) makes a command wait for a project held by another command before it exits with `LOCKED`; with 0, it refuses right away. If the value is out of range or is not a number, a command that needs the project lock stops and says what to fix. `GB_LIBRARY=off` turns off the library shared between projects: `learn` and `library` answer `enabled: false` and neither read nor write anything. The full table of `GB_*` variables is in [CLI_CONTRACT.md](CLI_CONTRACT.md).
 
-#### Caminhos explícitos de ferramentas
+#### Explicit tool paths
 
-Quatro variáveis opcionais fixam onde cada ferramenta está, úteis quando há mais de uma instalação na máquina, quando o `PATH` do agente difere do seu ou quando a venv fica fora da pasta da skill. Valem pelo ambiente do processo, pelo `.env` da skill ou por `getbrolls --env-file CAMINHO <subcomando> …`, como as demais `GB_*`.
+Four optional variables pin where each tool is. They help when the machine has more than one installation, when the agent's `PATH` differs from yours or when the venv is outside the skill folder. You can set them in the process environment, in the skill's `.env` or with `getbrolls --env-file PATH <subcommand> …`, like the other `GB_*` variables.
 
-| Variável | Fixa | Descoberta padrão quando ausente |
+| Variable | Pins | Default discovery when missing |
 |---|---|---|
-| `GB_YTDLP_PATH` | Executável do yt-dlp | `.venv/Scripts/yt-dlp.exe`, `.venv/Scripts/yt-dlp`, `.venv/bin/yt-dlp` da venv em uso e depois o `PATH` |
-| `GB_VENV_PATH` | Pasta `.venv` usada para localizar o yt-dlp | a do runtime (`setup --where venv`) |
-| `GB_FFMPEG_PATH` | Executável do FFmpeg | `ffmpeg` no `PATH` |
-| `GB_FFPROBE_PATH` | Executável do ffprobe | `ffprobe` no `PATH` |
+| `GB_YTDLP_PATH` | yt-dlp executable | `.venv/Scripts/yt-dlp.exe`, `.venv/Scripts/yt-dlp`, `.venv/bin/yt-dlp` of the venv in use and then the `PATH` |
+| `GB_VENV_PATH` | `.venv` folder used to locate yt-dlp | the one in the runtime (`setup --where venv`) |
+| `GB_FFMPEG_PATH` | FFmpeg executable | `ffmpeg` on the `PATH` |
+| `GB_FFPROBE_PATH` | ffprobe executable | `ffprobe` on the `PATH` |
 
-Precedência: a variável explícita vence a descoberta. Ausente ou vazia, o comportamento é exatamente o anterior. O valor é resolvido para caminho absoluto antes de qualquer validação, então um pin relativo não muda de significado conforme a pasta atual. Definida e apontando para um caminho inexistente, para algo que não é arquivo executável, sem permissão de execução ou — no caso de `GB_VENV_PATH` — que não seja diretório, o comando falha nomeando a variável e o caminho, em vez de voltar em silêncio à descoberta. `GB_VENV_PATH` apontando para uma venv **sem** yt-dlp também falha nomeando a variável, a pasta e os layouts procurados: o pin é uma promessa, não uma sugestão, e não há queda silenciosa para o `PATH`. `doctor` lista os pins ativos em `tool_paths`, uma linha por variável, mostra `{}` quando nenhum está definido e publica em `resolved` o executável absoluto realmente usado por ferramenta. Um pin inválido não derruba o `doctor`: ele aparece em `summary.missing` com a mensagem do erro, para que o diagnóstico continue legível. Não existe variável para o interpretador Python: a skill não reinvoca o Python em nenhum ponto.
+Precedence: the explicit variable wins over discovery. When it is missing or empty, the behavior is exactly the same as before. The value is resolved to an absolute path before any validation, so a relative pin does not change meaning with the current folder. When the variable is set and points to a path that does not exist, to something that is not an executable file, to a file without execute permission or, for `GB_VENV_PATH`, to something that is not a directory, the command fails, names the variable and says what is wrong. It does not go back silently to discovery. A `GB_VENV_PATH` that points to a venv **without** yt-dlp also fails and names the variable, the folder and the layouts it looked for: the pin is a promise, not a suggestion, and there is no silent fallback to the `PATH`. `doctor` lists the active pins in `tool_paths`, one line per variable, and shows `{}` when none is set. In `resolved`, it gives the absolute executable actually used for each tool. An invalid pin does not take `doctor` down: it appears in `summary.missing` with the error message and the whole path, and the `fix` is to correct the variable or remove it. There is no variable for the Python interpreter: `setup` creates the venv with the Python that runs getbrolls.
 
 ```sh
 GB_FFMPEG_PATH=/opt/homebrew/bin/ffmpeg getbrolls doctor
 ```
 
-#### Brief e regras fora da pasta do projeto
+#### Brief and rules outside the project folder
 
-`GB_BRIEF_FILE` e `GB_RULES_FILE` podem apontar para **qualquer lugar** da máquina — fora do projeto e fora da pasta da skill: um cofre de notas, um repositório de cliente, uma pasta sincronizada. Caminho relativo é resolvido a partir da pasta atual, e `~` é expandido. Como qualquer `GB_*`, valem pelo ambiente do processo, pelo `.env` da skill ou por `--env-file`.
+`GB_BRIEF_FILE` and `GB_RULES_FILE` can point to **anywhere** on the machine, outside the project and outside the skill folder: a notes vault, a client's repository, a synced folder. A relative path is resolved from the current folder, and `~` is expanded. As with any `GB_*` variable, you can set them in the process environment, in the skill's `.env` or with `--env-file`.
 
-`init-brief` escreve exatamente no arquivo que o `brief` vai ler, `GB_BRIEF_FILE` incluído, e **cria as pastas-mãe** que faltarem: `GB_BRIEF_FILE=~/clientes/acme/briefs/reel-01.md getbrolls init-brief --project .` funciona mesmo que `~/clientes/acme/briefs/` ainda não exista.
+`init-brief` writes exactly to the file that `brief` will read, `GB_BRIEF_FILE` included, and **creates the parent folders** that are missing: `GB_BRIEF_FILE=~/clients/acme/briefs/reel-01.md getbrolls init-brief --project .` works even if `~/clients/acme/briefs/` does not exist yet.
 
-`GB_RULES_FILE` é outra coisa: não é o RULES.md do projeto, é uma **camada intermediária** entre o RULES.md global (`~/.getbrolls/RULES.md`) e o do projeto, e vem de fora do projeto — por isso os campos de responsabilidade (quem assina, a declaração) são descartados dela, com aviso. Ela precisa existir: apontando para um arquivo inexistente, o comando falha nomeando a variável. `init-rules` sempre grava o `RULES.md` da pasta do projeto (criando as pastas-mãe que faltarem), nunca o arquivo de `GB_RULES_FILE` — para preparar essa camada, copie `docs/RULES.md` para lá à mão e edite o bloco ```json.
+`GB_RULES_FILE` is something else. It is not the project's RULES.md: it is a **middle layer** between the global RULES.md (`~/.getbrolls/RULES.md`) and the project's, and it comes from outside the project. That is why its responsibility fields (who signs, the declaration) are dropped, with a warning. It must exist: when it points to a file that does not exist, the command fails and names the variable. `init-rules` always writes the `RULES.md` of the project folder (and creates the parent folders that are missing), never the file in `GB_RULES_FILE`. To prepare that layer, copy `docs/RULES.md` there by hand and edit the ```json block.
 
-### Perfil do workspace (`getbrolls.toml`)
+### Workspace profile (`getbrolls.toml`)
 
-Em vez de um script que exporta `GB_HOME`, `GB_CACHE_DIR`, `GB_VENV_PATH`, `GB_YTDLP_PATH`, `GB_FFMPEG_PATH`, `GB_FFPROBE_PATH` e `GB_PLUGINS`, um `getbrolls.toml` na raiz do workspace fixa os mesmos valores para quem trabalha ali:
+Instead of a script that exports `GB_HOME`, `GB_CACHE_DIR`, `GB_VENV_PATH`, `GB_YTDLP_PATH`, `GB_FFMPEG_PATH`, `GB_FFPROBE_PATH` and `GB_PLUGINS`, a `getbrolls.toml` in the workspace root pins the same values for whoever works there:
 
 ```toml
-requires = "==2.6.5"
+requires = "==2.6.6"
 home = ".getbrolls"
 cache_dir = ".cache/getbrolls"
 plugins = []
 
 [tools]
-venv = "/caminho/do/workspace/tools/beta/.venv"
-ytdlp = "/caminho/do/workspace/tools/beta/.venv/bin/yt-dlp"
+venv = "/path/to/workspace/tools/beta/.venv"
+ytdlp = "/path/to/workspace/tools/beta/.venv/bin/yt-dlp"
 ffmpeg = "/usr/local/bin/ffmpeg"
 ffprobe = "/usr/local/bin/ffprobe"
 ```
 
-Como migrar: escreva o arquivo, rode `getbrolls profile --action trust` (mostra o que ele fixaria e o sha256), confira e rode `getbrolls profile --action trust --yes --expect <sha256>`; depois compare `getbrolls profile --action show` com o `doctor` do script antigo. Não precisa mais do `mkdir`: as pastas são criadas quando o primeiro comando grava nelas.
+How to migrate: write the file, run `getbrolls profile --action trust` (it shows what the file would pin and the sha256), check it and run `getbrolls profile --action trust --yes --expect <sha256>`; then compare `getbrolls profile --action show` with the `doctor` of the old script. You no longer need the `mkdir`: the folders are created when the first command writes to them.
 
-- **Onde é achado:** `--profile <arquivo>`, depois `GB_PROFILE`, depois subindo a partir do `--project` e, por fim, da pasta atual. `--profile off` (ou `GB_PROFILE=off`) desliga.
-- **Precedência:** flag > ambiente (incluindo o `.env`) > perfil > padrão, então um `GB_*` exportado ainda ganha do arquivo. O `home` do perfil é aplicado antes, e por isso decide qual `$GB_HOME/.env` é lido.
-- **Campos:** `requires` (a versão do getbrolls aceita; outra sai com `4`), `home`, `cache_dir` e `runtime_dir` (absolutos ou relativos ao `getbrolls.toml`, sem `~`), `plugins` (um teto sobre `GB_PLUGINS`: `[]` desliga todos, uma lista limita, nunca acrescenta) e `[tools]` (`ffmpeg`, `ffprobe`, `ytdlp`, `venv`, só caminhos absolutos).
-- **`runtime_dir` é a raiz do runtime:** o `setup` grava `.venv/` e `.tools/` direto nela, sem a subpasta `<versão>`. Pasta montada por outra versão do getbrolls é recusada.
-- **Confiança:** editou o arquivo, precisa confiar de novo; `getbrolls profile --action untrust` desfaz. O único dispensado é `$GB_HOME/getbrolls.toml`. Sem confiança, só `doctor`, `profile`, `capabilities` e `setup --check`/`--where` rodam, relatando o problema; o resto para com código `2` antes de tocar em nada.
-- **Num repositório compartilhado,** prefira um `home` absoluto fora dele: o `.env` e o `plugins.json` de lá não entram no sha do perfil, e a prévia do `trust` avisa quando o `home`, o `runtime_dir` ou o `cache_dir` caem dentro da pasta do toml.
-- **`doctor`** mostra em `install.profile` o perfil em vigor e em `install.gb_home_source` de onde veio a pasta pessoal (`env`, `env_file`, `profile` ou `default`). O perfil não escolhe qual instalação roda: use `requires` para exigir a versão certa.
+- **Where it is found:** `--profile <file>`, then `GB_PROFILE`, then going up from `--project` and, last, from the current folder. `--profile off` (or `GB_PROFILE=off`) turns it off.
+- **Precedence:** flag > environment (including `.env`) > profile > default, so an exported `GB_*` variable still wins over the file. The profile's `home` is applied first, and so it decides which `$GB_HOME/.env` is read.
+- **Fields** (UTF-8, with or without a BOM): `requires` (the getbrolls version it accepts; another one exits with `4`), `home`, `cache_dir` and `runtime_dir` (absolute or relative to `getbrolls.toml`, without `~`), `plugins` (a ceiling over `GB_PLUGINS`: `[]` turns all of them off, a list limits them and never adds any) and `[tools]` (`ffmpeg`, `ffprobe`, `ytdlp`, `venv`, absolute paths only).
+- **`runtime_dir` is the root of the runtime:** `setup` writes `.venv/` and `.tools/` directly in it, without the `<version>` subfolder. A folder built by another version of getbrolls is refused.
+- **Trust:** if you edit the file, you must trust it again; `getbrolls profile --action untrust` undoes it. The only file that does not need it is `$GB_HOME/getbrolls.toml`. Without trust, only `doctor`, `profile`, `capabilities` and `setup --check`/`--where` run, and they report the problem; everything else stops with code `2` before it touches anything.
+- **In a shared repository,** prefer an absolute `home` outside it: the `.env`, `plugins.json` and `marketplaces.json` in there are not part of the profile's sha, and the `trust` preview warns when `home`, `runtime_dir` or `cache_dir` falls inside the folder of the toml.
+- **`doctor`** shows the profile in effect in `install.profile` and, in `install.gb_home_source`, where the personal folder came from (`env`, `env_file`, `profile` or `default`). The profile does not choose which installation runs: use `requires` to demand the right version.
 
-O modelo de ameaça (quem pode confiar, onde a confiança mora, o que os processos filhos herdam) está em [SECURITY.md](SECURITY.md#perfil-getbrollstoml).
+The threat model (who can trust, where trust is stored, what child processes inherit) is in [SECURITY.md](SECURITY.md#getbrollstoml-profile).
 
-### Codex, Claude Code e outros agentes
+### Codex, Claude Code and other agents
 
-Use o repositório oficial [engenheirodevideo/get-brolls](https://github.com/engenheirodevideo/get-brolls): `git clone --branch v2.6.5 --depth 1 https://github.com/engenheirodevideo/get-brolls.git`. Clone ou copie a pasta completa da skill para **um** dos destinos abaixo. Escolha instalação pessoal ou por projeto para evitar duplicatas com o mesmo nome. Exclua `.venv/`, `.tools/`, `__pycache__/`, projetos e arquivos privados ao copiar uma árvore de desenvolvimento. Execute o instalador no destino final; não mova uma venv entre pastas:
+Use the official repository [engenheirodevideo/get-brolls](https://github.com/engenheirodevideo/get-brolls): `git clone --branch v2.6.6 --depth 1 https://github.com/engenheirodevideo/get-brolls.git`. Clone or copy the complete skill folder to **one** of the destinations below. Choose a personal or a per-project installation to avoid duplicates with the same name. Leave out `.venv/`, `.tools/`, `__pycache__/`, projects and private files when you copy a development tree. In a clone for Codex, also run `git sparse-checkout set --no-cone '/*' '!/skills/' '!/.claude-plugin/'` in the cloned folder: these two folders belong to the Claude Code plugin, and with them Codex lists the skill twice. Run the installer in the final destination; do not move a venv between folders:
 
-| Agente | Pessoal | Projeto | Invocação |
+| Agent | Personal | Project | How to call it |
 |---|---|---|---|
 | Codex | `~/.agents/skills/get-brolls/` | `.agents/skills/get-brolls/` | `$get-brolls` |
 | Claude Code | `~/.claude/skills/get-brolls/` | `.claude/skills/get-brolls/` | `/get-brolls` |
-| Outros agentes | a pasta de skills do agente (clone como skill) | a pasta de skills do projeto, se houver | pelo nome da skill, `get-brolls`; sem comandos `/get-brolls:…` |
+| Other agents | the agent's skills folder (clone as a skill) | the project's skills folder, if any | by the skill name, `get-brolls`; no `/get-brolls:…` commands |
 
-**Outros agentes.** Clone como skill e rode, pelo caminho absoluto: `python3 <caminho-absoluto>/scripts/gb.py setup --check`, depois `setup` e `doctor`. Não existe `${CLAUDE_PLUGIN_ROOT}` nem comando de barra fora do Claude Code: onde o SKILL.md cita `/get-brolls:get-brolls-setup` ou `/get-brolls:get-brolls-brief`, peça o passo em palavras (preparar o ambiente, entrevistar o brief). Antes de rodar, diga à pessoa o que o `setup` faz: baixa yt-dlp/EJS do PyPI e o Playwright CLI do npm para `$GB_HOME/runtime`, sem tocar em instalações globais; rode só o que ela autorizou, e, se o host recusar um comando ou pedir elevação, pare e entregue o comando exato à pessoa. O agente precisa de um shell com Python 3.11 a 3.14, FFmpeg, curl e Node 22+ com npx. Para Instagram, ainda precisa de respostas de rede do navegador; sem isso, a pessoa fornece o MP4.
+**Other agents.** Clone as a skill and run, by absolute path: `python3 <absolute-path>/scripts/gb.py setup --check`, then `setup` and `doctor`. Outside Claude Code there is no `${CLAUDE_PLUGIN_ROOT}` and there are no slash commands: where SKILL.md mentions `/get-brolls:get-brolls-setup` or `/get-brolls:get-brolls-brief`, ask for the step in words (set up the environment, do the brief interview). Before you run it, tell the person what `setup` does: it downloads yt-dlp/EJS from PyPI and the Playwright CLI from npm to `$GB_HOME/runtime`, and does not touch global installations. Run only what the person authorized and, if the host refuses a command or asks for elevated privileges, stop and give the person the exact command. The agent needs a shell with Python 3.11 to 3.14, FFmpeg, curl and Node 22+ with npx. For Instagram, it also needs the browser's network responses; without them, the person supplies the MP4.
 
-Preserve cópias anteriores antes de substituir. Abra nova sessão para verificar descoberta. Use caminhos absolutos quando executar de outra pasta:
+Save earlier copies before you replace them. Open a new session to check that the skill is discovered. Use absolute paths when you run commands from another folder:
 
 ```sh
 python3 "$GB_SKILL_DIR/scripts/gb.py" doctor
 python3 "$GB_SKILL_DIR/scripts/gb.py" search --provider youtube --query "NASA Artemis" --limit 3 --project "$GB_PROJECT"
 ```
 
-Defina `GB_SKILL_DIR` e `GB_PROJECT` com os caminhos reais. A trava de projeto usa o mecanismo nativo de cada sistema (`flock` em macOS/Linux e `msvcrt` no Windows). A CLI principal funciona sem Bash; Bash fica restrito aos helpers opcionais de YouTube.
+Set `GB_SKILL_DIR` and `GB_PROJECT` to the real paths. The project lock uses the native mechanism of each system (`flock` on macOS/Linux and `msvcrt` on Windows). The main CLI works without Bash; Bash is needed only for the optional YouTube helpers.
 
-A entrada da skill segue o padrão Agent Skills (`name`, `description`, `license`, `metadata`). `agents/openai.yaml` é opcional e específico do Codex. `CLAUDE.md` e `GEMINI.md` na raiz só roteiam para o SKILL.md (operação) e o AGENTS.md (manutenção). Não há dependência de hooks, MCP nem permissões preaprovadas.
+The skill entry follows the Agent Skills standard (`name`, `description`, `license`, `metadata`). `agents/openai.yaml` is optional and specific to Codex. `CLAUDE.md` and `GEMINI.md` in the root only point to SKILL.md (operation) and AGENTS.md (maintenance). Nothing depends on hooks, MCP or preapproved permissions.
 
-### Verificação e atualização
+### Check and update
 
-Após instalar, confirme `yt-dlp` e `playwright-cli` em `doctor`. No pacote instalado, siga a seção [Navegador / Instagram](#navegador--instagram) para consultar `in_use.executable`. No clone ou plugin, execute `bash scripts/playwright.sh --version` no macOS ou `& .\scripts\playwright.ps1 --version` no Windows; os dois (e os helpers de YouTube) acham o runtime por `setup --where tools` (ou `venv`). Um status positivo indica disponibilidade, não que todas as URLs serão acessíveis.
+After you install, confirm `yt-dlp` and `playwright-cli` in `doctor`. In the installed package, follow the section [Browser / Instagram](#browser--instagram) to look up `in_use.executable`. In the clone or plugin, run `bash scripts/playwright.sh --version` on macOS or `& .\scripts\playwright.ps1 --version` on Windows; both (and the YouTube helpers) find the runtime through `setup --where tools` (or `venv`). A positive status means the tool is available, not that every URL will be accessible.
 
-O conjunto de referência é yt-dlp 2026.10.26, EJS 0.8.0 e Playwright CLI 0.1.21. A partir da 2.3.5, `requirements.txt` fixa também as dependências Python transitivas; a partir da 2.5.1, cada uma com o sha256 de todos os arquivos que o PyPI publica, gerado de `requirements.in`. O `setup` instala primeiro o pip de `requirements-bootstrap.txt` e depois o `requirements.txt`, os dois com `--require-hashes --only-binary :all:`: arquivo com hash diferente é recusado e nenhum sdist é construído. `package.json` e `package-lock.json` registram o conjunto npm; o `setup` copia esses manifestos para a `.tools/` do runtime e executa `npm ci --ignore-scripts`. Nenhuma biblioteca é incluída no repositório. Os executáveis Python, Node, FFmpeg e curl continuam sendo instalados pelo usuário.
+The reference set is yt-dlp 2026.12.12, EJS 0.9.0 and Playwright CLI 0.1.21. Since 2.3.5, `requirements.txt` also pins the transitive Python dependencies; since 2.5.1, each one comes with the sha256 of every file PyPI publishes, generated from `requirements.in`. `setup` first installs the pip from `requirements-bootstrap.txt` and then `requirements.txt`, both with `--require-hashes --only-binary :all:`: a file with a different hash is refused and no sdist is built. `package.json` and `package-lock.json` in `assets/playwright/` record the npm set; `setup` copies those manifests to the runtime's `.tools/` and runs `npm ci --ignore-scripts`. No library is included in the repository. You still install the Python, Node, FFmpeg and curl executables yourself.
 
-Atualizações de dependências devem entrar por PR, com instalação completa e testes; o Dependabot está configurado para propor essas mudanças semanalmente. Preserve configurações privadas antes de atualizar a skill e repita um ensaio da rota utilizada se as dependências mudarem. Se você personalizou a `.tools/node_modules` do runtime, `npm ci` substituirá essa árvore pela versão registrada no lockfile; mantenha ferramentas próprias fora da pasta gerenciada da skill.
+Dependency updates must come in through a PR, with a full installation and tests; Dependabot is configured to propose those changes weekly. Save your private settings before you update the skill and, if the dependencies change, test the route you use again. If you customized the runtime's `.tools/node_modules`, `npm ci` replaces that tree with the version recorded in the lockfile; keep your own tools outside the skill's managed folder.
 
-Se `--check` falhar, instale o executável/versão apontado. Se a extração falhar, confirme primeiro que a URL abre no navegador autorizado; confira instalação, sessão e disponibilidade do post. Não peça chave YouTube. Para URL CDN Instagram expirada, recapture os dois canais e siga o guia de recuperação. Como os ensaios reais são registrados, e os limites conhecidos, está em [Qualidade e evidências](QUALITY.md).
+If `--check` fails, install the executable or version it names. If extraction fails, first confirm that the URL opens in the authorized browser; then check the installation, the session and whether the post is available. When the source refuses the download (HTTP 403) or yt-dlp cannot run YouTube's player code, yt-dlp is usually out of date: the error names the command that updates it, `getbrolls setup --upgrade ytdlp` for the one that `setup` installed. YouTube also refuses some visits and accepts the next one, so getbrolls asks up to three times before it reports the refusal. When the source asks for a login, getbrolls stops: open the post in your own browser, bring your own copy with `resolve --file`, or choose another post; never give cookies or a password to yt-dlp. Do not ask for a YouTube key. For an expired Instagram CDN URL, capture both channels again and follow the recovery guide. How real runs are recorded, and the known limits, are in [Quality and evidence](QUALITY.md).
 
-## Compatibilidade
+### Uninstall
 
-- Python 3.11 a 3.14, FFmpeg/ffprobe; yt-dlp[default]/EJS e runtime JS para fontes sociais. Navegador/Playwright e curl no processo Instagram.
-- O Storyboard usa navegador moderno com JavaScript, Blob e localStorage. Se armazenamento local falhar, exporte o JSON antes de fechar.
-- Caminhos de prévias são relativos: para só mostrar o Storyboard, compartilhe o pacote mínimo, `review.html` com a pasta `previews/` ao lado. Nunca a pasta `brolls/` inteira: ela guarda logs e diagnósticos.
-- CLI preserva schema do manifest v1 e adiciona `project_id`, metadados de prévia e revisão. Exportação de revisão usa `templateVersion: 2`.
-- Artefatos do protótipo anterior não têm assinatura de fonte/intervalo; não podem ser importados. Regenere o storyboard com `review`.
-- `--shot` permite múltiplos inserts da mesma fonte; sem ele, a resolução deduplica por fonte.
-- Utilitários YouTube e coletor Instagram fazem parte do mesmo núcleo `scripts/getbrolls/`. Review usa GIF/imagens, sem player remoto incorporado.
-- Projeto local confiável, uso serial. Comandos simultâneos no mesmo projeto são recusados. Não há colaboração multiusuário; evidências remotas por fonte estão em QUALITY.
-- macOS e Windows são as plataformas principais, com instaladores próprios; Linux é plataforma secundária. A trava local tem backend nativo nos três.
-- O transporte HTTP de APIs e bancos conecta direto aos IPs públicos validados, com a validação normal do certificado HTTPS, e não usa proxy do ambiente. curl e yt-dlp **herdam** o proxy do ambiente (`HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`), e o navegador usa o proxy do sistema. Redes que exigem proxy precisam de uma conexão direta autorizada para as APIs; o `doctor` mostra em `install.proxy` quais variáveis de proxy estão no ambiente.
+There is no uninstall command: the tool that installed getbrolls removes it, and what getbrolls keeps outside the package stays until you delete it. Run `getbrolls setup --where` before you start, because it names the folders of this machine. The plugin and the skill do not bring the `getbrolls` command: there, ask the agent to run it from the installation folder.
 
-### Plugin do Claude Code
+| Installation | How to remove it |
+|---|---|
+| uv | `uv tool uninstall getbrolls` |
+| pipx | `pipx uninstall getbrolls` |
+| Claude Code plugin | `/plugin uninstall get-brolls@engenheirodevideo` and `/plugin marketplace remove engenheirodevideo` |
+| Clone or skill | Delete the `get-brolls` folder; a `.env` you created in it goes too. In Gemini CLI, also remove the import from your `GEMINI.md` |
 
-O repositório também é um marketplace de plugin do Claude Code (`.claude-plugin/plugin.json` e `.claude-plugin/marketplace.json`). A instalação usa dois comandos na sessão do Claude Code:
+What stays, for you to delete if no other installation on the machine uses it:
+
+- **`$GB_HOME` (default `~/.getbrolls`):** `runtime/`, `logs/` and `ports/` (the last port of the Storyboard of each project) can go without loss. The rest is yours: the library, the client registry, the installed plugins and their data, the global `RULES.md` and, if you created it, a `.env` with your keys.
+- **`$GB_CACHE_DIR` (default `~/.cache/getbrolls`):** saved answers of the sources. getbrolls builds it again.
+- **`$GB_RUNTIME_DIR`:** only if you set it; it holds `.venv/` and `.tools/`.
+
+The video projects and the client folders live where you created them, outside the package, so removing it does not touch them.
+
+An update that changes the dependencies makes `setup` use a new folder in `$GB_HOME/runtime/`, and the earlier one stays. The folders in use are in `venv.in_use` and `tools.in_use` of `setup --where` (with `path: null` when the tool comes from a pin or from the `PATH`); the others can be deleted once no other installation uses them.
+
+## Compatibility
+
+- Python 3.11 to 3.14, FFmpeg/ffprobe; yt-dlp[default]/EJS and a JS runtime for social sources. Browser/Playwright and curl in the Instagram process.
+- The Storyboard uses a modern browser with JavaScript, Blob and localStorage. If local storage fails, export the JSON before you close the page.
+- Preview paths are relative: to only show the Storyboard, share the minimum package, `review.html` with the `previews/` folder next to it. Never share the whole `brolls/` folder: it holds logs and diagnostics.
+- The CLI keeps the manifest v1 schema and adds `project_id` and the preview and review metadata. The review export uses `templateVersion: 2`.
+- Artifacts from the earlier prototype have no source/range signature; they cannot be imported. Regenerate the storyboard with `review`.
+- `--shot` allows several inserts from the same source; without it, resolving deduplicates by source.
+- The YouTube utilities and the Instagram collector are part of the same core, `scripts/getbrolls/`. Review uses GIF/images, with no embedded remote player.
+- A trusted local project, used one command at a time. Simultaneous commands in the same project are refused. There is no multiuser collaboration; remote evidence per source is in QUALITY.
+- macOS and Windows are the main platforms, with their own installers; Linux is a secondary platform. The local lock has a native backend on all three.
+- The HTTP transport for APIs and stock libraries connects directly to the validated public IPs, with normal HTTPS certificate validation, and does not use the environment's proxy. curl and yt-dlp **inherit** the environment's proxy (`HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`), and the browser uses the system's proxy. Networks that require a proxy need an authorized direct connection for the APIs; `doctor` shows in `install.proxy` which proxy variables are in the environment.
+
+### Claude Code plugin
+
+The repository is also a Claude Code plugin marketplace (`.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json`). Installation takes two commands in the Claude Code session:
 
 ```text
-/plugin marketplace add engenheirodevideo/get-brolls#v2.6.5
+/plugin marketplace add engenheirodevideo/get-brolls#v2.6.6
 /plugin install get-brolls@engenheirodevideo
 ```
 
-Na primeira sessão, execute `/get-brolls:get-brolls-setup`: o comando em `commands/get-brolls-setup.md` roda `setup --check`, `setup` e `doctor` pela raiz do plugin, e devolve o veredito em uma linha. A skill é acionada pelo contexto do pedido; a forma explícita é `/get-brolls:get-brolls`.
+In the first session, run `/get-brolls:get-brolls-setup`: the command in `commands/get-brolls-setup.md` runs `setup --check`, `setup` and `doctor` from the plugin root, and returns the verdict in one line. The skill is triggered by the context of the request; the explicit form is `/get-brolls:get-brolls`.
 
-A skill do plugin fica em `skills/get-brolls/SKILL.md` e referencia os arquivos por `${CLAUDE_PLUGIN_ROOT}`, a raiz do plugin instalado — um diretório de cache versionado (`~/.claude/plugins/cache/engenheirodevideo/get-brolls/<versão>/`). Execute o instalador e o `doctor` pelo caminho absoluto dessa pasta, de qualquer cwd. As dependências ficam em `$GB_HOME/runtime`, fora da pasta do plugin, e sobrevivem ao `/plugin update`: rode o `setup` de novo só se o `doctor` apontar yt-dlp ou Playwright ausentes (a versão das dependências mudou). Prefira variáveis de ambiente ou um `.env` fora da pasta gerenciada para as chaves opcionais, apontado na raiz do parser: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" --env-file CAMINHO <subcomando> …`. O fluxo clone-como-skill continua suportado sem mudanças para Codex e instalações manuais, com o SKILL.md da raiz como fonte canônica.
+The plugin's skill is in `skills/get-brolls/SKILL.md` and refers to files through `${CLAUDE_PLUGIN_ROOT}`, the root of the installed plugin, which is a versioned cache folder (`~/.claude/plugins/cache/engenheirodevideo/get-brolls/<version>/`). Run the installer and `doctor` by the absolute path of that folder, from any cwd. The dependencies are in `$GB_HOME/runtime`, outside the plugin folder, and survive `/plugin update`: run `setup` again only if `doctor` reports yt-dlp or Playwright as missing (the dependency version changed). For the optional keys, prefer environment variables or a `.env` outside the managed folder, passed at the parser root: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" --env-file PATH <subcommand> …`. The clone-as-a-skill route is still supported, unchanged, for Codex and manual installations, with the root SKILL.md as the canonical source.
 
-#### Permissões (opcional)
+#### Permissions (optional)
 
-Se você não quiser confirmar cada execução do CLI, registre uma permissão própria com `/permissions` na sessão do Claude Code:
+If you do not want to confirm every run of the CLI, add your own permission with `/permissions` in the Claude Code session:
 
 ```text
 /permissions
 Allow → Bash
-python3 /caminho/real/do/plugin/scripts/gb.py *
+python3 /real/path/of/the/plugin/scripts/gb.py *
 ```
 
-Escreva o caminho absoluto já resolvido da instalação revisada, porque o `/permissions` não expande variáveis: no plugin, o que `${CLAUDE_PLUGIN_ROOT}/scripts/gb.py` vale na pasta real do plugin (o mesmo caminho em que o comando roda); num clone, o caminho absoluto dele. A pasta de cache do plugin é versionada, então refaça a regra depois de um `/plugin update`. Um curinga como `python3 */gb.py *` cobriria qualquer instalação, inclusive uma que você nunca revisou.
+Write the absolute path, already resolved, of the installation you reviewed, because `/permissions` does not expand variables: in the plugin, the path that `${CLAUDE_PLUGIN_ROOT}/scripts/gb.py` resolves to in the plugin's real folder (the same path the command runs from); in a clone, its absolute path. The plugin's cache folder is versioned, so redo the rule after a `/plugin update`. A wildcard such as `python3 */gb.py *` would cover any installation, including one you never reviewed.
 
-É uma escolha do usuário, não um requisito da skill: sem ela, cada comando é apenas confirmado na hora. A regra vale só para esse CLI, nessa pasta; não conceda permissão ampla de shell.
+This is your choice, not a requirement of the skill: without it, each command is simply confirmed when it runs. The rule applies only to this CLI, in this folder; do not grant broad shell permission.
 
-## Fluxo editorial
+## Editorial workflow
 
-Coleta B-roll dirigida pelo contrato de edição. Confirma no navegador antes de baixar; nunca autora vídeo.
+GET B-ROLLS collects B-roll guided by the editing contract. It confirms in the browser before the final cut (a preview may download working media), and it never authors video.
 
-### Fluxo
-> **Literal primeiro.** O material padrão é footage, print ou imagem real do fato, da pessoa, do produto, da notícia ou da tela que a narração cita. Bancos de stock (Pexels/Pixabay) entram **somente quando o usuário pedir stock explicitamente** — nunca como preenchimento automático de um beat sem fonte literal. A responsabilidade pelas condições de uso do material é de quem produz o vídeo; a skill responde pela fidelidade/literalidade e pelo registro de origem de cada asset, feito por `permit` e pela proveniência gravada no ledger.
+### Workflow
+> **Literal first.** The default material is real footage, a real screenshot or a real image of the fact, person, product, news item or screen that the narration mentions. Stock libraries (Pexels/Pixabay) are used **only when the person explicitly asks for stock**, never as automatic filler for a beat without a literal source. Whoever produces the video is responsible for the conditions of use of the material. The skill is responsible for fidelity, for being literal, and for recording the origin of each asset, through `permit` and the provenance written in the ledger.
 >
-> **Meta editorial: 8+ clipes literais por roteiro quando o conteúdo comportar.** Se os beats óbvios não fecham 8, amplie: mais empresas/pessoas citadas, cobertura de telejornal do mesmo fato, produto nomeado, pregão/mercado real ou segmentos extras da mesma fonte forte. Prefira 1080p quando disponível e confirme com ffprobe; não faça upscale para simular qualidade.
-1. **plan** — dos beats de `BRIEF.md` (substituiu `clips[].bloco_roteiro` na 2.4) ou da fala do roteiro, derive N beats visuais (query em inglês). Prefira **entidade literal nomeada** (pessoa/produto/logo do que a fala cita: Sam Altman, OpenAI, SoftBank, Codex…) — é onde o YouTube dá material real e limpo. Beats abstratos (back-office, "dev", "automação") caem em tutorial/vlog/stock/desenho; use no máximo um demo de produto real (ex.: dashboard ERP) ou deixe no rosto do talento.
-2. **search** — candidato registrado no projeto, sem baixar: `getbrolls search --project <PROJETO> --query "<query>" --intent literal`. Acrescente `--shot <beat.id>` para já ligar cada candidato ao beat do `BRIEF.md` (mesma semântica do `resolve --shot`: o beat vira sufixo do id). Quando o beat existe num `BRIEF.md` válido, a busca fica nas fontes de `allowed_sources` dele: `--provider` fora da lista é recusado com a lista permitida, e `auto` só consulta as fontes do beat. Para sondar uma query sem sujar as contagens do projeto, use `--dry-run`: a fonte responde, a lista sai, e nada é gravado.
-3. **confirm** — preview por **contact sheet** (não um frame solto): `getbrolls preview --project <PROJETO> --candidate <ID> --start <INICIO> --end <FIM> --narration "<fala>" --reason "<motivo>"` amostra quadros igualmente espaçados numa grade numerada para ler movimento, sequência e overlays antes de baixar. **Gate: o usuário ou revisor aprova antes do corte final** (`review`/`import-review` ou `approve --channel chat`). `approve` recusa candidato sem prévia gerada: rode `preview` antes (com um ID só, um candidato de plugin vale também pela miniatura ou pelo embed que mostrou; veja [SDK](SDK.md)).
-4. **download** — segmento trimado 1080p, após aprovação e `permit`: `getbrolls fetch --project <PROJETO> --candidate <ID>`.
-5. **verify** — `getbrolls verify --project <PROJETO>` (tabela ffprobe + tamanho).
-6. **deliver** — `getbrolls deliver --project <PROJETO>` organiza o que já foi coletado em `entrega/`, uma pasta por beat (`NN-<beat.id>-<slug do alvo>`) com o `.mp4`, o contact sheet e um `ORIGEM.md` (fonte, autor, intervalo, direitos, sha256), mais um `entrega/README.md` com a tabela de tudo. A pasta é derivada e regenerável: o `verify` a refaz sozinho ao terminar, `brolls/` continua sendo a verdade e nada lá é apagado ou renomeado. Os arquivos entram por **hardlink** (symlink e depois cópia, quando o sistema não deixar), então não ocupam disco duas vezes — mas hardlink é o *mesmo* arquivo com outro nome: **editar em `entrega/` é editar o original**. Por isso a mídia entregue nasce somente-leitura, e o `README.md` e cada `ORIGEM.md` dizem isso. Para receber cópias independentes e editáveis, rode com `GB_DELIVERY_COPY=1`. Rodar de novo é seguro: nada muda, links órfãos somem, e o que você criou dentro de `entrega/` é preservado e listado em `kept`. Um arquivo entregue que você editou não é sobrescrito — o comando termina o resto e falha no fim nomeando todos os conflitos; o `ORIGEM.md`, que é derivado, é refeito a cada rodada, o contact sheet que o `deliver` deixou dá lugar à prévia nova (um sheet que você editou também fica e vira conflito), e o link (ou a cópia intocada) de uma revisão anterior do clipe dá lugar à revisão nova. `--dry-run` mostra o plano sem escrever nada (nem na pasta, nem no manifesto) e reporta o método como `planned`. Com um `BRIEF.md` inválido, o `deliver` recusa antes de mexer em `entrega/`: é o BRIEF que dá a ordem e o nome das pastas.
+> **Editorial goal: 8+ literal clips per script when the content allows.** If the obvious beats do not add up to 8, widen the search: more of the companies or people mentioned, TV news coverage of the same fact, the named product, a real trading floor or market, or extra ranges from the same strong source. Prefer 1080p when available and confirm it with ffprobe; do not upscale to simulate quality.
+1. **plan**: from the beats in `BRIEF.md` (which replaced `clips[].bloco_roteiro` in 2.4) or from the script lines, derive N visual beats (query in English). Prefer a **named literal entity** (a person, product or logo that the line mentions: a company's CEO, OpenAI, SoftBank, Codex…): that is where YouTube gives real, clean footage. Abstract beats (back office, "dev", "automation") end up as tutorials, vlogs, stock or drawings; use at most one demo of a real product (for example, an ERP dashboard) or stay on the presenter's face.
+2. **search**: records a candidate in the project, without downloading: `getbrolls search --project <PROJECT> --query "<query>" --intent literal`. Add `--shot <beat.id>` to link each candidate to its beat in `BRIEF.md` right away (same meaning as in `resolve --shot`: the beat becomes a suffix of the id). When the beat exists in a valid `BRIEF.md`, the search stays within the `allowed_sources` of that beat: a `--provider` outside the list is refused, with the allowed list, and `auto` queries only the sources of the beat. To test a query without affecting the project's counts, use `--dry-run`: the source answers, the list is printed, and nothing is written.
+3. **confirm**: preview by **contact sheet** (not a single frame): `getbrolls preview --project <PROJECT> --candidate <ID> --start <START> --end <END> --narration "<line>" --reason "<reason>"` samples evenly spaced frames in a numbered grid, so you can read motion, sequence and overlays before you download. Each cell shows the frame that is on screen at its time in `preview.frame_times_s`, in seconds of the source; the first one is the first frame of the clip. **Gate: the person or the reviewer approves before the final cut** (`review`/`import-review` or `approve --channel chat`). `approve` refuses a candidate with no generated preview: run `preview` first (when you approve a single ID, a plugin candidate also passes with the thumbnail or embed it showed; see [SDK](SDK.md)).
+4. **download**: the trimmed range, in 1080p when the source has it, after approval and `permit`: `getbrolls fetch --project <PROJECT> --candidate <ID>`. A shot that you rejected after the download keeps its file. If you approve the same range again, `fetch` uses that file again, without going back to the source, and the `permit` still counts. If the file changed in the meantime, it stays next to the clip as `<name>-changed.<ext>`, with the warning `CLIP_KEPT_ASIDE`, and the shot is collected again. A clip counts only for the source file that it was cut from: if a new preview gets another file for the same address and range, the clip stays on disk but leaves the record, and after your approval `fetch` cuts the new file as the next revision.
+5. **verify**: `getbrolls verify --project <PROJECT>` (ffprobe table + size). A clip that was changed, deleted or moved after the collection fails here by name, and `fetch --candidate <ID>` brings it back: from its intact copy in `entrega/` when there is one, otherwise from the source. A changed file may be your edit, so it is not overwritten: it stays next to the clip as `<name>-changed.<ext>`, with the warning `CLIP_KEPT_ASIDE`. `status` gives the same command. If you put the original file back yourself, run `verify` again.
+6. **deliver**: `getbrolls deliver --project <PROJECT>` organizes what was already collected in `entrega/`, one folder per beat (`NN-<beat.id>-<target slug>`) with the `.mp4`, the contact sheet and an `ORIGEM.md` (source, creator, range, rights, sha256), plus an `entrega/README.md` with a table of everything. Only a shot that an approval covers as it is now goes in. After a change request, or when the range or the narration changed after the decision, the collected file stays in the project, the shot leaves `entrega/` and is listed in `skipped`, and it comes back after the next approval. The folder is derived and can be regenerated: `verify` rebuilds it on its own when it finishes, `brolls/` remains the source of truth, and nothing there is deleted or renamed. The files go in by **hardlink** (symlink and then copy, when the system does not allow it), so they do not take up disk space twice. But a hardlink is the *same* file under another name: **editing in `entrega/` is editing the original**. That is why the delivered media is created read-only, and `README.md` and each `ORIGEM.md` say so. To get independent copies that you can edit, run it with `GB_DELIVERY_COPY=1`. Running it again is safe: nothing changes, orphan links are removed, and what you created inside `entrega/` is preserved and listed in `kept`. Only a file that `deliver` can prove it wrote is replaced or deleted. A delivered clip or contact sheet that you edited is not overwritten: the command finishes the rest and fails at the end, naming every conflict. `ORIGEM.md` and `README.md` are written again on every run; the `fingerprint` in their frontmatter shows whether somebody changed them, and one with your notes is first renamed to `ORIGEM-changed.md` or `README-changed.md`, with the warning `DELIVERY_KEPT_ASIDE`. The contact sheet that `deliver` left gives way to the new preview, and the link (or the untouched copy) of an earlier revision of the clip gives way to the new revision. When a clip leaves a beat, the next one takes its file names, with its own contact sheet and `ORIGEM.md`. The files of a clip change together or not at all: with a conflict in one of them, the earlier clip, sheet and `ORIGEM.md` stay as they were, and a clip that needs those names waits for you to solve it.
 
-### Imagens de notícia (manchete/dado)
-- **Rota completa do print de tela** (capturar, registrar, revisar) em [`references/providers.md`](../references/providers.md).
-- **Print de site precisa virar arquivo local verificável.** Use a captura do navegador autorizado, confira o arquivo visualmente e importe com URL, manchete, autor e data reais. Se a integração só devolver um identificador interno sem caminho acessível, registre a limitação em vez de prometer o asset.
-- **Prefira notícia em VÍDEO**: cobertura real (Reuters/CNBC/Bloomberg) no YouTube pelo mesmo fluxo (vira mp4 no projeto).
-- **Estático** = entregar **lista de links + o que grifar** num `BROLL-MAP.md`, pro humano printar. Alguns sites (PYMNTS) caem em Cloudflare; Benzinga abre normal.
+   What goes in is exactly the file that `fetch` collected: `deliver` and `export` compare its sha256 with the record. A clip that changed after that stays out, and the conflict says what to do: run `verify` and then the `fetch` that it shows (the changed file is kept under another name), or, when the message says that the file in `entrega/` is the intact copy, keep that one, copy it over the clip and run `verify`.
+
+   `--dry-run` shows the plan without writing anything (neither in the folder nor in the manifest) and reports the method as `planned`. With an invalid `BRIEF.md`, `deliver` refuses before it touches `entrega/`: the BRIEF is what gives the folders their order and names.
+
+### News images (headline/data)
+- **Full route for a screenshot** (capture, record, review) in [`references/providers.md`](../references/providers.md).
+- **A site screenshot must become a local file that can be checked.** Use the capture from the authorized browser, check the file visually and import it with the real URL, headline, author and date. If the integration returns only an internal identifier with no accessible path, record the limitation instead of promising the asset.
+- **Prefer news on VIDEO**: real coverage (Reuters/CNBC/Bloomberg) on YouTube through the same workflow (it becomes an mp4 in the project).
+- **Still** = deliver a **list of links + what to highlight** in a `BROLL-MAP.md`, for a human to take the screenshots. Some sites (PYMNTS) run into Cloudflare; Benzinga opens normally.
 
 ### Engine
-Motor: `yt-dlp` + FFmpeg pela CLI (`getbrolls`). Capturas de página usam a integração de navegador autorizada ou o launcher Playwright do sistema. Os helpers `.sh` que existiam antes da CLI unificada continuam disponíveis só como utilitários avulsos — ver [Apêndice — utilitários legados](#apêndice--utilitários-legados).
+Engine: `yt-dlp` + FFmpeg through the CLI (`getbrolls`). Page captures use the authorized browser integration or the system's Playwright launcher. The `.sh` helpers that existed before the unified CLI are still available, only as standalone utilities: see [Appendix: legacy utilities](#appendix-legacy-utilities).
 
-### Saída
-O corte final fica em `broll/<arquivo>` num projeto de layout 1 (com `project.json`) e em `brolls/clips/<arquivo>` no layout 0; o `deliver` monta a `entrega/` a partir dele.
+### Output
+The final cut goes to `broll/<file>` in a layout 1 project (with `project.json`) and to `brolls/clips/<file>` in layout 0; `deliver` builds `entrega/` from it.
 
-### Medição editorial deste fluxo
+### Measuring this workflow
 
-Se a pergunta é "esse fluxo está achando fonte literal de verdade?", a resposta não vem da suíte de testes: vem dos **testes cegos** em [eval/README.md](../eval/README.md). Um agente executor recebe só o roteiro, roda `search` → `preview` → `review` e para na revisão humana; outro agente (ou o humano) pontua cada beat pela rubrica — alcance literal, literalidade do asset, qualidade da prévia e disciplina (nada de stock sem pedido, nada aprovado sozinho). Os relatórios ficam em `eval/runs/`, e o comando `/get-brolls:get-brolls-eval` roda um caso do corpus de ponta a ponta.
+If the question is "is this workflow really finding literal sources?", the answer does not come from the test suite: it comes from the **blind tests** in [eval/README.md](../eval/README.md). An executor agent receives only the script, runs `search` → `preview` → `review` and stops at the human review. Another agent (or the human) scores each beat with the rubric: literal reach, how literal the asset is, preview quality and discipline (no stock without a request, nothing approved on its own). The reports go to `eval/runs/`, and the command `/get-brolls:get-brolls-eval` runs one case of the corpus end to end.
 
-## Estado do projeto e progresso
+## Project status and progress
 
-`status` responde "onde estamos?" para um projeto, sem alterar nada. Ele lê o que já está gravado — manifesto, candidatos, decisões e journal — e devolve contagem e lista de IDs por etapa: candidatos encontrados, prévias geradas, decisões pendentes/aprovadas/rejeitadas, itens com `permit` registrado, itens entregues e itens verificados.
+`status` answers "where are we?" for a project, without changing anything. It reads what is already written (manifest, candidates, decisions and journal) and returns a count and a list of IDs per stage: candidates found, previews generated, decisions pending/approved/rejected, items with a recorded `permit`, items delivered and items verified.
 
 ```sh
-getbrolls status --project /caminho/meu-video
+getbrolls status --project /path/my-video
 ```
 
-O JSON segue a convenção dos demais comandos e traz, como no `doctor`, um objeto `summary` na frente: `line` (uma frase com as contagens), `stages` (rótulo, contagem e IDs de cada etapa) e `next` (o próximo passo real do fluxo). Abaixo dele vêm `counts`, `stages`, `items` (um resumo por candidato: estado, aprovação, direitos, prévia e arquivo final), `references`, `review_page` e `journal` (eventos registrados, último evento e se houve recuperação de gravação).
+The JSON follows the convention of the other commands and, as in `doctor`, puts a `summary` object first: `line` (one sentence with the counts), `stages` (label, count and IDs of each stage) and `next` (the real next step of the workflow). Below it come `counts`, `stages`, `change_requests` (each shot that the person sent back in the Storyboard, with the comment and the link that they wrote: the next step starts with them, before any new question to the person), `items` (one summary per candidate: state, approval, rights, preview and final file), `references`, `review_page` and `journal` (recorded events, last event, and whether a write was recovered). While `BRIEF.md` still has the example text of the template, the next step is to fill it in, never a search for that text: `brief --validate` lists the fields.
 
-`status` é somente leitura: não grava manifesto, candidatos, prévias, clipes nem eventos, e não cria a árvore `brolls/` — num projeto inexistente ele responde "Projeto não encontrado em …; nenhum arquivo foi criado." sem escrever nada. O único arquivo tocado num projeto existente é o `brolls/diagnostics.jsonl` da auditoria. Também **não pega a trava exclusiva do projeto**: pode ser executado enquanto um `fetch` longo está em andamento, sem esperar nem falhar. Uma regressão offline compara o conteúdo e o mtime de todos os arquivos do projeto antes e depois da execução.
+The next step is chosen shot by shot. Its command names a shot that waits for exactly that step (never one that you rejected, or whose source `RULES.md` blocks now), and runs as it is written: a first preview has a range that fits the video and `GB_PREVIEW_MAX_SECONDS`, a source that only lets people watch gets `--reference-only`, and `permit` uses `--declaration` when `RULES.md` has your declaration. Words in uppercase, as `NAME` or `REAL_EVIDENCE`, are for what you say: replace them, because `approve`, `permit`, `import-review` and `search` refuse a command that still has one. When only a choice of yours unblocks the work, `command` is `null` and `for_human` has the question: `RULES.md` cannot be read (`rules-invalid`), or an approved shot cannot be collected because `RULES.md` blocks its source or the source gives no file (`approved-stopped`). When every candidate was rejected, the next step is another search. A shot counts as delivered while `entrega/` has the clip that the project has now: after another range, or if the file left the folder, the next step is `deliver` again. A file that you edited there is still your delivery.
 
-Mensagens de erro de `yt-dlp`, `curl`, `ffmpeg`/`ffprobe` e HTTP agora trazem o código de saída/HTTP e as últimas linhas do stderr/corpo da resposta (sempre redigidas: sem URL assinada, chave ou token) em vez de uma frase genérica — use esse trecho para diagnosticar antes de repetir o comando. Um bug interno (não um problema de dados/rede) sai com `error_code: "INTERNAL_ERROR"` e a mensagem pede para reportar `brolls/diagnostics.jsonl`, onde ficam `type`, `repr` e o traceback (também redigido) daquela execução — sem projeto, em `$GB_HOME/diagnostics.jsonl`. Nenhum erro, de nenhum comando, mostra traceback ou `repr` no terminal: qualquer exceção não tratada na CLI também vira esse mesmo envelope JSON, com código de saída 3. Códigos de saída, `error_code` e avisos, um por um: [CLI_CONTRACT.md](CLI_CONTRACT.md).
+`status` is read-only: it does not write the manifest, candidates, previews, clips or events, and it does not create the `brolls/` tree. In a project that does not exist it answers "Project not found at …; no file was created." and writes nothing. The only file touched in an existing project is the audit's `brolls/diagnostics.jsonl`. It also **does not take the project's exclusive lock**: you can run it while a long `fetch` is in progress, and it neither waits nor fails. An offline regression test compares the content and the mtime of every file in the project before and after the run.
 
-Como só lê, `status` nunca completa uma gravação interrompida: quando existe `.pending-transaction.json`, ele reporta `journal.recovered_write: "pending"`, avisa na linha do resumo e deixa a pendência para o próximo comando de escrita. Pelo mesmo motivo ele não aplica `sync_formats`: se as regras editoriais passaram a mirar outro formato, o relatório traz `format_pending` (total e por item) e `next` avisa quantas aprovações o próximo comando invalidará. `RULES.md` ilegível vira `rules_error` no lugar de uma falha, e `events.jsonl` ou `references.json` corrompidos degradam para contagem com `error`, preservando os arquivos.
+Error messages from `yt-dlp`, `curl`, `ffmpeg`/`ffprobe` and HTTP now carry the exit/HTTP code and the last lines of the stderr/response body (always redacted: no signed URL, key or token) instead of a generic sentence. Use that text to diagnose before you repeat the command. An internal bug (not a data or network problem) comes out with `error_code: "INTERNAL_ERROR"`, and the message names the `brolls/diagnostics.jsonl` that holds the `type` and the `traceback` (also redacted) of that run; without a project, it is `$GB_HOME/diagnostics.jsonl`. The redaction takes out secrets and folders of the machine, not the text of the project: the file keeps names of people, titles of shots and lines of the script. To report the bug, copy only those two fields and take that text out of them first; never attach the file. No error, from any command, shows a traceback or a `repr` in the terminal: any unhandled exception in the CLI also becomes this same JSON envelope, with exit code 3. Exit codes, `error_code` and warnings, one by one: [CLI_CONTRACT.md](CLI_CONTRACT.md).
 
-### Convenção do campo `summary`
+Because it only reads, `status` never completes an interrupted write. When `.pending-transaction.json` exists, it reports `journal.recovered_write: "pending"`, warns in the summary line and leaves the pending write for the next write command. For the same reason it does not apply `sync_formats`: if the editorial rules now target another format, the report carries `format_pending` (total and per item) and `next` says how many approvals the next command will invalidate. An unreadable `RULES.md` becomes `rules_error` instead of a failure, a corrupted `events.jsonl` degrades to a count with `journal.error`, and a corrupted `references.json` to `references: 0` with `references_error`; the files are preserved.
 
-Os comandos do fluxo — `search`, `resolve`, `preview`, `review`, `import-review`, `permit`, `fetch` e `verify` — acrescentam ao próprio JSON um campo `summary` com uma linha em português no formato **verbo + objeto + resultado** (por exemplo, "Coletei o corte final de local:abc em clips/….mp4."). O campo é aditivo: nenhuma chave existente muda de nome, tipo ou posição, e integrações que já leem o JSON continuam válidas. Use essa linha para dizer ao usuário o que acabou de acontecer e `status` para o quadro completo da coleta.
+### The `summary` field
 
-## Comandos de apoio
+The workflow commands (`search`, `resolve`, `preview`, `review`, `import-review`, `permit`, `fetch` and `verify`) add to their own JSON a `summary` field with one line in English in the format **verb + object + result** (for example, "Collected the final cut of local:abc in clips/….mp4."). The field is additive: no existing key changes its name, type or position, and integrations that already read the JSON remain valid. Use this line to tell the person what just happened, and `status` for the full picture of the collection.
 
-Estes comandos saem do fluxo principal. Todos respondem JSON e, para a lista completa de flags, `getbrolls <comando> --help` ou `getbrolls capabilities`.
+## Supporting commands
 
-- `capabilities` — descreve em JSON os comandos, as flags, os códigos de saída e os comandos de plugin desta instalação. Não precisa de projeto e não grava nada; serve a agentes que precisam saber o que a CLI aceita.
-- `inspect --project <projeto> (--candidate ID | --url URL) [--query "termo"]` — olha a duração, os capítulos e as legendas da fonte antes de você escolher o trecho. Com `--query`, devolve janelas de fala que combinam com o termo.
-- `reject --project <projeto> --candidate ID [--reason "motivo"]` — marca o candidato como rejeitado e invalida as revisões dele. A razão fica gravada e aparece no `status`. `--candidate` pode se repetir.
-- `remember --project <projeto> --candidate ID --decision approved|rejected --reason "motivo" --by "Pessoa"` — guarda a decisão na memória de referências do projeto. Veja [RULES.md](RULES.md#memória-de-referências).
-- `learn --project <projeto> --query "busca" --provider youtube --outcome hit|miss` — guarda na biblioteca entre projetos uma busca que funcionou (ou não); `--preference` guarda uma preferência e `--from-candidate` um trecho útil. `library --project <projeto> --search "termo"` consulta o que foi guardado. A biblioteca nunca transfere direitos: toda resposta traz `rights_not_transferable: true`. `GB_LIBRARY=off` a desliga.
-- `analysis --project <projeto> --action list|check|register` — registra as mídias do projeto de layout 1 em `analysis/` (`register --path aroll/c01.mp4`), lista o que já está registrado e confere os arquivos. `list` num projeto novo diz "Nenhuma mídia registrada".
-- `migrate --project <projeto> --action plan|apply` — adota o layout 1 num projeto antigo: só acrescenta o `project.json`, sem mover nada. Rode `plan` primeiro; ele mostra o que seria gravado sem gravar.
-- `environment --action list` — lista as pontes de ambiente que vêm com o getbrolls (hoje o HyperFrames), com versão, `sha256` e estado, sem rodar código delas.
+These commands are outside the main workflow. All of them answer in JSON. For the full list of flags, use `getbrolls <command> --help` or `getbrolls capabilities`.
 
-## Fontes e transportes
+- `capabilities`: describes in JSON the commands, flags, exit codes and plugin commands of this installation. It does not need a project and writes nothing; it is for agents that need to know what the CLI accepts.
+- `inspect --project <project> (--candidate ID | --url URL) [--query "term"]`: looks at the source's duration, chapters and captions before you choose the range. With `--query`, it returns caption windows that match the term. For a local file with `--source-url`, it uses the file itself and does not read that page; to search the captions of the page, use `--url`. A local file without `--source-url` is refused: use `preview --scan`.
+- `reject --project <project> --candidate ID [--reason "reason"]`: marks the candidate as rejected and invalidates its reviews. The reason is recorded and appears in `status`. `--candidate` can be repeated.
+- `remember --project <project> --candidate ID --decision approved|rejected --reason "reason" --by "Person"`: saves the decision in the project's reference memory. See [RULES.md](RULES.md#reference-memory).
+- `learn --project <project> --query "search terms" --provider youtube --outcome hit|miss`: saves in the cross-project library a search that worked (or did not); `--preference` saves a preference and `--from-candidate` a useful range. `library --project <project> --search "term"` looks up what was saved. The library never transfers rights: every answer carries `rights_not_transferable: true`. `GB_LIBRARY=off` turns it off.
+- `analysis --project <project> --action list|check|register`: registers the media of a layout 1 project in `analysis/` (`register --path aroll/c01.mp4`), lists what is already registered and checks the files. In a new project, `list` says "No media registered".
+- `migrate --project <project> --action plan|apply`: adopts layout 1 in an old project. It only adds `project.json`, without moving anything. Run `plan` first; it shows what would be written, without writing it.
+- `environment --action list`: lists the environment bridges that ship with getbrolls (today, HyperFrames), with version, `sha256` and state, without running their code.
 
-| Fonte | Descoberta | Aquisição |
+## Sources and transports
+
+| Source | Discovery | Acquisition |
 |---|---|---|
-| YouTube | ytsearch sem chave | yt-dlp, intervalo via FFmpeg |
-| Instagram | navegador/URL | navegador captura vídeo+áudio; coletor de pares incluído; yt-dlp como outra rota |
-| TikTok | navegador/URL completa | yt-dlp |
-| Pexels | API, PEXELS_API_KEY | HTTPS e cache de original para prévia |
-| Pixabay | API, PIXABAY_API_KEY; cache 24 h | HTTPS e cache de original para prévia |
-| Commons / NASA | APIs sem chave | HTTPS |
-| Link direto (`direct_stream`) | resolve --url de `.m3u8`/`.mp4` | yt-dlp |
-| Página com player embutido (`embedded_player`) | resolve --url da página; leitura do player público | yt-dlp com a página como referer |
-| Local | resolve --file | arquivo local |
+| YouTube | ytsearch without a key | yt-dlp, range through FFmpeg |
+| Instagram | browser/URL | browser captures video+audio; pair collector included; yt-dlp as another route |
+| TikTok | browser/full URL | yt-dlp |
+| Pexels | API, PEXELS_API_KEY | HTTPS and cache of the original for the preview |
+| Pixabay | API, PIXABAY_API_KEY; 24 h cache | HTTPS and cache of the original for the preview |
+| Commons / NASA | APIs without a key | HTTPS |
+| Direct link (`direct_stream`) | resolve --url of a `.m3u8`/`.mp4` | yt-dlp |
+| Page with an embedded player (`embedded_player`) | resolve --url of the page; reads the public player | yt-dlp with the page as referer |
+| Local | resolve --file | local file |
 
-Fluxo único: descobrir → obter mídia de trabalho/mostrar sequência → revisão humana → corte final → verify. Prévia não equivale a aprovação. `--reference-only` é opção explícita para não adquirir mídia. Consulte o guia da fonte; Instagram começa na seção [Instagram pelo navegador](#instagram--navegadorplaywright-dois-streams-e-mp4).
+One workflow: discover → get working media/show the sequence → human review → final cut → verify. A preview is not an approval. `--reference-only` is an explicit option for not acquiring media. See the source's guide; Instagram starts in the section [Instagram in the browser](#instagram-browserplaywright-two-streams-and-mp4).
 
-`providers` declara transporte/capacidades implementadas e configuração, não garantia de acesso universal. `auto` segue a ordem de fontes das regras e o intent. Prefira entidades literais quando o roteiro citar pessoa/produto/fato.
+`providers` declares the transport/capabilities that are implemented and the configuration, not a guarantee of universal access. `auto` follows the source order of the rules and the intent. Prefer literal entities when the script mentions a person/product/fact.
 
-## Provedor — YouTube
+## Source: YouTube
 
-Motor: yt-dlp + FFmpeg, **sem API key**. `search --provider youtube` usa ytsearch. `resolve --url` aceita URL de vídeo/shorts; `preview` obtém o intervalo e gera GIF/contact sheet, mantendo aprovação pendente. `fetch` publica os bytes revisados após decisão humana e registro de condições do projeto.
+Engine: yt-dlp + FFmpeg, **without an API key**. `search --provider youtube` uses ytsearch. `resolve --url` accepts a video/shorts URL; `preview` gets the range and generates the GIF/contact sheet, and the approval stays pending. `fetch` writes the reviewed bytes to the project after the human decision, and after the conditions are recorded in the project.
 
-Fluxo: `search --provider youtube --query "..."` → `preview --candidate ID --start ... --end ...` → `fetch --candidate ID` → `verify --project ...`. Configure EJS/runtime conforme este guia. Se o site exigir sessão ou negar mídia, reporte o erro real; não troque silenciosamente para API com chave. Os scripts `.sh` de `scripts/getbrolls/tools/youtube/` que usam `VIDEO_ID` direto continuam existindo como utilitários avulsos, fora do ledger/revisão — ver [Apêndice — utilitários legados](#apêndice--utilitários-legados).
+Workflow: `search --provider youtube --query "..."` → `preview --candidate ID --start ... --end ...` → `approve` → `permit` → `fetch --candidate ID` → `verify --project ...`. Configure EJS/runtime as this guide describes. If the site requires a session or denies the media, report the real error; do not switch silently to an API with a key. The `.sh` scripts in `scripts/getbrolls/tools/youtube/` that use `VIDEO_ID` directly still exist as standalone utilities, outside the ledger/review: see [Appendix: legacy utilities](#appendix-legacy-utilities).
 
-## Provedor — Instagram
+## Source: Instagram
 
-Rota principal: **navegador/Playwright → URL CDN de vídeo + URL CDN de áudio → curl → FFmpeg → ffprobe**. Leia a seção [Instagram pelo navegador](#instagram--navegadorplaywright-dois-streams-e-mp4) e use o coletor incluído em `scripts/getbrolls/instagram_pairs.py`.
+Main route: **browser/Playwright → video CDN URL + audio CDN URL → curl → FFmpeg → ffprobe**. Read the section [Instagram in the browser](#instagram-browserplaywright-two-streams-and-mp4) and use the collector included in `scripts/getbrolls/instagram_pairs.py`.
 
-O MP4 unido entra com `resolve --file --source-url --creator --shot`; depois preview/review/fetch. O browser captura os streams; o script baixa/junta. Não exige chave da API oficial Instagram. A página pode exigir sessão. yt-dlp também está disponível via URL completa, se funcionar para aquele post; falha dessa rota não remove o fluxo de navegador.
+The joined MP4 comes in with `resolve --file --source-url --creator --shot`; then preview/review/fetch. The browser captures the streams; the script downloads/joins them. It does not require a key for the official Instagram API. The page may require a session. yt-dlp is also available through the full URL, if it works for that post; a failure of that route does not remove the browser workflow. By link, the preview reads who posted (`creator`) in the same visit as the video; `resolve` does not ask the page for it.
 
-## Provedor — TikTok
+**Who made it.** `--creator NAME` works with `--url` as with `--file`: the name that you give takes the place of the one that the page says. When the page names nobody, `preview` and `permit` warn (`CREATOR_MISSING`). Before the approval, run the same `resolve` again with `--creator NAME`; the approval covers the name, so after it the name only enters a new insert (`--shot`).
 
-Recebe URL completa `https://www.tiktok.com/@usuario/video/ID` e usa o extrator TikTok do yt-dlp para obter o intervalo. `resolve --url`, `preview`, revisão e `fetch` seguem o mesmo fluxo. Sem API key da plataforma.
+## Source: TikTok
 
-Descubra a URL pelo navegador; não há busca global TikTok por palavra-chave implementada. Links encurtados precisam ser abertos no navegador para obter URL canônica. A existência do extrator não garante acesso a todo vídeo; teste a URL real e registre eventual exigência de sessão/indisponibilidade. Consulte [Qualidade e evidências](QUALITY.md) para os limites conhecidos.
+It takes a full URL `https://www.tiktok.com/@user/video/ID` and uses yt-dlp's TikTok extractor to get the range. `resolve --url`, `preview`, review and `fetch` follow the same workflow. No platform API key.
 
-Desde a 2.4.0, `resolve --url` de um post do TikTok faz **um** pedido de metadados ao yt-dlp (`--dump-single-json --skip-download`) e já grava `title`, `creator.name`, `creator.handle` (o `@usuario`) e `media.duration_s`. Antes disso o candidato entrava como `TikTok · <id>` com autoria e duração nulas, e o checkpoint C2 — "título, canal, duração" — não tinha o que listar. O pedido é opcional por construção: se a página recusar (post privado, região bloqueada, 429), o candidato é registrado do mesmo jeito, com os campos vazios e um aviso no diagnóstico.
+Find the URL in the browser; global TikTok search by keyword is not implemented. Short links must be opened in the browser to get the canonical URL. The existence of the extractor does not guarantee access to every video; test the real URL and record any session requirement/unavailability. See [Quality and evidence](QUALITY.md) for the known limits.
 
-**Como achar os posts recentes de um perfil.** A página de incorporação — `https://www.tiktok.com/embed/@usuario` — é a listagem pública principal para descobrir os posts recentes sem sessão: ela lista os posts do perfil com os ids de cada um no HTML. Abra essa página no navegador, colete os ids que interessam e monte a URL canônica de cada um (`https://www.tiktok.com/@usuario/video/<id>`) para passar ao `resolve --url`. A grade do perfil (`tiktok.com/@usuario`) exige sessão; a página de incorporação é a listagem pública. Por isso a grade não é visitada quando pedir login. A página de incorporação é ponto de partida para achar o endereço, não autorização de uso — as condições do post seguem pelo `permit`, como em qualquer outra fonte. **Condição de parada:** login, CAPTCHA ou desafio, recusa explícita ou limite de requisições em qualquer página, do perfil ou da incorporação, é uma parada. Pare, conte isso à pessoa e peça as URLs dos posts; não troque de rota para contornar a exigência.
+Since 2.4.0, `resolve --url` of a TikTok post makes **one** metadata request to yt-dlp (`--dump-single-json --skip-download`) and already writes `title`, `creator.name`, `creator.handle` (the `@user`) and `media.duration_s`. Before that, the candidate came in as `TikTok · <id>` with a null creator and duration, and checkpoint C2 ("title, channel, duration") had nothing to list. The request is optional by design: if the page refuses (private post, blocked region, 429), the candidate is recorded all the same, with the fields empty and a warning in the diagnostics. A post whose page lists only sound (a photo post with music) comes with the warning `POST_WITHOUT_VIDEO`: choose another one.
 
-## Provedor — Pexels
+**How to find a profile's recent posts.** The embed page, `https://www.tiktok.com/embed/@user`, is the main public listing for finding recent posts without a session: it lists the profile's posts, with the id of each one in the HTML. Open that page in the browser, collect the ids you want and build the canonical URL of each one (`https://www.tiktok.com/@user/video/<id>`) to pass to `resolve --url`. The profile grid (`tiktok.com/@user`) requires a session; the embed page is the public listing. For that reason the grid is not visited when it asks for login. The embed page is a starting point for finding the address, not an authorization to use the post: the conditions of the post go through `permit`, as with any other source. **Stop condition:** a login, a CAPTCHA or challenge, an explicit refusal or a request limit on any page, profile or embed, is a stop. Stop, tell the person and ask for the URLs of the posts; do not switch routes to get around the requirement.
 
-PEXELS_API_KEY no ambiente. API de vídeos, poster e variante MP4. Reconsulta ID no fetch. Verifique licença e requisitos da API. https://www.pexels.com/api/documentation/
+## Source: Pexels
 
-Diagnóstico: `getbrolls providers`. Falha de credencial não ativa scraping ou outra conta.
+PEXELS_API_KEY in the environment. Video API, poster and MP4 variant. It queries the ID again at fetch. Check the license and the API requirements. https://www.pexels.com/api/documentation/
 
-## Provedor — Pixabay
+Diagnostics: `getbrolls providers`. A credential failure does not trigger scraping or another account.
 
-PIXABAY_API_KEY no ambiente. Busca de vídeos com cache 24 horas. Reconsulta ID no fetch. Verifique licença e autoria. https://pixabay.com/api/docs/
+## Source: Pixabay
 
-Diagnóstico: `getbrolls providers`. Falha de credencial não ativa scraping ou outra conta.
+PIXABAY_API_KEY in the environment. Video search with a 24-hour cache. It queries the ID again at fetch. Check the license and the creator. https://pixabay.com/api/docs/
 
-## Provedor — Wikimedia Commons
+Diagnostics: `getbrolls providers`. A credential failure does not trigger scraping or another account.
 
-Action API pública filtra vídeos ou fotos (`--media video|image|any`), preserva autor e licença por arquivo. Foto tem prévia estática sem intervalo: `preview --candidate ID` baixa a imagem para o cache privado e gera o cartaz; o `fetch` copia esses mesmos bytes, com a extensão real do arquivo. Licença desconhecida nunca vira domínio público. https://commons.wikimedia.org/wiki/Commons:API/MediaWiki
+## Source: Wikimedia Commons
 
-Diagnóstico: `getbrolls providers`. Falha de credencial não ativa scraping ou outra conta.
+The public Action API filters videos or photos (`--media video|image|any`) and keeps the creator and license of each file, with the address of the license as `https://`. An Ogg video (`.ogv`) counts as a video; Ogg sound does not. A photo has a still preview with no range: `preview --candidate ID` downloads the image to the private cache and generates the poster; `fetch` copies those same bytes, with the file's real extension. An unknown license never becomes public domain. https://commons.wikimedia.org/wiki/Commons:API/MediaWiki
 
-## Provedor — NASA
+Diagnostics: `getbrolls providers`. A credential failure does not trigger scraping or another account.
 
-Images API pública consulta vídeos (assets MP4) e fotos (JPG/PNG/TIFF); foto segue a mesma prévia estática sem intervalo do Commons. Autoria de terceiros e condições precisam de verificação antes de permit. https://images.nasa.gov/docs/images.nasa.gov_api_docs.pdf
+## Source: NASA
 
-Diagnóstico: `getbrolls providers`. Falha de credencial não ativa scraping ou outra conta.
+The public Images API queries videos (MP4 assets) and photos (JPG/PNG/TIFF); a photo gets the same still preview with no range as on Commons. The creator is who the archive credits, with the NASA center that publishes the item: `Author (CENTER)`; the center alone appears only when the archive names nobody. Third-party authorship and conditions must be checked before permit. https://images.nasa.gov/docs/images.nasa.gov_api_docs.pdf
 
-## Provedor — link direto e player embutido
+Diagnostics: `getbrolls providers`. A credential failure does not trigger scraping or another account.
 
-Host que nenhuma fonte (nem plugin) reclama ainda tem a rota `open_web`, com duas partes no `resolve --url`: `direct_stream` (o link direto `.m3u8`/`.mp4` vai ao downloader nativo do yt-dlp, atrás do proxy de saída conferida) e `embedded_player` (lê a página já baixada, acha um player web embutido pela forma (sem lista de nomes), lê o script dele, extrai o link do vídeo e o entrega ao `direct_stream` com a página como referer). A precedência é sempre a mesma: plugin que reclama o host, depois as fontes embutidas pelo host, e só então estas duas.
+## Source: direct link and embedded player
 
-**Link direto (`direct_stream`).** URL cujo caminho termina em `.m3u8` (HLS) ou `.mp4`, sem diferenciar maiúsculas e com a query mantida. Só HTTPS, sem usuário e senha na URL, sem `localhost`, IP privado, link-local ou endereço de metadados; o host é resolvido no `resolve` e recusado se apontar para a rede privada ou local. `--referer PÁGINA` (HTTPS pública, guardada sem query nem fragmento em `acquisition.referer`) manda a página de origem ao yt-dlp, para a CDN que confere o referer. O vídeo segue pelo yt-dlp, como YouTube e TikTok (prévia, `inspect`, `fetch`). Antes de cada uma dessas, o getbrolls lê a playlist HLS e um nível de variantes e recusa o vídeo se algum endereço citado (variante, segmento, chave, init) não for HTTPS público na 443, se a playlist tiver caractere de controle, separador Unicode, byte que não é UTF-8, endereço fora do ASCII, `URI` repetido, aspas sem fechar ou barra invertida entre aspas, nome de atributo fora de `[A-Z0-9-]` (como `X_URI`), `#EXT-X-KEY`/`#EXT-X-MAP` sem o `:` logo depois do nome, ou se a chave for de DRM de navegador (a playlist é lida pelos bytes, como o downloader nativo do yt-dlp, o leitor de referência, sem o `charset` declarado); um `.mp4` só segue quando o começo do arquivo é MP4 de fato. Durante o download, o yt-dlp sai por um proxy local (só `127.0.0.1`, porta efêmera) que confere cada conexão, inclusive redirecionamento, segmento e chave, com a mesma regra; só formato HTTP ou HLS de arquivo único é baixado, pelo downloader nativo do yt-dlp e sem FFmpeg dentro dele, e o corte do intervalo é feito depois pelo FFmpeg só no arquivo local, sem rede. Por isso o vídeo inteiro (até 1080p) é baixado antes do corte, e uma fonte com vídeo e áudio em faixas separadas sai sem áudio. Detalhes em [SECURITY](SECURITY.md#link-direto-e-página-com-player-embutido-resíduo-conhecido).
+A host that no source (or plugin) claims still has the `open_web` route, with two parts in `resolve --url`: `direct_stream` (the direct `.m3u8`/`.mp4` link goes to yt-dlp's native downloader, behind the checked egress proxy) and `embedded_player` (reads the page already downloaded, finds an embedded web player by its shape (with no list of names), reads its script, extracts the video link and hands it to `direct_stream` with the page as referer). The precedence is always the same: a plugin that claims the host, then the built-in sources by host, and only then these two.
 
-**Página com player embutido (`embedded_player`).** A página é lida uma vez: até 2 MB, 30 s no total, sem cookie, sem proxy, sem executar JavaScript, até 3 redirecionamentos, cada um conferido de novo como HTTPS público. Nenhum player é reconhecido pelo nome: com um elemento personalizado que tem `player` no nome (e o id do player num atributo, como `id`, `player-id` ou `data-…id`) e/ou um script HTTPS público, na 443, citado como script na página (`<script src=…>` ou o `.src = "…"` de um carregador), com caminho de pacote de player (`/players/<id>/…/x.js`, ou um `.js` com `player` no nome), o getbrolls lê no máximo um script (até 4 MB e 30 s; redirecionamento para outro host é recusado). Com id no elemento, vale o script cujo caminho traz esse id; sem ele, o script com pasta `/players/<id>/` vem antes do achado só pelo nome do arquivo. Achado só pelo nome, sem elemento nem pasta de player, o candidato entra com o aviso `EMBEDDED_PLAYER_GUESSED`, porque uma biblioteca de player pode citar um link de exemplo: compare a prévia com o vídeo da página antes de aprovar. Do script sai o primeiro link `.m3u8` (ou, sem HLS, `.mp4`) HTTPS público na 443. A segurança não vem de uma lista de hosts: vem das travas de destino (só HTTPS público na 443), do proxy de saída conferida, das leituras com teto, da conferência da playlist, do downloader nativo do yt-dlp e do corte só no arquivo local. O `resolve` já lê a playlist desse HLS com a conferência do link direto. O candidato guarda a página, sem query nem fragmento, em `acquisition.referer` e `creator.url`, e o yt-dlp recebe `--referer` com ela. A chave `drm` do player (`drm: true`, `drm:1`, `isDrm`, `drm:{…}`) não recusa o vídeo: ele é tentado como o navegador o toca, inclusive com AES-128 e a chave que o servidor entrega. Só o DRM de navegador declarado na playlist para a rota: `KEYFORMAT` Widevine (`urn:uuid:edef8ba9-79d6-4ace-a3c8-27dcd51d21ed`), FairPlay (`com.apple.streamingkeydelivery`, ou chave `skd://`) ou PlayReady (`com.microsoft.playready`). O getbrolls nunca extrai nem deriva chave de um CDM. Quando o script do player dá sinal da proteção anti-download (o "vídeo alternativo" entregue a quem baixa: uma chave genérica `antiDownload`, `alternativeVideo`/`alternateVideo`, `fakeVideo` ou `decoy` ligada na configuração do player; várias rendições no mesmo script não contam), o candidato entra com o aviso `EMBEDDED_PLAYER_DECOY_POSSIBLE`: compare a prévia com o vídeo da página antes de aprovar. Player que usa outro nome para essa chave não dá o aviso, e troca feita só no servidor, sem marca no script, não é detectável sem rede.
+**Direct link (`direct_stream`).** A URL whose path ends in `.m3u8` (HLS) or `.mp4`, case-insensitive and with the query kept. HTTPS only, with no user and password in the URL, and no `localhost`, private IP, link-local or metadata address; `resolve` looks up the host and refuses it if it points to the private or local network. `--referer PAGE` (public HTTPS, stored without query or fragment in `acquisition.referer`) sends the origin page to yt-dlp, for a CDN that checks the referer. The video goes through yt-dlp, like YouTube and TikTok (preview, `inspect`, `fetch`). Before each of these, getbrolls reads the HLS playlist and one level of variants. It refuses the video if any address it cites (variant, segment, key, init) is not public HTTPS on 443. It also refuses the video if the playlist has a control character, a Unicode separator, a byte that is not UTF-8, an address outside ASCII, a repeated `URI`, an unclosed quote or a backslash inside quotes, an attribute name outside `[A-Z0-9-]` (such as `X_URI`), or `#EXT-X-KEY`/`#EXT-X-MAP` without the `:` right after the name, or if the key belongs to browser DRM. The playlist is read by its bytes, as yt-dlp's native downloader (the reference reader) does, without the declared `charset`. An `.mp4` goes on only when the start of the file really is MP4. During the download, yt-dlp goes out through a local proxy (`127.0.0.1` only, ephemeral port) that checks every connection, including redirects, segments and keys, with the same rule. Only a single-file HTTPS or HLS format is downloaded, by yt-dlp's native downloader and with no FFmpeg inside it. FFmpeg cuts the range afterwards, only on the local file, with no network. That is why the whole video is downloaded before the cut (the largest size up to 1080 on the short side, or the smallest above it when the source has only larger ones), and a source with video and audio in separate tracks comes out without audio. Details in [SECURITY](SECURITY.md#direct-link-and-page-with-an-embedded-player-known-residual-risk).
 
-**Quando não acha.** Funil ofuscado ou cifrado (o player não está no HTML) fica fora desta rota. A recusa começa com "Fonte de URL não suportada" e o JSON de erro traz `suggested_route` ([CLI_CONTRACT](CLI_CONTRACT.md#erro-de-operação)): `kind`, `reason`, `next_command` e `alternatives`. Na página já lida, sem pedido a mais, o getbrolls procura um link `.m3u8`/`.mp4` HTTPS (o `next_command` vira `resolve --url <link> --referer <página> --project …`), um `<iframe>` (pelo `src` da tag; o `data-src` do carregamento preguiçoso não conta) de host que uma fonte do getbrolls já atende, pelos `url_hosts` do registro (YouTube, inclusive o host de embed `youtube-nocookie.com`, e Instagram viram `resolve --url` do vídeo; TikTok e fonte de plugin ganham dica), um `<iframe>` de player de outro site (só a dica neutra, porque o getbrolls não lê esse player pela página) e o elemento do player embutido. Sem nada disso, a dica é o caminho manual: abra a página no navegador, DevTools > Network, filtre por `m3u8` (ou `mp4`), dê play e passe a URL da requisição ao `resolve --url`. No DRM de navegador, a dica é o trailer ou um trecho oficial no YouTube/Instagram, ou o original com `resolve --file`. Licença e autoria ficam desconhecidas nas duas rotas: o `permit` humano continua obrigatório. O log registra só o host (`event=page_video`, `result=found|none|refused`, `reason`, `drm_flag`, `decoy`, `guessed`; `event=egress` para cada conexão do proxy).
+**Page with an embedded player (`embedded_player`).** The page is read once: up to 2 MB, 30 s in total, no cookie, no proxy, no JavaScript execution, up to 3 redirects, each one checked again as public HTTPS. No player is recognized by name. The signs are a custom element with `player` in its name (and the player id in an attribute, such as `id`, `player-id` or `data-…id`) and/or a public HTTPS script, on 443, cited as a script in the page (`<script src=…>` or the `.src = "…"` of a loader), with the path of a player package (`/players/<id>/…/x.js`, or a `.js` with `player` in its name). With one or both signs, getbrolls reads at most one script (up to 4 MB and 30 s; a redirect to another host is refused). With an id in the element, the script whose path has that id is used; without such a script, the one with a `/players/<id>/` folder comes before the one found only by its file name. When the script is found only by name, with no player element or folder, the candidate comes in with the warning `EMBEDDED_PLAYER_GUESSED`, because a player library may cite an example link: compare the preview with the video on the page before you approve. The first public HTTPS `.m3u8` link on 443 (or, without HLS, `.mp4`) is taken from the script. The safety does not come from a list of hosts. It comes from the destination checks (public HTTPS on 443 only), the checked egress proxy, the limits on every read, the playlist check, yt-dlp's native downloader and the cut only on the local file. `resolve` already reads the playlist of that HLS with the direct link check. The candidate stores the page, without query or fragment, in `acquisition.referer` and `creator.url`, and yt-dlp receives `--referer` with it. The player's `drm` key (`drm: true`, `drm:1`, `isDrm`, `drm:{…}`) does not cause a refusal: the video is tried the way the browser plays it, including with AES-128 and the key that the server delivers. Only browser DRM declared in the playlist stops the route: `KEYFORMAT` Widevine (`urn:uuid:edef8ba9-79d6-4ace-a3c8-27dcd51d21ed`), FairPlay (`com.apple.streamingkeydelivery`, or a `skd://` key) or PlayReady (`com.microsoft.playready`). getbrolls never extracts or derives a key from a CDM. The player's script may show a sign of anti-download protection (the "alternative video" served to whoever downloads: a generic `antiDownload`, `alternativeVideo`/`alternateVideo`, `fakeVideo` or `decoy` key turned on in the player's configuration; several renditions in the same script do not count). In that case the candidate comes in with the warning `EMBEDDED_PLAYER_DECOY_POSSIBLE`: compare the preview with the video on the page before you approve. A player that uses another name for that key does not raise the warning, and a swap made only on the server, with no mark in the script, cannot be detected without the network.
 
-Diagnóstico: `getbrolls providers` lista `direct_stream` e `embedded_player`.
+**When it finds nothing.** An obfuscated or encrypted funnel (the player is not in the HTML) is outside this route. The refusal starts with "Unsupported URL source" and the error JSON carries `suggested_route` ([CLI_CONTRACT](CLI_CONTRACT.md#operation-error)): `kind`, `reason`, `next_command` and `alternatives`. In the page already read, with no extra request, getbrolls looks for an HTTPS `.m3u8`/`.mp4` link (`next_command` becomes `resolve --url <link> --referer <page> --project …`). It also looks for an `<iframe>` (by the tag's `src`; the `data-src` of lazy loading does not count) from a host that a getbrolls source already serves, by the `url_hosts` of the registry (YouTube, including the embed host `youtube-nocookie.com`, and Instagram become a `resolve --url` of the video; TikTok and plugin sources get a hint). It looks as well for a player `<iframe>` from another site (only the neutral hint, because getbrolls does not read that player through the page) and for the element of the embedded player. With none of these, the hint is the manual path: open the page in the browser, DevTools > Network, filter by `m3u8` (or `mp4`), press play and pass the URL of the request to `resolve --url`. For browser DRM, the hint is the trailer or an official clip on YouTube/Instagram, or the original with `resolve --file`. License and creator stay unknown on both routes: the human `permit` is still mandatory. The log records only the host (`event=page_video`, `result=found|none|refused`, `reason`, `drm_flag`, `decoy`, `guessed`; `event=egress` for each proxy connection).
 
-## Provedor — arquivo local
+Diagnostics: `getbrolls providers` lists `direct_stream` and `embedded_player`.
 
-Importe com resolve --file. Sem upload. Verifique direitos e aprove intervalo antes do corte. Hash detecta alteração da fonte.
+## Source: local file
 
-Diagnóstico: `getbrolls providers`. Falha de credencial não ativa scraping ou outra conta.
+Import with resolve --file. No upload. Check the rights and approve the range before the cut. The hash detects a change in the source.
 
-## Bancos — busca, prévia e coleta
+The type comes from the content of the file, not from its name: a video saved as `.png` is imported as a video, and the answer says so (`FILE_TYPE_MISMATCH`). Photos: JPG (also `.jfif`, `.jif` and `.jpe`), PNG, WebP, TIFF and BMP; a GIF counts as a video. Versions up to 2.6.5 went by the name, so they recorded a photo named `.tif` or `.jfif` as a video: run the same `resolve --file` again and the record becomes a photo. An approval that it had was about the video, so the answer (`FILE_TYPE_CORRECTED`) asks for a new preview and a new decision; a rejection stays. HEIC, HEIF, AVIF and camera RAW are refused: convert the photo to JPG or PNG. A photo that is broken or cut short, and an MP4, MOV, MKV, WebM, GIF, FLV, WMV or MXF cut short by an incomplete download or copy, are refused here too, and not later in the flow. An AVI or MPEG cut short is imported with the length that is really there. A video with one damaged part is accepted: only a range over that part is refused, and the message says so.
 
-Bancos são rota opcional, acionada **somente quando o usuário pedir stock explicitamente**; o padrão editorial continua sendo a fonte literal do que a narração cita. Pexels/Pixabay usam suas próprias chaves no ambiente ou `.env` privado da skill. YouTube não depende delas. Execute `search --provider pexels|pixabay --query coffee --limit 2 --intent illustrative --project /projeto`.
+Diagnostics: `getbrolls providers`. A credential failure does not trigger scraping or another account.
 
-`preview --candidate ID --start 0 --end 5 --project /projeto` atualiza a URL de mídia, obtém o original em `.getbrolls-sources/` e gera GIF/contact sheet. Preserva o ID remoto, fonte e autoria; não precisa aprovar um poster antes de ver o movimento. Aprovação fica pendente. Depois de review/decisão/condições, fetch usa a fonte revisada.
+## Stock libraries: search, preview and collection
 
-Também pode obter o original pela página oficial e usar resolve --file --source-url --creator. Nesse caso o ID local é novo. API indisponível não autoriza inventar candidato ou afirmar teste bem-sucedido.
+Stock libraries are an optional route, used **only when the person explicitly asks for stock**; the editorial default is still the literal source of what the narration mentions. Pexels/Pixabay use their own keys from the environment or from the skill's private `.env`. YouTube does not depend on them. Run `search --provider pexels|pixabay --query coffee --limit 2 --intent illustrative --project /project`.
+
+`preview --candidate ID --start 0 --end 5 --project /project` refreshes the media URL, gets the original into `.getbrolls-sources/` and generates the GIF/contact sheet. It keeps the remote ID, source and creator; there is no need to approve a poster before you see the motion. The approval stays pending. After review/decision/conditions, fetch uses the reviewed source.
+
+You can also get the original from the official page and use resolve --file --source-url --creator. In that case the local ID is new. An unavailable API does not allow you to invent a candidate or claim a successful test.
 
 ## Plugins
 
-> **Experimental:** `sdk_api` 1 pode mudar em versão minor; plugins declaram
+> **Experimental:** `sdk_api` 1 may change in a minor version; plugins declare
 > `requires_getbrolls`.
 
-Além das fontes nativas, o getbrolls aceita plugins que trazem fontes, rotas de download, comandos (`getbrolls x`), presets de licença e exportadores. Há quatro tipos na árvore `plugins/` do repositório:
+Besides the native sources, getbrolls accepts plugins that bring sources, download routes, commands (`getbrolls x`), license presets and exporters. There are four kinds in the repository's `plugins/` tree:
 
-| Tipo | Pasta | Como chega |
+| Kind | Folder | How it reaches you |
 |---|---|---|
-| Ponte oficial para uma ferramenta externa | `plugins/bridges/` (hoje, `hyperframes`) | Vem no pacote; só roda se o hash da pasta for o que o core fixou |
-| Plugin oficial feito para o getbrolls | `plugins/getbrolls/` (hoje nenhum) | Viria no pacote, como as pontes |
-| Plugin da comunidade | `plugins/community/` | Escrito por terceiros, no repositório deles, listado por um marketplace |
-| Exemplo do SDK | `plugins/examples/<id>/` | Instalado como qualquer plugin local |
+| Official bridge to an external tool | `plugins/bridges/` (today, `hyperframes`) | Ships in the package; runs only if the folder's hash is the one the core pinned |
+| Official plugin made for getbrolls | `plugins/getbrolls/` (none today) | Would ship in the package, like the bridges |
+| Community plugin | `plugins/community/` | Written by third parties, in their own repository, listed by a marketplace |
+| SDK example | `plugins/examples/<id>/` | Installed like any local plugin |
 
-Na máquina de quem usa, todo plugin instalado mora em `$GB_HOME/plugins/<id>/` (padrão `~/.getbrolls/plugins/`), com opt-in explícito. Instalar é sempre em dois passos:
+On your machine, every installed plugin lives in `$GB_HOME/plugins/<id>/` (default `~/.getbrolls/plugins/`), with an explicit opt-in. Installing always takes two steps:
 
 ```sh
-getbrolls plugins --action install --source <pasta ou URL git do plugin>
-getbrolls plugins --action install --source <pasta ou URL git do plugin> --yes --expect <sha256 da prévia>
+getbrolls plugins --action install --source <plugin folder or git URL>
+getbrolls plugins --action install --source <plugin folder or git URL> --yes --expect <sha256 from the preview>
 ```
 
-O primeiro só mostra o manifesto, as permissões, a origem e o `sha256` do conteúdo. Depois de ler o código e as permissões, o segundo instala e habilita.
+The first one only shows the manifest, the permissions, the origin and the content `sha256`. After you read the code and the permissions, the second one installs and enables the plugin.
 
-De um marketplace, a prévia traz também `expect`, o valor a confirmar, e `next`, o comando de confirmação pronto:
+From a marketplace, the preview also brings `expect`, the value to confirm, and `next`, the ready-made confirmation command:
 
 ```sh
 getbrolls plugins --action install --id <id>@<marketplace>
-getbrolls plugins --action install --id <id>@<marketplace> --yes --expect <expect da prévia>
+getbrolls plugins --action install --id <id>@<marketplace> --yes --expect <expect from the preview>
 ```
 
-Plugin sem permissões: o `expect` é o próprio `sha256` do conteúdo. Plugin com permissões (listadas em `permissions_added`): o `expect` é outro valor, que amarra o conteúdo às permissões, e o `sha256` sozinho é recusado.
+Plugin without permissions: `expect` is the content `sha256` itself. Plugin with permissions (listed in `permissions_added`): `expect` is another value, which binds the content to the permissions, and the `sha256` alone is refused.
 
-- `plugins --action list` mostra cada plugin com o estado (`disabled`, `enabled`, `suspended`, `incompatible`, `invalid`), o motivo e a origem gravada no install; as pontes oficiais vêm à parte, em `official`. Com `GB_PLUGINS` no ambiente, quem ficou de fora aparece `disabled` com o motivo "desligado por GB_PLUGINS".
-- Um plugin local não tem a verificação de ninguém: o pin de hash só garante que o conteúdo é o que a pessoa aprovou. Uma pasta copiada à mão para `$GB_HOME/plugins/` fica `disabled` até `plugins --action enable --id <id>` (prévia, depois `--yes`). Conteúdo mudado depois do pin deixa o plugin `suspended`: a prévia do `enable` traz o `diff` e confirmar exige `--yes --expect <sha256>`.
-- Um plugin local com o id de uma ponte ou de um plugin oficial (`hyperframes`, `davinci`, `asr`, `analysis_*`) é recusado.
-- `environment --action list` mostra as pontes oficiais com versão, `sha256` do pin e estado, sem rodar código delas. Nenhuma ação de `plugins` mexe nelas; `GB_PLUGINS=off` ou o `plugins` do perfil as desligam.
-- `update`, `remove`, `enable`/`disable`, `check`, `new` e os marketplaces (`marketplace-add`, `-list`, `-update`, `-remove`, `search`) estão explicados, um por um, no [MANUAL](MANUAL.md#plugins); a referência técnica (origem git, `--commit`, `--subdir`, formato do índice, `tier`) está no [SDK](SDK.md#instalar-e-atualizar).
+- `plugins --action list` shows each plugin with its state (`disabled`, `enabled`, `suspended`, `incompatible`, `invalid`), the reason and the origin recorded at install; the official bridges are listed apart, in `official`. With `GB_PLUGINS` in the environment, a plugin left out of it appears as `disabled` with the reason "turned off by GB_PLUGINS".
+- A local plugin is not verified by anyone: the hash pin only guarantees that the content is what the person approved. A folder copied by hand into `$GB_HOME/plugins/` stays `disabled` until `plugins --action enable --id <id>` (preview, then `--yes`). Content that changed after the pin leaves the plugin `suspended`: the preview of `enable` brings the `diff`, and confirming requires `--yes --expect <sha256>`.
+- A local plugin with the id of a bridge or of an official plugin (`hyperframes`, `davinci`, `asr`, `analysis_*`) is refused.
+- `environment --action list` shows the official bridges with version, pin `sha256` and state, without running their code. No `plugins` action touches them; `GB_PLUGINS=off` or the profile's `plugins` turns them off.
+- `update`, `remove`, `enable`/`disable`, `check`, `new` and the marketplaces (`marketplace-add`, `-list`, `-update`, `-remove`, `search`) are explained, one by one, in the [MANUAL](MANUAL.md#plugins); the technical reference (git origin, `--commit`, `--subdir`, index format, `tier`) is in the [SDK](SDK.md#install-and-update).
 
-Fonte de plugin aparece em `providers` com `plugin` (e `route`, quando o
-arquivo vem por uma rota do plugin). Rota `stage="fetch"` só baixa no `fetch`:
-para revisar antes, use `preview --candidate ID --start ... --end ...
---reference-only` (numa foto, `preview --candidate ID --reference-only`, sem
-`--start/--end`), depois `approve`, `permit` e `fetch`. Comandos de plugin
-rodam com `x --list` e `x <plugin> <comando> --project <projeto> [--arg
-chave=valor]`; eles só leem o projeto.
+A plugin source appears in `providers` with `plugin` (and `route`, when the
+file comes through a plugin route). A `stage="fetch"` route downloads only at
+`fetch`: to review before that, use `preview --candidate ID --start ... --end ...
+--reference-only` (for a photo, `preview --candidate ID --reference-only`, without
+`--start/--end`), then `approve`, `permit` and `fetch`. Plugin commands
+run with `x --list` and `x <plugin> <command> --project <project> [--arg
+NAME=VALUE]`; they only read the project, except for `analysis/`, which a
+plugin with the permission `project_write: ["analysis"]` can write to.
 
-`doctor` lista cada plugin em `plugins[]` com status e motivo, e o `summary`
-ganha a linha `plugins` quando algum está `failed`, `suspended`, `invalid` ou
-`incompatible`. `doctor --live` também testa as fontes de plugin: fonte
-só-metadados sai `search_ok` com `refresh: "no_media_url (fonte só-metadados)"`,
-fonte com rota sai `refresh: "route"`, e o texto de um `PluginError` (ex.:
-"Configure PASTA_LOCAL_DIR…") aparece no `detail`.
+`doctor` lists each plugin in `plugins[]` with status and reason, and `summary`
+gets a `plugins` line when any of them is `failed`, `suspended`, `invalid` or
+`incompatible`. `doctor --live` also tests the plugin sources: a
+metadata-only source comes out `search_ok` with `refresh: "no_media_url (metadata-only source)"`,
+a source with a route comes out with `refresh: "route"`, and the text of a `PluginError` (for example,
+"Set PASTA_LOCAL_DIR…") appears in `detail`.
 
-Escrever ou revisar um plugin começa pelo caminho curto em
-[PLUGIN_DEV_QUICKSTART.md](PLUGIN_DEV_QUICKSTART.md) e a referência completa fica
-em [SDK.md](SDK.md) — manifesto, contrato de `Provider`/`Route`, `PluginApi`,
-o que o core reescreve nos candidatos e o modelo de confiança (não é uma caixa
-de areia). O exportador de exemplo está em
+To write or review a plugin, start with the short path in
+[PLUGIN_DEV_QUICKSTART.md](PLUGIN_DEV_QUICKSTART.md). The full reference is
+in [SDK.md](SDK.md): manifest, `Provider`/`Route` contract, `PluginApi`,
+what the core rewrites in the candidates, and the trust model (it is not a
+sandbox). The example exporter is in
 [`plugins/examples/exporter_example`](../plugins/examples/exporter_example/README.md)
-(lista de cortes em CSV). Os outros exemplos funcionais estão em
+(cut list in CSV). The other working examples are in
 [`plugins/examples/pasta_local`](../plugins/examples/pasta_local/README.md)
-(acervo local, rota de prévia e comando) e
+(local archive, preview route and command) and
 [`plugins/examples/banco_http`](../plugins/examples/banco_http/README.md)
-(API autenticada, rota de `fetch`).
+(authenticated API, `fetch` route).
 
-## Tipos de assets e formatos
+## Asset types and formats
 
-| Tipo | Origem implementada | Prévia | Entrega final |
+| Type | Implemented origin | Preview | Final delivery |
 |---|---|---|---|
-| `video` | Arquivo local; busca de vídeos nos provedores configurados | GIF ou poster/sheet; remoto pode ser só referência | MP4 do intervalo aprovado |
-| `image` | PNG/JPG/JPEG/WebP/BMP/TIFF local; foto da NASA e do Commons (`search --media image`, `resolve --url`) | Imagem estática, sem `--start/--end` | Original estático copiado após aprovação |
-| `news_screenshot` | Captura Playwright importada localmente com URL | Imagem estática | PNG/JPG original com procedência no ledger |
-| `web_screenshot` | Captura de página importada localmente com URL | Imagem estática | Original estático com procedência |
+| `video` | Local file; video search in the configured sources | GIF or poster/sheet; a remote video may be view only | MP4 of the approved range |
+| `image` | Local PNG/JPG/JPEG/WebP/BMP/TIFF; photo from NASA and Commons (`search --media image`, `resolve --url`) | Still image, without `--start/--end` | Original still, copied after approval |
+| `news_screenshot` | Playwright capture imported locally with its URL | Still image | Original PNG/JPG with provenance in the ledger |
+| `web_screenshot` | Page capture imported locally with its URL | Still image | Original still with provenance |
 
-Busca de imagens fora da NASA e do Commons, áudio isolado como asset final e SVG não estão implementados. Download social usa os transportes do ROUTER. Não anuncie a capacidade só porque existe um nome de tipo. GIF animado é a prévia de um vídeo; não substitui o arquivo final de edição.
+Image search outside NASA and Commons, isolated audio as a final asset, and SVG are not implemented. Social downloads use the transports listed in [Sources and transports](#sources-and-transports). Do not announce a capability only because a type name exists. An animated GIF is the preview of a video; it does not replace the final file for editing.
 
-### Formato editorial
+### Editorial format
 
-`RULES.md` aceita `native`, `reels` (9:16) ou `horizontal` (16:9). O ledger registra dimensões nativas, destino e `fit`: matches, needs_layout_review ou unknown. Um vídeo horizontal pode ser referência para Reels, mas precisa de decisão de layout. A ferramenta não recorta rostos ou textos, não amplia baixa resolução nem converte todos os assets para quadrados.
+`RULES.md` accepts `native`, `reels` (9:16) or `horizontal` (16:9). The ledger records the native dimensions, the destination and `fit`: matches, needs_layout_review or unknown. A horizontal video can be a reference for Reels, but it needs a layout decision. The tool does not crop faces or text, does not upscale low resolution and does not convert every asset to a square.
 
-Mudar formato nas regras atualiza o relatório e invalida aprovação anterior. Arquivos de cortes anteriores são preservados; nova revisão usa outra revisão do insert.
+Changing the format in the rules updates the report and invalidates an earlier approval. Files of earlier cuts are preserved; a new review uses another revision of the insert.
 
-No storyboard, imagem/GIF mantém proporção. Captura móvel padrão é 390×844, não 9:16 exato; a composição do vídeo é uma decisão posterior. Fonte, fala, motivo, autor e data de captura acompanham o asset.
+In the Storyboard, an image or GIF keeps its proportions. The default mobile capture is 390×844, not exactly 9:16; the composition of the video is a later decision. The source, script line, reason, creator and capture date stay with the asset.
 
-### Organização do projeto
+### Project organization
 
-Projeto de layout 1, criado por `init`:
+A layout 1 project, created by `init`:
 
 ```text
 video-01/
-├── project.json             # layout 1: id, cliente, receita, canvas, fps
+├── project.json             # layout 1: id, client, recipe, canvas, fps
 ├── RULES.md
-├── BRIEF.md                 # plano do vídeo; com roteiro, os beats cNN vêm do sync
-├── ROTEIRO.md               # opcional: cenas, diretivas e fala (roteiro --action new)
-├── aroll/                   # apresentador, UGC e narração: cNN.mp4 ou cNN-<take>.mp4 (+ .transcript.json)
-├── assets/                  # componentes do projeto (não é o assets/ da instalação)
+├── BRIEF.md                 # plan of the video; with a script, the cNN beats come from sync
+├── ROTEIRO.md               # optional: scenes, directives and lines (roteiro --action new)
+├── aroll/                   # presenter, UGC and narration: cNN.mp4 or cNN-<take>.mp4 (+ .transcript.json)
+├── assets/                  # components of the project (not the assets/ of the installation)
 │   └── marca/  lettering/  sfx/  musica/  imagem/  composicao/  outros/
-├── broll/                   # vídeo ou imagem final (fetch grava aqui)
-├── analysis/                # análise de mídia
-├── output/playwright/       # screenshots e snapshots de trabalho
-├── entrega/                 # uma pasta NN-<beat>-<alvo> por beat, gerada pelo deliver
-├── exports/                 # export --to <exporter>: <exporter>/001/ (com getbrolls-plan.json), 002/… e LATEST; o core nunca apaga
+├── broll/                   # final video or image (fetch writes here)
+├── analysis/                # media analysis
+├── output/playwright/       # working screenshots and snapshots
+├── entrega/                 # one folder NN-<beat>-<target> per beat (three digits from beat 100), generated by deliver
+├── exports/                 # export --to <exporter>: <exporter>/001/ (with getbrolls-plan.json), 002/… and LATEST; the core never deletes
 └── brolls/
-    ├── manifest.json        # tipo, formato, contexto e procedência
-    ├── references.json      # referências explícitas e seus motivos
+    ├── manifest.json        # type, format, context and provenance
+    ├── references.json      # explicit references and their reasons
     ├── events.jsonl
-    ├── roteiro-reviews.jsonl  # revisões humanas do roteiro (só acrescenta)
-    ├── roteiro-state.json   # ids de cena já usados; nenhum volta
+    ├── roteiro-reviews.jsonl  # human reviews of the script (append only)
+    ├── roteiro-state.json   # scene ids already used; none comes back
     ├── candidates/
     ├── previews/            # poster, contact sheet, GIF
     ├── credits.md
     └── review.html
 ```
 
-`brolls/` é a pasta de estado do getbrolls no projeto: manifesto, eventos, logs e o estado do roteiro moram nela, inclusive quando o projeto não coleta b-roll nenhum. `aroll/` e `assets/` nascem com `init` (layout 1) ou com `roteiro --action new`; num projeto da 2.5 sem roteiro nenhuma pasta nova aparece, e `assets --action list|where` não cria nada. `exports/` nasce no primeiro `export` (o `--dry-run` não cria nada).
+`brolls/` is the state folder of getbrolls in the project: the manifest, events, logs and the state of the script live there, even when the project does not collect any B-roll. `aroll/` and `assets/` are created by `init` (layout 1) or by `roteiro --action new`; in a 2.5 project without a script no new folder appears, and `assets --action list|where` does not create anything. `exports/` is created by the first `export` (`--dry-run` does not create anything).
 
-Num projeto de layout 0 (o projeto da 2.5, sem `project.json`), os clipes finais ficam em `brolls/clips/` e uma pasta `broll/` nunca é lida. `migrate --action apply` adota um projeto da 2.5 no layout 1 só acrescentando o `project.json`, sem mover os clipes. Nos dois layouts, `brolls/` guarda o manifesto, as prévias e os logs. As árvores dos dois layouts, o papel de cada log e o formato de cada arquivo estão em [SCHEMAS.md](SCHEMAS.md#layouts-de-projeto).
+In a layout 0 project (the 2.5 project, without `project.json`), the final clips are in `brolls/clips/` and a `broll/` folder is never read. `migrate --action apply` adopts a 2.5 project into layout 1 by adding only `project.json`, without moving the clips. In both layouts, `brolls/` holds the manifest, the previews and the logs. The trees of both layouts, the role of each log and the format of each file are in [SCHEMAS.md](SCHEMAS.md#project-layouts).
 
-### Roteiro e componentes
+### Script and components
 
-Para quem quer o conteúdo pronto (hoje, reels 9:16), o `ROTEIRO.md` descreve o vídeo por cenas: `## Título`, um layout por cena (`[A-ROLL]` ou `[A-ROLL: take]`, `[BROLL: alvo]`, `[SPLIT: esquerda | direita]`, `[FULL: alvo]`, `[UGC: descrição]`), camadas (`[LETTERING: "texto" | estilo]`, `[SFX]`, `[MUSICA]`, `[COMP]`, `[<plugin>:<nome>]` de plugin habilitado) e a fala. Comentário HTML só vale como o id `<!-- cNN -->` que o sync põe no fim do título; ao duplicar uma cena, não copie esse comentário. Comentário do Obsidian (`%%`) depois do frontmatter, elemento HTML no corpo, caractere invisível ou de direção de texto e CR solto são erro: esconderiam texto da revisão. Só conta o `ROTEIRO.md` com `type: roteiro` no frontmatter; um roteiro que a pessoa escreveu por conta própria não muda o brief.
+For anyone who wants finished content (today, 9:16 reels), `ROTEIRO.md` (the script file) describes the video scene by scene: `## Title`, one layout per scene (`[A-ROLL]` or `[A-ROLL: take]`, `[BROLL: target]`, `[SPLIT: left | right]`, `[FULL: target]`, `[UGC: description]`), layers (`[LETTERING: "text" | style]`, `[SFX]`, `[MUSICA]`, `[COMP]`, `[<plugin>:<name>]` from an enabled plugin) and the script line. An HTML comment is only valid as the id `<!-- cNN -->` that sync puts at the end of the title; when you duplicate a scene, do not copy that comment. An Obsidian comment (`%%`) after the frontmatter, an HTML element in the body, an invisible or text direction character and a stray CR are errors: they would hide text from the review. Only a `ROTEIRO.md` with `type: roteiro` in the frontmatter counts; a script that the person wrote on their own does not change the brief.
 
-O fluxo: `roteiro --action new --genero reels --tema "..."` cria o esqueleto (e, sem `RULES.md` no projeto, um no formato do roteiro; sem `RULES.md`, o `check` usa o aspecto do roteiro); `init-brief` com o roteiro no projeto já nasce no formato dele e com `"beats": []`; com ele no projeto, a entrevista do brief pergunta só vídeo, fontes e direitos e grava `"beats": []`. `check` valida e mostra o plano de cena (componentes, onde cada camada entra na fala, duração); `review --by NOME --channel chat --statement "frase exata" --expect <sha256>` registra a revisão humana, ligada ao conteúdo: o `--expect` é o `review.sha256` que `check` e `plan` mostram, e o `review` recusa se o roteiro mudou depois da versão mostrada; `plan` mostra o sync sem gravar; `sync` grava os ids de cena e os beats `cNN`, `cNN-a` e `cNN-b` no `BRIEF.md`. Enquanto o `BRIEF.md` não reflete o roteiro (nunca houve sync, há cena sem id, ou as cenas pedem beats diferentes dos ativos), `status` aponta o degrau `roteiro-check` (roteiro sem revisão válida: o sync recusaria) e, revisado, o `roteiro-sync`; em dia, a coleta segue normal com `brief --beat cNN`, e um roteiro sem cena de b-roll só avisa que não pede b-roll.
+The workflow: `roteiro --action new --genero reels --tema "..."` creates the file with starter text (and, if the project has no `RULES.md`, one in the format of the script; without `RULES.md`, `check` uses the aspect ratio of the script). `init-brief` with the script in the project starts in the format of the script and with `"beats": []`; with the script in the project, the brief interview asks only about the video, sources and rights and writes `"beats": []`. `check` validates and shows the scene plan (components, where each layer enters in the line, duration). `review --by NAME --channel chat --statement "exact words" --expect <sha256>` records the human review, tied to the content: `--expect` is the `review.sha256` that `check` and `plan` show, and `review` refuses if the script changed after the version that was shown. `plan` shows the sync without writing. `sync` writes the scene ids in `ROTEIRO.md` and the beats `cNN`, `cNN-a` and `cNN-b` in `BRIEF.md`. While `BRIEF.md` does not reflect the script (there was never a sync, a scene has no id, or the scenes ask for beats that differ from the active ones), `status` points to the `roteiro-check` step (a script without a valid review: sync would refuse it) and, once it is reviewed, to `roteiro-sync`. When it is up to date, collection goes on as usual with `brief --beat cNN`, and for a script without a B-roll scene the CLI only says that the script does not ask for B-roll.
 
-Só mudar o alvo de um beat já aprovado pede `--confirm-target-change` (as aprovações voltam a pendente); mudar a fala é aviso. Ids de cena nunca são reaproveitados. Cena removida deixa o beat aposentado (`"retired": true`): ele continua no `BRIEF.md`, fica fora de `brief`, `status` e `deliver` (que o lista em `retired`), e candidatos e clipes ficam intactos. Antes de gravar, o sync copia `ROTEIRO.md` e `BRIEF.md` para `*.sync.bak`; `new --force` guarda o roteiro anterior em `ROTEIRO.md.bak`.
+Only a change to the target of a beat that is already approved needs `--confirm-target-change` (the approvals go back to pending); a change to the line only gives a warning. Scene ids are never reused. A removed scene leaves its beat retired (`"retired": true`): it stays in `BRIEF.md`, is left out of `brief`, `status` and `deliver` (which lists it in `retired`), and candidates and clips stay intact. Before it writes, sync copies `ROTEIRO.md` and `BRIEF.md` to `*.sync.bak`; `new --force` keeps the previous script in `ROTEIRO.md.bak` (or `ROTEIRO.md.<date>.bak`, when there is already a `.bak`).
 
-Componentes resolvem pelo nome, primeiro em `assets/<tipo>/` do projeto, depois (num projeto com `project.json` de cliente registrado) em `<pasta do cliente>/assets/<tipo>/`, e por fim na biblioteca pessoal `$GB_HOME/assets/<tipo>/` (padrão `~/.getbrolls/assets/<tipo>/`); `assets --action list|where` mostra onde cada um está. Música, SFX e marca registram a licença em `<nome>.licenca.json` (`origem`, `licenca`, `credito`) ao lado do arquivo. Quem monta o vídeo aponta para a pasta dos clipes finais — `broll/` num projeto de layout 1 (com `project.json`), `brolls/clips/` no layout 0 —, não para `entrega/`, que é renumerada quando a ordem muda. Projeto de layout 1 exige getbrolls 2.6 ou mais novo, e o Storyboard dele só mostra os clipes finais aberto com `serve`. Guia do agente, com o formato completo: [`references/roteiro.md`](../references/roteiro.md).
+Components are found by name: first in `assets/<type>/` of the project, then (in a project whose `project.json` has a registered client) in `<client folder>/assets/<type>/`, and last in the personal library `$GB_HOME/assets/<type>/` (default `~/.getbrolls/assets/<type>/`). `assets --action list|where` shows where each one is. Music, SFX, image and brand files record their license in `<name>.licenca.json` (`origem`, `licenca`, `credito`) next to the file. Whoever assembles the video points to the folder of the final clips, not to `entrega/`, which is renumbered when the order changes. That folder is `broll/` in a layout 1 project (with `project.json`) and `brolls/clips/` in layout 0. A layout 1 project requires getbrolls 2.6 or newer, and its Storyboard shows the final clips only when it is opened with `serve`. Guide for the agent, with the complete format: [`references/roteiro.md`](../references/roteiro.md).
 
-Roteiro revisado e sincronizado vira projeto de edição com `export --to <exporter> --project <projeto>`, por um exporter de plugin habilitado (o exemplo do SDK é o `exporter_example`). Cada export é uma pasta nova, `exports/<exporter>/001/`, `002/`…, com `LATEST` guardando o número da mais nova, e o core nunca apaga, sobrescreve nem mescla uma pasta de export: o que você edita lá dentro é seu. `--dry-run` mostra o que seria gravado. Clipe já congelado pelo `deliver` entra por hardlink (não edite no lugar); ainda gravável, por clone ou cópia, como A-ROLL e componentes.
+A script that is reviewed and synced becomes an editing project with `export --to <exporter> --project <project>`, through an exporter of an enabled plugin (the SDK example is `exporter_example`). Each export is a new folder, `exports/<exporter>/001/`, `002/`…, with `LATEST` holding the number of the newest one, and the core never deletes, overwrites or merges an export folder: what you edit in there is yours. `--dry-run` shows what would be written. A clip already frozen by `deliver` goes in as a hardlink (do not edit it in place); a clip that is still writable goes in as a clone or copy, like A-ROLL and components.
 
-A voz de cada cena: o A-ROLL gravado (`aroll/cNN.mp4` ou `aroll/cNN-<take>.mp4`) manda na duração da cena. A legenda palavra a palavra vem, nesta ordem, de `aroll/<mesmo nome>.transcript.json` ao lado do vídeo (palavras `[{"text", "start", "end"}]` em segundos), da transcrição de `analysis/media/<media_id>/transcript.json` da mesma mídia e, sem nenhuma das duas, de uma estimativa; problema numa fonte vira aviso, e o export nunca cai por causa dela.
+The voice of each scene: the recorded A-ROLL (`aroll/cNN.mp4` or `aroll/cNN-<take>.mp4`) sets the duration of the scene. The word-by-word captions come, in this order, from `aroll/<same name>.transcript.json` next to the video (words `[{"text", "start", "end"}]` in seconds), from the transcript in `analysis/media/<media_id>/transcript.json` of the same media and, without either of them, from an estimate. A problem in one source becomes a warning, and the export never fails because of it.
 
-`export --to hyperframes` (e `--to davinci`) é recusado com saída `2`: o export é só para exporters de plugin. O getbrolls coleta e entrega os clipes; quem monta e renderiza um projeto HyperFrames é o próprio HyperFrames, e a ponte oficial ([`plugins/bridges/hyperframes`](../plugins/bridges/hyperframes/README.md)) só faz a passagem entre os dois. `davinci`, `asr` e `analysis_*` são ids oficiais reservados, sem plugin nesta versão. Passo a passo e portões do export: [`references/roteiro.md`](../references/roteiro.md#export-do-roteiro-ao-projeto-de-edição).
+`export --to hyperframes` (and `--to davinci`) is refused with exit code `2`: export is only for plugin exporters. getbrolls collects and delivers the clips; HyperFrames itself assembles and renders a HyperFrames project, and the official bridge ([`plugins/bridges/hyperframes`](../plugins/bridges/hyperframes/README.md)) only does the handoff between the two. `davinci`, `asr` and `analysis_*` are reserved official ids, without a plugin in this version. Steps and gates of the export: [`references/roteiro.md`](../references/roteiro.md#export-from-the-script-to-the-editing-project).
 
-A memória é por projeto. Para consultar referências de outro projeto, use `references --project /caminho/anterior` com autorização do usuário. Os exemplos orientam a próxima busca; nunca transferem aprovação/licença automaticamente.
+Memory is per project. To consult the references of another project, use `references --project /path/previous` with the person's authorization. The examples guide the next search; they never transfer an approval or a license automatically.
 
-### Clientes e receitas
+### Clients and recipes
 
-Um cliente é uma pasta sua, registrada com `client --action add --slug cliente-exemplo --root <pasta>`: ela ganha `client.json`, `assets/<tipo>/` (a marca, os SFX e as trilhas que o cliente reusa em todo projeto), `recipes/` e `projetos/`. Num projeto criado com `init --client cliente-exemplo`, cada componente resolve primeiro no projeto, depois em `assets/` do cliente e por fim na biblioteca pessoal; A-ROLL é sempre do projeto.
+A client is a folder of yours, registered with `client --action add --slug acme --root <folder>`: it gets `client.json`, `assets/<type>/` (the brand files, SFX and music tracks that the client reuses in every project), `recipes/` and `projetos/`. In a project created with `init --client acme`, each component is looked up first in the project, then in the client's `assets/` and last in the personal library; A-ROLL always belongs to the project.
 
-Uma **receita** é o formato selado de um vídeo pronto: cenas, disposição na tela, estilo e componentes, numa versão imutável. O getbrolls encontra, lista, confere e usa as receitas; ele não sela receitas, e nesta versão nenhum comando cria uma versão nova.
+A **recipe** is the sealed format of a finished video: scenes, screen layout, style and components, in an immutable version. getbrolls finds, lists, checks and uses recipes; it does not seal recipes, and in this version no command creates a new version.
 
-1. **Onde mora.** Cada versão fica em `<pasta do cliente>/recipes/<slug>/<N>/`, com a ref `cat:getbrolls/recipe/cliente-exemplo.<slug>@<N>`, e é somente leitura. Nunca entram `.licenca.json`, aprovações, A-ROLL, `brolls/` nem clipes. Editar ou acrescentar um arquivo à mão deixa a versão não íntegra. O formato por dentro está em [SCHEMAS.md](SCHEMAS.md).
-2. **Conferir.** `recipe --action list` lista as versões; `recipe --action show --ref cliente-exemplo.<slug>@1` confere cada arquivo pelo sha256 e responde `intact` com os `problems` (sem `@N`, a última versão). Os dois só leem.
-3. **Criar o projeto.** `init --recipe <slug>@1 --client cliente-exemplo --tema "Tema do vídeo" --project <pasta nova>` só roda com a receita íntegra: grava `project.json` (cliente, ref, quadro e fps da receita, ou os de `--canvas`/`--fps`), um `ROTEIRO.md` em rascunho com uma cena por cena da receita e os componentes. O que a pasta do cliente já tem (mesmo nome, mesmo sha256) fica lá; o resto é copiado para `assets/<tipo>/` **sem licença**, com o aviso `LICENCE_NOT_TRANSFERRED` para marca, sfx, música e imagem. Nenhum manifesto, candidato, clipe ou aprovação nasce da receita.
-4. **Lock.** O `recipe.lock.json` na raiz do projeto guarda a ref, o sha256 do `getbrolls-recipe.json` e, por item, o nível (`client` ou `project`), o caminho e o sha256. `status` e `export` avisam com `RECIPE_LOCK_DRIFT` quando o item achado hoje tem outro sha256, sumiu ou o lock não bate com o `project.json`. Tamanho e mtime de cada item são só cache: iguais aos do arquivo, o `status` não recalcula o sha256.
+1. **Where it lives.** Each version is in `<client folder>/recipes/<slug>/<N>/`, with the ref `cat:getbrolls/recipe/acme.<slug>@<N>`, and is read-only. `.licenca.json` files, approvals, A-ROLL, `brolls/` and clips never go in. If you edit or add a file by hand, the version is no longer intact. The internal format is in [SCHEMAS.md](SCHEMAS.md).
+2. **Check.** `recipe --action list` lists the versions; `recipe --action show --ref acme.<slug>@1` checks each file by its sha256 and answers `intact` with the `problems` (without `@N`, the latest version). Both only read.
+3. **Create the project.** `init --recipe <slug>@1 --client acme --tema "Topic of the video" --project <new folder>` only runs with an intact recipe. It writes `project.json` (client, ref, frame size and fps of the recipe, or those of `--canvas`/`--fps`), a draft `ROTEIRO.md` with one scene per scene of the recipe, and the components. What the client folder already has (same name, same sha256) stays there; the rest is copied to `assets/<type>/` **without a license**, with the warning `LICENCE_NOT_TRANSFERRED` for brand, sfx, music and image. No manifest, candidate, clip or approval comes from the recipe.
+4. **Lock.** `recipe.lock.json` at the root of the project holds the ref, the sha256 of `getbrolls-recipe.json` and, per item, the level (`client` or `project`), the path and the sha256. `status` and `export` warn with `RECIPE_LOCK_DRIFT` when the item found today has another sha256, is gone, or the lock does not match `project.json`. The size and mtime of each item are only a cache: when they equal those of the file, `status` does not recalculate the sha256.
 
-Formatos: [`schemas/recipe.schema.json`](../schemas/recipe.schema.json), [`schemas/components.schema.json`](../schemas/components.schema.json) e [`schemas/recipe_lock.schema.json`](../schemas/recipe_lock.schema.json).
+Formats: [`schemas/recipe.schema.json`](../schemas/recipe.schema.json), [`schemas/components.schema.json`](../schemas/components.schema.json) and [`schemas/recipe_lock.schema.json`](../schemas/recipe_lock.schema.json).
 
-## Captura de notícias e páginas pelo navegador
+## Capture news and pages in the browser
 
-Workflow opcional do agente com [Playwright CLI oficial](https://github.com/microsoft/playwright-cli). Requer Node.js/npm/npx e navegador disponível. A skill não inclui navegador nem cookies. O plano usa listas de argumentos, não eval de conteúdo do usuário.
+Optional workflow for the agent with the [official Playwright CLI](https://github.com/microsoft/playwright-cli). It requires Node.js/npm/npx and an available browser. The skill does not include a browser or cookies. The plan uses lists of arguments, not an eval of user content.
 
-### Preparar
+### Prepare
 
 ```sh
 getbrolls rules --project ./video-01
@@ -628,22 +666,22 @@ getbrolls references --project .\video-01
 getbrolls browser-plan --url https://www.nasa.gov/news/recently-published/ --project .\video-01
 ```
 
-Leia primeiro as regras editoriais e referências aprovadas/rejeitadas. Priorize `preferred_domains` nas pesquisas do navegador e não use `blocked_domains`. Exemplos de queries: assunto + entidade + site preferido. Confira a URL real encontrada; não invente resultados.
+First read the editorial rules and the approved and rejected references. Give priority to `preferred_domains` in browser searches and do not use `blocked_domains`. Example queries: subject + entity + preferred site. Check the real URL you found; do not invent results.
 
-No clone ou plugin, defina `GB_SKILL_DIR` com a pasta instalada. Com uv ou pipx, use o [executável do runtime](#navegador--instagram). Os exemplos abaixo usam a CLI local preparada conforme a seção [Instalação](#instalação). `browser-plan` também pode emitir a forma equivalente via `npx`, que obtém a CLI do npm quando necessário.
+In the clone or plugin, set `GB_SKILL_DIR` to the installed folder. With uv or pipx, use the [runtime executable](#browser--instagram). The examples below use the local CLI prepared as described in [Installation](#installation). `browser-plan` always gives the equivalent form through `npx`, which gets the CLI from npm when needed.
 
-Os blocos desta seção mostram a forma macOS. No Windows PowerShell, troque `bash "$GB_SKILL_DIR/scripts/playwright.sh"` por `& "$env:GB_SKILL_DIR\scripts\playwright.ps1"`; os argumentos seguintes são os mesmos. Use caminhos do seu sistema para o projeto.
+The blocks in this section show the macOS form. In Windows PowerShell, replace `bash "$GB_SKILL_DIR/scripts/playwright.sh"` with `& "$env:GB_SKILL_DIR\scripts\playwright.ps1"`; the arguments that follow are the same. Use paths of your system for the project.
 
-O plano devolve comandos `open`, `resize`, `snapshot` e `screenshot`, caminho único e tipo habilitado para a captura. Execute em ordem e inspecione o snapshot antes de interações. Exemplo operacional:
+The plan returns the commands `open`, `resize`, `snapshot` and `screenshot`, a unique path and the type enabled for the capture. Run them in order and inspect the snapshot before any interaction. Working example:
 
 ```sh
 bash "$GB_SKILL_DIR/scripts/playwright.sh" -s=getbrolls open https://www.nasa.gov/news/recently-published/ --headed
 bash "$GB_SKILL_DIR/scripts/playwright.sh" -s=getbrolls resize 390 844
 bash "$GB_SKILL_DIR/scripts/playwright.sh" -s=getbrolls snapshot
-# Depois de selecionar a notícia por uma referência do snapshot atual:
-# ... click REF_REAL
+# After you select the news story by a reference of the current snapshot:
+# ... click REAL_REF
 # ... snapshot
-# Use o caminho de captura fornecido por browser-plan:
+# Use the capture path given by browser-plan:
 bash "$GB_SKILL_DIR/scripts/playwright.sh" -s=getbrolls screenshot --filename=./video-01/output/playwright/news.png
 ```
 
@@ -656,41 +694,41 @@ Windows PowerShell:
 & "$env:GB_SKILL_DIR\scripts\playwright.ps1" -s=getbrolls screenshot --filename="$env:GB_PROJECT\output\playwright\news.png"
 ```
 
-`resize` muda a área visível para layout móvel. Não é emulação completa de dispositivo/touch/user-agent. Para horizontal, configure viewport desktop no RULES. Full-page é configurável, mas prints longos não cabem automaticamente num insert 9:16: selecione trecho legível, mantendo a origem. Não distorça a página para preencher o frame.
+`resize` changes the visible area to the mobile layout. It is not a complete emulation of device, touch or user agent. For horizontal, set a desktop viewport in RULES. Full-page capture is configurable, but long screenshots do not automatically fit in a 9:16 insert: select a readable part and keep the origin. Do not distort the page to fill the frame.
 
-### Inspeção e importação
+### Check and import
 
-- Confira manchete, autor, data da notícia, URL final e carregamento de imagens. Registre data de captura separada da publicação.
-- Se conteúdo estiver atrás de login/paywall, registre indisponibilidade; não tente contornar. O agente só usa acessos autorizados pelo usuário.
-- Tire novo snapshot após navegar ou alterar significativamente a página. Nunca reutilize referências obsoletas.
-- Confira o screenshot visualmente antes de importar. Não transforme banner de erro/cookies em asset aprovado.
+- Check the headline, author, date of the news story, final URL and whether the images loaded. Record the capture date separately from the publication date.
+- If the content is behind a login or paywall, record that it is unavailable; do not try to get around it. The agent only uses access authorized by the person.
+- Take a new snapshot after you navigate or change the page significantly. Never reuse stale references.
+- Check the screenshot visually before you import it. Do not turn an error or cookie banner into an approved asset.
 
 ```sh
-getbrolls resolve --file ./video-01/output/playwright/news.png --asset-type news_screenshot --source-url URL_REAL --title "Manchete real" --creator "Autor informado" --captured-at "2026-09-15T12:00:00-03:00" --shot news-01 --project ./video-01
-getbrolls preview --candidate ID --narration "Fala do roteiro" --reason "Notícia comprova o evento citado" --project ./video-01
+getbrolls resolve --file ./video-01/output/playwright/news.png --asset-type news_screenshot --source-url REAL_URL --title "Real headline" --creator "Creator as stated" --captured-at "2026-09-15T12:00:00-03:00" --shot news-01 --project ./video-01
+getbrolls preview --candidate ID --narration "Line from the script" --reason "The news story proves the event mentioned" --project ./video-01
 getbrolls review --project ./video-01
 ```
 
-No Windows, use caminhos PowerShell, por exemplo `getbrolls resolve --file "$env:GB_PROJECT\output\playwright\news.png" ... --project "$env:GB_PROJECT"`.
+On Windows, use PowerShell paths, for example `getbrolls resolve --file "$env:GB_PROJECT\output\playwright\news.png" ... --project "$env:GB_PROJECT"`.
 
-Substitua os metadados de exemplo pelos dados reais. Imagem estática não exige `--start/--end`. Se apenas `web_screenshot` estiver habilitado, use esse tipo. Revisão, decisão de direitos, fetch e referência seguem o fluxo normal.
+Replace the example metadata with the real data. A still image does not require `--start/--end`. If only `web_screenshot` is enabled, use that type. Review, rights decision, fetch and reference follow the regular workflow.
 
-Não execute `close-all` nem feche abas de outros projetos. Encerre somente a sessão criada para a captura quando terminar. Se o ambiente do agente exigir outro transporte de navegador, mantenha a mesma sequência e metadados usando suas ferramentas autorizadas.
+Do not run `close-all` or close tabs of other projects. When you finish, end only the session created for the capture. If the agent's environment requires another browser transport, keep the same sequence and metadata with its authorized tools.
 
-## Instagram — navegador/Playwright, dois streams e MP4
+## Instagram: browser/Playwright, two streams and MP4
 
-O fluxo Instagram usa o módulo `scripts/getbrolls/instagram_pairs.py` (no pacote instalado: `-P -m getbrolls.instagram_pairs`, com os mesmos argumentos, rodado pelo Python do pacote, o de `install.cli.argv[0]` no `doctor`; veja [Instalar como pacote](#instalar-como-pacote)). A captura acontece na sessão do navegador autorizada pelo usuário; o módulo consome os pares de vídeo e áudio capturados. Consulte também [recuperação e auditoria](#instagram--recuperação-e-auditoria).
+The Instagram workflow uses the module `scripts/getbrolls/instagram_pairs.py` (in the installed package: `-P -m getbrolls.instagram_pairs`, with the same arguments, run by the Python of the package, the one in `install.cli.argv[0]` of `doctor`; see [Install as a package](#install-as-a-package)). The capture happens in the browser session authorized by the person; the module takes the captured pairs of video and audio. See also [recovery and audit](#instagram-recovery-and-audit).
 
-### 1. Abrir o Reel e capturar as fontes
+### 1. Open the Reel and capture the sources
 
-Use a URL real do Reel na sessão autorizada. **Se há Chrome logado indicado pelo usuário, reutilize esse Chrome pelo plugin do agente**, dentro do que as ferramentas e as políticas do host permitem. Não abra outra sessão sem necessidade. Com a extensão oficial Playwright disponível, a alternativa executável é:
+Use the real URL of the Reel in the authorized session. **If the person named a signed-in Chrome, reuse that Chrome through the agent's plugin**, within what the tools and policies of the host allow. Do not open another session without need. With the official Playwright extension available, the alternative you can run is:
 
-Com uv ou pipx, use o [executável do runtime](#navegador--instagram). Os exemplos abaixo usam o clone no macOS. No Windows PowerShell, substitua o início `bash "$GB_SKILL_DIR/scripts/playwright.sh"` por `& "$env:GB_SKILL_DIR\scripts\playwright.ps1"`, mantendo os argumentos.
+With uv or pipx, use the [runtime executable](#browser--instagram). The examples below use the clone on macOS. In Windows PowerShell, replace the start `bash "$GB_SKILL_DIR/scripts/playwright.sh"` with `& "$env:GB_SKILL_DIR\scripts\playwright.ps1"` and keep the arguments.
 
 ```sh
 bash "$GB_SKILL_DIR/scripts/playwright.sh" -s=getbrolls-instagram attach --extension=chrome
 bash "$GB_SKILL_DIR/scripts/playwright.sh" -s=getbrolls-instagram tab-list
-bash "$GB_SKILL_DIR/scripts/playwright.sh" -s=getbrolls-instagram tab-select INDICE_OBSERVADO
+bash "$GB_SKILL_DIR/scripts/playwright.sh" -s=getbrolls-instagram tab-select OBSERVED_INDEX
 bash "$GB_SKILL_DIR/scripts/playwright.sh" -s=getbrolls-instagram goto "$REEL_URL"
 bash "$GB_SKILL_DIR/scripts/playwright.sh" -s=getbrolls-instagram snapshot
 ```
@@ -700,33 +738,33 @@ Windows PowerShell:
 ```powershell
 & "$env:GB_SKILL_DIR\scripts\playwright.ps1" -s=getbrolls-instagram attach --extension=chrome
 & "$env:GB_SKILL_DIR\scripts\playwright.ps1" -s=getbrolls-instagram tab-list
-& "$env:GB_SKILL_DIR\scripts\playwright.ps1" -s=getbrolls-instagram tab-select INDICE_OBSERVADO
+& "$env:GB_SKILL_DIR\scripts\playwright.ps1" -s=getbrolls-instagram tab-select OBSERVED_INDEX
 & "$env:GB_SKILL_DIR\scripts\playwright.ps1" -s=getbrolls-instagram goto "$env:REEL_URL"
 & "$env:GB_SKILL_DIR\scripts\playwright.ps1" -s=getbrolls-instagram snapshot
 ```
 
-`INDICE_OBSERVADO` vem de `tab-list`. A extensão Playwright não é a extensão do plugin Codex; quando só esta estiver conectada, controle o Chrome por ela. Sem sessão existente, as ferramentas e a política do host decidem: só se o host permitir, `open "$REEL_URL" --headed` cria uma sessão própria, e o login necessário é feito pela própria pessoa nessa sessão; o agente nunca pede a senha. Sem permissão do host, explique e aceite o MP4 que a pessoa fornecer.
+`OBSERVED_INDEX` comes from `tab-list`. The Playwright extension is not the extension of the Codex plugin; when only the latter is connected, control Chrome through it. Without an existing session, the tools and policy of the host decide: only if the host allows it, `open "$REEL_URL" --headed` creates a separate session, and the person does any required login in that session; the agent never asks for the password. Without permission from the host, explain this and accept the MP4 that the person provides.
 
-#### Captura pela rede da página
+#### Capture from the page's network traffic
 
-1. Confira no snapshot a URL/código do Reel, perfil e legenda. Inspecione apenas esse post.
-2. Registre as respostas antes de reproduzir/recarregar o Reel. No plugin com CDP: obtenha a capacidade `cdp`, leia sua documentação, envie `Network.enable`, guarde o cursor de `readEvents` e observe `Network.responseReceived` após a reprodução. No Playwright CLI instalado, os comandos são `requests` e `response-body` (não `network`).
-3. Examine as respostas da página e do manifesto DASH que contêm o **mesmo código/ID do Reel**. Use a resposta/documento observado; não invente endpoints. Se o manifesto estiver em JSON, decodifique o campo de manifesto e depois seu XML. Identifique `AdaptationSet` de vídeo/áudio por `mimeType`/`contentType`, selecione suas `Representation` e `BaseURL`, preservando os parâmetros assinados. Prefira vídeo até 1080p quando disponível.
-4. Se só houver requests de segmentos, relacione as representações ao mesmo Reel. No ensaio real, o parâmetro `efg` em base64 JSON identificou o mesmo `xpv_asset_id`, duração e `vencode_tag` de vídeo/áudio; isso distinguiu o Reel ativo de recomendações pré-carregadas. Compare também duração/dimensões do player e inspecione o conteúdo baixado.
-5. Os URLs observados nesse formato tinham `bytestart`/`byteend`, seletores explícitos de faixa. Para obter o arquivo completo, e somente se o método for permitido pelo host e pelo serviço, remova **somente esses dois parâmetros de faixa**, preservando todos os demais parâmetros e assinatura exatamente como capturados. Não remova `oh`, `oe` ou parâmetros desconhecidos. Valide duração e decodificação completa; um fragmento/HTTP 206 não comprova download integral. Se a CDN rejeitar a URL completa, recapture a representação pelo manifesto só se a expiração da URL estiver confirmada (por exemplo, o `oe` da assinatura já venceu) e pela mesma rota autorizada; sem confirmação, pare e diagnostique. Não altere assinatura nem credenciais.
-6. Grave somente as duas URLs selecionadas em configs privados. Nunca exporte cookies, headers de autenticação ou todo o perfil para o pacote.
+1. In the snapshot, check the URL/code of the Reel, the profile and the caption. Inspect only that post.
+2. Start recording the responses before you play or reload the Reel. In the plugin with CDP: get the `cdp` capability, read its documentation, send `Network.enable`, keep the cursor of `readEvents` and watch `Network.responseReceived` after playback. In the installed Playwright CLI, the commands are `requests` and `response-body` (not `network`).
+3. Examine the responses of the page and of the DASH manifest that contain the **same code/ID of the Reel**. Use the response or document you observed; do not invent endpoints. If the manifest is in JSON, decode the manifest field and then its XML. Identify the video/audio `AdaptationSet` by `mimeType`/`contentType`, select their `Representation` and `BaseURL`, and preserve the signed parameters. Prefer video up to 1080p when available.
+4. If there are only segment requests, match the representations to the same Reel. In the real run, the `efg` parameter in base64 JSON identified the same `xpv_asset_id`, duration and `vencode_tag` of video/audio; this told the active Reel apart from preloaded recommendations. Also compare the duration and dimensions of the player and inspect the downloaded content.
+5. The URLs observed in this format had `bytestart`/`byteend`, explicit range selectors. To get the complete file, and only if the host and the service allow the method, remove **only these two range parameters** and preserve all other parameters and the signature exactly as captured. Do not remove `oh`, `oe` or unknown parameters. Validate the duration and the complete decoding; a fragment or HTTP 206 does not prove a complete download. If the CDN rejects the complete URL, recapture the representation through the manifest only if the expiration of the URL is confirmed (for example, the `oe` of the signature has already expired) and by the same authorized route; without confirmation, stop and diagnose. Do not change the signature or credentials.
+6. Write only the two selected URLs in private configs. Never export cookies, authentication headers or the whole profile to the package.
 
-Exemplo de inspeção CLI, com saída sensível retida no projeto:
+Example of inspection with the CLI, with the sensitive output kept in the project:
 
 ```sh
 umask 077
 mkdir -p "$GB_PROJECT/work/instagram-configs"
 bash "$GB_SKILL_DIR/scripts/playwright.sh" -s=getbrolls-instagram requests > "$GB_PROJECT/work/instagram-configs/requests.private.txt"
-# O agente inspeciona o arquivo local e escolhe o índice da resposta do Reel.
-bash "$GB_SKILL_DIR/scripts/playwright.sh" -s=getbrolls-instagram --raw response-body INDICE_OBSERVADO > "$GB_PROJECT/work/instagram-configs/reel-response.private.txt"
+# The agent inspects the local file and chooses the index of the Reel's response.
+bash "$GB_SKILL_DIR/scripts/playwright.sh" -s=getbrolls-instagram --raw response-body OBSERVED_INDEX > "$GB_PROJECT/work/instagram-configs/reel-response.private.txt"
 ```
 
-No Windows, o 0600/0700 do POSIX não tem equivalente: a permissão da pasta é a ACL. O Windows PowerShell cria a pasta dentro do projeto e restringe sua ACL ao dono (quem cria a pasta; numa sessão elevada, com a política de posse do Windows, o grupo Administradores), a SYSTEM e a Administradores, sem herança, antes de gravar as respostas (o getbrolls faz um passo a mais: depois da concessão, grava a DACL inteira com `icacls <pasta-pai> /restore`, o que tira também a entrada explícita da conta que criou o arquivo. O trecho abaixo é a forma curta e deixa essa entrada. A ACL exata dos arquivos e pastas privados que o getbrolls cria sozinho está em [Arquivos e pastas privados](SECURITY.md#arquivos-e-pastas-privados)):
+On Windows, the POSIX 0600/0700 has no equivalent: the permission of the folder is its ACL. The Windows PowerShell form creates the folder inside the project and restricts its ACL, without inheritance, before it writes the responses. The ACL allows the owner (whoever creates the folder; in an elevated session, under the Windows ownership policy, the Administrators group), SYSTEM and Administrators. getbrolls itself does one more step: after the grant, it writes the whole DACL with `icacls <parent-folder> /restore`, which also removes the explicit entry of the account that created the file. The snippet below is the short form and leaves that entry. The exact ACL of the private files and folders that getbrolls creates by itself is in [Private files and folders](SECURITY.md#private-files-and-folders).
 
 ```powershell
 $ConfigDir = Join-Path $env:GB_PROJECT 'work\instagram-configs'
@@ -734,26 +772,26 @@ New-Item -ItemType Directory -Force -Path $ConfigDir | Out-Null
 & "$env:SystemRoot\System32\icacls.exe" $ConfigDir /grant:r '*S-1-3-4:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' /inheritance:r | Out-Null
 & "$env:GB_SKILL_DIR\scripts\playwright.ps1" -s=getbrolls-instagram requests |
   Set-Content -Encoding UTF8 (Join-Path $ConfigDir 'requests.private.txt')
-& "$env:GB_SKILL_DIR\scripts\playwright.ps1" -s=getbrolls-instagram --raw response-body INDICE_OBSERVADO |
+& "$env:GB_SKILL_DIR\scripts\playwright.ps1" -s=getbrolls-instagram --raw response-body OBSERVED_INDEX |
   Set-Content -Encoding UTF8 (Join-Path $ConfigDir 'reel-response.private.txt')
 ```
 
-`response-body` salva corpos binários em arquivo e informa o caminho. Em resposta textual, o agente analisa JSON/XML observado e escreve os configs a seguir; não há parser de captura automática embutido. Se a ferramenta não oferece respostas/manifesto, ou o host proíbe reproduzir as URLs, diga isso, aceite o MP4 que a pessoa fornecer (`resolve --file`) ou outra fonte permitida, sem substituir a origem por stock e sem ler o perfil, cookies ou tráfego por outro caminho.
+`response-body` saves binary bodies to a file and reports the path. For a text response, the agent analyzes the JSON/XML it observed and writes the configs below; there is no built-in automatic capture parser. If the tool does not offer responses or a manifest, or the host forbids replaying the URLs, say so and accept the MP4 that the person provides (`resolve --file`) or another allowed source. Do not replace the origin with stock, and do not read the profile, cookies or traffic by another path.
 
-Escolha as duas representações **do mesmo Reel** pelo manifesto/identificador e conteúdo, não simplesmente os dois primeiros MP4 da página. Recomendações e pré-carregamento podem pertencer a outros vídeos. URL `blob:` é referência interna do player e não serve ao curl; use a URL HTTPS real de CDN que a página requisitou. Preserve query assinada necessária à requisição.
+Choose the two representations **of the same Reel** by the manifest/identifier and the content, not simply the first two MP4s of the page. Recommendations and preloading may belong to other videos. A `blob:` URL is an internal reference of the player and does not work with curl; use the real HTTPS CDN URL that the page requested. Preserve the signed query that the request needs.
 
-Salve os configs em `<projeto>/work/instagram-configs`, com permissão privada; capture URL de vídeo e URL de áudio separadamente. Este exemplo descreve o formato, não contém URLs utilizáveis:
+Save the configs in `<project>/work/instagram-configs`, with private permissions; capture the video URL and the audio URL separately. This example describes the format; it does not contain usable URLs:
 
 ```text
 # 01_REEL_video.conf
-url = "URL_HTTPS_REAL_DO_STREAM_DE_VIDEO"
+url = "REAL_HTTPS_URL_OF_THE_VIDEO_STREAM"
 # 01_REEL_audio.conf
-url = "URL_HTTPS_REAL_DO_STREAM_DE_AUDIO"
+url = "REAL_HTTPS_URL_OF_THE_AUDIO_STREAM"
 ```
 
-São **dois arquivos**, com o mesmo prefixo e sufixos `_video.conf` / `_audio.conf`. O coletor lê `url` e opcionalmente `output`; aceita somente HTTPS público, sem credenciais, host local ou IP privado, resolve todos os endereços do host e fixa o curl num IP público validado. Redirecionamentos são recusados. `output` fica confinado à raiz configurada e outputs batch ficam confinados ao diretório pedido; arquivos existentes não são sobrescritos. Ele não repassa headers arbitrários ao curl. Se a fonte exigir headers/cookies além da URL, não invente suporte: registre a necessidade e use a ferramenta de navegador autorizada para obter as partes dentro do projeto, registrando `output` no config para reaproveitá-las. Não exponha cookies ou URLs assinadas nos relatórios e no Storyboard.
+These are **two files**, with the same prefix and the suffixes `_video.conf` / `_audio.conf`. The collector reads `url` and optionally `output`. It accepts only public HTTPS, without credentials, a local host or a private IP, resolves every address of the host and pins curl to a validated public IP. Redirects are refused. `output` is confined to the configured root and batch outputs are confined to the requested folder; existing files are not overwritten. It does not pass arbitrary headers to curl. If the source requires headers or cookies besides the URL, do not invent support: record the need, use the authorized browser tool to get the parts inside the project, and record `output` in the config to reuse them. Do not expose cookies or signed URLs in the reports or in the Storyboard.
 
-### 2. Baixar os dois canais, juntar e verificar
+### 2. Download both channels, join and check
 
 ```sh
 python3 "$GB_SKILL_DIR/scripts/getbrolls/instagram_pairs.py"   --video-config "$GB_PROJECT/work/instagram-configs/01_REEL_video.conf"   --audio-config "$GB_PROJECT/work/instagram-configs/01_REEL_audio.conf"   --output "$GB_PROJECT/sources/instagram/01_REEL.mp4"   --parts-dir "$GB_PROJECT/work/instagram-parts"   --config-output-root "$GB_PROJECT"   --summary-json "$GB_PROJECT/work/instagram-summary.json"
@@ -771,9 +809,9 @@ python "$env:GB_SKILL_DIR\scripts\getbrolls\instagram_pairs.py" `
   --summary-json "$env:GB_PROJECT\work\instagram-summary.json"
 ```
 
-O script baixa com curl, mapeia vídeo do primeiro input e áudio do segundo, normaliza H.264/yuv420p + AAC e verifica streams via ffprobe. Se a URL expirou, recapture no navegador. Um erro de acesso não significa que a plataforma é somente referência.
+The script downloads with curl, maps the video of the first input and the audio of the second, normalizes to H.264/yuv420p + AAC and checks the streams with ffprobe. If the URL expired, recapture it in the browser. An access error does not mean that the platform is reference only.
 
-### 3. Batch e áudio duplicado
+### 3. Batch and duplicate audio
 
 ```sh
 python3 "$GB_SKILL_DIR/scripts/getbrolls/instagram_pairs.py"   --config-dir "$GB_PROJECT/work/instagram-configs"   --output-dir "$GB_PROJECT/sources/instagram"   --parts-dir "$GB_PROJECT/work/instagram-parts"   --config-output-root "$GB_PROJECT"   --layout flat --fail-on-duplicate-audio   --summary-json "$GB_PROJECT/work/instagram-summary.json"
@@ -791,116 +829,112 @@ python "$env:GB_SKILL_DIR\scripts\getbrolls\instagram_pairs.py" `
   --summary-json "$env:GB_PROJECT\work\instagram-summary.json"
 ```
 
-Em batch, mantenha o gate de hash de áudio. Dois Reels podem ter áudio igual legitimamente; uma colisão exige conferir o par correto, não ignorar a detecção automaticamente. `--force-download` obtém novamente; `--no-prefer-config-output` evita somente o arquivo apontado no config; ainda pode reutilizar `parts-dir`. Para descartar uma parte suspeita, use `--force-download` após recapturar os URLs ou um novo diretório de partes. Preserve arquivos anteriores antes de substituir.
+In a batch, keep the audio hash gate on. Two Reels can legitimately have the same audio; when there is a collision, check that the pair is the right one and do not ignore the detection automatically. `--force-download` downloads again. `--no-prefer-config-output` only avoids the file named in the config; it can still reuse `parts-dir`. To discard a suspicious part, use `--force-download` after you recapture the URLs, or a new parts folder. Preserve earlier files before you replace them.
 
-### Lotes e ritmo
+### Batches and pacing
 
-Cem Reels de uma vez, sem pausa, são o jeito mais rápido de perder a conta. A CLI não dorme: ela diz **quanto** esperar. Para limite de ritmo ou limite temporário, o agente espera o que ela disser; com login, desafio, recusa ou causa desconhecida, ele para e diagnostica, porque esperar não autoriza nada. O estado fica em `<projeto>/work/queue.json` (privado, gravação atômica, permissão 0600) e nunca contém URL assinada — só a URL pública normalizada de cada post.
+A hundred Reels at once, with no pause, is the fastest way to lose the account. The CLI does not sleep: it says **how long** to wait. For a pacing limit or a temporary limit, the agent waits as long as the CLI says; with a login, a challenge, a refusal or an unknown cause, it stops and diagnoses, because waiting does not authorize anything. The state is in `<project>/work/queue.json` (private, atomic write, permission 0600) and never contains a signed URL, only the normalized public URL of each post.
 
 ```sh
 getbrolls queue --action add --provider instagram --project "$GB_PROJECT" "$REEL_URL_1" "$REEL_URL_2" --url "$REEL_URL_3"
 getbrolls queue --action next --project "$GB_PROJECT"
-# {"item": {...}} → capture os pares desse Reel e rode instagram_pairs.py
-# {"item": null, "wait_seconds": 83, "resume_at": "..."} → ritmo ou limite temporário: aguarde 83 s e chame next de novo
-#   (reason cooldown = limite temporário, 429: aguarde e volte ao mesmo escopo; se o bloqueio voltar, pare)
-# next que sai com 1 e "Fila de `instagram` parada em ..." → recusa de acesso: pare e diagnostique com a pessoa
-getbrolls queue --action mark --id instagram:CODIGO --done --project "$GB_PROJECT"
-getbrolls queue --action mark --id instagram:CODIGO --failed --reason "curl 22 HTTP 429" --project "$GB_PROJECT"
+# {"item": {...}} → capture the pairs of that Reel and run instagram_pairs.py
+# {"item": null, "wait_seconds": 83, "resume_at": "..."} → pacing or temporary limit: wait 83 s and call next again
+#   (reason cooldown = temporary limit, 429: wait and go back to the same scope; if the block comes back, stop)
+# next exits with 1 and "The instagram queue stopped at ..." → access refused: stop and diagnose with the person
+getbrolls queue --action mark --id instagram:CODE --done --project "$GB_PROJECT"
+getbrolls queue --action mark --id instagram:CODE --failed --reason "curl 22 HTTP 429" --project "$GB_PROJECT"
 getbrolls queue --action status --project "$GB_PROJECT"
 ```
 
-Windows PowerShell usa os mesmos argumentos com `$env:GB_PROJECT`.
+Windows PowerShell uses the same arguments with `$env:GB_PROJECT`.
 
-- `add` aceita `--provider instagram|tiktok|youtube`, URLs posicionais e `--url` repetido; a URL é normalizada pelo mesmo resolvedor de `resolve` e repetidas são ignoradas. Cada item nasce `pending`.
-- `next` devolve um item quando o ritmo permite ou quando já existe um item `active` aguardando `mark` — nesse segundo caso ele repete o mesmo item, sem reiniciar o relógio (`reason: "active"`). Ao devolver um item novo, marca-o `active`. Quando não há nada para devolver, responde `wait_seconds`, `resume_at` e `reason` com saída 0 e `item: null`; `reason` pode ser `pace`, `max_per_hour`, `max_per_day` (aguarde), `cooldown` (limite temporário da fonte, 429: aguarde e volte ao mesmo escopo; se o bloqueio voltar, pare) ou `empty` (fila sem pendentes, nada a esperar). Um provedor **parado** por recusa de acesso não espera: com pendentes só dele, `next` sai com 1, `INVALID_DATA` e "Fila de `<provedor>` parada em `<instante>`", sem `resume_at`, e não entrega nenhum item dele; os outros provedores seguem. `--provider` limita a fila a uma fonte.
-- `mark --id ID --done|--failed|--skipped [--reason "..."]` fecha o item e lê o `--reason` em um de três tipos (uma recusa vence uma palavra de limite no mesmo texto):
-  - **limite de ritmo** (`429`, `rate limit`, `too many requests`, `limite de requisições`): abre **cooldown** de 30 min, dobrando a cada disparo consecutivo (1 h, 2 h, 4 h — teto 4 h); um `--done` zera a contagem. O cooldown é ritmo, não liberação: espere o que a CLI indicar e volte ao mesmo escopo.
-  - **recusa de acesso** (`login`, `challenge`, `captcha`, `checkpoint`, `401`, `403`, `unauthorized`, `forbidden`, `access denied`, `acesso negado`, `sessão de acesso`, `bloqueou o IP`, `IP bloqueado`): **para** a fila do provedor, sem cooldown e sem `resume_at` (`providers.<provedor>.stopped` em `work/queue.json`). Esperar não autoriza nada: pare e diagnostique com a pessoa.
-  - qualquer outro texto: só o item falha.
+- `add` accepts `--provider instagram|tiktok|youtube`, positional URLs and repeated `--url`; the URL is normalized by the same resolver as `resolve`, and duplicates are ignored. Each item starts as `pending`.
+- `next` returns an item when the pacing allows it, or when there is already an `active` item waiting for `mark`; in that second case it repeats the same item, without restarting the clock (`reason: "active"`). When it returns a new item, it marks it `active`. When there is nothing to return, it answers `wait_seconds`, `resume_at` and `reason` with exit code 0 and `item: null`; `reason` can be `pace`, `max_per_hour`, `max_per_day` (wait), `cooldown` (temporary limit of the source, 429: wait and go back to the same scope; if the block comes back, stop) or `empty` (queue without pending items, nothing to wait for). A source **stopped** by an access refusal does not wait: when only its items are pending, `next` exits with 1, `INVALID_DATA` and "The `<provider>` queue stopped at `<time>`", without `resume_at`, and does not hand out any of its items; the other sources go on. `--provider` limits the queue to one source.
+- `mark --id ID --done|--failed|--skipped [--reason "..."]` closes the item and reads `--reason` as one of three types (a refusal wins over a limit word in the same text):
+  - **pacing limit** (`429`, `rate limit`, `request limit`, `too many requests`; in Portuguese, `limite de requisições`): opens a **cooldown** of 30 min, which doubles each consecutive time (1 h, 2 h, 4 h; limit 4 h); one `--done` resets the count. The cooldown is pacing, not permission: wait as long as the CLI says and go back to the same scope.
+  - **access refusal** (`login`, `challenge`, `captcha`, `checkpoint`, `401`, `403`, `unauthorized`, `forbidden`, `access denied`, `signed-in session`, `blocked the IP`, `IP blocked`; in Portuguese, `acesso negado`, `sessão de acesso`, `bloqueou o IP`, `IP bloqueado`): **stops** the queue of that source, without a cooldown and without `resume_at` (`providers.<provider>.stopped` in `work/queue.json`). Waiting does not authorize anything: stop and diagnose with the person.
+  - any other text: only the item fails.
 
-  Uma URL expirada que o coletor confirmou (`stopped_by` `recapture`, abaixo) não para a fila: recapture só pela mesma rota autorizada.
-- `resume --provider PROVEDOR --by NOME --phrase "FRASE EXATA" --expect AT` limpa a parada. Quem roda é a pessoa, depois de confirmar no chat que o acesso voltou, com a frase dela, literal; `AT` é o `stopped.at` do `status`. Sem os três, ou com um `AT` que não é o da parada gravada agora, recusa sem mudar nada. Só a chave `stopped` sai (cooldown, contagens e itens ficam); quem limpou e com que frase fica em `providers.<provedor>.last_resume`. O agente nunca a roda por conta própria nem inventa a frase, e editar o `queue.json` para furar a parada também é proibido. Detalhes em [CLI_CONTRACT.md](CLI_CONTRACT.md#fila-queue).
-- `status` lista contagens (`pending`, `active`, `done`, `failed`, `skipped`), o cooldown, a parada (`providers.<provedor>.stopped`) e o próximo horário permitido por provedor. O `status` do projeto também mostra uma linha da fila e a chave `queue`, sem gravar nada.
+  An expired URL that the collector confirmed (`stopped_by` `recapture`, below) does not stop the queue: recapture only by the same authorized route.
+- `resume --provider PROVIDER --by NAME --phrase "EXACT WORDS" --expect AT` clears the stop. The person decides and says so in the conversation: run it only after they confirm that access is back, with their name and their exact words; `AT` is the `stopped.at` of `status` that they saw. If any of the three is missing, or if `AT` is not the one of the stop recorded now, it refuses and changes nothing. Only the `stopped` key goes away (the cooldown, counts and items stay); who cleared it and with which words is kept in `providers.<provider>.last_resume`. The agent never runs it without that confirmation and never invents the words, and editing `queue.json` to get around the stop is also forbidden. Details in [CLI_CONTRACT.md](CLI_CONTRACT.md#queue-queue).
+- `status` lists the counts (`pending`, `active`, `done`, `failed`, `skipped`), the cooldown, the stop (`providers.<provider>.stopped`) and the next allowed time by source. The `status` of the project also shows one line about the queue and the `queue` key, without writing anything.
 
-Padrões por provedor — quando nenhuma variável nem regra é definida, o intervalo entre itens é sorteado no intervalo abaixo e contado a partir do item devolvido; os tetos contam itens `done`/`failed` na última hora e nas últimas 24 h:
+Defaults by source: when no variable or rule is set, the time between items is drawn at random from the range below and counted from the item that was returned. The limits count `done`/`failed` items in the last hour and in the last 24 h:
 
-| Variável | Instagram (padrão) | TikTok / YouTube (padrão) |
+| Variable | Instagram (default) | TikTok / YouTube (default) |
 |---|---|---|
 | `GB_PACE_MIN_S` / `GB_PACE_MAX_S` | 45 / 120 s | 15 / 40 s |
 | `GB_MAX_PER_HOUR` | 20 | 20 |
 | `GB_MAX_PER_DAY` | 60 | 60 |
 
-`GB_PACE_MIN_S`, `GB_PACE_MAX_S`, `GB_MAX_PER_HOUR` e `GB_MAX_PER_DAY` são **globais**: uma vez definidas, o mesmo valor vale para todos os provedores, substituindo os padrões acima por igual. Para diferenciar o ritmo por provedor, use o bloco opcional `pacing` em RULES.md, `"pacing": {"instagram": {"min_s": 60, "max_s": 180, "max_per_hour": 15, "max_per_day": 40}, "tiktok": {...}}`; a variável de ambiente, quando definida, vence a regra do projeto.
+`GB_PACE_MIN_S`, `GB_PACE_MAX_S`, `GB_MAX_PER_HOUR` and `GB_MAX_PER_DAY` are **global**: once set, the same value applies to every source and replaces all the defaults above. To set a different pacing for each source, use the optional `pacing` block in RULES.md, `"pacing": {"instagram": {"min_s": 60, "max_s": 180, "max_per_hour": 15, "max_per_day": 40}, "tiktok": {...}}`; the environment variable, when set, wins over the rule of the project.
 
-`queue --action next` precisa ler o `RULES.md` do projeto (o bloco `pacing` está nele): se o arquivo estiver inválido ou ilegível, o comando sai com `1` e `error_code` `INVALID_DATA` e não entrega item, porque o ritmo não pode virar o padrão mais rápido em silêncio. Conserte o `RULES.md` (ou rode `init-rules --force` para gerar um limpo) e repita. Sem `RULES.md`, vale o ritmo padrão. Os outros comandos da fila (`add`, `mark`, `resume`, `status`) seguem, com o aviso `RULES_UNAVAILABLE`.
+`queue --action next` has to read the project's `RULES.md` (the `pacing` block is in it): if the file is not valid or cannot be read, the command exits with `1` and `error_code` `INVALID_DATA` and does not hand out an item, because the pacing must not silently become the faster default. Fix `RULES.md` (or rename it and run `init-rules --project PROJECT` to create a clean one) and try again. Without `RULES.md`, the default pacing applies. The other queue commands (`add`, `mark`, `resume`, `status`) go on, with the warning `RULES_UNAVAILABLE`.
 
-No coletor, rode o lote com `--pace 20-60 --max-per-run 25 --continue-on-error --project "$GB_PROJECT"`: pausa aleatória entre pares (nunca antes do primeiro; `--pace 0` desliga), no máximo 25 pares por execução (o restante sai como `skipped`, motivo `max-per-run`) e falha por stem registrada sem interromper os demais. O summary JSON é reescrito após cada stem com `status` `done|failed|skipped` e o processo sai com 1 quando houver falha. O curl faz até 2 retentativas com 5 s de espera. A resposta da CDN decide o resto: um **429** encerra o lote na hora (o restante sai `skipped` com motivo `cooldown`) e registra o cooldown na fila (com `--project` e um `work/queue.json` no projeto); um **403 com o `oe` da URL assinada vencido há mais de 300 s** é URL expirada (com `--continue-on-error` o lote para ali, o restante `skipped` com motivo `recapture`): recapture pela mesma rota autorizada; **qualquer outro 403, ou um 401**, é recusa: o lote termina como erro fatal (restante `skipped` com motivo `aborted`, saída 1) e a fila grava a parada do provedor, sem cooldown. Com a fila parada, o coletor com `--project` sai com 1 antes de qualquer pedido. **Use sempre `--project "$GB_PROJECT"` no coletor**, não `--config-output-root`: sem ele não há fila para ler, a parada nunca é gravada e o lote sai fora dela. Ao ver qualquer um dos três, pare e não insista; detalhes na tabela do coletor em [CLI_CONTRACT.md](CLI_CONTRACT.md#fila-queue).
+In the collector, run the batch with `--pace 20-60 --max-per-run 25 --continue-on-error --project "$GB_PROJECT"`: a random pause between pairs (never before the first; `--pace 0` turns it off), at most 25 pairs per run (the rest comes out as `skipped`, reason `max-per-run`), and a failure recorded per stem without stopping the others. The summary JSON is rewritten after each stem with `status` `done|failed|skipped`, and the process exits with 1 when there is a failure. curl does not try again, so a refused item costs one request. The CDN response decides the rest: a **429** ends the batch at once (the rest comes out as `skipped` with reason `cooldown`) and records the cooldown in the queue (with `--project` and a `work/queue.json` in the project); a **403 whose signed URL has an `oe` that expired more than 300 s ago** is an expired URL (with `--continue-on-error` the batch stops there, the rest `skipped` with reason `recapture`): recapture it by the same authorized route; **any other 403, or a 401**, is a refusal: the batch ends as a fatal error (the rest `skipped` with reason `aborted`, exit code 1) and the queue records the stop of that source, without a cooldown. With the queue stopped, the collector with `--project` exits with 1 before any request. **Always use `--project "$GB_PROJECT"` in the collector**, not `--config-output-root`: without it there is no queue to read, the stop is never recorded and the batch runs outside the queue. When you see any of the three, stop and do not insist; details in the collector table in [CLI_CONTRACT.md](CLI_CONTRACT.md#queue-queue).
 
-Para as rotas yt-dlp, o comando base já inclui `--sleep-requests 1 --sleep-interval 3 --max-sleep-interval 8`; `GB_YTDLP_SLEEP=req,min,max` ajusta. Nas APIs de bancos, um HTTP 429 com `Retry-After` de até 60 s é respeitado uma vez; acima disso o erro informa a espera pedida.
+For the yt-dlp routes, the base command already includes `--sleep-requests 1 --sleep-interval 3 --max-sleep-interval 8`; `GB_YTDLP_SLEEP=req,min,max` adjusts it. In the APIs of the stock libraries, an HTTP 429 with a `Retry-After` of up to 60 s is respected once; above that, the error reports the wait that was requested.
 
-### 4. Entrar no fluxo comum de B-roll
+### 4. Continue in the regular B-roll workflow
 
 ```sh
 getbrolls resolve --file "$GB_PROJECT/sources/instagram/01_REEL.mp4" --source-url "$REEL_URL" --creator "$CREATOR" --shot instagram-01 --project "$GB_PROJECT"
-getbrolls preview --candidate "$LOCAL_ID" --start 0 --end 5 --reason "Trecho do Reel selecionado para revisão" --project "$GB_PROJECT"
+getbrolls preview --candidate "$LOCAL_ID" --start 0 --end 5 --reason "Range of the Reel selected for review" --project "$GB_PROJECT"
 getbrolls review --project "$GB_PROJECT"
 ```
 
-Windows PowerShell usa os mesmos argumentos com `$env:GB_PROJECT`, `$env:REEL_URL` e `$env:CREATOR`.
+Windows PowerShell uses the same arguments with `$env:GB_PROJECT`, `$env:REEL_URL` and `$env:CREATOR`.
 
-Use o ID local retornado e um intervalo que caiba no vídeo. Confira visualmente sincronização, identidade e conteúdo; áudio presente não comprova que é o áudio correto. O candidato fica pendente; não se autoaprove. Aprovação vem sempre de uma pessoa: pelo Storyboard (`import-review`) ou por fala explícita no chat (`approve --by NOME --channel chat --statement "frase"`, com `--statement` obrigatório no canal chat). Nunca inferir de silêncio. O download das partes para inspecionar a mídia é preparação, distinta do corte final aprovado.
+Use the local ID that was returned and a range that fits in the video. Check the sync, identity and content visually; the presence of audio does not prove that it is the right audio. The candidate stays pending; the agent never approves on its own. Approval always comes from a person: through the Storyboard (`import-review`) or through explicit words in the chat (`approve --by NAME --channel chat --statement "exact words"`, with `--statement` required in the chat channel). Never infer it from silence. Downloading the parts to inspect the media is preparation, separate from the approved final cut.
 
-### Teste de instalação
+### Installation test
 
-`python3 scripts/getbrolls/instagram_pairs.py --help` no macOS ou `python scripts/getbrolls/instagram_pairs.py --help` no Windows precisa funcionar a partir da pasta da skill. A suíte testa pares locais distintos, junção real, confinamento de caminhos, pinagem DNS pública e detecção de áudio duplicado. Teste local não prova captura/login/CDN ao vivo; [Qualidade e evidências](QUALITY.md) identifica separadamente essa evidência.
+`python3 scripts/getbrolls/instagram_pairs.py --help` on macOS or `python scripts/getbrolls/instagram_pairs.py --help` on Windows must work from the skill folder. The suite tests distinct local pairs, real joining, path confinement, pinning to public DNS addresses and detection of duplicate audio. A local test does not prove live capture, login or CDN; [Quality and evidence](QUALITY.md) identifies that evidence separately.
 
-### Evidência ao vivo (15/09/2026, 2.4.0)
+## Instagram: recovery and audit
 
-Em 15/09/2026, a sessão Chrome indicada pelo usuário abriu o Reel `DcMXl1IPNtB`. Vídeo e áudio compartilhavam o asset `1474399414721222`; o coletor desta pasta baixou ambos por curl, mesclou e verificou MP4 de 50,226009 s, 1076×1912, H.264/yuv420p e AAC. Decodificação integral FFmpeg passou, quadro visual foi inspecionado e a CLI gerou prévia de 5 s com decisão pendente. URLs assinadas/configs ficaram somente em temporário privado, fora da skill.
+Download and organize Reels in the getbrolls workflow: capture direct CDN URLs as pairs of `*_video.conf` + `*_audio.conf`, download the separate parts, merge them with `ffmpeg` and validate that the final MP4 has the right video and audio.
 
-## Instagram — recuperação e auditoria
+### When to use it
 
-Baixar e organizar Reels no fluxo getbrolls: capturar URLs diretas de CDN como pares `*_video.conf` + `*_audio.conf`, baixar as partes separadas, mesclar com `ffmpeg` e validar que o MP4 final tem vídeo e áudio corretos.
+Use it when:
 
-### Quando usar
+- `yt-dlp` fails on Instagram with `empty media response`.
+- There are curl configs generated by a browser or devtools for Reels.
+- You suspect duplicate or swapped audio in a local MP4.
+- You need to download Reels again, in an organized way, before you transcribe or reuse the material.
 
-Usar quando:
+### Operational reference
 
-- `yt-dlp` falhar no Instagram com `empty media response` mesmo com cookies.
-- Existirem curl configs gerados por navegador/devtools para Reels.
-- Houver suspeita de áudio duplicado/trocado em MP4 local.
-- For necessário redownload organizado de Reels antes de transcrever ou reaproveitar o material.
+The complete process is documented in:
 
-### Referência operacional
+[Capture and download process](#instagram-browserplaywright-two-streams-and-mp4)
 
-O processo completo está documentado em:
+Read the reference before you change the module. The private files are in the work folder of the project:
 
-[Processo de captura e download](#instagram--navegadorplaywright-dois-streams-e-mp4)
+`<project>/work`
 
-Consulte a referência antes de mudar o módulo. Os arquivos privados ficam na pasta de trabalho do projeto:
+Do not copy signed CDN URLs into the skill. They expire, can carry a session or signature, and belong to the working material, not to the runtime of the skill.
 
-`<projeto>/work`
+### Main script
 
-Não copiar signed CDN URLs para a skill. Elas expiram, podem carregar sessão/assinatura e pertencem ao material de trabalho, não ao runtime da skill.
-
-### Script principal
-
-Usar:
+Use:
 
 `$GB_SKILL_DIR/scripts/getbrolls/instagram_pairs.py`
 
-Dependências:
+Dependencies:
 
-- Python 3.11 a 3.14 (`python3` no macOS; `python` no Windows)
+- Python 3.11 to 3.14 (`python3` on macOS; `python` on Windows)
 - `curl`
 - `ffmpeg`
 - `ffprobe`
 
-O script nunca imprime a URL assinada; ele só mostra o arquivo `.conf` de origem e o destino.
+The script never prints the signed URL; it only shows the source `.conf` file and the destination.
 
-### Fluxo single reel
+### Single Reel workflow
 
-Para um par de configs:
+For one pair of configs:
 
 ```bash
 python3 "$GB_SKILL_DIR/scripts/getbrolls/instagram_pairs.py" \
@@ -912,9 +946,9 @@ python3 "$GB_SKILL_DIR/scripts/getbrolls/instagram_pairs.py" \
   --summary-json /path/to/output/01_CODE.summary.json
 ```
 
-### Fluxo batch
+### Batch workflow
 
-Para uma pasta de configs:
+For a folder of configs:
 
 ```bash
 python3 "$GB_SKILL_DIR/scripts/getbrolls/instagram_pairs.py" \
@@ -929,23 +963,23 @@ python3 "$GB_SKILL_DIR/scripts/getbrolls/instagram_pairs.py" \
 
 Layouts:
 
-- `auto`: mantém subpasta de username para stems no formato `<username>_<rank>_<code>` e usa output plano para stems `<rank>_<code>`.
-- `student`: força output `<output-dir>/<username>/<rank>_<code>.mp4`.
-- `flat`: escreve sempre `<output-dir>/<stem>.mp4`.
+- `auto`: keeps a username subfolder for stems in the format `<username>_<rank>_<code>` and uses a flat output for stems `<rank>_<code>`.
+- `student`: forces the output `<output-dir>/<username>/<rank>_<code>.mp4`.
+- `flat`: always writes `<output-dir>/<stem>.mp4`.
 
-### Reuso dos outputs dos configs
+### Reuse of config outputs
 
-O config pode gravar `output = "work/..."`. Por padrão, o módulo tenta reaproveitar esse arquivo se ele já existir, resolvendo o caminho via `--config-output-root`. Se não existir, baixa pela URL assinada do `.conf`.
+The config can set `output = "work/..."`. By default, the module tries to reuse that file if it already exists, and resolves the path through `--config-output-root`. If it does not exist, the module downloads from the signed URL of the `.conf`.
 
-Usar `--force-download` quando for obrigatório redownloadar a partir da URL assinada.
+Use `--force-download` when you must download again from the signed URL.
 
-Usar `--no-prefer-config-output` (para invalidar também partes já salvas, use `--force-download` ou nova parts-dir) quando o arquivo apontado por `output =` for suspeito e não deve ser reaproveitado.
+Use `--no-prefer-config-output` when the file named by `output =` is suspicious and must not be reused (to also invalidate parts already saved, use `--force-download` or a new parts-dir).
 
-### Gate anti-áudio-duplicado
+### Duplicate audio gate
 
-Sempre use `--fail-on-duplicate-audio` em batch. Esse gate extrai o AAC dos outputs e falha se dois MP4 finais tiverem o mesmo SHA-256 de áudio, evitando que vídeos diferentes recebam por engano o mesmo stream.
+Always use `--fail-on-duplicate-audio` in a batch. This gate extracts the AAC from the outputs and fails if two final MP4s have the same audio sha256, so that different videos do not receive the same stream by mistake. In the summary, the second file is `failed` and its `reason` names the two files; the batch ends with exit code 1.
 
-Para auditoria manual:
+For a manual audit:
 
 ```bash
 for f in /path/to/videos/*.mp4; do
@@ -956,75 +990,77 @@ for f in /path/to/videos/*.mp4; do
 done
 ```
 
-### Organização recomendada no projeto
+### Recommended project folders
 
-Guardar a mídia final em uma pasta de fonte, nunca sobrescrever sem backup:
-
-```text
-<projeto>/sources/instagram/<perfil>/<rank>_<code>.mp4
-<projeto>/sources/instagram/<perfil>/<rank>_<code>.summary.json
-<projeto>/work/instagram_parts/<stem>_video.mp4
-<projeto>/work/instagram_parts/<stem>_audio.mp4
-```
-
-Quando a mídia substituir uma versão bugada, primeiro criar backup com timestamp ao lado do arquivo:
+Keep the final media in a source folder, and never overwrite it without a backup:
 
 ```text
-<arquivo>.backup-audio-bug-YYYYMMDD-HHMMSS.mp4
+<project>/sources/instagram/<profile>/<rank>_<code>.mp4
+<project>/sources/instagram/<profile>/<rank>_<code>.summary.json
+<project>/work/instagram_parts/<stem>_video.mp4
+<project>/work/instagram_parts/<stem>_audio.mp4
 ```
 
-### Depois do download
+When the media replaces a broken version, first create a backup with a timestamp next to the file:
 
-Executar nesta ordem:
+```text
+<file>.backup-audio-bug-YYYYMMDD-HHMMSS.mp4
+```
 
-1. `ffprobe`/summary JSON: confirmar stream de vídeo e áudio.
-2. Gate de hash: confirmar que áudios que deveriam ser distintos não duplicaram.
-3. Transcrição, se o projeto usar uma.
-4. Curadoria/tagging: recriar derivados a partir do transcript correto.
-5. Registro: guarde o summary e os comandos junto do projeto.
+### After the download
 
-### Segurança
+Run in this order:
 
-Não ler nem imprimir cookies, `.env`, browser credential stores ou tokens. Usar signed CDN URLs já capturadas em `.conf` como fonte operacional temporária. A solicitação de coleta autoriza a captura das URLs desse post, nessa sessão. Vale só isso: as ferramentas e as políticas do host vêm primeiro, e o pedido não concede ferramenta que o host não tem nem método que o serviço proíbe. Se o host não expõe respostas de rede ou proíbe reproduzir as URLs, diga isso e aceite mídia fornecida pela pessoa ou outra fonte permitida; nunca leia o perfil, os cookies ou o tráfego por outro caminho. Peça acesso somente se faltar sessão/autorização necessária. A captura é temporária e operada pelo agente, conforme a seção [Instagram pelo navegador](#instagram--navegadorplaywright-dois-streams-e-mp4).
+1. `ffprobe`/summary JSON: confirm the video and audio streams.
+2. Hash gate: confirm that audio tracks that should be distinct are not duplicated.
+3. Transcription, if the project uses one.
+4. Curation/tagging: recreate the derived files from the correct transcript.
+5. Record: keep the summary and the commands with the project.
+
+### Security
+
+Do not read or print cookies, `.env`, browser credential stores or tokens. Use signed CDN URLs already captured in `.conf` as a temporary operational source. A collection request authorizes the capture of the URLs of that post, in that session. It covers only that: the tools and policies of the host come first, and the request does not grant a tool that the host does not have or a method that the service forbids. If the host does not expose network responses or forbids replaying the URLs, say so and accept media provided by the person or another allowed source; never read the profile, the cookies or the traffic by another path. Ask for access only if a required session or authorization is missing. The capture is temporary and operated by the agent, as described in [Instagram in the browser](#instagram-browserplaywright-two-streams-and-mp4).
 
 ## Storyboard
 
-Entregável de revisão independente da landing page. `getbrolls review` gera `brolls/review.html` com CSS e JavaScript próprios incorporados; a tipografia usa fontes do sistema; imagens/GIF ficam em `previews/`.
+`getbrolls review` generates `brolls/review.html` with its own CSS and JavaScript embedded; the typography uses system fonts; images and GIFs are in `previews/`.
 
-1. Resolva o original autorizado e use um `--shot` distinto por insert.
-2. Execute `preview` com intervalo, `--narration` (fala exata, quando fornecida; omita se ausente) e `--reason` (motivo da fonte).
-3. O topo mostra o insert em sua proporção; à direita, a fala e a fonte com os quadros do trecho; embaixo, a barra de decisão. Com o quadro da pessoa (veja [A cena montada](#a-cena-montada)), o topo e a galeria mostram a cena: o B-roll em cima e a pessoa embaixo. A galeria começa estática. O GIF anima só no quadro selecionado; clique para alternar estático/animação. A preferência de movimento reduzido é respeitada.
-4. A barra fixa no pé da tela tem as setas nas pontas e a decisão no meio: ✕ reprova, **Pedir ajuste** abre o comentário (obrigatório) e a sugestão de outra fonte, ✓ aprova. Cada cartão da galeria tem os mesmos três botões, para decidir sem abrir o trecho. Cada decisão na barra abre o próximo trecho pendente, e **Desfazer** volta à última. Pelo teclado: `A` aprova, `J` pede ajuste, `R` reprova, `N` abre o próximo pendente, `Z` desfaz, `←` e `→` trocam de trecho. Quando não sobra pendente, **Salvar decisões** fica em destaque. Exporte JSON para devolver decisões. O botão PDF gera versão estática dos quadros com fontes/comentários.
-5. Importe com `import-review --by`. Projeto, IDs, assinatura do intervalo/fonte e versão da decisão (`reviewEpoch`) são validados. Mudança de intervalo ou substituição da decisão invalida a exportação anterior. Em caso de revisão desatualizada, regenere o Storyboard, confira e exporte novamente; não altere assinaturas manualmente. Um board exportado antes da 2.4 continua sendo aceito pela época antiga (`legacy_review_epoch`), mas só enquanto o item não mudou: se a aprovação ou o intervalo mudou depois do export, o trecho é recusado como `stale_epoch` (ou `signature_mismatch`) e a decisão antiga nunca é reaplicada por cima da nova.
-6. Só colete o corte final depois de aprovação humana e registro da permissão. Clips MP4 ficam separados do storyboard.
+1. Resolve the authorized original and use a distinct `--shot` for each insert.
+2. Run `preview` with a range, `--narration` (the exact line, when provided; leave it out if there is none) and `--reason` (the reason for the source).
+3. The top shows the insert in its own proportions; on the right, the line and the source with the frames of the shot; at the bottom, the decision bar. With the frame of the person (see [The assembled scene](#the-assembled-scene)), the top and the gallery show the scene: the B-roll above and the person below. The gallery starts still. The GIF plays only in the selected shot; click to switch between still and animation. The reduced motion preference is respected.
+4. The fixed bar at the bottom of the screen has the arrows at the ends and the decision in the middle: ✕ rejects, **Ask for changes** opens the comment (required) and the suggestion of another source, ✓ approves. A request counts only after its confirm button: until then **Save decisions** stops and names the shot, and **Close comment** keeps the text as a comment only. Each card in the gallery has the same three buttons, so you can decide without opening the shot. Each decision in the bar opens the next pending shot, and **Undo** goes back to the last one. On the keyboard: `A` approves, `J` asks for changes, `R` rejects, `N` opens the next pending shot, `Z` undoes, `←` and `→` change shots. When nothing is pending, **Save decisions** is highlighted. Export JSON to return the decisions. The PDF button generates a still version of the shots with sources and comments.
+5. Import with `import-review --by`. A file that the page saved in the project can always be imported: a save that the import would refuse (more than 2 MB of decisions, for example) is refused on the page, with the reason, and the page downloads the file instead. `import-review --file` reads up to 4 MB, because a downloaded file, or one saved by a version up to 2.6.5, takes more space for the same decisions. Only what the person changed on the page is recorded and signed with that name: each saved shot also says what the page got (`review`) and when the person decided it (`updatedAt`, `null` when nobody touched the shot), and a shot that comes back the same keeps its decision as it was, with the name, words, channel and date that it had. A shot rejected in the chat shows as rejected on the page. In the answer, `applied` lists what was recorded (`id`, `state`, `comment`, `suggestion`, and `decision`, which is `false` when only the comment or the link changed), `imported` is how many they are, `unchanged` counts the shots left alone, and `skipped` gives the reason for each decision that did not go in. A shot left pending is never a decision. The project, IDs, signature of the range and source, and version of the decision (`reviewEpoch`) are validated. A change of range or a replaced decision invalidates the earlier export. So do another rejection of the same shot and a line, reason or context image that `preview` changed, even if the old one comes back later. If the review is out of date, generate the Storyboard again, check it and export again; do not change signatures by hand. A Storyboard exported before 2.4 is still accepted through the old epoch (`legacy_review_epoch`), but only while the item has not changed: if the approval or the range changed after the export, the shot is refused as `stale_epoch` (or `signature_mismatch`), and the old decision is never applied over the new one. A decision that an earlier import already recorded comes back as `already_imported`, and nothing has to be confirmed again; a file with nothing else in it ends with that message and exit code `1`. An approval from the Storyboard passes the same check as `approve --candidate ID`: a shot with no preview or no range yet is skipped as `invalid_item`, with its name and the next step, and the other decisions go in. A shot left pending can be decided later and saved again from the same tab. A request for a change or for another video becomes the next step of `status`, with the words of the person, until the shot has a new range, is rejected or is approved. Without `serve`, or when the project cannot be written, the decisions are downloaded as `getbrolls-review-<date>-<time>.json`: import that file with `import-review --file`.
+6. Collect the final cut only after human approval and after the conditions of use are recorded. MP4 clips stay separate from the Storyboard.
 
-Configurações, presets e limitações estão no [README](../README.pt-BR.md). `preview` obtém mídia de trabalho remota nas rotas de aquisição implementadas; no Instagram por navegador, importe primeiro o MP4 unido. Um poster isolado, inclusive com `--reference-only`, não comprova movimento.
+The page can be open in more than one window. What you decide in one tab shows in the others of the same browser, and the page starts from the last decisions saved in the project, so each save has the decisions of every window. When one shot was decided differently in two of them, the page shows both and waits for you to choose. Choices that you have not saved yet stay in that browser, at that address: another browser, or `localhost` in the place of `127.0.0.1`, does not show them. For the same reason `serve` goes back to the last port of the project when it starts again. It keeps that port in your personal folder, by the path of the project: a project that was moved, or that somebody sent you, starts on the default port.
 
-### A cena montada
+Settings are in [`.env.example`](../.env.example), presets in [`references/rights.md`](../references/rights.md) and limits in the [README](../README.md#limits-and-privacy). `preview` gets remote working media on the acquisition routes that are implemented; for Instagram in the browser, import the joined MP4 first. A poster alone, even with `--reference-only`, does not prove movement.
 
-Para revisar o B-roll no lugar em que ele entra, passe em `resolve` um quadro da gravação no momento da fala:
+### The assembled scene
+
+To review the B-roll in the place where it goes in, give `resolve` a frame of the recording from the moment of the line:
 
 ```bash
-ffmpeg -ss 12.4 -i gravacao.mp4 -frames:v 1 quadro.jpg
+ffmpeg -ss 12.4 -i recording.mp4 -frames:v 1 frame.jpg
 ```
 
 ```bash
-getbrolls resolve --url "https://…" --shot abertura --context-image quadro.jpg --project /caminho/meu-video
+getbrolls resolve --url "https://…" --shot opening --context-image frame.jpg --project /path/my-video
 ```
 
-O Storyboard monta a cena em 9:16, com o B-roll em cima e a pessoa embaixo. O botão **Só o B-roll** mostra o trecho inteiro, sem corte. O quadro da pessoa é estático (PNG, JPG ou WebP) e vale para qualquer fonte, da internet ou local. A montagem é só da página: nenhum vídeo é renderizado e o clipe entregue não muda. Trocar o quadro pede outro `--shot`.
+The Storyboard assembles the scene in 9:16, with the B-roll above and the person below. The **B-roll only** button shows the whole shot, uncropped. The frame of the person is still (PNG, JPG or WebP) and works for any source, from the internet or local. The assembly is only on the page: no video is rendered and the delivered clip does not change. To change the frame, use another `--shot`.
 
-Configuração padrão: `GB_GIF_SCOPE=broll`. Para revisar composição pronta do mesmo insert, escolha `full` e forneça `--full-preview-file`. O objetivo continua ser decidir a direção da coleta; nenhuma montagem adicional é exigida.
+Default setting: `GB_GIF_SCOPE=broll`. To review a finished composition of the same insert, choose `full` and provide `--full-preview-file`. The goal is still to decide the direction of the collection; no extra assembly is required.
 
-## Apêndice — utilitários legados
+## Appendix: legacy utilities
 
-O fluxo principal é `getbrolls <subcomando>` (ver [Fluxo editorial](#fluxo-editorial)). Os scripts abaixo, em `${GB_SKILL_DIR}/scripts/getbrolls/tools/youtube/`, são anteriores à CLI unificada e continuam no repositório como utilitários avulsos de linha de comando — não fazem parte do caminho recomendado nem do fluxo revisado pelo Storyboard:
+The main workflow is `getbrolls <subcommand>` (see [Editorial workflow](#editorial-workflow)). The scripts below, in `${GB_SKILL_DIR}/scripts/getbrolls/tools/youtube/`, are older than the unified CLI and stay in the repository as standalone command-line utilities. They are not part of the recommended path or of the workflow reviewed in the Storyboard:
 
-- `search.sh "<query>" [n]` → `ID | DURATION | TITLE` no YouTube, sem baixar.
-- `contact.sh <id> <START-END> <out.jpg> [interval_seg=1.5] [cols=4]` gera um contact sheet manual.
-- `frame.sh` extrai um still isolado (fallback do contact sheet).
-- `fetch.sh <id> <START-END> <NN_entity_context> <PROJETO>/brolls` baixa o segmento trimado direto, fora do ledger/revisão da CLI.
-- `verify.sh <PROJETO>/brolls` roda ffprobe/tamanho manualmente.
-- `vertical.sh <in>` reformata um clipe existente para 9:16 com fundo borrado; não tem equivalente em `getbrolls`.
+- `search.sh "<query>" [n]` → `ID | DURATION | TITLE` on YouTube, without downloading.
+- `contact.sh <id> <START-END> <out.jpg> [interval_sec=1.5] [cols=3]` generates a manual contact sheet.
+- `frame.sh` extracts a single still (fallback for the contact sheet).
+- `fetch.sh <id> <START-END> <NN_entity_context> <PROJECT>/brolls` downloads the trimmed segment directly, outside the ledger and review of the CLI.
+- `verify.sh <PROJECT>/brolls` runs ffprobe and a size check manually.
+- `vertical.sh <in>` reformats an existing clip to 9:16 with a blurred background; it has no equivalent in `getbrolls`.
 
-Dependências: `yt-dlp` + FFmpeg. Usar esses scripts pula o registro em `events.jsonl`, a assinatura de revisão e o `permit`; prefira `getbrolls` para qualquer material que vá para `broll/` (ou `brolls/clips/`) ou para o Storyboard.
+Dependencies: `yt-dlp` + FFmpeg. These scripts skip the record in `events.jsonl`, the review signature and `permit`; prefer `getbrolls` for any material that goes to `broll/` (or `brolls/clips/`) or to the Storyboard.

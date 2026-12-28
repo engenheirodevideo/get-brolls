@@ -1,9 +1,9 @@
-"""Onde mora o clipe final: `broll/` no layout 1, `brolls/clips/` no layout 0.
+"""Where the final clip lives: `broll/` in layout 1, `brolls/clips/` in layout 0.
 
-O manifesto guarda sempre o caminho lógico `clips/<arquivo>`; só `layout` sabe em que
-pasta ele está. No layout 1 a leitura procura em `broll/` e, se existir, na pasta
-antiga `brolls/clips/` (projeto adotado sem mover nada). O mesmo nome nas duas pastas
-nunca vira escolha calada: ou o `sha256` registrado desempata, ou é um problema.
+The manifest always keeps the logical path `clips/<file>`; only `layout` knows which
+folder it is in. In layout 1 the read looks in `broll/` and, if it exists, in the old
+folder `brolls/clips/` (a project adopted without moving anything). The same name in both folders
+never becomes a silent choice: either the recorded `sha256` breaks the tie, or it is a problem.
 """
 
 import json
@@ -13,11 +13,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
 from _logs import events
 from _media import skip_unless_ffmpeg, synth_video
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 from getbrolls import delivery, layout, logs
 from getbrolls.ledger import Ledger, digest
@@ -29,7 +29,7 @@ def _rows(capture, name):
 
 
 def make_layout_one(project):
-    """Projeto de layout 1 como o `init` deixa (só o que importa aqui: `project.json` e `broll/`)."""
+    """A layout 1 project as `init` leaves it (only what matters here: `project.json` and `broll/`)."""
     project.mkdir(parents=True, exist_ok=True)
     layout.write_project(project, layout.new_project_doc())
     (project / "broll").mkdir(exist_ok=True)
@@ -39,7 +39,7 @@ def symlink_or_skip(test, link, target):
     try:
         link.symlink_to(target, target_is_directory=True)
     except OSError:
-        test.skipTest("este sistema não cria symlink")
+        test.skipTest("this system does not create symlinks")
 
 
 class TempProject(unittest.TestCase):
@@ -59,9 +59,9 @@ class LayoutZeroTests(TempProject):
         self.assertEqual(self.legacy() / "a.mp4", layout.clip_file(self.project, "clips/a.mp4", for_write=True))
 
     def test_a_broll_folder_of_the_person_is_never_read(self):
-        """Pasta `broll/` de quem ainda está no layout 0 é da pessoa: nunca vira raiz de clipe."""
+        """A `broll/` folder in a project still on layout 0 belongs to the person: it never becomes a clip root."""
         (self.project / "broll").mkdir()
-        (self.project / "broll" / "a.mp4").write_bytes(b"da pessoa")
+        (self.project / "broll" / "a.mp4").write_bytes(b"from the person")
         self.assertEqual(self.legacy() / "a.mp4", layout.clip_file(self.project, "clips/a.mp4"))
         self.assertEqual((self.legacy(),), layout.clip_roots(self.project))
 
@@ -94,8 +94,8 @@ class LayoutOneTests(TempProject):
 
     def test_same_name_in_both_folders_is_a_problem_unless_the_hash_decides(self):
         self.legacy().mkdir(parents=True)
-        (self.project / "broll" / "x.mp4").write_bytes(b"novo")
-        (self.legacy() / "x.mp4").write_bytes(b"antigo")
+        (self.project / "broll" / "x.mp4").write_bytes(b"new")
+        (self.legacy() / "x.mp4").write_bytes(b"old")
         with self.assertRaises(layout.ClipConflictError) as context:
             layout.clip_file(self.project, "clips/x.mp4")
         self.assertIn("broll/", str(context.exception))
@@ -106,10 +106,10 @@ class LayoutOneTests(TempProject):
             layout.clip_file(self.project, "clips/x.mp4", sha256="0" * 64)
 
     def test_a_conflict_carries_the_cli_code_only_when_the_caller_does_not_handle_it(self):
-        """O `clip_conflict` só traz `error_code` quando o erro chega à CLI; quem o trata e segue não."""
+        """`clip_conflict` only carries `error_code` when the error reaches the CLI, not when the caller handles it."""
         self.legacy().mkdir(parents=True)
-        (self.project / "broll" / "x.mp4").write_bytes(b"novo")
-        (self.legacy() / "x.mp4").write_bytes(b"antigo")
+        (self.project / "broll" / "x.mp4").write_bytes(b"new")
+        (self.legacy() / "x.mp4").write_bytes(b"old")
         with self.assertLogs("getbrolls", "DEBUG") as cm, self.assertRaises(layout.ClipConflictError):
             layout.clip_file(self.project, "clips/x.mp4")
         with (
@@ -123,8 +123,8 @@ class LayoutOneTests(TempProject):
 
     def test_identical_copies_in_both_folders_are_not_a_conflict(self):
         self.legacy().mkdir(parents=True)
-        (self.project / "broll" / "x.mp4").write_bytes(b"igual")
-        (self.legacy() / "x.mp4").write_bytes(b"igual")
+        (self.project / "broll" / "x.mp4").write_bytes(b"same")
+        (self.legacy() / "x.mp4").write_bytes(b"same")
         sha = digest(self.legacy() / "x.mp4")
         self.assertEqual(self.project / "broll" / "x.mp4", layout.clip_file(self.project, "clips/x.mp4", sha256=sha))
 
@@ -147,10 +147,10 @@ class LayoutOneTests(TempProject):
         ):
             with self.assertRaises(ValueError) as context:
                 call()
-            self.assertIn("broll/ é um link", str(context.exception))
+            self.assertIn("The folder broll/ is a link", str(context.exception))
 
     def test_a_linked_broll_folder_does_not_stop_a_ledger_and_logs_no_error_code(self):
-        """Só o `fetch` recusa de fato: o `Ledger` que segue sem pasta de clipes não cita código de erro."""
+        """Only `fetch` really refuses: a `Ledger` that goes on without a clips folder names no error code."""
         outside = Path(tempfile.mkdtemp(prefix="gb-clips-outside-"))
         self.addCleanup(shutil.rmtree, outside, ignore_errors=True)
         (self.project / "broll").rmdir()
@@ -187,15 +187,23 @@ class BrokenProjectFileTests(TempProject):
             layout.clips_dir(self.project)
         self.assertIn(layout.PROJECT_FILE, str(context.exception))
 
+    def test_the_refusal_closes_the_reason_before_the_next_step(self):
+        (self.project / "broll").mkdir()
+        for text in ("{", '{"schema": "getbrolls.project/1"}'):
+            (self.project / layout.PROJECT_FILE).write_text(text, encoding="utf-8")
+            with self.subTest(text=text), self.assertRaises(ValueError) as context:
+                layout.clips_dir(self.project)
+            self.assertRegex(str(context.exception), r"[^.]\. Fix project\.json before you write clips")
+
 
 def collect_local(test, project, *, fetch_expect=0):
-    """Resolve, prévia, aprovação, permit e fetch de um vídeo sintético; devolve (candidato, fetch)."""
+    """Resolve, preview, approval, permit and fetch of a synthetic video; returns (candidate, fetch)."""
     src = project.parent / (project.name + "-original.mp4")
     synth_video(src, size="320x180", duration=3, rate=10)
     test.addCleanup(src.unlink, missing_ok=True)
-    c = run_cli("resolve", "--file", src, "--shot", "abertura", project=project)
+    c = run_cli("resolve", "--file", src, "--shot", "opening", project=project)
     base = ["--candidate", c["id"]]
-    run_cli("preview", *base, "--start", 0.5, "--end", 1.5, "--narration", "Linha um", project=project)
+    run_cli("preview", *base, "--start", 0.5, "--end", 1.5, "--narration", "Line one", project=project)
     run_cli(
         "approve",
         *base,
@@ -206,10 +214,10 @@ def collect_local(test, project, *, fetch_expect=0):
         "--by",
         "Fixture",
         "--statement",
-        "Aprovo.",
+        "I approve.",
         project=project,
     )
-    run_cli("permit", *base, "--evidence", "Vídeo sintético de teste", project=project)
+    run_cli("permit", *base, "--evidence", "Synthetic test video", project=project)
     return c, run_cli("fetch", *base, project=project, expect=fetch_expect)
 
 
@@ -236,13 +244,14 @@ class FetchTests(unittest.TestCase):
         self.assertEqual(item["output"]["sha256"], digest(final))
         self.assertFalse((self.project / "brolls" / "clips").exists())
 
-    def test_layout_one_refuses_a_revision_already_in_the_legacy_folder(self):
+    def test_layout_one_keeps_a_file_of_the_legacy_folder_that_no_record_knows(self):
+        """Nothing says which clip it is: it is not used, not overwritten and not a reason to stop."""
         make_layout_one(self.project)
         legacy = self.project / "brolls" / "clips"
-        # O nome planejado depende do id do candidato: resolve primeiro, depois planta a cópia antiga.
+        # The planned name depends on the id of the candidate: resolve first, then plant the old copy.
         src = self.project.parent / "original.mp4"
         synth_video(src, size="320x180", duration=3, rate=10)
-        c = run_cli("resolve", "--file", src, "--shot", "abertura", project=self.project)
+        c = run_cli("resolve", "--file", src, "--shot", "opening", project=self.project)
         base = ["--candidate", c["id"]]
         run_cli("preview", *base, "--start", 0.5, "--end", 1.5, project=self.project)
         run_cli(
@@ -258,15 +267,21 @@ class FetchTests(unittest.TestCase):
             "Ok.",
             project=self.project,
         )
-        run_cli("permit", *base, "--evidence", "Sintético", project=self.project)
+        run_cli("permit", *base, "--evidence", "Synthetic", project=self.project)
         revision = manifest_item(self.project, c["id"])["segment"]["revision"]
         stem = id_stem(c["id"]) + f"-r{revision}.mp4"
         legacy.mkdir(parents=True)
-        (legacy / stem).write_bytes(b"coletado na 2.5")
-        refused = run_cli("fetch", *base, project=self.project, expect=1)
-        self.assertIn("clips/" + stem, json.dumps(refused, ensure_ascii=False))
-        self.assertFalse((self.project / "broll" / stem).exists())
-        self.assertEqual(b"coletado na 2.5", (legacy / stem).read_bytes())
+        (legacy / stem).write_bytes(b"collected in 2.5")
+        done = run_cli("fetch", *base, project=self.project)
+        self.assertEqual(["CLIP_KEPT_ASIDE"], [w["code"] for w in done["warnings"]])
+        kept = legacy / stem.replace(".mp4", "-changed.mp4")
+        for path in (legacy / stem, kept):
+            self.assertIn(path.relative_to(self.project).as_posix(), done["warnings"][0]["message"])
+        self.assertEqual(b"collected in 2.5", kept.read_bytes())
+        self.assertFalse((legacy / stem).exists())
+        self.assertEqual(
+            manifest_item(self.project, c["id"])["output"]["sha256"], digest(self.project / "broll" / stem)
+        )
 
     def test_layout_one_with_a_linked_broll_refuses_to_fetch(self):
         make_layout_one(self.project)
@@ -275,7 +290,7 @@ class FetchTests(unittest.TestCase):
         (self.project / "broll").rmdir()
         symlink_or_skip(self, self.project / "broll", outside)
         _, refused = collect_local(self, self.project, fetch_expect=1)
-        self.assertIn("broll/ é um link", json.dumps(refused, ensure_ascii=False))
+        self.assertIn("The folder broll/ is a link", json.dumps(refused, ensure_ascii=False))
         self.assertEqual([], list(outside.iterdir()))
 
     def test_layout_zero_fetch_is_unchanged(self):
@@ -286,15 +301,21 @@ class FetchTests(unittest.TestCase):
 
 
 def delivered(project):
-    """(mídia entregue, texto do ORIGEM.md) do único item de `entrega/`."""
+    """(delivered media, text of ORIGEM.md) of the only item in `entrega/`."""
     media = list((project / "entrega").rglob("*.mp4"))
     origin = list((project / "entrega").rglob("ORIGEM.md"))
     assert len(media) == 1 and len(origin) == 1, (media, origin)
     return media[0], origin[0].read_text(encoding="utf-8")
 
 
+def credited_file(project):
+    """The line of credits.md that says where the file of the only clip is."""
+    lines = (project / "brolls" / "credits.md").read_text(encoding="utf-8").splitlines()
+    return next(line for line in lines if line.startswith("- File:"))
+
+
 def adopt(project):
-    """Layout 1 num projeto de layout 0, sem mover nada (o que a adoção faz): só o `project.json`."""
+    """Layout 1 in a layout 0 project, without moving anything (what the adoption does): only `project.json`."""
     data = json.loads((project / "brolls" / "manifest.json").read_text(encoding="utf-8"))
     layout.write_project(project, layout.new_project_doc(project_id=data.get("project_id")))
 
@@ -316,7 +337,8 @@ class VerifyAndDeliverTests(unittest.TestCase):
         run_cli("deliver", project=self.project)
         media, origin = delivered(self.project)
         self.assertEqual(final.stat().st_ino, media.stat().st_ino)
-        self.assertIn(f"- Original canônico: `broll/{final.name}`", origin)
+        self.assertIn(f"- Canonical original: `broll/{final.name}`", origin)
+        self.assertEqual(f"- File: broll/{final.name}", credited_file(self.project))
         self.assertFalse((self.project / "brolls" / "clips").exists())
 
     def test_layout_one_reads_a_clip_left_in_the_legacy_folder(self):
@@ -329,15 +351,18 @@ class VerifyAndDeliverTests(unittest.TestCase):
         run_cli("deliver", project=self.project)
         media, origin = delivered(self.project)
         self.assertEqual(legacy.stat().st_ino, media.stat().st_ino)
-        self.assertIn(f"- Original canônico: `brolls/{rel}`", origin)
+        self.assertIn(f"- Canonical original: `brolls/{rel}`", origin)
         self.assertFalse((self.project / "broll" / legacy.name).exists())
+        # The page and the credits are written again by `review`, now in layout 1.
+        run_cli("review", project=self.project)
+        self.assertEqual(f"- File: brolls/{rel}", credited_file(self.project))
 
     def test_the_recorded_hash_picks_the_right_copy_when_both_folders_have_it(self):
         c, _ = collect_local(self, self.project)
         adopt(self.project)
         rel = manifest_item(self.project, c["id"])["output"]["path"]
         (self.project / "broll").mkdir(exist_ok=True)
-        (self.project / "broll" / rel.removeprefix("clips/")).write_bytes(b"outro arquivo com o mesmo nome")
+        (self.project / "broll" / rel.removeprefix("clips/")).write_bytes(b"another file with the same name")
         run_cli("verify", project=self.project)
         self.assertTrue(manifest_item(self.project, c["id"])["output"]["verified"])
         run_cli("deliver", project=self.project)
@@ -350,18 +375,21 @@ class VerifyAndDeliverTests(unittest.TestCase):
         rel = manifest_item(self.project, c["id"])["output"]["path"]
         legacy = self.project / "brolls" / rel
         legacy.chmod(0o644)
-        legacy.write_bytes(b"alterado")
+        legacy.write_bytes(b"changed")
         (self.project / "broll").mkdir(exist_ok=True)
-        (self.project / "broll" / legacy.name).write_bytes(b"outro")
+        (self.project / "broll" / legacy.name).write_bytes(b"other")
         refused = run_cli("verify", project=self.project, expect=1)
         text = json.dumps(refused, ensure_ascii=False)
         self.assertIn("broll/", text)
         self.assertIn("brolls/clips/", text)
         self.assertFalse(manifest_item(self.project, c["id"])["output"]["verified"])
+        # Nobody knows which one is the clip: the page is still written, with the path of the record.
+        run_cli("review", project=self.project)
+        self.assertEqual(f"- File: {rel}", credited_file(self.project))
 
     def test_a_clip_conflict_never_empties_entrega(self):
-        """verify acha o conflito e derruba `verified`; deliver depois recusa nomeando o clipe e não
-        apaga o link que já estava entregue."""
+        """verify finds the conflict and clears `verified`; deliver then refuses, naming the clip, and does not
+        delete the link that was already delivered."""
         c, _ = collect_local(self, self.project)
         adopt(self.project)
         rel = manifest_item(self.project, c["id"])["output"]["path"]
@@ -369,34 +397,34 @@ class VerifyAndDeliverTests(unittest.TestCase):
         media, _ = delivered(self.project)
         legacy = self.project / "brolls" / rel
         legacy.chmod(0o644)
-        legacy.write_bytes(b"alterado")
+        legacy.write_bytes(b"changed")
         (self.project / "broll").mkdir(exist_ok=True)
-        (self.project / "broll" / legacy.name).write_bytes(b"outro")
+        (self.project / "broll" / legacy.name).write_bytes(b"other")
         run_cli("verify", project=self.project, expect=1)
         refused = run_cli("deliver", project=self.project, expect=1)
         text = json.dumps(refused, ensure_ascii=False)
         self.assertIn(rel, text)
         self.assertIn("brolls/clips/", text)
-        self.assertTrue(os.path.lexists(media), "o link entregue sumiu por causa do conflito")
+        self.assertTrue(os.path.lexists(media), "the delivered link is gone because of the conflict")
         self.assertTrue(list((self.project / "entrega").rglob("ORIGEM.md")))
 
     def test_a_conflict_the_dry_run_only_reports_has_no_error_code_in_the_log(self):
-        """`deliver --dry-run` lista o conflito e sai 0: a linha do log não cita um código que a CLI não deu."""
+        """`deliver --dry-run` lists the conflict and exits 0: the log line names no code that the CLI did not give."""
         c, _ = collect_local(self, self.project)
         adopt(self.project)
         rel = manifest_item(self.project, c["id"])["output"]["path"]
         legacy = self.project / "brolls" / rel
         legacy.chmod(0o644)
-        legacy.write_bytes(b"alterado")
+        legacy.write_bytes(b"changed")
         (self.project / "broll").mkdir(exist_ok=True)
-        (self.project / "broll" / legacy.name).write_bytes(b"outro")
+        (self.project / "broll" / legacy.name).write_bytes(b"other")
         run_cli("verify", project=self.project, expect=1)
         log_file = self.project / "brolls" / "getbrolls.log"
         start = len(log_file.read_text(encoding="utf-8").splitlines())
         planned = run_cli("deliver", "--dry-run", project=self.project)
         self.assertEqual(1, len(planned["conflicts"]))
-        # O resumo e a linha `deliver` do log contam o conflito que o ensaio listou.
-        self.assertIn("1 conflito faria a entrega de verdade falhar", planned["summary"]["line"])
+        # The summary and the `deliver` line of the log count the conflict that the dry run listed.
+        self.assertIn("1 conflict would make the real delivery fail", planned["summary"]["line"])
         lines = log_file.read_text(encoding="utf-8").splitlines()[start:]
         self.assertEqual("1", events(lines, "deliver")[-1]["conflicts"])
         self.assertTrue(events(lines, "clip_conflict"))
@@ -412,7 +440,7 @@ class VerifyAndDeliverTests(unittest.TestCase):
         adopt(self.project)
         rel = manifest_item(self.project, c["id"])["output"]["path"]
         (self.project / "broll").mkdir(exist_ok=True)
-        (self.project / "broll" / rel.removeprefix("clips/")).write_bytes(b"sobra diferente")
+        (self.project / "broll" / rel.removeprefix("clips/")).write_bytes(b"different leftover")
         done = run_cli("deliver", project=self.project)
         leftovers = [w for w in done.get("warnings", []) if w["code"] == "CLIP_LEFTOVER_COPY"]
         self.assertEqual(1, len(leftovers), done.get("warnings"))
@@ -423,7 +451,8 @@ class VerifyAndDeliverTests(unittest.TestCase):
         rel = manifest_item(self.project, c["id"])["output"]["path"]
         run_cli("deliver", project=self.project)
         _, origin = delivered(self.project)
-        self.assertIn(f"- Original canônico: `brolls/{rel}`", origin)
+        self.assertIn(f"- Canonical original: `brolls/{rel}`", origin)
+        self.assertEqual(f"- File: {rel}", credited_file(self.project))
 
 
 class SweepTests(TempProject):
@@ -431,20 +460,20 @@ class SweepTests(TempProject):
         make_layout_one(self.project)
         clip = self.project / "broll" / "x.mp4"
         clip.write_bytes(b"x")
-        beat = self.project / "entrega" / "01-abertura"
+        beat = self.project / "entrega" / "01-opening"
         beat.mkdir(parents=True)
-        link = beat / "01-abertura.mp4"
+        link = beat / "01-opening.mp4"
         try:
             link.symlink_to(clip)
         except OSError:
-            self.skipTest("este sistema não cria symlink")
+            self.skipTest("this system does not create symlinks")
         removed, kept = delivery._sweep(
             self.project / "entrega",
             expected=set(),
             dry_run=True,
             brolls_root=(self.project / "brolls", *layout.clip_roots(self.project)),
         )
-        self.assertIn("01-abertura/01-abertura.mp4", removed)
+        self.assertIn("01-opening/01-opening.mp4", removed)
         self.assertEqual([], kept)
 
 

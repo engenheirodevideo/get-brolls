@@ -1,18 +1,18 @@
-"""`sdk.schemas`: os schemas públicos do core, pelo nome."""
+"""`sdk.schemas`: the public schemas of the core, by name."""
 
 import importlib
 import json
 import unittest
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-from _paths import ROOT  # `_paths` também insere scripts/ em sys.path
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+from _paths import ROOT  # `_paths` also puts scripts/ on sys.path
 
 from getbrolls import _paths as core_paths
 from getbrolls.sdk import jsonschema, schemas
 
-# Valor de versão de cada schema, igual ao que o código grava hoje: a tabela é a prova de que o esqueleto novo
-# não mudou nenhum valor (campo, valor).
+# Version value of each schema, equal to what the code writes today: the table is the proof that the new skeleton
+# changed no value (field, value).
 EXPECTED_VERSIONS = {
     "analysis_index": ("schema", 1),
     "brief": ("version", 1),
@@ -57,7 +57,7 @@ EXPECTED_VERSIONS = {
 
 
 def fake(properties):
-    """Um schema só com `properties`, para provar cada regra de `version` sem depender de um arquivo."""
+    """A schema with only `properties`, to prove each rule of `version` without depending on a file."""
     return {"type": "object", "properties": properties}
 
 
@@ -106,7 +106,7 @@ class RegistryTests(unittest.TestCase):
         broken = (
             fake({}),
             fake({"schema_version": {"type": "integer"}}),
-            fake({"schema_version": {"const": "um"}}),
+            fake({"schema_version": {"const": "one"}}),
             fake({"schema_version": {"const": True}}),
             fake({"schema_version": {"const": 0}}),
         )
@@ -114,7 +114,7 @@ class RegistryTests(unittest.TestCase):
             with (
                 self.subTest(doc=doc),
                 patch.object(schemas, "load", return_value=doc),
-                self.assertRaisesRegex(ValueError, "versão"),
+                self.assertRaisesRegex(ValueError, "a readable version"),
             ):
                 schemas.version("manifest")
 
@@ -123,14 +123,14 @@ class RegistryTests(unittest.TestCase):
             with (
                 self.subTest(const=const),
                 patch.object(schemas, "load", return_value=fake({"schema": {"const": const}})),
-                self.assertRaisesRegex(ValueError, "versão"),
+                self.assertRaisesRegex(ValueError, "a readable version"),
             ):
                 schemas.version("project")
 
     def test_a_second_pinned_field_is_read_the_same_way(self):
         self.assertEqual(1, schemas.version("project", "layout"))
         self.assertEqual(3, schemas.version("export_plan", "plan_version"))
-        with self.assertRaisesRegex(ValueError, "campo de versão"):
+        with self.assertRaisesRegex(ValueError, "a version field"):
             schemas.version("queue", "layout")
 
     def test_a_floor_with_a_default_reads_the_default_and_the_floor_still_validates(self):
@@ -149,8 +149,8 @@ class RegistryTests(unittest.TestCase):
 
     def test_an_unknown_name_has_no_version(self):
         for call in (schemas.version, schemas.version_field):
-            with self.subTest(call=call.__name__), self.assertRaisesRegex(ValueError, "Schema desconhecido: "):
-                call("nao-existe")
+            with self.subTest(call=call.__name__), self.assertRaisesRegex(ValueError, "Unknown schema: "):
+                call("does-not-exist")
 
     def test_version_follows_the_loaded_schema_and_its_cache(self):
         schemas.load.cache_clear()
@@ -168,15 +168,15 @@ class SchemasTests(unittest.TestCase):
                 self.assertEqual(on_disk, schemas.load(name))
 
     def test_an_unknown_name_is_refused_and_names_the_schema(self):
-        for name in ("nao-existe", "", "brief.schema", "../brief"):
-            with self.subTest(name=name), self.assertRaisesRegex(ValueError, "Schema desconhecido: "):
+        for name in ("does-not-exist", "", "brief.schema", "../brief"):
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, "Unknown schema: "):
                 schemas.load(name)
 
     def test_the_schema_is_read_once_per_process(self):
         self.assertIs(schemas.load("brief"), schemas.load("brief"))
 
     def test_the_old_version_names_are_gone_from_the_modules(self):
-        # A versão se lê só por `schemas.version(<família>)`; o nome antigo em cada módulo não existe mais.
+        # The version is read only through `schemas.version(<family>)`; the old name in each module no longer exists.
         old_names = (
             ("getbrolls.capabilities", "SCHEMA_VERSION"),
             ("getbrolls.clients", "SUPPORTED"),

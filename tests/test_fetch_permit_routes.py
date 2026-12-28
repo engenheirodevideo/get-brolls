@@ -1,21 +1,21 @@
-"""A recusa do `fetch` sem direitos registrados cita as três rotas do `permit`.
+"""The refusal of `fetch` without recorded rights names the three routes of `permit`.
 
-L-10: a mensagem dizia só "permit --evidence", e quem tinha preset da fonte
-(`--preset nasa`) ou uma declaração própria (`--declared-by`) não ficava sabendo.
+L-10: the message said only "permit --evidence", so a person with a preset for the source
+(`--preset nasa`) or with a declaration of their own (`--declared-by`) never learned about those routes.
 """
 
 import unittest
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 from getbrolls.models import approve, candidate, require_fetch, set_segment
 
 
 class FetchNamesEveryPermitRoute(unittest.TestCase):
     def test_the_refusal_lists_evidence_preset_and_declaration(self):
-        item = candidate("nasa", "abc", "Aprovado sem direitos")
+        item = candidate("nasa", "abc", "Approved without rights")
         set_segment(item, 0, 2)
         approve(item, "reviewer")
         with self.assertRaises(ValueError) as caught:

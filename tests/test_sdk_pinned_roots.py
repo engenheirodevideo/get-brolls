@@ -1,9 +1,9 @@
-"""O pin guarda o caminho resolvido de cada raiz de `permissions.paths` (`roots_resolved`).
+"""The pin keeps the resolved path of each root of `permissions.paths` (`roots_resolved`).
 
-Na carga, uma raiz que hoje resolve para outro lugar fica ignorada, com um aviso que
-nomeia a entrada como está escrita no manifesto; um pin antigo, sem o campo, continua
-valendo como antes, com um aviso para habilitar de novo. O caminho resolvido fica só
-no `plugins.json` (e na prévia de enable/install/update, que mostra o que vai ser gravado).
+On load, a root that now resolves to another place is ignored, with a warning that
+names the entry as it is written in the manifest; an old pin, without the field, still
+works as before, with a warning to enable it again. The resolved path stays only
+in `plugins.json` (and in the preview of enable/install/update, which shows what will be written).
 """
 
 import json
@@ -14,7 +14,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
 from _symlink import needs_symlink
 from test_sdk_loader import LoaderTestCase
@@ -40,7 +40,7 @@ from getbrolls.sdk import ResolverHit
 
 
 def register(api):
-    api.resolver("demo", lambda kind, name: ResolverHit(str(Path.home() / "Acervo" / "porta.wav")), ["sfx"])
+    api.resolver("demo", lambda kind, name: ResolverHit(str(Path.home() / "Archive" / "door.wav")), ["sfx"])
 """
 
 PATHS_MANIFEST = {
@@ -51,25 +51,25 @@ PATHS_MANIFEST = {
     "requires_getbrolls": ">=2.5,<2.7",
     "entry": "plugin.py",
     "contributes": {"resolvers": ["demo"]},
-    "permissions": {"network": [], "env": [], "paths": ["~/Acervo", "~/Outra"]},
+    "permissions": {"network": [], "env": [], "paths": ["~/Archive", "~/Other"]},
 }
 
 
 class PinnedRootsTestCase(LoaderTestCase):
     def setUp(self):
         super().setUp()
-        self.person = Path(tempfile.mkdtemp(prefix="gb-pessoa-")).resolve()
+        self.person = Path(tempfile.mkdtemp(prefix="gb-person-")).resolve()
         self.addCleanup(shutil.rmtree, self.person, ignore_errors=True)
-        for name in ("Acervo", "Outra", "Fora"):
+        for name in ("Archive", "Other", "Outside"):
             (self.person / name).mkdir()
-        (self.person / "Acervo" / "porta.wav").write_bytes(b"de dentro")
-        (self.person / "Fora" / "porta.wav").write_bytes(b"de fora")
+        (self.person / "Archive" / "door.wav").write_bytes(b"from inside")
+        (self.person / "Outside" / "door.wav").write_bytes(b"from outside")
         home = patch.dict(os.environ, {"HOME": str(self.person), "USERPROFILE": str(self.person)})
         home.start()
         self.addCleanup(home.stop)
 
-    def expected(self, acervo="Acervo", outra="Outra"):
-        return {"~/Acervo": str(self.person / acervo), "~/Outra": str(self.person / outra)}
+    def expected(self, archive="Archive", other="Other"):
+        return {"~/Archive": str(self.person / archive), "~/Other": str(self.person / other)}
 
     def state(self):
         return json.loads((self.home / "plugins.json").read_text(encoding="utf-8"))
@@ -81,10 +81,10 @@ class PinnedRootsTestCase(LoaderTestCase):
         reset_registry()
         return get_registry().resolver_roots("demo")
 
-    def move_acervo_elsewhere(self):
-        """`~/Acervo` passa a resolver para `~/Fora` (a pasta virou um link)."""
-        (self.person / "Acervo").rename(self.person / "Acervo-original")
-        (self.person / "Acervo").symlink_to(self.person / "Fora")
+    def move_archive_elsewhere(self):
+        """`~/Archive` now resolves to `~/Outside` (the folder became a link)."""
+        (self.person / "Archive").rename(self.person / "Archive-original")
+        (self.person / "Archive").symlink_to(self.person / "Outside")
 
 
 class EnableRecordsTests(PinnedRootsTestCase):
@@ -108,12 +108,12 @@ class EnableRecordsTests(PinnedRootsTestCase):
         self.install(PATHS_MANIFEST, RESOLVER_CODE)
         loader.enable("demo", confirm=True)
         loader.disable("demo")
-        self.move_acervo_elsewhere()
+        self.move_archive_elsewhere()
         preview = loader.enable("demo", confirm=False)
-        self.assertEqual(self.expected(acervo="Fora"), preview["plugin"]["roots_resolved"])
+        self.assertEqual(self.expected(archive="Outside"), preview["plugin"]["roots_resolved"])
         loader.enable("demo", confirm=True)
-        self.assertEqual(self.expected(acervo="Fora"), self.pinned())
-        self.assertEqual(tuple(self.expected(acervo="Fora").values()), self.loaded_roots())
+        self.assertEqual(self.expected(archive="Outside"), self.pinned())
+        self.assertEqual(tuple(self.expected(archive="Outside").values()), self.loaded_roots())
 
     def test_the_field_is_outside_the_content_sha256(self):
         folder = self.install(PATHS_MANIFEST, RESOLVER_CODE)
@@ -124,7 +124,7 @@ class EnableRecordsTests(PinnedRootsTestCase):
 @needs_symlink
 class InstallUpdateRecordsTests(PinnedRootsTestCase):
     def test_install_and_update_preview_and_record_the_resolved_roots(self):
-        source = self.person / "fonte" / "demo"
+        source = self.person / "source" / "demo"
         source.mkdir(parents=True)
         (source / "getbrolls-plugin.json").write_text(json.dumps(PATHS_MANIFEST), encoding="utf-8")
         (source / "plugin.py").write_text(RESOLVER_CODE, encoding="utf-8")
@@ -133,11 +133,11 @@ class InstallUpdateRecordsTests(PinnedRootsTestCase):
         install_mod.install(str(source), confirm=True, expect=preview["plugin"]["sha256"])
         self.assertEqual(self.expected(), self.pinned())
 
-        self.move_acervo_elsewhere()
+        self.move_archive_elsewhere()
         preview = install_mod.update("demo", confirm=False)
-        self.assertEqual(self.expected(acervo="Fora"), preview["plugin"]["roots_resolved"])
+        self.assertEqual(self.expected(archive="Outside"), preview["plugin"]["roots_resolved"])
         install_mod.update("demo", confirm=True, expect=preview["plugin"]["sha256"])
-        self.assertEqual(self.expected(acervo="Fora"), self.pinned())
+        self.assertEqual(self.expected(archive="Outside"), self.pinned())
 
 
 class LoadChecksTests(PinnedRootsTestCase):
@@ -145,15 +145,15 @@ class LoadChecksTests(PinnedRootsTestCase):
     def test_a_root_that_resolves_elsewhere_is_ignored_with_a_warning_naming_the_entry(self):
         self.install(PATHS_MANIFEST, RESOLVER_CODE)
         loader.enable("demo", confirm=True)
-        self.move_acervo_elsewhere()
+        self.move_archive_elsewhere()
         with patch.object(sdk_api, "record_warning") as warn:
             roots = self.loaded_roots()
-        self.assertEqual((str(self.person / "Outra"),), roots)
+        self.assertEqual((str(self.person / "Other"),), roots)
         self.assertEqual("enabled", get_registry().plugins["demo"]["status"])
         warn.assert_called_once()
         code, msg = warn.call_args.args
         self.assertEqual("PLUGIN_PATH_CHANGED", code)
-        self.assertIn("~/Acervo", msg)
+        self.assertIn("~/Archive", msg)
         self.assertNotIn(str(self.person), msg)
 
     def test_an_old_pin_without_the_field_keeps_todays_roots_with_a_warning(self):
@@ -174,7 +174,7 @@ class LoadChecksTests(PinnedRootsTestCase):
 
     def test_local_file_says_the_folders_changed_when_every_root_moved(self):
         manifest = {**PATHS_MANIFEST, "contributes": {}}
-        pin = {"roots_resolved": {"~/Acervo": str(self.person / "Fora"), "~/Outra": str(self.person / "Fora")}}
+        pin = {"roots_resolved": {"~/Archive": str(self.person / "Outside"), "~/Other": str(self.person / "Outside")}}
         api = PluginApi(manifest, Registry(), pin=pin)
         work = self.person / "work"
         work.mkdir()
@@ -183,8 +183,8 @@ class LoadChecksTests(PinnedRootsTestCase):
             route_scope("demo", work),
             self.assertRaises(ProviderError) as caught,
         ):
-            api.local_file(self.person / "Acervo" / "porta.wav")
-        self.assertIn("mudaram desde o enable", str(caught.exception))
+            api.local_file(self.person / "Archive" / "door.wav")
+        self.assertIn("changed after the plugin was enabled", str(caught.exception))
         self.assertEqual([], list(work.iterdir()))
 
     def test_without_a_pin_the_roots_resolved_now_count_and_nothing_is_warned(self):
@@ -196,10 +196,10 @@ class LoadChecksTests(PinnedRootsTestCase):
 
 class EdgeCaseTests(PinnedRootsTestCase):
     def not_utf8(self, paths):
-        """`resolved_roots` do hash do pin com `~/Acervo` num caminho que não cabe em UTF-8 (Linux)."""
+        """`resolved_roots` of the pin hash with `~/Archive` on a path that does not fit in UTF-8 (Linux)."""
         real = resolved_roots(paths)
-        bad = Path(str(self.person / "Acervo") + "\udcff")
-        return [(raw, bad if raw == "~/Acervo" else resolved) for raw, resolved in real[0]], real[1]
+        bad = Path(str(self.person / "Archive") + "\udcff")
+        return [(raw, bad if raw == "~/Archive" else resolved) for raw, resolved in real[0]], real[1]
 
     def rewrite_field(self, value):
         state = self.state()
@@ -211,29 +211,29 @@ class EdgeCaseTests(PinnedRootsTestCase):
         with patch.object(plugin_digest, "resolved_roots", self.not_utf8):
             preview = loader.enable("demo", confirm=False)
             loader.enable("demo", confirm=True)
-        only_outra = {"~/Outra": str(self.person / "Outra")}
-        self.assertEqual(only_outra, preview["plugin"]["roots_resolved"])
-        self.assertEqual(only_outra, self.pinned())
+        only_other = {"~/Other": str(self.person / "Other")}
+        self.assertEqual(only_other, preview["plugin"]["roots_resolved"])
+        self.assertEqual(only_other, self.pinned())
         with patch.object(sdk_api, "record_warning") as warn:
-            self.assertEqual((str(self.person / "Outra"),), self.loaded_roots())
+            self.assertEqual((str(self.person / "Other"),), self.loaded_roots())
         self.assertEqual("PLUGIN_PATH_CHANGED", warn.call_args.args[0])
-        self.assertIn("~/Acervo", warn.call_args.args[1])
+        self.assertIn("~/Archive", warn.call_args.args[1])
 
     def test_install_with_a_root_path_outside_utf8_is_not_left_half_done(self):
-        source = self.person / "fonte" / "demo"
+        source = self.person / "source" / "demo"
         source.mkdir(parents=True)
         (source / "getbrolls-plugin.json").write_text(json.dumps(PATHS_MANIFEST), encoding="utf-8")
         (source / "plugin.py").write_text(RESOLVER_CODE, encoding="utf-8")
         with patch.object(plugin_digest, "resolved_roots", self.not_utf8):
             preview = install_mod.install(str(source), confirm=False)
             install_mod.install(str(source), confirm=True, expect=preview["plugin"]["sha256"])
-        self.assertEqual({"~/Outra": str(self.person / "Outra")}, self.pinned())
+        self.assertEqual({"~/Other": str(self.person / "Other")}, self.pinned())
         self.assertEqual("enabled", loader.inventory()[0]["status"])
 
     def test_a_malformed_field_ignores_every_root_with_a_warning(self):
         self.install(PATHS_MANIFEST, RESOLVER_CODE)
         loader.enable("demo", confirm=True)
-        for value in (["~/Acervo"], {"~/Acervo": 1, "~/Outra": str(self.person / "Outra")}, "x"):
+        for value in (["~/Archive"], {"~/Archive": 1, "~/Other": str(self.person / "Other")}, "x"):
             with self.subTest(value=value):
                 self.rewrite_field(value)
                 with patch.object(sdk_api, "record_warning") as warn:
@@ -242,28 +242,28 @@ class EdgeCaseTests(PinnedRootsTestCase):
 
     def test_the_resolver_says_the_folders_changed_when_every_root_was_ignored(self):
         self.install(
-            {**PATHS_MANIFEST, "permissions": {**PATHS_MANIFEST["permissions"], "paths": ["~/Acervo"]}}, HIT_CODE
+            {**PATHS_MANIFEST, "permissions": {**PATHS_MANIFEST["permissions"], "paths": ["~/Archive"]}}, HIT_CODE
         )
         loader.enable("demo", confirm=True)
         self.rewrite_field([])
         reset_registry()
         with patch.object(sdk_api, "record_warning"):
-            hit, warnings = resolve_with_plugins(get_registry(), "sfx", "porta", (".wav",))
+            hit, warnings = resolve_with_plugins(get_registry(), "sfx", "door", (".wav",))
         self.assertIsNone(hit)
         self.assertEqual(1, len(warnings), warnings)
-        self.assertIn("mudaram desde o enable", warnings[0])
-        self.assertNotIn("vale neste sistema", warnings[0])
+        self.assertIn("changed after the plugin was enabled", warnings[0])
+        self.assertNotIn("is valid on this system", warnings[0])
 
 
 @needs_symlink
 class ResolvedPathStaysLocalTests(PinnedRootsTestCase):
-    """O caminho resolvido não sai do plugins.json: nem log, nem list, nem doctor."""
+    """The resolved path does not leave plugins.json: not in the log, nor in list, nor in doctor."""
 
     def test_the_resolved_path_never_shows_in_logs_list_or_doctor(self):
         self.install(PATHS_MANIFEST, RESOLVER_CODE)
         loader.enable("demo", confirm=True)
-        self.move_acervo_elsewhere()
-        secrets = [str(self.person / name) for name in ("Acervo", "Outra", "Fora")]
+        self.move_archive_elsewhere()
+        secrets = [str(self.person / name) for name in ("Archive", "Other", "Outside")]
         with self.assertLogs("getbrolls", level="DEBUG") as cm:
             self.loaded_roots()
         env = {"GB_HOME": str(self.home), "HOME": str(self.person), "USERPROFILE": str(self.person)}
@@ -280,7 +280,7 @@ class ResolvedPathStaysLocalTests(PinnedRootsTestCase):
         for text in outputs:
             for secret in secrets:
                 self.assertNotIn(secret, text)
-        self.assertIn("~/Acervo", outputs[2])
+        self.assertIn("~/Archive", outputs[2])
 
 
 if __name__ == "__main__":

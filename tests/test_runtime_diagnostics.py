@@ -6,19 +6,49 @@ import io
 import json
 import os
 import re
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temporary one: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+from _paths import ROOT
 
 from getbrolls import cli, commands, providers, redaction, runtime
 from getbrolls.acquisition import prepare_source
 from getbrolls.ledger import Ledger
-from getbrolls.runtime import OperationError, audited
+from getbrolls.runtime import OperationError, audited, internal_error_text
+
+
+class WarningsOfTheResultTests(unittest.TestCase):
+    """A warning recorded on the way never takes the place of what the command itself says in `warnings`."""
+
+    def result(self, own, *recorded):
+        def execute(_args):
+            for code, message in recorded:
+                runtime.record_warning(code, message)
+            return {"warnings": own}
+
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp) / "proj"
+            (project / "brolls").mkdir(parents=True)
+            return audited(argparse.Namespace(command="status", project=str(project)), execute)["warnings"]
+
+    def test_the_texts_of_the_command_stay_before_the_recorded_warnings(self):
+        shadowed = {"code": "ENV_FILE_SHADOWED", "message": "two files"}
+        self.assertEqual(["the key is missing", shadowed], self.result(["the key is missing"], shadowed.values()))
+        self.assertEqual(["the key is missing"], self.result(["the key is missing"]))
+        self.assertEqual([shadowed], self.result([], shadowed.values()))
+
+    def test_a_warning_that_the_command_also_returns_comes_once(self):
+        long = {"code": "LONG_SOURCE", "message": "long source: 207 min"}
+        ytdlp = ("YTDLP_WARNING", "slow")
+        self.assertEqual(
+            [{"code": "YTDLP_WARNING", "message": "slow"}, long], self.result([long], ytdlp, long.values())
+        )
+        self.assertEqual([long], self.result([long["message"]], long.values()))
 
 
 class InternalErrorClassificationTests(unittest.TestCase):
@@ -57,8 +87,8 @@ class InternalErrorClassificationTests(unittest.TestCase):
             self.assertEqual(ctx.exception.payload["error_code"], "INTERNAL_ERROR")
 
     def test_index_error_is_an_audited_internal_error(self):
-        # Uma exceção fora da lista que o `audited` conhecia (IndexError) deixava o evento preso
-        # em "running" e o fallback do entrypoint gravava um segundo evento, sem `operation`.
+        # An exception outside the list that `audited` knew (IndexError) left the event stuck in
+        # "running", and the entrypoint fallback wrote a second event, without `operation`.
         with tempfile.TemporaryDirectory() as tmp:
             project = Path(tmp) / "proj"
             (project / "brolls").mkdir(parents=True)
@@ -84,8 +114,8 @@ class InternalErrorClassificationTests(unittest.TestCase):
             self.assertEqual("INTERNAL_ERROR", event["error_code"])
 
     def _logged_path(self, payload):
-        """O diagnostics.jsonl que a mensagem do erro interno cita, pela marca (`$GB_HOME/…`, `<projeto>/…`),
-        de volta ao caminho do arquivo: o `log` do envelope é que leva o caminho absoluto."""
+        """The diagnostics.jsonl that the internal error message names, by its label (`$GB_HOME/…`, `<project>/…`),
+        turned back into the file path: the `log` of the envelope is what carries the absolute path."""
         found = re.search(r"\(([^()]*diagnostics\.jsonl)\)\.$", payload["message"])
         self.assertIsNotNone(found, payload["message"])
         assert found is not None
@@ -93,14 +123,14 @@ class InternalErrorClassificationTests(unittest.TestCase):
         return str(Path(os.environ["GB_HOME"]) / "diagnostics.jsonl")
 
     def test_error_message_names_the_log_that_was_written(self):
-        # `init` numa pasta nova: a pasta nunca chega a existir, e o evento vai para o
-        # diagnostics.jsonl de $GB_HOME. A mensagem tem que citar esse arquivo, não um
-        # `<projeto>/brolls/diagnostics.jsonl` que ninguém gravou.
+        # `init` in a new folder: the folder never comes to exist, and the event goes to the
+        # diagnostics.jsonl of $GB_HOME. The message has to name that file, not a
+        # `<project>/brolls/diagnostics.jsonl` that nobody wrote.
         def boom(args):
             raise KeyError("x")
 
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"GB_HOME": str(Path(tmp) / "home")}):
-            project = Path(tmp) / "novo"
+            project = Path(tmp) / "new"
             with self.assertRaises(OperationError) as ctx:
                 audited(argparse.Namespace(command="init", project=str(project)), boom)
             payload = ctx.exception.payload
@@ -108,14 +138,28 @@ class InternalErrorClassificationTests(unittest.TestCase):
             self.assertTrue(Path(payload["log"]).is_file())
             self.assertFalse(project.exists())
 
+    def test_the_message_asks_for_two_fields_of_the_run_and_never_for_the_whole_file(self):
+        for log in (Path(os.environ["GB_HOME"]) / "diagnostics.jsonl", None):
+            text = internal_error_text("KeyError", log)
+            self.assertIn("[type: KeyError]", text)
+            self.assertIn("names, titles and other text of the project", text)
+            self.assertNotIn("include diagnostics.jsonl", text)
+        for name in ("docs/MANUAL.md", "docs/MANUAL.pt-BR.md", "docs/GUIDE.md", ".github/ISSUE_TEMPLATE/bug_report.md"):
+            text = (ROOT / name).read_text(encoding="utf-8")
+            asks = [line for line in text.splitlines() if "`traceback`" in line and "diagnostics.jsonl" in line]
+            self.assertTrue(asks, f"{name}: says which fields to copy")
+            self.assertTrue(
+                all("ttach the file" in line or "attach it" in line or "nunca anexe" in line for line in asks)
+            )
+
     def test_read_only_error_outside_a_project_tree_names_the_log_that_was_written(self):
-        # `status` numa pasta sem `brolls/` nunca cria a árvore só para logar: o erro fica
-        # no diagnostics.jsonl de $GB_HOME, e é esse que a mensagem cita.
+        # `status` in a folder without `brolls/` never creates the tree only to log: the error goes
+        # to the diagnostics.jsonl of $GB_HOME, and that is the one the message names.
         def boom(args):
             raise KeyError("x")
 
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"GB_HOME": str(Path(tmp) / "home")}):
-            project = Path(tmp) / "pasta"
+            project = Path(tmp) / "folder"
             project.mkdir()
             with self.assertRaises(OperationError) as ctx:
                 audited(self._args(project), boom)
@@ -124,11 +168,36 @@ class InternalErrorClassificationTests(unittest.TestCase):
             self.assertTrue(Path(payload["log"]).is_file())
             self.assertFalse((project / "brolls").exists())
 
+    def test_an_interruption_says_when_a_write_is_pending_and_the_next_command_finishes_it(self):
+        def stopped(args):
+            with patch.object(Ledger, "_finish_transaction", side_effect=KeyboardInterrupt):
+                Ledger(args.project).save("test")
+
+        def stopped_before(_args):
+            raise KeyboardInterrupt
+
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp) / "proj"
+            Ledger(project).save("start")
+            args = argparse.Namespace(command="reject", project=str(project))
+            for run, pending in ((stopped_before, False), (stopped, True)):
+                with self.subTest(pending=pending):
+                    with self.assertRaises(OperationError) as ctx:
+                        audited(args, run)
+                    payload = ctx.exception.payload
+                    self.assertEqual(("INTERRUPTED", "interrupted"), (payload["error_code"], payload["status"]))
+                    self.assertEqual(pending, payload["recovery_pending"])
+                    self.assertEqual(pending, "recovery_pending=true" in payload.get("hint", ""))
+                    self.assertEqual(pending, (project / "brolls" / ".pending-transaction.json").exists())
+            result = audited(args, lambda _args: {"recovered": Ledger(project).recovered})
+            self.assertTrue(result["recovered"])
+            self.assertFalse((project / "brolls" / ".pending-transaction.json").exists())
+
     def test_traceback_keeps_the_frame_that_raised(self):
-        # O fim do traceback (o frame que levantou e a linha `KeyError: …`) é o que importa
-        # para achar o bug; um corte pelo começo do texto jogava justamente essa parte fora.
+        # The end of the traceback (the frame that raised and the `KeyError: …` line) is what matters
+        # to find the bug; a cut that kept the start of the text threw away exactly that part.
         def raise_from_the_deepest_frame():
-            raise KeyError("campo_que_faltou")
+            raise KeyError("the_absent_field")
 
         def descend(depth):
             if depth == 0:
@@ -142,7 +211,7 @@ class InternalErrorClassificationTests(unittest.TestCase):
                 audited(self._args(project), lambda _args: descend(30))
             event = json.loads((project / "brolls" / "diagnostics.jsonl").read_text(encoding="utf-8"))
             self.assertIn("raise_from_the_deepest_frame", event["traceback"])
-            self.assertTrue(event["traceback"].rstrip().endswith("KeyError: 'campo_que_faltou'"), event["traceback"])
+            self.assertTrue(event["traceback"].rstrip().endswith("KeyError: 'the_absent_field'"), event["traceback"])
 
     def test_value_error_keeps_invalid_data_behavior(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -197,7 +266,7 @@ class CliEntrypointErrorEnvelopeTests(unittest.TestCase):
         self.assertNotIn("INTERNAL_ERROR", buf.getvalue())
 
     def _closed_pipe_run(self, error):
-        """`entrypoint()` com stdout cujo write levanta `error`, como um pipe já fechado."""
+        """`entrypoint()` with a stdout whose write raises `error`, like a pipe that is already closed."""
 
         class ClosedPipe(io.StringIO):
             def write(self, s):
@@ -213,8 +282,8 @@ class CliEntrypointErrorEnvelopeTests(unittest.TestCase):
         return code, buf.getvalue()
 
     def test_windows_closed_pipe_einval_keeps_the_pending_exit(self):
-        # No Windows o pipe fechado chega como `OSError: [Errno 22] Invalid argument`
-        # (ERROR_NO_DATA), não como BrokenPipeError: é o mesmo `| head`, não um bug.
+        # On Windows the closed pipe arrives as `OSError: [Errno 22] Invalid argument`
+        # (ERROR_NO_DATA), not as BrokenPipeError: it is the same `| head`, not a bug.
         code, stderr = self._closed_pipe_run(OSError(errno.EINVAL, "Invalid argument"))
         self.assertEqual(cli.EXIT_PREREQUISITE, code)
         self.assertNotIn("INTERNAL_ERROR", stderr)
@@ -224,13 +293,41 @@ class CliEntrypointErrorEnvelopeTests(unittest.TestCase):
         self.assertEqual(cli.EXIT_PREREQUISITE, code)
         self.assertNotIn("INTERNAL_ERROR", stderr)
 
-    def test_other_oserror_on_write_is_still_internal_error(self):
+    def test_an_output_that_cannot_be_written_keeps_the_pending_exit(self):
+        code, stderr = self._closed_pipe_run(OSError(errno.EBADF, "Bad file descriptor"))
+        self.assertEqual((cli.EXIT_PREREQUISITE, ""), (code, stderr))
+
+    def test_a_full_disk_on_write_is_an_io_error_and_not_a_bug(self):
         code, stderr = self._closed_pipe_run(OSError(errno.ENOSPC, "No space left on device"))
-        self.assertEqual(cli.EXIT_INTERNAL_ERROR, code)
-        self.assertIn("INTERNAL_ERROR", stderr)
+        self.assertEqual(cli.EXIT_OPERATION_ERROR, code)
+        payload = json.loads(stderr)
+        self.assertEqual("IO_ERROR", payload["error_code"])
+        self.assertIn("its result could not be written to the output", payload["error"])
+
+    def test_a_closed_stream_is_replaced_and_nothing_goes_to_the_other_one(self):
+        # Python sets a closed standard stream to `None`, on Windows too (a program without a console).
+        def ran(argv=None):
+            cli._RESULT_EXIT.set(cli.EXIT_PREREQUISITE)  # pylint: disable=protected-access
+            sys.stderr.write("a warning\n")
+            return {"ready": False}
+
+        for closed, other in (("stdout", "stderr"), ("stderr", "stdout")):
+            with self.subTest(closed=closed):
+                kept = io.StringIO()
+                with (
+                    patch.object(cli, "main", side_effect=ran),
+                    patch.object(sys, closed, None),
+                    patch.object(sys, other, kept),
+                ):
+                    code = cli.entrypoint()
+                    getattr(sys, closed).close()
+                self.assertEqual(cli.EXIT_PREREQUISITE, code)
+                self.assertEqual("a warning" in kept.getvalue(), closed == "stdout")
+                self.assertEqual("ready" in kept.getvalue(), closed == "stderr")
+                self.assertNotIn("INTERNAL_ERROR", kept.getvalue())
 
     def test_einval_from_the_command_itself_is_still_internal_error(self):
-        # Só a escrita do resultado em stdout é tratada como pipe fechado.
+        # Only writing the result to stdout is treated as a closed pipe.
         buf = io.StringIO()
         with (
             patch.object(cli, "main", side_effect=OSError(errno.EINVAL, "Invalid argument")),
@@ -259,7 +356,7 @@ class CliEntrypointErrorEnvelopeTests(unittest.TestCase):
 
     def test_generic_fallback_never_creates_a_project_tree_to_keep_the_error(self):
         with tempfile.TemporaryDirectory() as tmp:
-            folder = Path(tmp) / "pasta"
+            folder = Path(tmp) / "folder"
             folder.mkdir()
             home = Path(tmp) / "home"
             buf = io.StringIO()
@@ -299,7 +396,7 @@ class DiagnosticsLineWriteTests(unittest.TestCase):
     """Both writers of `diagnostics.jsonl` append only the redacted line, to a private file."""
 
     # Synthetic value with a secret-looking key: what a dict `repr` in an error carries.
-    PAIR_VALUE = "valor-de-teste-123"
+    PAIR_VALUE = "test-value-123"
 
     def _last_line(self, log):
         self.assertTrue(log.is_file())
@@ -359,13 +456,13 @@ class SearchAllProvidersFailTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             project = Path(tmp) / "proj"
             with (
-                patch.object(providers, "search", side_effect=ValueError("chave ausente")),
+                patch.object(providers, "search", side_effect=ValueError("missing key")),
                 self.assertRaises(ValueError) as ctx,
             ):
                 commands.execute(_search_args(project, provider="pexels"))
         message = str(ctx.exception)
         self.assertIn("pexels", message)
-        self.assertIn("chave ausente", message)
+        self.assertIn("missing key", message)
         # Must not be a JSON blob (issue explicitly calls that out as the bug).
         self.assertFalse(message.strip().startswith("["))
         self.assertFalse(message.strip().startswith("{"))

@@ -39,14 +39,14 @@ def _safe_item_id(stem: str) -> str:
 
 
 class CollectError(Exception):
-    """Erro de coleta com mensagem redigida, código de saída e sinais de parada.
+    """A collection error with a redacted message, an exit code and stop signals.
 
-    `cooldown`: limite de ritmo (429), o lote para e a fila ganha um cooldown. `refused`: a CDN
-    recusou o acesso (401/403 sem `oe` vencido), o lote termina e a fila ganha uma parada, sem
-    cooldown. Nenhum dos dois sinais é "espere e tudo volta".
+    `cooldown`: rate limit (429), the batch stops and the queue gets a cooldown. `refused`: the CDN
+    refused access (401/403 without an expired `oe`), the batch ends and the queue gets a stop, without
+    a cooldown. Neither signal means "wait and everything comes back".
     """
 
-    # O código que o `event=op` dá à recusa (`logs.error_code`): coleta recusada, não bug.
+    # The code that `event=op` gives to the refusal (`logs.error_code`): a refused collection, not a bug.
     error_code = "INVALID_DATA"
 
     def __init__(self, message, code: int = 1, *, cooldown: bool = False, refused: bool = False, expired: bool = False):
@@ -62,25 +62,25 @@ class CollectError(Exception):
 
 
 def die(message: str, code: int = 1, *, cooldown: bool = False) -> NoReturn:
-    """Imprime o erro e levanta CollectError com a mensagem redigida para os resumos do lote."""
+    """Print the error and raise CollectError with the redacted message for the batch summaries."""
     print(f"ERROR: {message}", file=sys.stderr)
     raise CollectError(message, code, cooldown=cooldown)
 
 
 def parse_pace(value: str) -> tuple[int, int]:
-    """`MIN-MAX` segundos entre stems, `N` para pausa fixa, `0` para desabilitar."""
+    """`MIN-MAX` seconds between stems, `N` for a fixed pause, `0` to turn it off."""
     match = PACE_RE.match((value or "").strip())
     if not match:
-        die(f"--pace deve ser MIN-MAX em segundos ou 0, recebido: {value!r}")
+        die(f"--pace must be MIN-MAX in seconds or 0, got: {value!r}")
     low = int(match.group(1))
     high = int(match.group(2)) if match.group(2) is not None else low
     if low > high:
-        die(f"--pace: o mínimo excede o máximo: {value}")
+        die(f"--pace: the minimum is greater than the maximum: {value}")
     return low, high
 
 
 def run(cmd: list[str], *, quiet: bool = False) -> subprocess.CompletedProcess[str]:
-    """Executa o comando (ecoando-o em stderr, salvo `quiet`) e devolve o processo concluído."""
+    """Run the command (echoed to stderr, unless `quiet`) and return the finished process."""
     if not quiet:
         print("+ " + " ".join(sh_quote(x) for x in cmd), file=sys.stderr)
     try:
@@ -94,12 +94,12 @@ def run(cmd: list[str], *, quiet: bool = False) -> subprocess.CompletedProcess[s
         )
     except subprocess.CalledProcessError as exc:
         tail = stderr_tail(exc.stderr or "")
-        die(f"{cmd[0]} falhou (exit {exc.returncode}): {tail}")
-        raise  # pragma: no cover - die() sempre levanta
+        die(f"{cmd[0]} failed (exit {exc.returncode}): {tail}")
+        raise  # pragma: no cover - die() always raises
 
 
 def sh_quote(value: str) -> str:
-    """Devolve o valor escapado para aparecer seguro numa linha de shell."""
+    """Return the value escaped, so that it is safe in a shell line."""
     if not value:
         return "''"
     if re.match(r"^[A-Za-z0-9_./:=@%+-]+$", value):

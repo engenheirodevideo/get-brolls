@@ -1,34 +1,34 @@
 ---
 name: get-brolls-brief
-description: Entrevista o usuário em até 7 perguntas, escreve o BRIEF.md do vídeo e valida antes de qualquer busca.
+description: Interviews the person in up to 7 questions, writes the video's BRIEF.md and validates it before any search.
 ---
 
-# Fazer o brief do vídeo
+# Write the video brief
 
-Use quando alguém pedir b-roll e o projeto ainda não tiver `BRIEF.md`. Leia `${CLAUDE_PLUGIN_ROOT}/references/interview.md` antes de perguntar qualquer coisa: as sete perguntas, a ordem, os critérios de parada e os defaults estão lá, e não são para improvisar.
+Use this when someone asks for B-roll and the project does not have a `BRIEF.md` yet. Read `${CLAUDE_PLUGIN_ROOT}/references/interview.md` before you ask anything: the seven questions, their order, when to stop and the defaults are all there. Do not improvise them.
 
-**Se o projeto já tiver `ROTEIRO.md` do getbrolls** (frontmatter com `type: roteiro`), o roteiro é dono dos beats: pergunte só vídeo, fontes e direitos (perguntas 1, 2, 5, 6 e 7), escreva `"beats": []` e valide. Os beats nascem de `roteiro --action sync` depois que a pessoa revisar o roteiro; não copie cena para beat à mão. Roteiro da própria pessoa, sem esse frontmatter, segue a entrevista completa.
+**If the project already has a getbrolls `ROTEIRO.md`** (frontmatter with `type: roteiro`), the script owns the beats: ask only about the video, sources and rights (questions 1, 2, 5, 6 and 7), write `"beats": []` and validate. The beats come from `roteiro --action sync` after the person reviews the script; do not copy a scene into a beat by hand. A script the person wrote on their own, without that frontmatter, follows the full interview.
 
-1. Descubra a pasta do projeto com o usuário (a que guarda ou vai guardar `brolls/`). Se não houver `RULES.md`, crie com `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" init-rules --project PROJETO`.
+1. Find out from the person which folder is the project folder (the one that holds or will hold `brolls/`). If there is no `RULES.md`, create it with `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" init-rules --project PROJECT`.
 
-2. Conduza a entrevista: **uma pergunta por mensagem**, teto de sete, parando quando 1, 3 e 7 estiverem respondidas. Dois "tanto faz" seguidos encerram a entrevista — aplique os defaults e siga.
+2. Run the interview: **one question per message**, seven at most, stopping when 1, 3 and 7 are answered. Two "whatever" answers in a row end the interview: apply the defaults and go on.
 
-3. Crie o modelo e preencha o bloco JSON com o que você ouviu:
-
-```sh
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" init-brief --project PROJETO
-```
-
-Edite apenas o bloco ```json do `BRIEF.md`, mantendo a prosa. Cada beat precisa de `id` (minúsculas, números e hífen — ele vira o `--shot`) e de `target`. Nunca invente narração, link, licença ou nome de responsável.
-
-4. Valide antes de buscar qualquer coisa:
+3. Create the template and fill in the JSON block with what you heard:
 
 ```sh
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" brief --validate --project PROJETO
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" init-brief --project PROJECT
 ```
 
-Corrija o que a mensagem apontar e repita até passar. Só então colete.
+Edit only the ```json block of `BRIEF.md` and keep the prose. Each beat needs an `id` (lowercase letters, numbers and hyphens: it becomes the `--shot`) and a `target`. Never invent narration, a link, a license or the name of the person responsible.
 
-5. Devolva o brief ao usuário em poucas linhas, no tom de `${CLAUDE_PLUGIN_ROOT}/references/templates-de-resposta.md`: o que você entendeu, quantos beats, o que assumiu por default e o que ainda falta dele. Peça correção, não aprovação formal.
+4. Validate before you search for anything:
 
-6. Para coletar, peça o comando pronto de cada beat com `brief --beat ID --project PROJETO` e use `resolve --shot ID` para todo material. A decisão humana continua vindo do Storyboard (`review` + `import-review --by NOME`) ou da fala no chat (`approve --candidate ID --by NOME --channel chat --statement "frase"`).
+```sh
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" brief --validate --project PROJECT
+```
+
+Fix what the message points out and repeat until it passes. Only then collect.
+
+5. Give the brief back to the person in a few lines, in the tone of `${CLAUDE_PLUGIN_ROOT}/references/reply-templates.md`: what you understood, how many beats, what you assumed by default and what you still need from them. Ask for corrections, not formal approval.
+
+6. To collect, get the ready-to-run command for each beat with `brief --beat ID --project PROJECT` and use `resolve --shot ID` for all footage. The human decision still comes from the Storyboard (`review` + `import-review --by NAME`) or from the person's words in the chat (`approve --candidate ID --by NAME --channel chat --statement "words"`).

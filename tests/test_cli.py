@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import tempfile
@@ -8,15 +9,15 @@ import unittest
 from html.parser import HTMLParser
 from pathlib import Path
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _media import synth_image, synth_video
 from _paths import CLI_ARGV
 
 
 def _review_payload(page):
     match = re.search(r"window.GETBROLLS_REVIEW=(.*?);</script>", page)
-    assert match, "review.html sem o payload embutido"
+    assert match, "review.html without the embedded payload"
     return match.group(1)
 
 
@@ -41,7 +42,7 @@ class CliTest(unittest.TestCase):
             check=False,
         )
         output = result.stdout.decode("utf-8")
-        # 0 pronto, 4 com `summary.missing`: nos dois casos o JSON sai em stdout.
+        # 0 is ready, 4 comes with `summary.missing`: in both cases the JSON goes to stdout.
         self.assertEqual(0 if json.loads(output)["ready"] else 4, result.returncode, result.stderr)
         self.assertIn("→", output)
         self.assertNotIn("�", output)
@@ -56,14 +57,14 @@ class CliTest(unittest.TestCase):
             c = self.call("resolve", "--file", src, "--project", root)
             candidate_id = c["id"]
             base = ["--candidate", candidate_id, "--project", root]
-            # Cada comando do fluxo também diz, em uma linha, o que acabou de fazer.
-            self.assertIn("Registrei o candidato", c["summary"]["line"])
+            # Each command of the flow also says, in one line, what it has just done.
+            self.assertIn("Recorded the candidate", c["summary"]["line"])
             self.call("fetch", *base, ok=False)
             self.assertIn(
-                "Gerei a prévia", self.call("preview", *base, "--start", 0.5, "--end", 1.5)["summary"]["line"]
+                "Generated the preview", self.call("preview", *base, "--start", 0.5, "--end", 1.5)["summary"]["line"]
             )
             self.assertIn(
-                "Registrei a aprovação humana",
+                "Recorded the human approval",
                 self.call(
                     "approve",
                     *base,
@@ -72,32 +73,32 @@ class CliTest(unittest.TestCase):
                     "--end",
                     1.5,
                     "--by",
-                    "Fixture humano",
+                    "reviewer",
                     "--statement",
-                    "Aprovo este trecho para o vídeo.",
+                    "I approve this shot for the video.",
                 )["summary"]["line"],
             )
             self.call("fetch", *base, ok=False)
             self.assertIn(
-                "condições de uso",
+                "conditions of use",
                 self.call("permit", *base, "--evidence", "Vídeo sintético de teste gerado localmente")["summary"][
                     "line"
                 ],
             )
             out = self.call("fetch", *base)
             self.assertTrue(out["output"]["verified"])
-            self.assertIn("Coletei o corte final", out["summary"]["line"])
+            self.assertIn("Collected the final cut", out["summary"]["line"])
             verified = self.call("verify", "--project", root)
             self.assertEqual(verified["count"], 1)
-            self.assertIn("1 arquivo coletado: íntegro e decodificável", verified["summary"]["line"])
-            self.assertIn("Gerei o Storyboard", self.call("review", "--project", root)["summary"]["line"])
+            self.assertIn("1 collected file: intact and playable", verified["summary"]["line"])
+            self.assertIn("Generated the Storyboard", self.call("review", "--project", root)["summary"]["line"])
             state = self.call("status", "--project", root)
             self.assertEqual(1, state["counts"]["verified"])
-            self.assertIn("completo", state["summary"]["next"])
-            # Recoletar a mesma revisão não pode explodir dentro do ffmpeg por causa
-            # do arquivo congelado por `deliver`: a recusa é explícita e diz o que fazer.
+            self.assertIn("All done", state["summary"]["next"])
+            # Collecting the same revision again must not blow up inside ffmpeg because
+            # of the file frozen by `deliver`: the refusal is explicit and says what to do.
             again = self.call("fetch", *base, ok=False)
-            self.assertIn("Arquivo final já existe", json.dumps(again, ensure_ascii=False))
+            self.assertIn("The final file already exists", json.dumps(again, ensure_ascii=False))
             self.assertIn("verify", json.dumps(again, ensure_ascii=False))
             self.assertTrue((root / "brolls/review.html").exists())
             self.assertIn(
@@ -146,7 +147,7 @@ class CliTest(unittest.TestCase):
                 "--by",
                 "reviewer",
                 "--statement",
-                "Aprovo este trecho para o vídeo.",
+                "I approve this shot for the video.",
             )
 
             def payload():
@@ -160,7 +161,8 @@ class CliTest(unittest.TestCase):
             review.write_text(json.dumps(data), encoding="utf-8")
             self.call("import-review", "--file", review, "--by", "reviewer", "--project", root)
             self.call("reject", *base)
-            self.assertEqual(payload()["items"][0]["review"]["state"], "pending")
+            # The page shows a rejection made in the chat: as pending, it asked again for a decision already made.
+            self.assertEqual(payload()["items"][0]["review"]["state"], "rejected")
             self.call(
                 "approve",
                 *base,
@@ -171,24 +173,23 @@ class CliTest(unittest.TestCase):
                 "--by",
                 "reviewer",
                 "--statement",
-                "Aprovo este trecho para o vídeo.",
+                "I approve this shot for the video.",
             )
             self.call("preview", *base, "--start", 0, "--end", 1, "--narration", "Line two")
-            self.call(
-                "import-review",
-                "--file",
-                review,
-                "--by",
-                "reviewer",
-                "--project",
-                root,
-                ok=False,
-            )
+            again = ["import-review", "--file", review, "--by", "reviewer", "--project", root]
+            # In that file, the approval is only what the page was given: nobody decided it there, so nothing changes.
+            result = self.call(*again)
+            self.assertEqual((0, 1, []), (result["imported"], result["unchanged"], result["skipped"]))
+            self.assertEqual(payload()["items"][0]["review"]["state"], "pending")
+            # A decision made on that page is about the range and the line of before: refused.
+            data["items"][0]["state"] = "rejected"
+            review.write_text(json.dumps(data), encoding="utf-8")
+            self.call(*again, ok=False)
             self.assertEqual(payload()["items"][0]["review"]["state"], "pending")
 
     @unittest.skipUnless(shutil.which("ffmpeg"), "FFmpeg required")
     def test_reference_only_needs_no_interval_and_still_leaves_something_to_look_at(self):
-        """A fonte que não libera o trecho ainda merece um cartaz, e `status` precisa contá-lo."""
+        """A source that does not release the shot still deserves a poster, and `status` has to count it."""
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             src = root / "original.mp4"
@@ -203,10 +204,49 @@ class CliTest(unittest.TestCase):
             self.assertEqual(1, state["counts"]["previews"])
 
     @unittest.skipUnless(shutil.which("ffmpeg"), "FFmpeg required")
+    def test_the_commands_that_a_local_file_is_told_to_run_work(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            synth_video(root / "original.mp4", size="160x90", duration=3, rate=10)
+            synth_image(root / "photo.png")
+            video = self.call("resolve", "--file", root / "original.mp4", "--project", root)["id"]
+            photo = self.call("resolve", "--file", root / "photo.png", "--project", root)["id"]
+
+            def run_what_is_between_backticks(text):
+                command = shlex.split(text.split("run `")[1].split("`")[0])
+                self.assertEqual("preview", command[0], text)
+                return self.call(*command, "--project", root)
+
+            refused = self.call("inspect", "--candidate", video, "--project", root, ok=False)
+            self.assertIn("--scan", refused["error"])
+            self.assertIn("scan_path", run_what_is_between_backticks(refused["error"])["scan"])
+
+            [warning] = self.call("preview", "--candidate", photo, "--reference-only", "--project", root)["warnings"]
+            self.assertEqual("awaiting_approval", run_what_is_between_backticks(warning["message"])["state"])
+
+            [warning] = self.call("preview", "--candidate", video, "--reference-only", "--project", root)["warnings"]
+            self.assertIn(f"`preview --candidate {video} --start START --end END`", warning["message"])
+            self.call("preview", "--candidate", video, "--start", "0.5", "--end", "2", "--project", root)
+            [warning] = self.call("preview", "--candidate", video, "--reference-only", "--project", root)["warnings"]
+            shown = run_what_is_between_backticks(warning["message"])
+            self.assertEqual("awaiting_approval", shown["state"])
+            self.assertEqual((0.5, 2), (shown["segment"]["start_s"], shown["segment"]["end_s"]))
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "FFmpeg required")
+    def test_a_local_file_with_a_public_address_is_still_inspected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            synth_video(root / "original.mp4", size="160x90", duration=3, rate=10)
+            address = ("--source-url", "https://example.com/video")
+            item = self.call("resolve", "--file", root / "original.mp4", *address, "--project", root)["id"]
+            found = self.call("inspect", "--candidate", item, "--project", root)
+            self.assertAlmostEqual(3, found["duration_s"], delta=0.2)
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "FFmpeg required")
     def test_a_local_image_preview_produces_an_artifact_and_counts_as_a_preview(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            src = root / "foto.png"
+            src = root / "photo.png"
             synth_image(src)
             c = self.call("resolve", "--file", src, "--project", root)
             base = ["--candidate", c["id"], "--project", root]
@@ -221,7 +261,7 @@ class CliTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             src = root / "original.mp4"
-            # Um vídeo de verdade: o `resolve` confere o arquivo com o ffprobe e recusa bytes que não são mídia.
+            # A real video: `resolve` checks the file with ffprobe and refuses bytes that are not media.
             synth_video(src, size="160x90", duration=3, rate=10)
             candidate_id = self.call("resolve", "--file", src, "--project", root)["id"]
             failed = self.call("preview", "--candidate", candidate_id, "--project", root, ok=False)
@@ -251,7 +291,7 @@ class CliTest(unittest.TestCase):
             for flag in ("--file", "--url"):
                 failure = self.call("resolve", flag, "", "--project", tmp, ok=False)
                 self.assertIn(flag, failure["message"])
-                self.assertIn("não pode ser vazio", failure["message"])
+                self.assertIn("cannot be empty", failure["message"])
 
     def test_youtube_review_inline_segment_safe(self):
 
@@ -297,9 +337,9 @@ class CliTest(unittest.TestCase):
             self.assertNotIn("SECRET_TEST", page)
             self.assertFalse(any("onerror" in a for t, a in dom.nodes))
             self.assertIn("&lt;img src=x onerror=alert(1)&gt;", page)
-            self.assertIn("Abrir fonte original", page)
-            self.assertIn("Salvar decisões", page)
-            self.assertNotIn("Exportar revisão", page)
+            self.assertIn("Open the original source", page)
+            self.assertIn("Save decisions", page)
+            self.assertNotIn("Export review", page)
 
 
 if __name__ == "__main__":

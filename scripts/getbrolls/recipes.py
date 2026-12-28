@@ -1,33 +1,33 @@
-"""Receitas do getbrolls: selar um projeto numa versão imutável, mostrar e listar as versões.
+"""getbrolls recipes: seal a project into an immutable version, show and list the versions.
 
-Uma receita mora na pasta do cliente, em `recipes/<slug>/<N>/`:
+A recipe lives in the client's folder, in `recipes/<slug>/<N>/`:
 
-- `getbrolls-recipe.json` (`schema` `getbrolls.recipe/1`): cenas, trilhas, modelos de etapa,
-  regras, identidade, estilo, nativos, proveniência e a lista `files`;
-- `getbrolls-recipe.sha256`: o sha256 do json, fora dele, no formato do `sha256sum`;
-- `components.json` (`schema` `getbrolls.components/1`): tipo, nome, arquivo e sha256 de cada componente;
-- `assets/<tipo>/<arquivo>`: os bytes dos componentes.
+- `getbrolls-recipe.json` (`schema` `getbrolls.recipe/1`): scenes, tracks, step templates,
+  rules, identity, style, frame size and fps, provenance and the list `files`;
+- `getbrolls-recipe.sha256`: the sha256 of the json, outside it, in the format of `sha256sum`;
+- `components.json` (`schema` `getbrolls.components/1`): kind, name, file and sha256 of each component;
+- `assets/<kind>/<file>`: the bytes of the components.
 
-A ref canônica é `cat:getbrolls/recipe/<dono>.<slug>@<N>`; o dono é o slug do cliente.
+The canonical ref is `cat:getbrolls/recipe/<owner>.<slug>@<N>`; the owner is the client's slug.
 
-- **Imutável.** `seal_project` monta tudo numa pasta `.staging-<id>` ao lado, dá o nome `<N>`
-  num `rename` só (sob `recipes/.lock`) e só então deixa os arquivos somente leitura (depois do
-  rename, porque o Windows não renomeia pasta com arquivo somente leitura aberto por outro
-  processo): primeiro os arquivos, depois as pastas (`0555`; para apagar uma versão, libere a escrita antes).
-  Uma versão nunca é reescrita: mudar é selar `N+1`.
-- **Só estrutura.** A receita leva títulos, diretivas de layout e camadas; a fala vira o marcador
-  `{fala da cena}` e todo texto entre aspas vira `{texto}`. Diretiva de plugin fica de fora.
-- **Licenças e aprovações nunca vão junto.** `.licenca.json`, `brolls/`, `broll/`, `aroll/`,
-  clipes e revisões nunca entram; receita e componentes saem com `licence: "not_transferred"`.
-- **Toda sobra é erro.** `files` lista cada arquivo da versão (fora o json e o selo), e só o
-  `components.json` e os componentes: arquivo a mais, pasta a mais (até vazia), qualquer link (listado
-  ou não), arquivo listado que falta ou que não é nem o `components.json` nem um componente deixam a
-  versão não íntegra. Uma pasta que o sistema não deixa abrir é erro de E/S, não ausência: `show`
-  levanta, `list` marca a versão com um `problem` (e um `problem_code`).
-  Exceção: lixo do macOS (`.DS_Store`, `._<nome>` de um arquivo da versão) é aviso, nunca aberto nem hasheado.
+- **Immutable.** `seal_project` builds everything in a `.staging-<id>` folder next to it, gives it the name `<N>`
+  in a single `rename` (under `recipes/.lock`) and only then makes the files read-only (after the
+  rename, because Windows does not rename a folder with a read-only file opened by another
+  process): first the files, then the folders (`0555`; to delete a version, make it writable first).
+  A version is never rewritten: to change it, seal `N+1`.
+- **Structure only.** The recipe carries titles, layout directives and layers; the script line becomes the marker
+  `{line of the scene}` and all text between quotes becomes `{text}`. A plugin directive stays out.
+- **Licenses and approvals never go along.** `.licenca.json`, `brolls/`, `broll/`, `aroll/`,
+  clips and reviews never go in; the recipe and the components come out with `licence: "not_transferred"`.
+- **Every extra item is an error.** `files` lists each file of the version (except the json and the seal), and only
+  `components.json` and the components: an extra file, an extra folder (even an empty one), any link (listed
+  or not), a listed file that is missing or that is neither `components.json` nor a component leave the
+  version not intact. A folder that the system does not let anyone open is an I/O error, not an absence: `show`
+  raises, `list` marks the version with a `problem` (and a `problem_code`).
+  Exception: macOS clutter (`.DS_Store`, the `._<name>` of a file of the version) is a warning, never opened or hashed.
 
-Esta versão da CLI ainda não sela receita (`recipe` só tem `list` e `show`); `seal_project` é a
-selagem que o passo futuro vai usar.
+This version of the CLI does not seal a recipe yet (`recipe` only has `list` and `show`); `seal_project` is the
+sealing that the future step will use.
 """
 
 import dataclasses
@@ -84,8 +84,8 @@ from .sdk.jsonschema import errors
 _log = logs.get("recipes")
 
 RECIPE_FILE = "getbrolls-recipe.json"
-# O sha256 do json mora FORA dele, ao lado, no formato do `sha256sum`: quem edita o json à mão
-# não consegue manter a versão "íntegra" sem mexer aqui também.
+# The sha256 of the json lives OUTSIDE it, next to it, in the format of `sha256sum`: whoever edits the json by
+# hand cannot keep the version "intact" without changing this file too.
 SEAL_FILE = "getbrolls-recipe.sha256"
 COMPONENTS_FILE = "components.json"
 FIXED_FILES = (RECIPE_FILE, SEAL_FILE)
@@ -94,52 +94,52 @@ COMPONENTS_FAMILY = "components"
 SEAL_MAX = 256
 LOCK = ".lock"
 STAGING_PREFIX = ".staging-"
-SPEECH_PLACEHOLDER = "{fala da cena}"
-TEXT_PLACEHOLDER = "{texto}"
+SPEECH_PLACEHOLDER = "{line of the scene}"
+TEXT_PLACEHOLDER = "{text}"
 NOT_TRANSFERRED = "not_transferred"
-# De onde a receita nasceu: `project` (um projeto do getbrolls); `migrate` fica para a conversão da forma antiga.
+# Where the recipe came from: `project` (a getbrolls project); `migrate` is kept for converting the old shape.
 PROVENANCE_KIND = "project"
 STEPS = ("briefing", "roteiro", "storyboard", "frame", "checklist", "plano")
 RENAME_ATTEMPTS = 5
 LOCK_WAIT_S = 5.0
 READ_ONLY = 0o444
-# Pastas da versão selada: leitura e travessia, sem escrita (um Finder, um zip ou um sincronizador não solta lixo
-# dentro). O Windows não apaga pasta marcada somente leitura, então lá a pasta continua gravável.
+# Folders of the sealed version: read and traverse, no write (Finder, a zip or a sync tool does not drop clutter
+# inside). Windows does not delete a folder marked read-only, so there the folder stays writable.
 READ_ONLY_DIR = 0o555 if os.name != "nt" else 0o755
 APPLEDOUBLE = "._"
 DS_STORE = ".DS_Store"
 RECIPE_MAX = 4 * 1024 * 1024
 _LAYER_KIND = {"LETTERING": "lettering", "SFX": "sfx", "MUSICA": "musica", "COMP": "composicao"}
-_BUSY = "Outro comando está mudando as receitas deste cliente. Aguarde terminar antes de repetir."
+_BUSY = "Another command is changing the recipes of this client. Wait for it to finish, then try again."
 
 
 def recipes_root(owner):
-    """`<pasta do cliente>/recipes/` do cliente registrado, conferida (nunca link)."""
+    """`<client folder>/recipes/` of the registered client, checked (never a link)."""
     clients.load_client(owner)
     root = clients.client_root(owner)
-    if root is None:  # load_client já recusou; só para o pyright
-        raise ValueError(f'O cliente "{owner}" não está registrado.')
+    if root is None:  # load_client already refused; only for pyright
+        raise ValueError(f'The client "{owner}" is not registered.')
     clients.warn_old_shape(owner, root)
     return refuse_link(root / clients.RECIPES, client_root=root)
 
 
 def recipe_dir(owner, slug, number) -> Path:
-    """`<pasta do cliente>/recipes/<slug>/<N>/` (existindo ou não)."""
+    """`<client folder>/recipes/<slug>/<N>/` (whether it exists or not)."""
     refs.recipe_ref(owner, slug, number)
     return recipes_root(owner) / slug / str(number)
 
 
 def _is_version_name(name):
-    """O nome é um número de versão canônico (sem zero à esquerda, de 1 a `refs._VERSION_MAX`)?"""
+    """Is the name a canonical version number (no leading zero, from 1 to `refs._VERSION_MAX`)?"""
     if not (name.isascii() and name.isdigit() and not name.startswith("0")):
         return False
     return int(name) <= refs._VERSION_MAX  # pylint: disable=protected-access
 
 
 def _versions(slug_dir):
-    """Os números de versão das pastas de `slug_dir`, em ordem; o que não é uma pasta de versão é ignorado.
+    """The version numbers of the folders of `slug_dir`, in order; what is not a version folder is ignored.
 
-    Um link com nome de versão não é versão (nem o `show` o abre): não conta para o próximo número.
+    A link with a version name is not a version (`show` does not open it either): it does not count for the next number.
     """
     if not strict_is_dir(slug_dir):
         return []
@@ -151,24 +151,24 @@ def _versions(slug_dir):
 
 
 def next_version(owner, slug) -> int:
-    """Próximo número livre de `slug` no cliente: o maior que existe + 1 (1 quando não há nenhum)."""
+    """Next free number of `slug` in the client: the highest that exists + 1 (1 when there is none)."""
     check_slug(slug)
     versions = _versions(recipes_root(owner) / slug)
     return versions[-1] + 1 if versions else 1
 
 
 def latest_version(owner, slug) -> int | None:
-    """O maior número de versão de `slug` no cliente, ou `None` sem nenhuma."""
+    """The highest version number of `slug` in the client, or `None` without any."""
     check_slug(slug)
     versions = _versions(recipes_root(owner) / slug)
     return versions[-1] if versions else None
 
 
 def resolve_ref(text, owner=None):
-    """`(dono, slug, versão)` de uma ref de receita: o dono vem da ref ou de `owner`; sem `@N`, a última.
+    """`(owner, slug, version)` of a recipe ref: the owner comes from the ref or from `owner`; no `@N`, the last one.
 
-    Dono na ref diferente de `owner` é recusado; sem dono nenhum é erro de uso; `pessoal` ainda
-    não tem pasta.
+    An owner in the ref that differs from `owner` is refused; no owner at all is a usage error; `pessoal` does
+    not have a folder yet.
     """
     found, slug, number = refs.recipe_parts(text)
     if found and owner and found != owner:
@@ -176,23 +176,24 @@ def resolve_ref(text, owner=None):
             "lookup",
             "owner_mismatch",
             ValueError(
-                f'A receita "{text}" é do cliente "{found}", não de "{owner}"; use uma receita do mesmo cliente.'
+                f'The recipe "{text}" belongs to the client "{found}", not to "{owner}"; '
+                "use a recipe of the same client."
             ),
         )
     owner = found or owner
     if not owner:
-        raise _refused("lookup", "owner_missing", UsageError(f"Diga de quem é a receita: --ref CLIENTE.{slug}[@N]."))
+        raise _refused("lookup", "owner_missing", UsageError(f"Say whose recipe it is: --ref CLIENT.{slug}[@N]."))
     if owner == refs.PERSONAL_OWNER:
         raise _refused(
             "lookup",
             "personal_owner",
-            ValueError('Receita "pessoal.<slug>": por enquanto só há receitas na pasta de um cliente registrado.'),
+            ValueError('Recipe "pessoal.<slug>": for now, recipes exist only in the folder of a registered client.'),
         )
     clients.check_slug(owner)
     if number is None:
         number = latest_version(owner, slug)
         if number is None:
-            raise _refused("lookup", "not_found", ValueError(f'O cliente {owner} não tem a receita "{slug}".'))
+            raise _refused("lookup", "not_found", ValueError(f'The client {owner} does not have the recipe "{slug}".'))
     return owner, slug, number
 
 
@@ -203,14 +204,14 @@ def _seal_owner(project, client):
         raise _refused(
             "seal",
             "client_mismatch",
-            ValueError(f"--client {client} não é o cliente do project.json ({declared}); use o mesmo."),
+            ValueError(f"--client {client} is not the client in project.json ({declared}); use the same one."),
         )
     owner = client or declared
     if not owner:
         raise _refused(
             "seal",
             "client_missing",
-            ValueError("Diga de que cliente é a receita: --client SLUG (ou client no project.json)."),
+            ValueError("Say which client the recipe belongs to: --client SLUG (or client in project.json)."),
         )
     clients.check_slug(owner)
     clients.load_client(owner)
@@ -218,14 +219,14 @@ def _seal_owner(project, client):
 
 
 def _recipe_directive(directive):
-    """A diretiva sem o conteúdo do projeto: todo argumento entre aspas vira `{texto}`."""
+    """The directive without the content of the project: every argument between quotes becomes `{text}`."""
     quoted = directive.quoted or (False,) * len(directive.args)
     args = tuple(TEXT_PLACEHOLDER if flag else text for text, flag in zip(directive.args, quoted, strict=True))
     return roteiro.directive_text(dataclasses.replace(directive, args=args))
 
 
 def _wanted(project, scene):
-    """(tipo, nome) dos componentes que a cena cita: marca do `[FULL]` e as camadas."""
+    """(kind, name) of the components that the scene names: the brand of `[FULL]` and the layers."""
     found = []
     if full_role(project, scene.layout) == "marca":
         found.append(("marca", scene.layout.args[0]))
@@ -239,7 +240,7 @@ def _wanted(project, scene):
 
 
 def _scenes(project, parsed):
-    """(cenas da receita, componentes pedidos): uma cena por cena do roteiro, sem a fala."""
+    """(recipe scenes, requested components): one scene per scene of the script, without the script line."""
     scenes, wanted = [], []
     for index, scene in enumerate(parsed.scenes, start=1):
         scenes.append(
@@ -257,7 +258,7 @@ def _scenes(project, parsed):
 
 
 def _collect(project, wanted, warnings):
-    """[(tipo, nome, arquivo)] dos componentes achados, sem repetir; pendente vira aviso."""
+    """[(kind, name, file)] of the components found, without repeats; a pending one becomes a warning."""
     rows, seen = [], set()
     for kind, name in wanted:
         key = (kind, fold(_nfc(name)))
@@ -268,10 +269,10 @@ def _collect(project, wanted, warnings):
             found = assets.resolve(project, kind, name)
         except ValueError as exc:
             raise _refused(
-                "seal", "component_error", ValueError(f'Componente {kind} "{name}": {exc}'), kind=kind
+                "seal", "component_error", ValueError(f'Component {kind} "{name}": {exc}'), kind=kind
             ) from None
         if found["status"] != "found":
-            warnings.append(f'{kind} "{name}" não foi achado: a receita não leva esse componente.')
+            warnings.append(f'{kind} "{name}" was not found: the recipe does not carry this component.')
             continue
         rows.append((kind, name, Path(found["path"])))
     return rows
@@ -284,7 +285,7 @@ def _stage_components(staging, rows):
         safe_relative(rel, kind)
         target = staging.joinpath(*rel.split("/"))
         effects.mkdir(target.parent, parents=True, exist_ok=True)
-        # `staging` is `<cliente>/recipes/<slug>/.staging-…`.
+        # `staging` is `<client>/recipes/<slug>/.staging-…`.
         sha = copy_hashed(path, target, client_root=staging.parent.parent.parent)
         items.append({"kind": kind, "name": name, "file": rel, "sha256": sha, "licence": NOT_TRANSFERRED})
     return items
@@ -295,30 +296,30 @@ def _dump(doc):
 
 
 def _validated(doc, family, label):
-    """Confere `doc` contra o schema publicado da família; devolve o próprio `doc` ou `ValueError`."""
+    """Check `doc` against the published schema of the family; return `doc` itself or `ValueError`."""
     if not isinstance(doc, dict):
-        raise ValueError(  # noqa: TRY004 - contrato da CLI: dado inválido é ValueError (INVALID_DATA)
-            f"{label} tem que ser um objeto JSON."
+        raise ValueError(  # noqa: TRY004 - CLI contract: invalid data is ValueError (INVALID_DATA)
+            f"{label} must be a JSON object."
         )
     versioning.read_schema(doc, family, schemas.version(family), label=label)
     problems = errors(doc, schemas.load(family))
     if problems:
-        raise ValueError(f"{label} fora do schema: " + "; ".join(problems[:5]))
+        raise ValueError(f"{label} does not match the schema: " + "; ".join(problems[:5]))
     return doc
 
 
 def validate_recipe(doc, label=RECIPE_FILE):
-    """`getbrolls-recipe.json` conferido contra `getbrolls.recipe/1`; `ValueError` senão."""
+    """`getbrolls-recipe.json` checked against `getbrolls.recipe/1`; `ValueError` otherwise."""
     return _validated(doc, FAMILY, label)
 
 
 def validate_components(doc, label=COMPONENTS_FILE):
-    """`components.json` conferido contra `getbrolls.components/1`; `ValueError` senão."""
+    """`components.json` checked against `getbrolls.components/1`; `ValueError` otherwise."""
     return _validated(doc, COMPONENTS_FAMILY, label)
 
 
 def write_new(path, text):
-    """Cria `path` com `text` (UTF-8, `\\n`), sem nunca sobrescrever, e força o disco."""
+    """Create `path` with `text` (UTF-8, `\\n`), never overwriting, and force it to disk."""
     with effects.op("fs.write", path), path.open("x", encoding="utf-8", newline="\n") as handle:
         handle.write(text)
         handle.flush()
@@ -326,7 +327,7 @@ def write_new(path, text):
 
 
 def _write_components(staging, owner, items):
-    """Grava `components.json` na versão em montagem; devolve o ponteiro `{file, sha256}` da receita."""
+    """Write `components.json` in the version being built; return the pointer `{file, sha256}` of the recipe."""
     doc = validate_components(
         versioning.stamp_schema(
             {"scope": "recipe", "owner": owner, "items": items}, COMPONENTS_FAMILY, schemas.version(COMPONENTS_FAMILY)
@@ -342,7 +343,7 @@ def _seal_text(digest):
 
 
 def _publish(staging, slug_dir, doc):
-    """Dá o nome `<N>` à pasta de staging, tentando `N+1` quando o número já existe."""
+    """Give the name `<N>` to the staging folder, trying `N+1` when the number already exists."""
     number = doc["version"]
     for _ in range(RENAME_ATTEMPTS):
         target = slug_dir / str(number)
@@ -356,7 +357,7 @@ def _publish(staging, slug_dir, doc):
             write_new(staging / RECIPE_FILE, text)
             write_new(staging / SEAL_FILE, _seal_text(hashlib.sha256(text.encode("utf-8")).hexdigest()))
             try:
-                # Número já tomado por outra selagem: o seguinte é tentado, não é erro.
+                # Number already taken by another seal: the next one is tried, it is not an error.
                 effects.rename(staging, target, fallback=(FileExistsError, errno.EEXIST, errno.ENOTEMPTY))
             except OSError:
                 # lenient: os.path.lexists is lenient on every Python; the rename below raises on a locked folder
@@ -368,16 +369,17 @@ def _publish(staging, slug_dir, doc):
     raise _refused(
         "seal",
         "no_free_number",
-        ValueError(f"Não achei um número livre para a receita {doc['slug']} depois de {RENAME_ATTEMPTS} tentativas."),
+        ValueError(f"Could not find a free number for the recipe {doc['slug']} after {RENAME_ATTEMPTS} attempts."),
     )
 
 
 def _freeze_files(folder, warnings):
-    """Deixa cada arquivo da versão somente leitura e depois cada pasta (a de baixo primeiro), a da versão por
-    último; falha vira aviso (a versão já está publicada), um por caminho.
+    """Make each file of the version read-only and then each folder (the deepest first), the one of the version
+    last; a failure becomes a warning (the version is already published), one per path.
 
-    Pastas depois dos arquivos e de baixo para cima: fechar uma pasta primeiro tiraria a travessia do que está dentro.
-    O caminho que já falhou na passada dos arquivos (não dá nem para ver o que é) não é tentado de novo na das pastas.
+    Folders after the files and from the bottom up: closing a folder first would stop the traversal to what is inside.
+    A path that already failed in the pass over the files (not even its kind can be seen) is not tried again in the
+    one over the folders.
     """
     paths = sorted(folder.rglob("*"))
     failed = {path for path in paths if not _freeze(path, folder, warnings, READ_ONLY, strict_is_file)}
@@ -387,23 +389,23 @@ def _freeze_files(folder, warnings):
 
 
 def _freeze(path, folder, warnings, mode, is_kind):
-    """`chmod` de `path` para `mode` se for do tipo `is_kind` (arquivo ou pasta, nunca link); falha vira aviso.
+    """`chmod` of `path` to `mode` if it is of the kind `is_kind` (file or folder, never a link); failure is a warning.
 
-    Devolve `False` quando falhou.
+    Return `False` when it failed.
     """
     try:
         # lenient: link test; the strict test on the same line raises inside the try
         if not path.is_symlink() and is_kind(path):
             path.chmod(mode)
     except OSError:
-        name = path.relative_to(folder).as_posix() if path != folder else "<versão>"
-        warnings.append(f"{name}: não consegui deixar somente leitura.")
+        name = path.relative_to(folder).as_posix() if path != folder else "<version>"
+        warnings.append(f"{name}: could not make it read-only.")
         return False
     return True
 
 
 def _draft(project, slug, owner, parsed, extra):
-    """`getbrolls-recipe.json` ainda sem número, cenas, componentes nem `files`; `extra` traz title e by."""
+    """`getbrolls-recipe.json` still without number, scenes, components or `files`; `extra` brings title and by."""
     declared = layout.info(project).doc or {}
     return versioning.stamp_schema(
         {
@@ -440,7 +442,7 @@ def _draft(project, slug, owner, parsed, extra):
 
 
 def _write_version(doc, rows):
-    """Monta a versão em staging e publica como `<N>` sob `recipes/.lock`; devolve (pasta, doc, itens)."""
+    """Build the version in staging and publish it as `<N>` under `recipes/.lock`; return (folder, doc, items)."""
     root = recipes_root(doc["owner"])
     effects.mkdir(root, exist_ok=True)
     slug_dir = refuse_link(root / doc["slug"], client_root=root.parent)
@@ -463,7 +465,7 @@ def _write_version(doc, rows):
 
 # pylint: disable-next=too-many-locals  # one name per step of the seal
 def seal_project(project, slug, *, client=None, title=None, by=None) -> dict:
-    """Sela o roteiro e os componentes de `project` em `recipes/<slug>/<N>/` do cliente."""
+    """Seal the script and the components of `project` into `recipes/<slug>/<N>/` of the client."""
     project = Path(project).expanduser().resolve()
     check_slug(slug)
     extra = {"title": _check_text(title, "--title"), "by": _check_text(by, "--by")}
@@ -486,7 +488,7 @@ def seal_project(project, slug, *, client=None, title=None, by=None) -> dict:
         components=len(items),
         warnings=len(warnings),
     )
-    count = f"{len(doc['scenes'])} cena(s), {len(items)} componente(s)"
+    count = f"{len(doc['scenes'])} scene(s), {len(items)} component(s)"
     use = _paths.cli_hint(
         "init",
         "--client",
@@ -494,9 +496,9 @@ def seal_project(project, slug, *, client=None, title=None, by=None) -> dict:
         "--recipe",
         f"{slug}@{doc['version']}",
         "--slug",
-        "SLUG_DO_PROJETO",
+        "PROJECT_SLUG",
         "--tema",
-        "TEMA",
+        "TOPIC",
     )
     return {
         "ref": doc["ref"],
@@ -508,129 +510,129 @@ def seal_project(project, slug, *, client=None, title=None, by=None) -> dict:
         "licences_transferred": False,
         "summary": {
             "line": (
-                f"Receita {doc['ref']} selada no cliente {owner}: {count}, sem fala, licença nem aprovação. "
-                f"Para usar: {use}."
+                f"Sealed the recipe {doc['ref']} for the client {owner}: {count}, without script lines, licenses or "
+                f"approvals. To use it: {use}."
             )
         },
     }
 
 
 def _refuse_constant(token):
-    raise ValueError(f"{token} não é um número JSON válido.")
+    raise ValueError(f"{token} is not a valid JSON number.")
 
 
 def _read_json(path, label, family):
-    """(doc, bytes, código, problema) de um JSON da versão, sem seguir link.
+    """(doc, bytes, code, problem) of a JSON of the version, without following a link.
 
-    O código do problema é `unreadable` (não é arquivo comum, grande demais, não é JSON) ou `schema` (JSON fora do
-    schema ou de outra versão). Só levanta (`OSError`) quando uma pasta do caminho não deixa o sistema olhar: isso
-    é erro de E/S, não ausência.
+    The code of the problem is `unreadable` (not a regular file, too large, not JSON) or `schema` (JSON outside the
+    schema or from another version). It only raises (`OSError`) when a folder of the path does not let the system
+    look: that is an I/O error, not an absence.
     """
     if is_link(path) or not strict_is_file(path):  # a folder that cannot be read raises: it is not "absent"
-        return None, None, "unreadable", f"{label} não é um arquivo comum."
+        return None, None, "unreadable", f"{label} is not a regular file."
     try:
         if path.stat().st_size > RECIPE_MAX:
-            return None, None, "unreadable", f"{label} é grande demais."
+            return None, None, "unreadable", f"{label} is too large."
         raw = path.read_bytes()
         doc = json.loads(raw.decode("utf-8"), parse_constant=_refuse_constant)
         _validated(doc, family, label)
     except (OSError, UnicodeDecodeError, json.JSONDecodeError):
-        return None, None, "unreadable", f"{label} não é um JSON legível."
+        return None, None, "unreadable", f"{label} is not readable JSON."
     except ValueError as exc:
         return None, None, "schema", str(exc)
     return doc, raw, None, None
 
 
 def _seal_check(folder, raw):
-    """`(estado, problema)` do selo da versão: `ok`, `missing`, `unreadable` ou `mismatch`."""
+    """`(state, problem)` of the seal of the version: `ok`, `missing`, `unreadable` or `mismatch`."""
     path = folder / SEAL_FILE
-    unproven = f"não dá para provar que o {RECIPE_FILE} é o selado."
+    unproven = f"it is not possible to prove that {RECIPE_FILE} is the sealed one."
     if is_link(path) or not strict_is_file(path):
-        return "missing", f"{SEAL_FILE} não existe (ou não é um arquivo comum): {unproven}"
+        return "missing", f"{SEAL_FILE} does not exist (or is not a regular file): {unproven}"
     try:
         if path.stat().st_size > SEAL_MAX:
             raise ValueError
         text = path.read_text(encoding="ascii")
     except (OSError, UnicodeDecodeError, ValueError):
-        return "unreadable", f"{SEAL_FILE} ilegível: {unproven}"
+        return "unreadable", f"{SEAL_FILE} is not readable: {unproven}"
     if text != _seal_text(hashlib.sha256(raw).hexdigest()):
-        return "mismatch", f"{RECIPE_FILE} mudou depois da selagem: o sha256 não é o do {SEAL_FILE}."
+        return "mismatch", f"{RECIPE_FILE} changed after it was sealed: its sha256 is not the one in {SEAL_FILE}."
     return "ok", None
 
 
 def _identity_problems(doc, owner, slug, number):
     problems = []
     if doc["owner"] != owner:
-        problems.append(f'{RECIPE_FILE} é do cliente "{doc["owner"]}", não de "{owner}".')
+        problems.append(f'{RECIPE_FILE} belongs to the client "{doc["owner"]}", not to "{owner}".')
     if doc["slug"] != slug:
-        problems.append(f'{RECIPE_FILE} é da receita "{doc["slug"]}", não de "{slug}".')
+        problems.append(f'{RECIPE_FILE} belongs to the recipe "{doc["slug"]}", not to "{slug}".')
     if doc["version"] != number:
-        problems.append(f"{RECIPE_FILE} diz versão {doc['version']}, mas a pasta é a {number}.")
+        problems.append(f"{RECIPE_FILE} says version {doc['version']}, but the folder is {number}.")
     expected = refs.recipe_ref(owner, slug, number)
     if doc["ref"] != expected:
-        problems.append(f"{RECIPE_FILE} traz a ref {doc['ref']}, não {expected}.")
+        problems.append(f"{RECIPE_FILE} has the ref {doc['ref']}, not {expected}.")
     return problems
 
 
 def _components_problems(folder, doc):
-    """(itens usados, arquivos citados, problemas): o ponteiro da receita, o schema e o sha256 de cada arquivo.
+    """(items used, files named, problems): the pointer of the recipe, the schema and the sha256 of each file.
 
-    Todo arquivo citado tem o caminho e o sha256 conferidos, seja qual for o tipo. Item de tipo que esta versão não
-    conhece (`ENUM_UNKNOWN`) só não vai para os itens usados (e dá o aviso): o selo cobre a versão inteira, e o
-    arquivo continua contando como citado. Os arquivos citados são `None` quando o `components.json` não pôde
-    ser lido.
+    Every file named has its path and sha256 checked, whatever its kind. An item of a kind that this version does not
+    know (`ENUM_UNKNOWN`) only stays out of the items used (and gives the warning): the seal covers the whole version,
+    and the file still counts as named. The files named are `None` when `components.json` could not
+    be read.
     """
     components, raw, _, problem = _read_json(folder / COMPONENTS_FILE, COMPONENTS_FILE, COMPONENTS_FAMILY)
-    # `_read_json` devolve `raw` e `components` juntos, ou `problem`; o teste em `None` é para o pyright.
+    # `_read_json` returns `raw` and `components` together, or `problem`; the test for `None` is for pyright.
     if components is None or raw is None:
-        return [], None, [problem or f"{COMPONENTS_FILE} não é um JSON legível."]
+        return [], None, [problem or f"{COMPONENTS_FILE} is not readable JSON."]
     problems, used, listed = [], [], set()
     files = {_nfc(rel) for rel in doc["files"]}
     if hashlib.sha256(raw).hexdigest() != doc["components"]["sha256"]:
-        problems.append(f"{COMPONENTS_FILE} mudou: o sha256 não é o do {RECIPE_FILE}.")
+        problems.append(f"{COMPONENTS_FILE} changed: its sha256 is not the one in {RECIPE_FILE}.")
     if components["owner"] != doc["owner"]:
-        problems.append(f'{COMPONENTS_FILE} é do cliente "{components["owner"]}", não de "{doc["owner"]}".')
+        problems.append(f'{COMPONENTS_FILE} belongs to the client "{components["owner"]}", not to "{doc["owner"]}".')
     for item in components["items"]:
         rel = _nfc(item["file"])
         if rel in listed:
-            problems.append(f"{rel} aparece duas vezes em {COMPONENTS_FILE}.")
+            problems.append(f"{rel} appears twice in {COMPONENTS_FILE}.")
             continue
         listed.add(rel)
         if open_enums.known("component_kind", item["kind"], assets.ASSET_KINDS):
             used.append(item)
         if rel not in files:
-            problems.append(f"{rel} não está na lista files do {RECIPE_FILE}.")
+            problems.append(f"{rel} is not in the files list of {RECIPE_FILE}.")
         try:
             path = component_path(folder, rel, item["kind"])
         except ValueError as exc:
             problems.append(str(exc))
             continue
         if sha256_file(path) != item["sha256"]:
-            problems.append(f"{rel} mudou: o sha256 não bate com o {COMPONENTS_FILE}.")
+            problems.append(f"{rel} changed: its sha256 is not the one in {COMPONENTS_FILE}.")
     return used, listed, problems
 
 
 def _raise(exc):
-    """`onerror` do `os.walk`: uma pasta que não abre é erro de E/S (o padrão é pular a pasta em silêncio).
+    """`onerror` of `os.walk`: a folder that does not open is an I/O error (the default is to skip it in silence).
 
-    Exceto a que sumiu no meio da varredura (`ENOENT`, `ENOTDIR`): isso é uma corrida, não um erro de E/S, e o
-    que estava nela aparece como "está em files mas não existe".
+    Except the one that disappeared in the middle of the scan (`ENOENT`, `ENOTDIR`): that is a race, not an I/O error,
+    and what was in it shows up as "is in files but does not exist in the recipe".
     """
     if exc.errno not in (errno.ENOENT, errno.ENOTDIR):
         raise exc
 
 
 def _listed_folders(listed):
-    """As pastas por onde passam os arquivos de `files` (`assets`, `assets/<tipo>`): as únicas que a versão pode ter."""
+    """The folders on the way to the files of `files` (`assets`, `assets/<kind>`): the only ones a version may have."""
     return {"/".join(rel.split("/")[:end]) for rel in listed for end in range(1, rel.count("/") + 1)}
 
 
 def _tree_problems(folder, doc, component_files):
-    """(problemas, avisos) do que a versão tem a mais ou a menos que `files`: arquivo, pasta, link, listado que
-    falta ou sobra. Os caminhos são comparados em NFC dos dois lados.
+    """(problems, warnings) of what the version has beyond or short of `files`: file, folder, link, a listed one that
+    is missing or extra. The paths are compared in NFC on both sides.
 
-    `component_files` são os arquivos que o `components.json` cita (`None` quando ele não pôde ser lido: aí
-    não dá para dizer quais arquivos listados são componentes). Lixo do sistema (`_clutter`) é aviso.
+    `component_files` are the files that `components.json` names (`None` when it could not be read: then
+    there is no way to say which listed files are components). System clutter (`_clutter`) is a warning.
     """
     problems, warnings, seen, taken = [], [], set(), set()
     listed = {_nfc(rel) for rel in doc["files"]}
@@ -640,30 +642,30 @@ def _tree_problems(folder, doc, component_files):
             path = Path(current) / name
             rel = _nfc(path.relative_to(folder).as_posix())
             if rel in taken:
-                problems.append(f"dois nomes iguais em NFC: {rel}")
+                problems.append(f"two names are equal in NFC: {rel}")
                 continue
             taken.add(rel)
             if is_link(path):
                 seen.add(rel)
-                problems.append(f"{rel} é um link dentro da receita.")
+                problems.append(f"{rel} is a link inside the recipe.")
             elif name in dirs:
                 if rel not in wanted:
-                    problems.append(f"{rel} é uma pasta a mais, que o {RECIPE_FILE} não lista.")
+                    problems.append(f"{rel} is an extra folder, which {RECIPE_FILE} does not list.")
             else:
                 seen.add(rel)
                 if _clutter(rel, listed):
-                    warnings.append(f"{rel} é lixo do sistema; a receita o ignora.")
+                    warnings.append(f"{rel} is system clutter; the recipe ignores it.")
                 else:
                     problems += _file_problem(rel, listed, component_files)
         dirs[:] = [d for d in dirs if not is_link(Path(current) / d)]
-    problems += [f"{rel} está em files mas não existe na receita." for rel in sorted(listed - seen)]
+    problems += [f"{rel} is in files but does not exist in the recipe." for rel in sorted(listed - seen)]
     return problems, warnings
 
 
 def _clutter(rel, listed):
-    """`rel` é lixo que o macOS solta numa pasta: um `.DS_Store`, ou o `._<nome>` (AppleDouble) de um arquivo da versão?
+    """Is `rel` clutter that macOS drops in a folder: a `.DS_Store`, or the `._<name>` (AppleDouble) of a version file?
 
-    Nunca é aberto nem entra no sha256; qualquer outro item a mais continua sendo problema.
+    It is never opened and never goes into the sha256; any other extra item is still a problem.
     """
     folder, name = posixpath.split(rel)
     if rel in listed or rel in FIXED_FILES:
@@ -673,23 +675,23 @@ def _clutter(rel, listed):
 
 
 def _file_problem(rel, listed, component_files):
-    """Os problemas de um arquivo da versão: não listado, ou listado sem ser o `components.json` nem componente."""
+    """The problems of a file of the version: not listed, or listed but neither `components.json` nor a component."""
     if rel not in listed:
-        return [] if rel in FIXED_FILES else [f"{rel} é um arquivo a mais, que o {RECIPE_FILE} não lista."]
+        return [] if rel in FIXED_FILES else [f"{rel} is an extra file, which {RECIPE_FILE} does not list."]
     if rel == COMPONENTS_FILE or component_files is None or rel in component_files:
         return []
-    return [f"{rel} está em files mas não é o {COMPONENTS_FILE} nem um componente."]
+    return [f"{rel} is in files but is neither {COMPONENTS_FILE} nor a component."]
 
 
 def _doc_problems(folder, doc, identity):
-    """(componentes usados, problemas, avisos) de um `getbrolls-recipe.json` lido: identidade, componentes, árvore."""
+    """(components used, problems, warnings) of a `getbrolls-recipe.json` read: identity, components, tree."""
     items, cited, problems = _components_problems(folder, doc)
     tree, warnings = _tree_problems(folder, doc, cited)
     return items, _identity_problems(doc, *identity) + problems + tree, warnings
 
 
 def _seal_problems(folder, raw, number):
-    """Os problemas do selo da versão (nenhum, ou um), registrando o resultado no log."""
+    """The problems of the seal of the version (none, or one), recording the result in the log."""
     state, sealed = _seal_check(folder, raw)
     logs.event(
         _log,
@@ -703,18 +705,18 @@ def _seal_problems(folder, raw, number):
 
 
 def show(ref, owner=None) -> dict:
-    """A versão da receita, com a integridade conferida arquivo por arquivo.
+    """The version of the recipe, with its integrity checked file by file.
 
-    `ref` é `<dono>.<slug>[@N]`, `<slug>[@N]` com `owner`, ou a ref canônica; sem `@N`, a última versão.
+    `ref` is `<owner>.<slug>[@N]`, `<slug>[@N]` with `owner`, or the canonical ref; without `@N`, the last version.
     """
     owner, slug, number = resolve_ref(ref, owner)
     folder = recipe_dir(owner, slug, number)
     for path in (folder.parent, folder):
-        # `folder` is `<cliente>/recipes/<slug>/<N>`.
+        # `folder` is `<client>/recipes/<slug>/<N>`.
         refuse_link(path, client_root=folder.parent.parent.parent)
     canonical = refs.recipe_ref(owner, slug, number)
     if not strict_is_dir(folder):
-        raise _refused("show", "not_found", ValueError(f"A receita {canonical} não existe no cliente {owner}."))
+        raise _refused("show", "not_found", ValueError(f"The client {owner} does not have the recipe {canonical}."))
     doc, raw, _, problem = _read_json(folder / RECIPE_FILE, RECIPE_FILE, FAMILY)
     problems = [problem] if problem else []
     if raw is not None:
@@ -749,28 +751,28 @@ def show(ref, owner=None) -> dict:
 
 
 def _client_rows(owner):
-    """(linhas, problemas) das versões do cliente; cada problema é `(texto, código)`.
+    """(rows, problems) of the client's versions; each problem is `(text, code)`.
 
-    O que não dá para ler vira problema, nunca derruba a lista: uma pasta travada (`io_error`), uma receita que é
-    link (`link`) e a pasta do cliente que está quebrada ou indisponível (`unavailable`).
+    What cannot be read becomes a problem, it never brings down the list: a locked folder (`io_error`), a recipe that
+    is a link (`link`) and a client folder that is broken or unavailable (`unavailable`).
     """
     try:
         root = recipes_root(owner)
     except ValueError as exc:
         return [], [(labels.text(exc), "unavailable")]
     except OSError as exc:  # the client folder itself is locked: `client list` shows it as a problem row too
-        return [], [(f"A pasta do cliente {owner} não pôde ser lida: {labels.reason(exc)}.", "io_error")]
+        return [], [(f"The folder of the client {owner} could not be read: {labels.reason(exc)}.", "io_error")]
     try:
         slug_dirs = sorted(root.iterdir()) if strict_is_dir(root) else []
     except OSError as exc:
-        return [], [(f"A pasta {clients.RECIPES} não pôde ser lida: {labels.reason(exc)}.", "io_error")]
+        return [], [(f"The folder {clients.RECIPES} could not be read: {labels.reason(exc)}.", "io_error")]
     rows, problems = [], []
     for slug_dir in slug_dirs:
         name = slug_dir.name
         if name.startswith(".") or not _valid_slug(name):
             continue
         if is_link(slug_dir):
-            problems.append((f'A receita "{name}" é um link; o getbrolls não lê receitas através de links.', "link"))
+            problems.append((f'The recipe "{name}" is a link; getbrolls does not read recipes through links.', "link"))
             continue
         try:
             if not strict_is_dir(slug_dir):
@@ -778,7 +780,7 @@ def _client_rows(owner):
             numbers = _versions(slug_dir)
             linked = _link_rows(owner, name, slug_dir)
         except OSError as exc:  # one locked recipe is a labelled problem of its own, not the end of the list
-            problems.append((f'A receita "{name}" não pôde ser lida: {labels.reason(exc)}.', "io_error"))
+            problems.append((f'The recipe "{name}" could not be read: {labels.reason(exc)}.', "io_error"))
             continue
         rows += [_version_row(owner, name, slug_dir, number) for number in numbers]
         rows += linked
@@ -794,7 +796,7 @@ def _valid_slug(name):
 
 
 def _link_rows(owner, name, slug_dir):
-    """As linhas de `list` das versões de `slug_dir` que são link: sem título, com o problema `link`."""
+    """The `list` rows of the versions of `slug_dir` that are a link: no title, with the problem `link`."""
     return [
         {
             "owner": owner,
@@ -802,7 +804,7 @@ def _link_rows(owner, name, slug_dir):
             "version": int(entry.name),
             "ref": refs.recipe_ref(owner, name, int(entry.name)),
             "title": None,
-            "problem": "A pasta da versão é um link; o getbrolls não lê receitas através de links.",
+            "problem": "The version folder is a link; getbrolls does not read recipes through links.",
             "problem_code": "link",
         }
         for entry in slug_dir.iterdir()
@@ -811,11 +813,11 @@ def _link_rows(owner, name, slug_dir):
 
 
 def _version_row(owner, name, slug_dir, number):
-    """A linha de `list` de uma versão: título e o problema (texto e código) de ler o `getbrolls-recipe.json`."""
+    """The `list` row of a version: title and the problem (text and code) of reading `getbrolls-recipe.json`."""
     try:
         doc, _, code, problem = _read_json(slug_dir / str(number) / RECIPE_FILE, RECIPE_FILE, FAMILY)
     except OSError as exc:  # one locked version is a labelled problem of its own, not the end of the list
-        doc, code, problem = None, "io_error", f"{RECIPE_FILE} não pôde ser lido: {labels.reason(exc)}."
+        doc, code, problem = None, "io_error", f"{RECIPE_FILE} could not be read: {labels.reason(exc)}."
     return {
         "owner": owner,
         "slug": name,
@@ -828,9 +830,9 @@ def _version_row(owner, name, slug_dir, number):
 
 
 def list_recipes() -> dict:
-    """Todas as versões de receita dos clientes registrados, sem rehash (ordem: cliente, slug, versão).
+    """All the recipe versions of the registered clients, without a rehash (order: client, slug, version).
 
-    `show` é quem confere a integridade de uma versão.
+    `show` is the one that checks the integrity of a version.
     """
     rows, broken = [], []
     for entry in clients.load_registry()["clients"]:
@@ -847,9 +849,9 @@ def list_recipes() -> dict:
 
 
 def run(args):
-    """`recipe --action list|show [--ref R]` (os dois só leem)."""
+    """`recipe --action list|show [--ref R]` (both only read)."""
     if args.action == "list":
         return list_recipes()
     if not getattr(args, "ref", None):
-        raise UsageError("--ref é obrigatório em recipe --action show.")
+        raise UsageError("--ref is required in recipe --action show.")
     return show(args.ref)

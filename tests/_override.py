@@ -1,4 +1,4 @@
-"""`override` para os testes: `typing.override` no 3.12+, decorador neutro no 3.11."""
+"""`override` for the tests: `typing.override` on 3.12+, a neutral decorator on 3.11."""
 
 import sys
 
@@ -7,7 +7,7 @@ if sys.version_info >= (3, 12):
 else:
 
     def override(method):
-        """Devolve o método intacto; só marca que ele sobrescreve a base (nome fixo da stdlib)."""
+        """Return the method unchanged; it only marks that it overrides the base (name fixed by the stdlib)."""
         return method
 
 

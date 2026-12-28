@@ -1,9 +1,9 @@
-"""`plugins --action install --id <id>@<marketplace>`: instalar pelo índice fixado.
+"""`plugins --action install --id <id>@<marketplace>`: installing through the pinned index.
 
-O índice só pré-preenche o `--expect`: sem `--yes` a resposta é sempre a prévia,
-o sha256 materializado tem que bater com o `content_sha256` da entrada e o
-manifesto tem que bater com ela. Repositórios git locais num temporário; nenhum
-teste fala com a rede.
+The index only prefills `--expect`: without `--yes` the answer is always the
+preview, the sha256 of what was fetched must match the `content_sha256` of the entry and
+the manifest must match the entry. Local git repositories in a temporary folder; no test
+talks to the network.
 """
 
 import os
@@ -11,8 +11,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
+from _paths import suggested_argv
 from test_sdk_install import git, head, write_plugin
 from test_sdk_loader import MANIFEST, PLUGIN_CODE
 from test_sdk_marketplace_client import MarketplaceTestCase, build_entry
@@ -24,24 +25,24 @@ from getbrolls.sdk import install as install_mod
 from getbrolls.sdk import marketplace_install as mki
 from getbrolls.sdk.manifest import current_platform
 
-REF = "demo@exemplo"
+REF = "demo@example"
 
 
 class MarketInstallCase(MarketplaceTestCase):
     def market(self, mutate=None, renames=None, tier="community"):
-        """Marketplace `exemplo` com `demo`; `mutate(entry)` devolve a entrada que vai para o índice."""
+        """Marketplace `example` with `demo`; `mutate(entry)` returns the entry that goes into the index."""
         self.markets = getattr(self, "markets", 0) + 1  # pylint: disable=attribute-defined-outside-init
         repo = self.index_repo(folder=f"index_{self.markets}")
         commit = head(repo)
         entry = build_entry(repo, commit, tier=tier)
         entries = [mutate(entry) if mutate else entry]
-        self.commit_index(repo, "exemplo", [e for e in entries if e is not None], renames)
+        self.commit_index(repo, "example", [e for e in entries if e is not None], renames)
         marketplace.add(str(repo))
         self.repo = repo  # pylint: disable=attribute-defined-outside-init
         return entry
 
     def confirm_install(self, ref=REF):
-        """Prévia e confirmação com o `--expect` que a prévia mostra (derivado: o plugin pede permissões)."""
+        """Preview, then confirmation with the `--expect` it shows (derived: the plugin asks for permissions)."""
         preview = mki.install(ref, confirm=False, expect=None)
         return mki.install(ref, confirm=True, expect=preview["expect"])
 
@@ -56,15 +57,18 @@ class InstallTests(MarketInstallCase):
         preview = mki.install(REF, confirm=False, expect=entry["content_sha256"])
         self.assertFalse(preview["installed"])
         self.assertEqual([], self.plugin_dirs())
-        pin, _ = marketplace.load_index("exemplo")
+        pin, _ = marketplace.load_index("example")
         self.assertEqual(
-            {"name": "exemplo", "commit": pin.commit, "tier": "community", "tier_verified": False},
+            {"name": "example", "commit": pin.commit, "tier": "community", "tier_verified": False},
             {key: preview["marketplace"][key] for key in ("name", "commit", "tier", "tier_verified")},
         )
-        self.assertNotEqual(entry["content_sha256"], preview["expect"], "o plugin pede permissões")
+        self.assertNotEqual(entry["content_sha256"], preview["expect"], "the plugin asks for permissions")
         self.assertEqual(entry["content_sha256"], preview["plugin"]["sha256"])
-        self.assertIn(f"--id {REF} --yes --expect {preview['expect']}", preview["next"])
-        self.assertIn("pessoa", preview["note"])
+        self.assertEqual(
+            ["plugins", "--action", "install", "--id", REF, "--yes", "--expect", preview["expect"]],
+            suggested_argv(preview["next"]),
+        )
+        self.assertIn("to the person", preview["note"])
 
     def test_yes_without_expect_refused(self):
         self.market()
@@ -78,8 +82,8 @@ class InstallTests(MarketInstallCase):
         done = self.confirm_install()
         self.assertTrue(done["installed"])
         origin = loader.read_state()["sources"]["demo"]
-        pin, _ = marketplace.load_index("exemplo")
-        self.assertEqual("exemplo", origin["marketplace"])
+        pin, _ = marketplace.load_index("example")
+        self.assertEqual("example", origin["marketplace"])
         self.assertEqual("community", origin["tier"])
         self.assertEqual(pin.commit, origin["index_commit"])
         self.assertEqual(entry["source"]["commit"], origin["commit"])
@@ -94,7 +98,7 @@ class InstallTests(MarketInstallCase):
             with self.assertRaises(ValueError) as ctx:
                 mki.install(REF, confirm=confirm, expect=derived)
             self.assertIn("content_sha256", str(ctx.exception))
-        self.assertEqual([], self.plugin_dirs(), "nada fica, nem staging")
+        self.assertEqual([], self.plugin_dirs(), "nothing is left, not even staging")
 
     def test_index_understating_permissions_refused(self):
         self.market(lambda e: {**e, "permissions": {**e["permissions"], "network": []}})
@@ -104,11 +108,11 @@ class InstallTests(MarketInstallCase):
         self.assertEqual([], self.plugin_dirs())
 
     def test_an_incompatible_entry_is_refused_with_the_reason(self):
-        self.market(lambda e: {**e, "campo_de_versao_nova": True})
+        self.market(lambda e: {**e, "field_of_a_newer_version": True})
         with self.assertRaises(ValueError) as ctx:
             mki.install(REF, confirm=False, expect=None)
-        self.assertIn("não serve nesta versão", str(ctx.exception))
-        self.assertIn("campo_de_versao_nova", str(ctx.exception))
+        self.assertIn("does not work in this version", str(ctx.exception))
+        self.assertIn("field_of_a_newer_version", str(ctx.exception))
         self.assertEqual([], self.plugin_dirs())
 
     def test_an_entry_with_an_official_id_is_refused_with_the_reason_in_any_tier(self):
@@ -116,25 +120,25 @@ class InstallTests(MarketInstallCase):
             with self.subTest(tier=tier):
                 self.market(lambda e, tier=tier: {**e, "id": "hyperframes", "tier": tier})
                 with self.assertRaises(ValueError) as ctx:
-                    mki.install("hyperframes@exemplo", confirm=False, expect=None)
-                self.assertIn("não serve nesta versão", str(ctx.exception))
-                self.assertIn("reservado para plugin oficial do getbrolls", str(ctx.exception))
+                    mki.install("hyperframes@example", confirm=False, expect=None)
+                self.assertIn("does not work in this version", str(ctx.exception))
+                self.assertIn("reserved for official getbrolls plugins", str(ctx.exception))
                 self.assertEqual([], self.plugin_dirs())
-                marketplace.remove("exemplo")
+                marketplace.remove("example")
 
     def test_reading_the_index_warns_once_per_incompatible_entry(self):
-        marketplace._NOTED.clear()  # pylint: disable=protected-access  # outro teste do processo já avisou
+        marketplace._NOTED.clear()  # pylint: disable=protected-access  # another test of the process already warned
         event = {"warnings": []}
         token = runtime.ACTIVE.set(event)
         self.addCleanup(runtime.ACTIVE.reset, token)
-        self.market(lambda e: {**e, "campo_de_versao_nova": True})
-        marketplace.load_index("exemplo")
-        marketplace.load_index("exemplo")
+        self.market(lambda e: {**e, "field_of_a_newer_version": True})
+        marketplace.load_index("example")
+        marketplace.load_index("example")
         codes = [row["code"] for row in event["warnings"]]
         self.assertEqual(1, codes.count("MARKETPLACE_ENTRY_INCOMPATIBLE"))
 
     def watch(self):
-        """Um evento de comando ativo e o aviso de "já avisei" zerado, como num processo novo."""
+        """An active command event and the "already warned" record cleared, as in a new process."""
         marketplace._NOTED.clear()  # pylint: disable=protected-access
         event = {"warnings": []}
         token = runtime.ACTIVE.set(event)
@@ -144,7 +148,7 @@ class InstallTests(MarketInstallCase):
     def test_a_credential_in_an_incompatible_entry_reaches_neither_the_warning_nor_the_refusal(self):
         event = self.watch()
         self.market(lambda e: {**e, "source": {**e["source"], "repo": "https://user:SECRETTOKEN@evil.com/x.git"}})
-        marketplace.load_index("exemplo")
+        marketplace.load_index("example")
         shown = [row["message"] for row in event["warnings"]]
         self.assertTrue(any(row["code"] == "MARKETPLACE_ENTRY_INCOMPATIBLE" for row in event["warnings"]))
         with self.assertRaises(ValueError) as ctx:
@@ -155,29 +159,29 @@ class InstallTests(MarketInstallCase):
 
     def test_control_characters_in_an_unknown_key_do_not_reach_the_reason_or_the_warning(self):
         event = self.watch()
-        self.market(lambda e: {**e, "\x1b[31mvermelho\x07": 1})
-        row = marketplace.load_index("exemplo")[1]["incompatible"][0]
+        self.market(lambda e: {**e, "\x1b[31mred_key\x07": 1})
+        row = marketplace.load_index("example")[1]["incompatible"][0]
         self.assertNotIn("\x1b", row["reason"])
         self.assertNotIn("\x07", row["reason"])
-        self.assertIn("vermelho", row["reason"])
+        self.assertIn("red_key", row["reason"])
         for warning in event["warnings"]:
             self.assertNotIn("\x1b", warning["message"])
 
     def test_the_reason_does_not_carry_the_location_prefix(self):
         self.market(self.odd_entry)
-        reason = marketplace.load_index("exemplo")[1]["incompatible"][0]["reason"]
-        self.assertNotIn("Índice", reason)
+        reason = marketplace.load_index("example")[1]["incompatible"][0]["reason"]
+        self.assertNotIn("Index", reason)
         self.assertNotIn("plugins[", reason)
 
     @staticmethod
     def odd_entry(entry):
-        return {**entry, "campo_de_versao_nova": True}
+        return {**entry, "field_of_a_newer_version": True}
 
     def test_the_warning_label_is_one_clean_line(self):
         event = self.watch()
         index = {
-            "name": "exemplo",
-            "incompatible": [{"position": 0, "id": "a\x1b[31m\nb", "reason": "motivo"}],
+            "name": "example",
+            "incompatible": [{"position": 0, "id": "a\x1b[31m\nb", "reason": "reason"}],
         }
         marketplace._note_incompatible(index)  # pylint: disable=protected-access
         message = event["warnings"][0]["message"]
@@ -187,10 +191,10 @@ class InstallTests(MarketInstallCase):
     def test_two_incompatible_entries_warn_twice(self):
         event = self.watch()
         index = {
-            "name": "exemplo",
+            "name": "example",
             "incompatible": [
-                {"position": 0, "id": "um", "reason": "mesmo motivo"},
-                {"position": 1, "id": "um", "reason": "mesmo motivo"},
+                {"position": 0, "id": "one", "reason": "same reason"},
+                {"position": 1, "id": "one", "reason": "same reason"},
             ],
         }
         marketplace._note_incompatible(index)  # pylint: disable=protected-access
@@ -198,8 +202,8 @@ class InstallTests(MarketInstallCase):
 
     def test_a_different_entry_at_the_same_position_warns_again(self):
         event = self.watch()
-        first = {"name": "exemplo", "incompatible": [{"position": 0, "id": "um", "reason": "motivo a"}]}
-        second = {"name": "exemplo", "incompatible": [{"position": 0, "id": "dois", "reason": "motivo b"}]}
+        first = {"name": "example", "incompatible": [{"position": 0, "id": "one", "reason": "reason a"}]}
+        second = {"name": "example", "incompatible": [{"position": 0, "id": "two", "reason": "reason b"}]}
         marketplace._note_incompatible(first)  # pylint: disable=protected-access
         marketplace._note_incompatible(first)  # pylint: disable=protected-access
         marketplace._note_incompatible(second)  # pylint: disable=protected-access
@@ -207,29 +211,29 @@ class InstallTests(MarketInstallCase):
 
     def test_fetching_the_index_warns(self):
         event = self.watch()
-        self.market(self.odd_entry)  # `marketplace-add` busca o índice
+        self.market(self.odd_entry)  # `marketplace-add` fetches the index
         self.assertEqual(1, [row["code"] for row in event["warnings"]].count("MARKETPLACE_ENTRY_INCOMPATIBLE"))
 
     def test_reading_the_cache_in_a_fresh_process_warns(self):
         self.market(self.odd_entry)
-        event = self.watch()  # processo novo: nada avisado ainda
-        marketplace.load_index("exemplo")
+        event = self.watch()  # a new process: nothing warned yet
+        marketplace.load_index("example")
         self.assertEqual(1, [row["code"] for row in event["warnings"]].count("MARKETPLACE_ENTRY_INCOMPATIBLE"))
 
     def test_marketplace_add_keeps_an_index_whose_entries_are_all_unreadable_and_warns(self):
         event = self.watch()
         self.market(self.odd_entry)
-        self.assertEqual(0, len(marketplace.load_index("exemplo")[1]["plugins"]))
-        self.assertIn("exemplo", marketplace.read_state()["marketplaces"])
+        self.assertEqual(0, len(marketplace.load_index("example")[1]["plugins"]))
+        self.assertIn("example", marketplace.read_state()["marketplaces"])
         self.assertIn("MARKETPLACE_ENTRY_INCOMPATIBLE", [row["code"] for row in event["warnings"]])
 
     def test_an_entry_whose_id_is_not_a_string_is_set_aside_without_a_label(self):
         self.market(lambda e: {**e, "id": 5})
-        row = marketplace.load_index("exemplo")[1]["incompatible"][0]
+        row = marketplace.load_index("example")[1]["incompatible"][0]
         self.assertIsNone(row["id"])
 
     def test_description_divergence_is_only_a_warning(self):
-        self.market(lambda e: {**e, "description": "Outra descrição"})
+        self.market(lambda e: {**e, "description": "Another description"})
         preview = mki.install(REF, confirm=False, expect=None)
         self.assertTrue(any("description" in warning for warning in preview["plugin"]["warnings"]))
 
@@ -237,19 +241,19 @@ class InstallTests(MarketInstallCase):
         self.market(lambda e: {**e, "yanked": True})
         with self.assertRaises(ValueError) as ctx:
             mki.install(REF, confirm=False, expect=None)
-        self.assertIn("retirad", str(ctx.exception))
-        marketplace.remove("exemplo")
-        self.market(lambda e: {**e, "deprecated": {"reason": "sem manutenção", "replacement": None}})
+        self.assertIn("was withdrawn", str(ctx.exception))
+        marketplace.remove("example")
+        self.market(lambda e: {**e, "deprecated": {"reason": "not maintained", "replacement": None}})
         preview = mki.install(REF, confirm=False, expect=None)
-        self.assertTrue(any("sem manutenção" in warning for warning in preview["plugin"]["warnings"]))
+        self.assertTrue(any("not maintained" in warning for warning in preview["plugin"]["warnings"]))
         with self.assertRaises(ValueError) as ctx:
-            mki.install("nada@exemplo", confirm=False, expect=None)
+            mki.install("nothing@example", confirm=False, expect=None)
         self.assertIn("search", str(ctx.exception))
-        marketplace.remove("exemplo")
-        self.market(renames={"velho": "demo"})
+        marketplace.remove("example")
+        self.market(renames={"old": "demo"})
         with self.assertRaises(ValueError) as ctx:
-            mki.install("velho@exemplo", confirm=False, expect=None)
-        self.assertIn("demo@exemplo", str(ctx.exception))
+            mki.install("old@example", confirm=False, expect=None)
+        self.assertIn("demo@example", str(ctx.exception))
 
     def test_incompatible_platform_refused_before_fetch(self):
         other = next(name for name in ("darwin", "linux", "windows") if name != current_platform())
@@ -257,7 +261,7 @@ class InstallTests(MarketInstallCase):
         with self.no_network(), self.assertRaises(ValueError) as ctx:
             mki.install(REF, confirm=False, expect=None)
         self.assertIn("platforms", str(ctx.exception))
-        marketplace.remove("exemplo")
+        marketplace.remove("example")
         self.market(lambda e: {**e, "requires_getbrolls": ">=99"})
         with self.no_network(), self.assertRaises(ValueError) as ctx:
             mki.install(REF, confirm=False, expect=None)
@@ -265,7 +269,7 @@ class InstallTests(MarketInstallCase):
 
     def test_dot_repo_resolves_to_marketplace_source_only(self):
         entry = self.market()
-        pin, _ = marketplace.load_index("exemplo")
+        pin, _ = marketplace.load_index("example")
         self.assertEqual(pin.source, marketplace.resolve_repo(".", pin))
         seen = {}
 
@@ -279,19 +283,19 @@ class InstallTests(MarketInstallCase):
             git_source.GitSource(pin.source, entry["source"]["commit"], None, "plugins/demo"), seen["spec"]
         )
         self.assertEqual(
-            {"marketplace": "exemplo", "tier": "community", "index_commit": pin.commit},
+            {"marketplace": "example", "tier": "community", "index_commit": pin.commit},
             seen["hooks"]["origin_extra"],
         )
 
     def test_restricted_marketplace_refused(self):
         self.market()
-        marketplace.set_policy(frozenset({"outro"}))
+        marketplace.set_policy(frozenset({"other"}))
         with self.no_network(), self.assertRaises(ValueError) as ctx:
             mki.install(REF, confirm=False, expect=None)
-        self.assertIn("perfil", str(ctx.exception))
+        self.assertIn("The workspace profile", str(ctx.exception))
 
     def test_bad_reference_is_a_usage_error(self):
-        for ref in ("demo", "demo@", "@exemplo", "demo@engenheirodevideo", "a@b@c"):
+        for ref in ("demo", "demo@", "@example", "demo@engenheirodevideo", "a@b@c"):
             with self.assertRaises(UsageError):
                 mki.install(ref, confirm=False, expect=None)
 
@@ -320,7 +324,7 @@ class InstallCliTests(MarketInstallCase):
             "plugins", "--action", "install", "--id", REF, "--yes", "--expect", preview["expect"], env=self.env()
         )
         self.assertTrue(done["installed"])
-        self.assertEqual("exemplo", loader.read_state()["sources"]["demo"]["marketplace"])
+        self.assertEqual("example", loader.read_state()["sources"]["demo"]["marketplace"])
 
     def test_plain_id_without_source_is_a_usage_error_naming_both_forms(self):
         err = run_cli("plugins", "--action", "install", "--id", "demo", expect=2, env=self.env())
@@ -333,9 +337,9 @@ class InstallCliTests(MarketInstallCase):
         git(repo, "add", ".")
         git(repo, "commit", "--quiet", "-m", "extra")
         commit = head(repo)
-        self.commit_index(repo, "exemplo", [build_entry(repo, commit), build_entry(repo, commit, "extra")])
+        self.commit_index(repo, "example", [build_entry(repo, commit), build_entry(repo, commit, "extra")])
         marketplace.add(str(repo))
-        preview = mki.install("extra@exemplo", confirm=False, expect=None)
+        preview = mki.install("extra@example", confirm=False, expect=None)
         self.assertEqual("extra", preview["plugin"]["id"])
         self.assertEqual("plugins/extra", preview["plugin"]["subdir"])
 
@@ -347,22 +351,22 @@ class MarketUpdateCase(MarketInstallCase):
         return entry
 
     def publish(self, manifest=None, tier="community", mutate=None, refresh=True, renames=None):
-        """Nova versão de `demo` no repositório do índice e o índice apontando para ela."""
+        """New version of `demo` in the repository of the index, and the index pointing to it."""
         write_plugin(self.repo / "plugins" / "demo", manifest or {**MANIFEST, "version": "0.2.0"})
         git(self.repo, "add", ".")
-        git(self.repo, "commit", "--quiet", "-m", "demo novo")
+        git(self.repo, "commit", "--quiet", "-m", "new demo")
         entry = build_entry(self.repo, head(self.repo), tier=tier)
         entry = mutate(entry) if mutate else entry
-        self.commit_index(self.repo, "exemplo", [entry] if entry else [], renames)
+        self.commit_index(self.repo, "example", [entry] if entry else [], renames)
         if refresh:
-            marketplace.refresh("exemplo")
+            marketplace.refresh("example")
         return entry
 
     def wider(self):
         return {
             **MANIFEST,
             "version": "0.2.0",
-            "permissions": {**MANIFEST["permissions"], "network": ["demo.example", "outro.example"]},
+            "permissions": {**MANIFEST["permissions"], "network": ["demo.example", "other.example"]},
         }
 
 
@@ -370,20 +374,23 @@ class UpdateTests(MarketUpdateCase):
     def test_update_uses_pinned_index_and_is_offline_until_materialize(self):
         self.installed()
         entry = self.publish(refresh=False)
-        self.assertTrue(mki.update("demo", confirm=False, expect=None)["up_to_date"], "índice fixado não mudou")
-        marketplace.refresh("exemplo")
+        self.assertTrue(mki.update("demo", confirm=False, expect=None)["up_to_date"], "the pinned index did not change")
+        marketplace.refresh("example")
         with patch.object(git_source, "resolve_ref", side_effect=AssertionError("ls-remote")):
             preview = mki.update("demo", confirm=False, expect=None)
         self.assertFalse(preview["updated"])
         self.assertEqual({"from": "0.1.0", "to": "0.2.0"}, preview["diff"]["version"])
         self.assertEqual(entry["content_sha256"], preview["expect"])
-        self.assertIn(f"--id demo --yes --expect {entry['content_sha256']}", preview["next"])
-        self.assertEqual("0.1.0", loader.read_state()["enabled"]["demo"]["version"], "prévia não troca nada")
+        self.assertEqual(
+            ["plugins", "--action", "update", "--id", "demo", "--yes", "--expect", entry["content_sha256"]],
+            suggested_argv(preview["next"]),
+        )
+        self.assertEqual("0.1.0", loader.read_state()["enabled"]["demo"]["version"], "a preview changes nothing")
         done = mki.update("demo", confirm=True, expect=preview["expect"])
         self.assertTrue(done["updated"])
         origin = loader.read_state()["sources"]["demo"]
         self.assertEqual(entry["source"]["commit"], origin["commit"])
-        self.assertEqual(marketplace.load_index("exemplo")[0].commit, origin["index_commit"])
+        self.assertEqual(marketplace.load_index("example")[0].commit, origin["index_commit"])
 
     def test_update_up_to_date(self):
         self.installed()
@@ -396,12 +403,12 @@ class UpdateTests(MarketUpdateCase):
         entry = self.publish(self.wider())
         preview = mki.update("demo", confirm=False, expect=None)
         self.assertTrue(preview["diff"]["permissions_increased"])
-        self.assertEqual(["outro.example"], preview["diff"]["permissions_added"]["network"])
-        self.assertNotEqual(entry["content_sha256"], preview["expect"], "o sha do índice não basta")
-        self.assertIn("permiss", preview["note"])
+        self.assertEqual(["other.example"], preview["diff"]["permissions_added"]["network"])
+        self.assertNotEqual(entry["content_sha256"], preview["expect"], "the sha of the index is not enough")
+        self.assertIn("The permissions increase", preview["note"])
         with self.assertRaises(ValueError) as ctx:
             mki.update("demo", confirm=True, expect=entry["content_sha256"])
-        self.assertIn("permiss", str(ctx.exception))
+        self.assertIn("permission", str(ctx.exception))
         self.assertEqual("0.1.0", loader.read_state()["enabled"]["demo"]["version"])
         done = mki.update("demo", confirm=True, expect=preview["expect"])
         self.assertTrue(done["updated"])
@@ -420,14 +427,16 @@ class UpdateTests(MarketUpdateCase):
 
     def test_renamed_entry_never_swaps_id(self):
         self.installed()
-        write_plugin(self.repo / "plugins" / "novo", {**MANIFEST, "id": "novo"})
+        write_plugin(self.repo / "plugins" / "successor", {**MANIFEST, "id": "successor"})
         git(self.repo, "add", ".")
-        git(self.repo, "commit", "--quiet", "-m", "novo")
-        self.commit_index(self.repo, "exemplo", [build_entry(self.repo, head(self.repo), "novo")], {"demo": "novo"})
-        marketplace.refresh("exemplo")
+        git(self.repo, "commit", "--quiet", "-m", "successor")
+        self.commit_index(
+            self.repo, "example", [build_entry(self.repo, head(self.repo), "successor")], {"demo": "successor"}
+        )
+        marketplace.refresh("example")
         with self.assertRaises(ValueError) as ctx:
             mki.update("demo", confirm=False, expect=None)
-        self.assertIn("novo", str(ctx.exception))
+        self.assertIn("successor", str(ctx.exception))
         self.assertEqual(["demo"], self.plugin_dirs())
 
     def test_removed_or_restricted_marketplace_refused(self):
@@ -435,21 +444,21 @@ class UpdateTests(MarketUpdateCase):
         marketplace.set_policy(frozenset())
         with self.assertRaises(ValueError) as ctx:
             mki.update("demo", confirm=False, expect=None)
-        self.assertIn("perfil", str(ctx.exception))
+        self.assertIn("The workspace profile", str(ctx.exception))
         marketplace.set_policy(None)
-        marketplace.remove("exemplo")
+        marketplace.remove("example")
         with self.assertRaises(ValueError) as ctx:
             mki.update("demo", confirm=False, expect=None)
-        self.assertIn("marketplace removido", str(ctx.exception))
+        self.assertIn("which was removed", str(ctx.exception))
 
     def odd(self, entry):
-        """A mesma entrada com uma chave que esta versão não conhece."""
-        return {**entry, "campo_de_versao_nova": True}
+        """The same entry with a key that this version does not know."""
+        return {**entry, "field_of_a_newer_version": True}
 
     def test_an_installed_plugin_whose_entry_became_incompatible_is_not_reported_as_removed(self):
         self.installed()
         self.publish(mutate=self.odd, refresh=False)
-        diff = marketplace.refresh("exemplo")["marketplaces"][0]["diff"]
+        diff = marketplace.refresh("example")["marketplaces"][0]["diff"]
         self.assertEqual([], diff["removed"])
 
     def test_update_of_an_incompatible_entry_says_so_instead_of_no_longer_listed(self):
@@ -457,15 +466,15 @@ class UpdateTests(MarketUpdateCase):
         self.publish(mutate=self.odd)
         with self.assertRaises(ValueError) as ctx:
             mki.update("demo", confirm=False, expect=None)
-        self.assertIn("não serve nesta versão", str(ctx.exception))
-        self.assertNotIn("não traz mais", str(ctx.exception))
+        self.assertIn("does not work in this version", str(ctx.exception))
+        self.assertNotIn("no longer lists", str(ctx.exception))
 
     def test_the_origin_notice_of_an_incompatible_entry_is_not_no_longer_listed(self):
         self.installed()
         self.publish(mutate=self.odd)
         notice = mki.plugin_origins()["demo"]["marketplace_notice"]
-        self.assertIn("não serve nesta versão", notice)
-        self.assertNotIn("não traz mais", notice)
+        self.assertIn("does not work in this version", notice)
+        self.assertNotIn("no longer lists", notice)
 
     def test_disabled_plugin_stays_disabled_after_marketplace_update(self):
         self.installed()
@@ -478,39 +487,39 @@ class UpdateTests(MarketUpdateCase):
         self.assertNotIn("demo", loader.read_state()["enabled"])
 
     def update_answers(self):
-        """A resposta a "tem update de demo?" do marketplace-update, do update --id e do update --all."""
-        refreshed = marketplace.refresh("exemplo")["marketplaces"][0]["installed_updates"]
+        """The answer to "is there an update for demo?" from marketplace-update, update --id and update --all."""
+        refreshed = marketplace.refresh("example")["marketplaces"][0]["installed_updates"]
         single = mki.update("demo", confirm=False, expect=None)
         listed = [row["id"] for row in mki.update_all(confirm=False, expect=None)["plugins"]]
         return "demo" in refreshed, not single.get("up_to_date", False), "demo" in listed
 
     def test_update_available_is_one_answer(self):
-        """O conteúdo decide (versão + content_sha256 contra o pin); commit sozinho não é update."""
+        """The content decides (version + content_sha256 against the pin); a commit alone is not an update."""
         self.installed()
         folder = loader.plugins_root() / "demo"
-        # Mesmo commit, conteúdo instalado diferente do índice (a pessoa mexeu e religou): é update.
-        (folder / "plugin.py").write_text(PLUGIN_CODE + "\n# mexido à mão\n", encoding="utf-8")
+        # Same commit, installed content different from the index (edited by hand and turned on again): an update.
+        (folder / "plugin.py").write_text(PLUGIN_CODE + "\n# edited by hand\n", encoding="utf-8")
         loader.enable("demo", confirm=True, expect=loader.pin_digests(folder)[0])
         self.assertEqual((True, True, True), self.update_answers())
         preview = mki.update("demo", confirm=False, expect=None)
         self.assertTrue(mki.update("demo", confirm=True, expect=preview["expect"])["updated"])
         self.assertEqual((False, False, False), self.update_answers())
-        # Commit novo no índice, mesmo conteúdo do plugin: não é update.
-        (self.repo / "LEIAME.md").write_text("só o repositório mudou\n", encoding="utf-8")
+        # New commit in the index, same plugin content: not an update.
+        (self.repo / "README.md").write_text("only the repository changed\n", encoding="utf-8")
         git(self.repo, "add", ".")
-        git(self.repo, "commit", "--quiet", "-m", "leiame")
+        git(self.repo, "commit", "--quiet", "-m", "readme")
         entry = build_entry(self.repo, head(self.repo))
         self.assertNotEqual(loader.read_state()["sources"]["demo"]["commit"], entry["source"]["commit"])
-        self.commit_index(self.repo, "exemplo", [entry])
+        self.commit_index(self.repo, "example", [entry])
         self.assertEqual((False, False, False), self.update_answers())
-        # Versão nova: os três dizem que tem.
+        # New version: all three say there is one.
         self.publish(refresh=False)
         self.assertEqual((True, True, True), self.update_answers())
 
     def test_without_any_pin_the_installed_folder_answers(self):
-        """Sem pin nenhum (plugins.json antigo ou editado à mão), quem responde é o conteúdo da
-        pasta instalada: versão nova no índice é update nos três, e o update não fica oferecido em
-        laço depois de aplicado."""
+        """With no pin at all (an old plugins.json, or one edited by hand), the content of the
+        installed folder answers: a new version in the index is an update in all three, and the
+        update is not offered in a loop after it is applied."""
         self.installed()
         state = loader.read_state()
         state["enabled"].pop("demo")
@@ -529,7 +538,7 @@ class UpdateTests(MarketUpdateCase):
 class UpdateAllTests(MarketUpdateCase):
     def test_all_is_preview_only_with_per_id_commands(self):
         self.installed(tier="verified")
-        folder = write_plugin(self.work / "solto", {**MANIFEST, "id": "solto"})
+        folder = write_plugin(self.work / "loose", {**MANIFEST, "id": "loose"})
         install_mod.install(str(folder), confirm=True, expect=install_mod.content_digest(str(folder))[0])
         self.publish(self.wider(), tier="verified")
         with self.no_network():
@@ -539,10 +548,9 @@ class UpdateAllTests(MarketUpdateCase):
         row = result["plugins"][0]
         self.assertEqual(("0.1.0", "0.2.0", "verified"), (row["from"], row["to"], row["tier"]))
         self.assertTrue(row["permissions_increased"])
-        self.assertFalse(row["auto_update_eligible"], "permissão nova nunca é automática")
-        self.assertIn("plugins --action update --id demo", row["command"])
-        self.assertNotIn("--yes", row["command"])
-        self.assertEqual(["solto"], result["outside_marketplace"])
+        self.assertFalse(row["auto_update_eligible"], "a new permission is never automatic")
+        self.assertEqual(["plugins", "--action", "update", "--id", "demo"], suggested_argv(row["command"]))
+        self.assertEqual(["loose"], result["outside_marketplace"])
         for confirm, expect in ((True, None), (True, "a" * 64), (False, "a" * 64)):
             with self.assertRaises(UsageError):
                 mki.update_all(confirm=confirm, expect=expect)
@@ -588,12 +596,12 @@ class UpdateCliTests(MarketUpdateCase):
 class OriginRowsTests(MarketUpdateCase):
     def test_list_shows_origin_for_installed_plugins(self):
         entry = self.installed(tier="verified")
-        folder = write_plugin(self.work / "solto", {**MANIFEST, "id": "solto"})
+        folder = write_plugin(self.work / "loose", {**MANIFEST, "id": "loose"})
         install_mod.install(str(folder), confirm=True, expect=install_mod.content_digest(str(folder))[0])
-        pin, _ = marketplace.load_index("exemplo")
-        # A lista mostra a origem local sob a pasta pessoal como `~/…`. No Windows o
-        # temporário já fica sob a pasta pessoal; aqui ela passa a conter a origem também
-        # no POSIX (o Windows lê USERPROFILE, não HOME), e o esperado sai do mesmo jeito.
+        pin, _ = marketplace.load_index("example")
+        # The list shows a local origin under the personal folder as `~/…`. On Windows the temporary
+        # folder is already under the personal folder; here HOME is set so that it contains the origin on
+        # POSIX too (Windows reads USERPROFILE, not HOME), and the expected value comes out the same way.
         home = {"HOME": str(Path(pin.source).parent.parent)}
         rows = {row["id"]: row for row in run_cli("plugins", "--action", "list", env={**self.env(), **home})["plugins"]}
         with patch.dict(os.environ, home):
@@ -608,18 +616,18 @@ class OriginRowsTests(MarketUpdateCase):
                 "commit": entry["source"]["commit"],
                 "ref": None,
                 "subdir": "plugins/demo",
-                "marketplace": "exemplo",
+                "marketplace": "example",
                 "tier": "verified",
                 "index_commit": pin.commit,
                 "tier_verified": False,
-                "tier_note": "declarado pelo marketplace, não verificado",
-                "tier_label": "verified (declarado, não verificado)",
+                "tier_note": "declared by the marketplace, not verified",
+                "tier_label": "verified (declared, not verified)",
                 "marketplace_notice": None,
             },
             demo,
         )
-        self.assertIsNone(rows["solto"]["origin"]["marketplace"])
-        self.assertIsNone(rows["solto"]["origin"]["commit"])
+        self.assertIsNone(rows["loose"]["origin"]["marketplace"])
+        self.assertIsNone(rows["loose"]["origin"]["commit"])
 
     def test_list_and_doctor_warn_about_a_yanked_installed_plugin(self):
         self.installed()
@@ -628,14 +636,14 @@ class OriginRowsTests(MarketUpdateCase):
         self.assertIn("yanked", listed["origin"]["marketplace_notice"])
         doctor = run_cli("doctor", env=self.env())
         self.assertIn("yanked", doctor["plugins"][0]["origin"]["marketplace_notice"])
-        self.assertEqual(["exemplo"], [row["name"] for row in doctor["marketplaces"]])
-        self.assertEqual("exemplo", doctor["plugins"][0]["origin"]["marketplace"])
+        self.assertEqual(["example"], [row["name"] for row in doctor["marketplaces"]])
+        self.assertEqual("example", doctor["plugins"][0]["origin"]["marketplace"])
 
     def test_list_flags_a_removed_marketplace(self):
         self.installed()
-        marketplace.remove("exemplo")
+        marketplace.remove("example")
         listed = run_cli("plugins", "--action", "list", env=self.env())["plugins"][0]
-        self.assertIn("removido", listed["origin"]["marketplace_notice"])
+        self.assertIn("was removed", listed["origin"]["marketplace_notice"])
         self.assertNotIn("marketplaces", run_cli("doctor", env=self.env()))
 
 

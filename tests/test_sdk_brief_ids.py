@@ -1,4 +1,4 @@
-"""`ctx.brief()` e `ctx.retired_beat_ids()` com beat cujo id não é texto: nada cai, nada some."""
+"""`ctx.brief()` and `ctx.retired_beat_ids()` with a beat whose id is not text: nothing fails, nothing disappears."""
 
 import copy
 import json
@@ -7,8 +7,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import side effect: defines GB_HOME)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import side effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 from getbrolls.sdk import CommandContext
 
@@ -19,12 +19,12 @@ BRIEF = {
     "rights": {"posture": "per_item_evidence", "stock_allowed": False, "notes": None},
     "defaults": {"allowed_sources": ["youtube"], "intent": "literal", "duration_hint_s": 4, "stock": False},
     "beats": [
-        {"id": "c01", "target": "mesa"},
-        {"id": ["c02"], "target": "lista no lugar do id"},
-        {"id": {"x": 1}, "target": "objeto no lugar do id", "retired": True},
-        {"id": 7, "target": "número no lugar do id"},
-        {"id": "c03", "target": "rua", "retired": True},
-        "beat que nem é objeto",
+        {"id": "c01", "target": "table"},
+        {"id": ["c02"], "target": "list in place of the id"},
+        {"id": {"x": 1}, "target": "object in place of the id", "retired": True},
+        {"id": 7, "target": "number in place of the id"},
+        {"id": "c03", "target": "street", "retired": True},
+        "beat that is not even an object",
     ],
 }  # fmt: skip
 
@@ -45,7 +45,7 @@ class UnhashableBeatIdTests(unittest.TestCase):
         data = CommandContext("demo", self.project).brief()
         assert data is not None
         expected = copy.deepcopy(BRIEF["beats"])
-        del expected[4]  # só o c03 (texto, aposentado) sai
+        del expected[4]  # only c03 (text, retired) leaves
         self.assertEqual(expected, data["beats"])
 
     def test_retired_ids_list_only_text_ids(self):
@@ -56,7 +56,7 @@ class UnhashableBeatIdTests(unittest.TestCase):
         ctx = CommandContext("demo", self.project)
         first = ctx.brief()
         assert first is not None
-        first["beats"][1]["id"].append("mexido")
+        first["beats"][1]["id"].append("changed")
         again = ctx.brief()
         assert again is not None
         self.assertEqual(["c02"], again["beats"][1]["id"])

@@ -1,0 +1,3 @@
+# Findings of gitleaks that are not secrets, one fingerprint per line (commit:file:rule:line). Each needs its reason.
+# A test that a target with a key in it is hidden: the value is the alphabet and the digits in order.
+0d0def1546cb626be9b9c37d655554d0de2875ee:tests/test_effects.py:generic-api-key:603

@@ -1,6 +1,6 @@
-"""`scripts/bump_version.py` contra uma cópia temporária das fontes de versão.
+"""`scripts/bump_version.py` against a temporary copy of the version sources.
 
-Nunca toca a árvore real: toda escrita acontece numa raiz criada por `setUp`.
+Never touches the real tree: every write happens in a root created by `setUp`.
 """
 
 import contextlib
@@ -15,7 +15,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _paths import ROOT
 
 # isort: split
@@ -33,7 +33,7 @@ CLONE_URL = f"https://github.com/{REPO}.git"
 SKILL_TEXT = (
     "---\nname: demo\nmetadata:\n  version: "
     f'"{OLD}"\n  updated: "2026-01-01"\n---\n'
-    f"{ROOT_SYNC_COMMENT}\nCorpo do skill.\n"
+    f"{ROOT_SYNC_COMMENT}\nBody of the skill.\n"
 )
 
 
@@ -42,20 +42,13 @@ def _dump(data) -> str:
 
 
 class BumpFixture(unittest.TestCase):
-    """Raiz temporária com todas as fontes de versão em `OLD`."""
+    """Temporary root with every version source at `OLD`."""
 
     def setUp(self):
         self.root = Path(tempfile.mkdtemp(prefix="gb-bump-cli-")).resolve()
         self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
         self.put("scripts/getbrolls/__init__.py", f'"""x."""\n__version__ = "{OLD}"\n')
-        self.put("package.json", _dump({"name": "x", "version": OLD}))
         self.put("packaging/npm/package.json", _dump({"name": "y", "version": OLD, "bin": {"y": "bin/y.js"}}))
-        self.put(
-            "package-lock.json",
-            _dump(
-                {"name": "x", "version": OLD, "packages": {"": {"version": OLD}, "node_modules/a": {"version": "9"}}}
-            ),
-        )
         self.put(".claude-plugin/plugin.json", _dump({"name": "x", "version": OLD}))
         self.put(".claude-plugin/marketplace.json", _dump({"plugins": [{"name": "x", "version": OLD}]}))
         self.put("SKILL.md", SKILL_TEXT)
@@ -71,14 +64,15 @@ class BumpFixture(unittest.TestCase):
             f"/plugin marketplace add {REPO}#v{OLD}\ngit clone --branch v{OLD} --depth 1 {CLONE_URL}\n"
             f'requires = "=={OLD}"\n',
         )
-        self.put("docs/QUALITY.md", f"# Qualidade e evidências — GET B-ROLLS {OLD}\n\ntexto\n")
-        self.put(
-            "docs/MANUAL.md",
-            (
-                f"# Manual\n\nVersão {OLD}.\n{REPO}#v{OLD}\ngit clone --branch v{OLD} --depth 1 {CLONE_URL}\n"
-                f"# getbrolls {OLD} (Python 3.12.4; dados: wheel)\n"
-            ),
-        )
+        self.put("docs/QUALITY.md", f"# Quality and evidence: GET B-ROLLS {OLD}\n\ntext\n")
+        for name, word in (("docs/MANUAL.md", "Version"), ("docs/MANUAL.pt-BR.md", "Versão")):
+            self.put(
+                name,
+                (
+                    f"# Manual\n\n{word} {OLD}.\n{REPO}#v{OLD}\ngit clone --branch v{OLD} --depth 1 {CLONE_URL}\n"
+                    f"# getbrolls {OLD} (Python 3.12.4; data: wheel)\n"
+                ),
+            )
         self.put("schemas/a.schema.json", '{\n  "$id": "https://old.example/x/schemas/a.schema.json"\n}\n')
         shutil.copy(ROOT / "scripts" / "gen_skill_mirror.py", self.root / "scripts" / "gen_skill_mirror.py")
 
@@ -108,16 +102,10 @@ class BumpWriteTests(BumpFixture):
     def test_write_rewrites_every_source_and_the_mirror(self):
         code, out, _ = self.run_main(NEW, "--date", DATE)
         self.assertEqual(0, code)
-        self.assertEqual(f"versão atualizada para {NEW}.\n", out)
+        self.assertEqual(f"version updated to {NEW}.\n", out)
         self.assertIn(f'__version__ = "{NEW}"', self.get("scripts/getbrolls/__init__.py"))
-        self.assertEqual({"name": "x", "version": NEW}, json.loads(self.get("package.json")))
         self.assertEqual(
             {"name": "y", "version": NEW, "bin": {"y": "bin/y.js"}}, json.loads(self.get("packaging/npm/package.json"))
-        )
-        lock = json.loads(self.get("package-lock.json"))
-        self.assertEqual(
-            (NEW, NEW, "9"),
-            (lock["version"], lock["packages"][""]["version"], lock["packages"]["node_modules/a"]["version"]),
         )
         self.assertEqual(NEW, json.loads(self.get(".claude-plugin/plugin.json"))["version"])
         self.assertEqual(NEW, json.loads(self.get(".claude-plugin/marketplace.json"))["plugins"][0]["version"])
@@ -127,13 +115,14 @@ class BumpWriteTests(BumpFixture):
         self.assertIn(f"badge/version-{NEW}-blue", self.get("README.pt-BR.md"))
         self.assertIn(f'alt="Versão {NEW}"', self.get("README.pt-BR.md"))
         self.assertIn(f'alt="Version {NEW}"', self.get("README.md"))
-        self.assertIn(f"GET B-ROLLS {NEW}\n", self.get("docs/QUALITY.md"))
-        self.assertIn(f"\nVersão {NEW}.\n", self.get("docs/MANUAL.md"))
+        self.assertIn(f"# Quality and evidence: GET B-ROLLS {NEW}\n", self.get("docs/QUALITY.md"))
+        self.assertIn(f"\nVersion {NEW}.\n", self.get("docs/MANUAL.md"))
+        self.assertIn(f"\nVersão {NEW}.\n", self.get("docs/MANUAL.pt-BR.md"))
         schema_id = f"{bump_version.SCHEMA_ID_BASE}/v{NEW}/schemas/a.schema.json"
         self.assertEqual('{\n  "$id": "' + schema_id + '"\n}\n', self.get("schemas/a.schema.json"))
-        # o espelho foi gerado pelo script copiado: prefixo e comentário fixo
+        # the mirror was generated by the copied script: prefix and fixed comment
         mirror = self.get("skills/get-brolls/SKILL.md")
-        self.assertIn("<!-- Gerado a partir do SKILL.md da raiz", mirror)
+        self.assertIn("<!-- Generated from the root SKILL.md", mirror)
         self.assertIn(f'version: "{NEW}"', mirror)
 
     def test_the_install_references_move_with_the_version_and_nothing_else(self):
@@ -144,7 +133,8 @@ class BumpWriteTests(BumpFixture):
                 self.assertNotIn(OLD, text)
                 self.assertIn(NEW, text)
         self.assertIn(f'requires = "=={NEW}"', self.get("docs/GUIDE.md"))
-        self.assertIn(f"getbrolls {NEW} (Python 3.12.4; dados: wheel)", self.get("docs/MANUAL.md"))
+        for manual in ("docs/MANUAL.md", "docs/MANUAL.pt-BR.md"):
+            self.assertIn(f"getbrolls {NEW} (Python 3.12.4; data: wheel)", self.get(manual), manual)
         self.assertIn(f"git clone --branch v{NEW} --depth 1 {CLONE_URL}", self.get("README.pt-BR.md"))
 
     def test_versions_of_other_projects_and_other_keys_stay_byte_identical(self):
@@ -169,7 +159,7 @@ class BumpWriteTests(BumpFixture):
         self.assertEqual(0, self.run_main(NEW, "--check")[0])
 
     def put_official(self, folder: str) -> None:
-        """A ponte HyperFrames em `OLD`, copiada para `folder` (uma das pastas oficiais)."""
+        """The HyperFrames bridge at `OLD`, copied to `folder` (one of the official folders)."""
         source = ROOT / "plugins" / "bridges" / "hyperframes"
         manifest = (source / "getbrolls-plugin.json").read_text(encoding="utf-8")
         current = f'"version": "{__version__}"'
@@ -194,7 +184,7 @@ class BumpWriteTests(BumpFixture):
         self.assertEqual(0, self.run_main(NEW, "--date", DATE)[0])
         after_first = self.snapshot()
         code, out, _ = self.run_main(NEW, "--check")
-        self.assertEqual((0, f"todas as fontes coerentes com a versão {NEW}.\n"), (code, out))
+        self.assertEqual((0, f"every source matches version {NEW}.\n"), (code, out))
         self.assertEqual(0, self.run_main(NEW, "--date", DATE)[0])
         self.assertEqual(after_first, self.snapshot())
 
@@ -208,14 +198,6 @@ class BumpWriteTests(BumpFixture):
             self.assertEqual(0, self.run_main(NEW)[0])
         self.assertIn('updated: "2031-02-03"', self.get("SKILL.md"))
 
-    def test_package_lock_without_root_entry_only_bumps_the_top_level(self):
-        self.put("package-lock.json", _dump({"version": OLD, "packages": {"node_modules/a": {"version": "9"}}}))
-        (lock_target,) = (target for target in bump_version.targets(self.root) if target.name == "package-lock.json")
-        lock_target.write(self.root, NEW, DATE)
-        lock = json.loads(self.get("package-lock.json"))
-        self.assertEqual(NEW, lock["version"])
-        self.assertEqual({"node_modules/a": {"version": "9"}}, lock["packages"])
-
 
 class BumpCheckTests(BumpFixture):
     def test_check_lists_every_divergent_source_and_writes_nothing(self):
@@ -223,12 +205,10 @@ class BumpCheckTests(BumpFixture):
         code, out, err = self.run_main(NEW, "--check")
         self.assertEqual(1, code)
         self.assertEqual("", out)
-        self.assertTrue(err.startswith(f"fora de sincronia com a versão {NEW}:\n"))
+        self.assertTrue(err.startswith(f"out of sync with version {NEW}:\n"))
         for name in (
             "scripts/getbrolls/__init__.py",
-            "package.json",
             "packaging/npm/package.json",
-            "package-lock.json",
             ".claude-plugin/plugin.json",
             ".claude-plugin/marketplace.json",
             "SKILL.md",
@@ -236,6 +216,7 @@ class BumpCheckTests(BumpFixture):
             "README.md",
             "docs/QUALITY.md",
             "docs/MANUAL.md",
+            "docs/MANUAL.pt-BR.md",
             "schemas/a.schema.json",
         ):
             self.assertIn(f"  - {name}\n", err)
@@ -243,17 +224,17 @@ class BumpCheckTests(BumpFixture):
 
     def test_check_flags_a_single_stale_source_only(self):
         self.assertEqual(0, self.run_main(NEW, "--date", DATE)[0])
-        self.put("docs/MANUAL.md", self.get("docs/MANUAL.md").replace(f"Versão {NEW}.", f"Versão {OLD}."))
+        self.put("docs/MANUAL.md", self.get("docs/MANUAL.md").replace(f"Version {NEW}.", f"Version {OLD}."))
         code, _, err = self.run_main(NEW, "--check")
         self.assertEqual(1, code)
-        self.assertEqual(f"fora de sincronia com a versão {NEW}:\n  - docs/MANUAL.md\n", err)
+        self.assertEqual(f"out of sync with version {NEW}:\n  - docs/MANUAL.md\n", err)
 
     def test_check_flags_an_install_reference_left_behind(self):
         self.assertEqual(0, self.run_main(NEW, "--date", DATE)[0])
         self.put("AGENTS.md", f"| Plugin | `/plugin marketplace add {REPO}#v{OLD}` |\n")
         code, _, err = self.run_main(NEW, "--check")
         self.assertEqual(
-            (1, f"fora de sincronia com a versão {NEW}:\n  - AGENTS.md (referências de instalação)\n"), (code, err)
+            (1, f"out of sync with version {NEW}:\n  - AGENTS.md (installation references)\n"), (code, err)
         )
 
     def test_check_flags_one_stale_occurrence_among_current_ones(self):
@@ -261,30 +242,30 @@ class BumpCheckTests(BumpFixture):
         self.put("docs/GUIDE.md", self.get("docs/GUIDE.md") + f"git clone --branch v{OLD} --depth 1 {CLONE_URL}\n")
         code, _, err = self.run_main(NEW, "--check")
         self.assertEqual(1, code)
-        self.assertIn("  - docs/GUIDE.md (referências de instalação)\n", err)
+        self.assertIn("  - docs/GUIDE.md (installation references)\n", err)
 
     def test_check_flags_a_file_that_lost_its_references(self):
         self.assertEqual(0, self.run_main(NEW, "--date", DATE)[0])
-        self.put("docs/GUIDE.md", "sem referências\n")
+        self.put("docs/GUIDE.md", "no references\n")
         code, _, err = self.run_main(NEW, "--check")
         self.assertEqual(1, code)
-        self.assertIn("  - docs/GUIDE.md (referências de instalação)\n", err)
+        self.assertIn("  - docs/GUIDE.md (installation references)\n", err)
 
     def test_check_flags_a_stale_mirror(self):
         self.assertEqual(0, self.run_main(NEW, "--date", DATE)[0])
-        self.put("skills/get-brolls/SKILL.md", "editado a mão\n")
+        self.put("skills/get-brolls/SKILL.md", "edited by hand\n")
         code, _, err = self.run_main(NEW, "--check")
         self.assertEqual(1, code)
         self.assertIn("  - skills/get-brolls/SKILL.md\n", err)
 
     def test_check_treats_missing_markers_as_divergence(self):
-        self.put("scripts/getbrolls/__init__.py", "sem versão\n")
+        self.put("scripts/getbrolls/__init__.py", "no version\n")
         self.put("SKILL.md", "---\nname: x\n---\n<!-- c -->\n")
-        self.put("README.pt-BR.md", "sem badge\n")
-        self.put("docs/QUALITY.md", "# outro título\n")
-        self.put("docs/MANUAL.md", "sem linha\n")
+        self.put("README.pt-BR.md", "no badge\n")
+        self.put("docs/QUALITY.md", "# another title\n")
+        self.put("docs/MANUAL.md", "no line\n")
         self.put(".claude-plugin/marketplace.json", _dump({"plugins": []}))
-        self.put("schemas/a.schema.json", "{ não é json")
+        self.put("schemas/a.schema.json", "{ not json")
         self.put("schemas/list.schema.json", "[1]")
         code, _, err = self.run_main(OLD, "--check")
         self.assertEqual(1, code)
@@ -299,7 +280,7 @@ class BumpCheckTests(BumpFixture):
             "schemas/list.schema.json",
         ):
             self.assertIn(f"  - {name}\n", err)
-        self.assertNotIn("  - package.json\n", err)
+        self.assertNotIn("  - packaging/npm/package.json\n", err)
 
     def test_check_schema_that_is_unreadable_is_divergent(self):
         target = bump_version.schema_targets(self.root)[0]
@@ -308,7 +289,7 @@ class BumpCheckTests(BumpFixture):
 
 
 class NextVersionTests(BumpFixture):
-    """Os documentos de verdade, copiados para a raiz temporária, seguem a versão seguinte sem sobrar a atual."""
+    """The real documents, copied to the temporary root, move to the next version with no trace of the current one."""
 
     def test_bumping_the_real_documents_to_the_next_patch_leaves_no_trace_of_the_current_version(self):
         major, minor, patch = (int(part) for part in __version__.split("."))
@@ -331,7 +312,7 @@ class BumpRefusalTests(BumpFixture):
         for bad in ("1.2", "v1.2.3", "1.2.3-rc1", ""):
             code, out, err = self.run_main(bad, "--date", DATE)
             self.assertEqual((2, ""), (code, out), bad)
-            self.assertEqual(f"versão inválida: {bad!r} (esperado X.Y.Z)\n", err)
+            self.assertEqual(f"the version is not valid: {bad!r} (expected X.Y.Z)\n", err)
         self.assertEqual(before, self.snapshot())
 
     def test_invalid_date_is_refused_with_exit_2_also_in_check_mode(self):
@@ -339,7 +320,7 @@ class BumpRefusalTests(BumpFixture):
         for extra in ((), ("--check",)):
             code, _, err = self.run_main(NEW, "--date", "06/05/2026", *extra)
             self.assertEqual(2, code)
-            self.assertEqual("data inválida: '06/05/2026' (esperado AAAA-MM-DD)\n", err)
+            self.assertEqual("the date is not valid: '06/05/2026' (expected YYYY-MM-DD)\n", err)
         self.assertEqual(before, self.snapshot())
 
     def assert_write_refused(self, relative: str, text: str, message: str):
@@ -348,46 +329,46 @@ class BumpRefusalTests(BumpFixture):
             bump_version.run(self.root, NEW, DATE, check=False)
 
     def test_init_without_version(self):
-        self.assert_write_refused("scripts/getbrolls/__init__.py", "x = 1\n", "__version__ não encontrado")
+        self.assert_write_refused("scripts/getbrolls/__init__.py", "x = 1\n", "__version__ not found")
 
     def test_skill_without_metadata_version(self):
-        self.assert_write_refused("SKILL.md", "---\nname: x\n---\ncorpo\n", r"metadata\.version não encontrado")
+        self.assert_write_refused("SKILL.md", "---\nname: x\n---\nbody\n", r"metadata\.version not found")
 
     def test_skill_without_updated(self):
         self.assert_write_refused(
-            "SKILL.md", f'---\nmetadata:\n  version: "{OLD}"\n---\ncorpo\n', r"metadata\.updated não encontrado"
+            "SKILL.md", f'---\nmetadata:\n  version: "{OLD}"\n---\nbody\n', r"metadata\.updated not found"
         )
 
     def test_readme_without_badge_url(self):
-        self.assert_write_refused("README.pt-BR.md", 'alt="Versão 1.0.0"\n', "badge de versão não encontrado")
+        self.assert_write_refused("README.pt-BR.md", 'alt="Versão 1.0.0"\n', "version badge not found")
 
     def test_readme_without_alt(self):
-        self.assert_write_refused("README.md", f"badge/version-{OLD}-blue\n", "alt=.Version X.Y.Z. não encontrado")
+        self.assert_write_refused("README.md", f"badge/version-{OLD}-blue\n", "alt=.Version X.Y.Z. not found")
 
     def test_quality_without_title(self):
-        self.assert_write_refused("docs/QUALITY.md", "# outro\n", "título de versão não encontrado")
+        self.assert_write_refused("docs/QUALITY.md", "# other\n", "version title not found")
 
     def test_manual_without_version_line(self):
-        self.assert_write_refused("docs/MANUAL.md", "# Manual\n", "linha de versão não encontrada")
+        self.assert_write_refused("docs/MANUAL.md", "# Manual\n", "version line not found")
 
     def test_a_reference_document_without_its_references_is_refused(self):
         self.assert_write_refused(
-            "docs/GUIDE.md", f"/plugin marketplace add {REPO}#v{OLD}\n", "referência 'clone' não encontrada"
+            "docs/GUIDE.md", f"/plugin marketplace add {REPO}#v{OLD}\n", "reference 'clone' not found"
         )
 
     def test_schema_without_id(self):
-        self.assert_write_refused("schemas/a.schema.json", '{"type": "object"}\n', r"\$id não encontrado")
+        self.assert_write_refused("schemas/a.schema.json", '{"type": "object"}\n', r"\$id not found")
 
     def test_mirror_generation_failure_surfaces_the_generator_error(self):
         self.put("SKILL.md", SKILL_TEXT.replace(ROOT_SYNC_COMMENT + "\n", ""))
-        with self.assertRaisesRegex(ValueError, "(?s)gen_skill_mirror.py falhou: .*achou 0"):
+        with self.assertRaisesRegex(ValueError, "(?s)gen_skill_mirror.py failed: .*found 0"):
             bump_version.run(self.root, NEW, DATE, check=False)
 
     def test_mirror_generation_failure_without_stderr_falls_back_to_stdout(self):
-        fake = subprocess.CompletedProcess([], 1, stdout="saída\n", stderr="")
+        fake = subprocess.CompletedProcess([], 1, stdout="output\n", stderr="")
         with (
             mock.patch.object(bump_version.subprocess, "run", return_value=fake),
-            self.assertRaisesRegex(ValueError, "falhou: saída"),
+            self.assertRaisesRegex(ValueError, "failed: output"),
         ):
             bump_version.MIRROR_TARGET.write(self.root, NEW, DATE)
 
@@ -402,7 +383,7 @@ class BumpEntryPointTests(BumpFixture):
             with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
                 code = bump_version.main([NEW, "--check"])
         self.assertEqual(1, code)
-        self.assertIn("  - package.json\n", err.getvalue())
+        self.assertIn("  - packaging/npm/package.json\n", err.getvalue())
 
     def test_script_runs_as_a_program(self):
         result = subprocess.run(
@@ -413,7 +394,7 @@ class BumpEntryPointTests(BumpFixture):
             check=False,
         )
         self.assertEqual(1, result.returncode)
-        self.assertIn("fora de sincronia com a versão 2.3.4", result.stderr)
+        self.assertIn("out of sync with version 2.3.4", result.stderr)
 
     def test_utf8_output_reconfigures_streams_and_tolerates_plain_ones(self):
         fake = mock.Mock()

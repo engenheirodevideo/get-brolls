@@ -1,18 +1,18 @@
-"""Manifesto getbrolls-plugin.json: forma, compatibilidade e recusas explícitas."""
+"""getbrolls-plugin.json manifest: shape, compatibility and explicit refusals."""
 
 import json
 import tempfile
 import unittest
 from pathlib import Path
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 from getbrolls.sdk.manifest import ManifestError, compatibility_problem, read_manifest, satisfies
 
 BASE = {
     "id": "acme_drive",
-    "name": "Acervo Acme",
+    "name": "Acme Archive",
     "version": "1.0.0",
     "sdk_api": 1,
     "requires_getbrolls": ">=2.5,<2.7",
@@ -23,7 +23,7 @@ BASE = {
 
 
 def write_plugin(root, manifest, folder=None, entry=True):
-    path = Path(root) / (folder or manifest.get("id", "sem_id"))
+    path = Path(root) / (folder or manifest.get("id", "no_id"))
     path.mkdir(parents=True, exist_ok=True)
     (path / "getbrolls-plugin.json").write_text(json.dumps(manifest), encoding="utf-8")
     if entry:
@@ -44,12 +44,12 @@ class ManifestTests(unittest.TestCase):
         cases = {
             "id": {**BASE, "id": "Acme"},
             "version": {**BASE, "version": "1.0"},
-            "entry": {**BASE, "entry": "../fora.py"},
-            "contributes": {**BASE, "contributes": {"providers": ["Nome Ruim"]}},
+            "entry": {**BASE, "entry": "../outside.py"},
+            "contributes": {**BASE, "contributes": {"providers": ["Bad Name"]}},
             "network": {**BASE, "permissions": {"network": ["https://api.acme.example"]}},
             "env": {**BASE, "permissions": {"env": ["acme_token"]}},
             "description": {**BASE, "description": 123},
-            "desconhecido": {**BASE, "desconhecido": 1},
+            "unknown": {**BASE, "unknown": 1},
             "core": {**BASE, "id": "core"},
         }
         for label, manifest in cases.items():
@@ -63,7 +63,7 @@ class ManifestTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, self.assertRaises(ManifestError) as caught:
             read_manifest(write_plugin(tmp, manifest))
         self.assertIn("hooks", str(caught.exception))
-        self.assertIn("ainda não é suportado", str(caught.exception))
+        self.assertIn("is not supported yet", str(caught.exception))
 
     def test_exporters_and_resolvers_are_supported(self):
         manifest = {**BASE, "contributes": {"exporters": ["acme_drive_html"], "resolvers": ["acme_drive"]}}
@@ -76,11 +76,11 @@ class ManifestTests(unittest.TestCase):
         manifest = {**BASE, "contributes": {"asset_kinds": ["acme_drive"]}}
         with tempfile.TemporaryDirectory() as tmp, self.assertRaises(ManifestError) as caught:
             read_manifest(write_plugin(tmp, manifest))
-        self.assertIn("contributes só aceita", str(caught.exception))
+        self.assertIn("contributes only accepts", str(caught.exception))
 
     def test_folder_must_match_id_when_installed(self):
         with tempfile.TemporaryDirectory() as tmp, self.assertRaises(ManifestError):
-            read_manifest(write_plugin(tmp, BASE, folder="outra_pasta"))
+            read_manifest(write_plugin(tmp, BASE, folder="other_folder"))
 
     def test_missing_entry_file_is_refused(self):
         with tempfile.TemporaryDirectory() as tmp, self.assertRaises(ManifestError):

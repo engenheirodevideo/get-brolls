@@ -1,4 +1,4 @@
 interface:
   display_name: "GET B-ROLLS — ENGENHEIRO DE VÍDEO"
-  short_description: "Coleta de B-rolls e revisão com prévias"
-  default_prompt: "Use $get-brolls para coletar B-rolls para meu vídeo. Comece me entrevistando sobre o vídeo antes de buscar qualquer coisa, monte o brief e me confirme, depois busque fontes literais, gere as prévias e pare para eu aprovar. Não use banco de stock sem eu pedir."
+  short_description: "B-roll collection and review with previews"
+  default_prompt: "Use $get-brolls to collect B-roll for my video. Start by interviewing me about the video before you search for anything, write the brief and confirm it with me, then search for literal sources, generate the previews and stop so that I can approve them. Do not use stock libraries unless I ask."

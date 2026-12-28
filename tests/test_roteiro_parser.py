@@ -1,10 +1,10 @@
-"""ROTEIRO.md: frontmatter restrito, cenas, diretivas e estimativa."""
+"""ROTEIRO.md: restricted frontmatter (a closed subset), scenes, directives and estimate."""
 
 import unittest
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 from getbrolls import roteiro
 
@@ -14,7 +14,7 @@ VALID_HEAD = [
     "genero: reels",
     'aspecto: "9:16"',
     "duracao_alvo_s: 45",
-    'tema: "IA: editando reels #1"',
+    'tema: "AI: editing reels #1"',
     "legenda: true",
     "---",
 ]
@@ -22,13 +22,13 @@ VALID_HEAD = [
 
 class FrontmatterTests(unittest.TestCase):
     def test_valid_frontmatter(self):
-        meta, body, errors = roteiro.parse_frontmatter([*VALID_HEAD, "## Gancho"])
+        meta, body, errors = roteiro.parse_frontmatter([*VALID_HEAD, "## Hook"])
         self.assertEqual(errors, [])
         self.assertEqual(body, 8)
         self.assertEqual(meta["genero"], "reels")
         self.assertEqual(meta["aspecto"], "9:16")
         self.assertEqual(meta["duracao_alvo_s"], 45)
-        self.assertEqual(meta["tema"], "IA: editando reels #1")
+        self.assertEqual(meta["tema"], "AI: editing reels #1")
         self.assertIs(meta["legenda"], True)
         self.assertEqual(meta["status"], "draft")
 
@@ -39,7 +39,7 @@ class FrontmatterTests(unittest.TestCase):
         self.assertEqual(meta["aspecto"], "9:16")
 
     def test_comment_lines_are_ignored(self):
-        head = [*VALID_HEAD[:2], "# comentário", *VALID_HEAD[2:]]
+        head = [*VALID_HEAD[:2], "# comment", *VALID_HEAD[2:]]
         _, _, errors = roteiro.parse_frontmatter(head)
         self.assertEqual(errors, [])
 
@@ -51,7 +51,7 @@ class FrontmatterTests(unittest.TestCase):
                 _, _, errors = roteiro.parse_frontmatter(head)
                 self.assertEqual(1, len(errors))
                 self.assertIn("duracao_alvo_s", errors[0][1])
-                self.assertIn("5 a 600", errors[0][1])
+                self.assertIn("from 5 to 600", errors[0][1])
 
     def test_errors_carry_line_numbers(self):
         cases = {
@@ -59,24 +59,24 @@ class FrontmatterTests(unittest.TestCase):
             'aspecto: "4:5"': "aspecto",
             "duracao_alvo_s: 3": "duracao_alvo_s",
             "duracao_alvo_s: ²": "duracao_alvo_s",
-            "legenda: talvez": "legenda",
+            "legenda: maybe": "legenda",
             "cliente: Acme Corp": "slug",
-            "estilo: rampa_e_whip": "slug",
-            "Tema: outro": "chave `Tema`: use `tema`",
-            "  - item": "lista",
-            "status: gravado": "status",
+            "estilo: ramp_and_whip": "slug",
+            "Tema: other": "key `Tema`: use `tema`",
+            "  - item": "a list",
+            "status: recorded": "status",
         }
         for line, fragment in cases.items():
             with self.subTest(line=line):
-                # Tira a linha válida da mesma chave: o erro tem que vir da regra do campo,
-                # não de "chave repetida".
+                # Takes out the valid line of the same key: the error has to come from the rule of the field,
+                # not from "repeated key".
                 key = line.split(":", maxsplit=1)[0].strip()
                 head = [x for x in VALID_HEAD[:-1] if not x.startswith(key + ":")] + [line, "---"]
                 _, _, errors = roteiro.parse_frontmatter(head)
                 self.assertTrue(errors, line)
                 self.assertEqual(errors[0][0], len(head) - 1)
                 self.assertIn(fragment, errors[0][1])
-                self.assertNotIn("repetida", errors[0][1])
+                self.assertNotIn("is repeated", errors[0][1])
 
     def test_obsidian_properties_are_ignored_with_their_lists(self):
         head = [
@@ -87,29 +87,29 @@ class FrontmatterTests(unittest.TestCase):
             "  - get-brolls",
             "  - reels",
             "aliases:",
-            "- Roteiro do reels",
+            "- Script of the reel",
             "",
-            "  - outro nome",
+            "  - another name",
             "cssclasses: [wide]",
             "Data de publicação: 2026-10-01",
             "publish: false",
             "---",
         ]
-        meta, body, errors = roteiro.parse_frontmatter([*head, "## Gancho"])
+        meta, body, errors = roteiro.parse_frontmatter([*head, "## Hook"])
         self.assertEqual([], errors)
         self.assertEqual(len(head), body)
         self.assertEqual({"genero", "aspecto", "duracao_alvo_s", "tema", "legenda", "status"}, set(meta))
 
     def test_typos_of_get_brolls_keys_are_errors_with_a_suggestion(self):
         cases = {
-            "Tema: outro": "chave `Tema`: use `tema`",
-            "LEGENDA: false": "chave `LEGENDA`: use `legenda`",
-            "duração_alvo_s: 30": "chave `duração_alvo_s`: use `duracao_alvo_s`",
-            "Duracao Alvo S: 30": "chave `Duracao Alvo S`: use `duracao_alvo_s`",
-            "direção: rampa-e-whip": '"direção" agora se chama "estilo": troque `direção:` por `estilo:`',
-            "legendas: false": "chave desconhecida `legendas`: quis dizer `legenda`?",
-            'aspeto: "16:9"': "chave desconhecida `aspeto`: quis dizer `aspecto`?",
-            "client: acme": "chave desconhecida `client`: quis dizer `cliente`?",
+            "Tema: other": "key `Tema`: use `tema`",
+            "LEGENDA: false": "key `LEGENDA`: use `legenda`",
+            "duração_alvo_s: 30": "key `duração_alvo_s`: use `duracao_alvo_s`",
+            "Duracao Alvo S: 30": "key `Duracao Alvo S`: use `duracao_alvo_s`",
+            "direção: ramp-and-whip": '"direção" is now called "estilo": replace `direção:` with `estilo:`',
+            "legendas: false": "unknown key `legendas`: did you mean `legenda`?",
+            'aspeto: "16:9"': "unknown key `aspeto`: did you mean `aspecto`?",
+            "client: acme": "unknown key `client`: did you mean `cliente`?",
         }
         for line, message in cases.items():
             with self.subTest(line=line):
@@ -135,13 +135,13 @@ class FrontmatterTests(unittest.TestCase):
         head = [*VALID_HEAD[:-1], "tags: x", "status: draft", "  - item", "---"]
         _, _, errors = roteiro.parse_frontmatter(head)
         self.assertEqual([(len(head) - 1, errors[0][1])], errors)
-        self.assertIn("lista", errors[0][1])
+        self.assertIn("a list", errors[0][1])
 
     def test_client_and_direction_are_slugs_in_meta(self):
-        head = [*VALID_HEAD[:-1], "cliente: acme-corp", 'estilo: "rampa-e-whip"', "---"]
+        head = [*VALID_HEAD[:-1], "cliente: acme-corp", 'estilo: "ramp-and-whip"', "---"]
         meta, _, errors = roteiro.parse_frontmatter(head)
         self.assertEqual([], errors)
-        self.assertEqual(("acme-corp", "rampa-e-whip"), (meta["cliente"], meta["estilo"]))
+        self.assertEqual(("acme-corp", "ramp-and-whip"), (meta["cliente"], meta["estilo"]))
         meta, _, _ = roteiro.parse_frontmatter(VALID_HEAD)
         self.assertNotIn("cliente", meta)
         self.assertNotIn("estilo", meta)
@@ -150,41 +150,42 @@ class FrontmatterTests(unittest.TestCase):
         head = [line for line in VALID_HEAD if not line.startswith("tema")]
         head = [*head[:-1], "tema:", "---"]
         _, _, errors = roteiro.parse_frontmatter(head)
-        self.assertIn("valor", errors[0][1])
+        self.assertIn("needs a value", errors[0][1])
 
     def test_repeated_key_is_error(self):
         head = [*VALID_HEAD[:-1], "genero: reels", "---"]
         _, _, errors = roteiro.parse_frontmatter(head)
-        self.assertIn("repetida", errors[0][1])
+        self.assertIn("is repeated", errors[0][1])
 
     def test_missing_required_and_missing_fence(self):
         _, _, errors = roteiro.parse_frontmatter(["---", "type: roteiro", "---"])
         messages = " ".join(m for _, m in errors)
         self.assertIn("genero", messages)
         self.assertIn("tema", messages)
-        _, _, errors = roteiro.parse_frontmatter(["## Gancho"])
+        _, _, errors = roteiro.parse_frontmatter(["## Hook"])
         self.assertIn("---", errors[0][1])
 
     def test_fold(self):
         self.assertEqual(roteiro.fold("  Música ÉPICA "), "musica epica")
 
 
+# One line stays in Portuguese, with accents: scripts in Portuguese go through the same parser.
 BODY = """
-## Gancho <!-- c01 -->
+## Hook <!-- c01 -->
 [A-ROLL]
-[LETTERING: "A IA editou | em 3 min" | neon]
+[LETTERING: "The AI edited | in 3 min" | neon]
 Você não precisa passar 4 horas editando.
 
-## Problema <!-- c02 -->
-[b-roll: timeline cheia de cortes]
-Todo mundo trava [risos] na mesma parte.
-[texto](https://exemplo.com) e [[Nota]] ficam na fala.
+## Problem <!-- c02 -->
+[b-roll: timeline full of cuts]
+Everybody gets stuck [laughs] in the same part.
+[text](https://example.com) and [[Note]] stay in the line.
 
-## Prova
-[FRAME SPLIT: tela do get-brolls | Apresentador]
+## Proof
+[FRAME SPLIT: screen of get-brolls | Presenter]
 [sfx: whoosh]
 [hf:zoom-in: 1.2]
-Eu digo o tema e ele entrega.
+I say the topic and it delivers.
 """
 
 
@@ -195,59 +196,59 @@ def _doc(body=BODY):
 class SceneTests(unittest.TestCase):
     def test_parses_scenes_directives_and_speech(self):
         doc = roteiro.parse(_doc(), plugins=frozenset({"hf"}))
-        self.assertEqual([s.title for s in doc.scenes], ["Gancho", "Problema", "Prova"])
+        self.assertEqual([s.title for s in doc.scenes], ["Hook", "Problem", "Proof"])
         self.assertEqual([s.scene_id for s in doc.scenes], ["c01", "c02", None])
-        gancho, problema, prova = doc.scenes
-        self.assertEqual(gancho.layout.kind, "A-ROLL")
-        self.assertEqual(gancho.layers[0].kind, "LETTERING")
-        self.assertEqual(gancho.layers[0].args, ("A IA editou | em 3 min", "neon"))
-        self.assertEqual(problema.layout.kind, "BROLL")
-        self.assertEqual(problema.layout.args, ("timeline cheia de cortes",))
-        self.assertIn("[risos]", problema.speech)
-        self.assertIn("[[Nota]]", problema.speech)
-        self.assertEqual(prova.layout.kind, "SPLIT")
-        self.assertEqual(prova.layout.args, ("tela do get-brolls", "Apresentador"))
-        self.assertEqual(prova.layers[0].kind, "SFX")
-        self.assertEqual(prova.extensions[0].plugin, "hf")
-        self.assertEqual(prova.extensions[0].name, "zoom-in")
-        self.assertEqual(prova.extensions[0].args, ("1.2",))
-        self.assertEqual(prova.line, 20)
+        hook, problem, proof = doc.scenes
+        self.assertEqual(hook.layout.kind, "A-ROLL")
+        self.assertEqual(hook.layers[0].kind, "LETTERING")
+        self.assertEqual(hook.layers[0].args, ("The AI edited | in 3 min", "neon"))
+        self.assertEqual(problem.layout.kind, "BROLL")
+        self.assertEqual(problem.layout.args, ("timeline full of cuts",))
+        self.assertIn("[laughs]", problem.speech)
+        self.assertIn("[[Note]]", problem.speech)
+        self.assertEqual(proof.layout.kind, "SPLIT")
+        self.assertEqual(proof.layout.args, ("screen of get-brolls", "Presenter"))
+        self.assertEqual(proof.layers[0].kind, "SFX")
+        self.assertEqual(proof.extensions[0].plugin, "hf")
+        self.assertEqual(proof.extensions[0].name, "zoom-in")
+        self.assertEqual(proof.extensions[0].args, ("1.2",))
+        self.assertEqual(proof.line, 20)
 
     def test_direction_directives_are_reserved(self):
         for line in (
-            "[DIRECAO: montagem-no-ritmo]",
-            "[direção: respiro]",
+            "[DIRECAO: cut-on-the-beat]",
+            "[direção: breath]",
             "[Transição: whip]",
             "[TRANSICAO]",
-            "[ritmo: rápido]",
+            "[ritmo: fast]",
             "[VELOCIDADE: 2x]",
             "[direcao:whip]",
         ):
             with self.subTest(line=line), self.assertRaises(roteiro.RoteiroError) as caught:
-                roteiro.parse(_doc(f"## A\n[A-ROLL]\n{line}\nOi.\n"), plugins=frozenset())
-            self.assertIn("reservado para a próxima versão", str(caught.exception))
+                roteiro.parse(_doc(f"## A\n[A-ROLL]\n{line}\nHi.\n"), plugins=frozenset())
+            self.assertIn("is reserved for the next version", str(caught.exception))
 
     def test_reserved_names_without_a_colon_are_refused_too(self):
-        for line in ("[TRANSIÇÃO whip]", "[velocidade 2x]", "[RITMO — rápido]", "[direção respiro]"):
+        for line in ("[TRANSIÇÃO whip]", "[velocidade 2x]", "[RITMO — fast]", "[direção breath]"):
             with self.subTest(line=line), self.assertRaises(roteiro.RoteiroError) as caught:
-                roteiro.parse(_doc(f"## A\n[A-ROLL]\n{line}\nOi.\n"), plugins=frozenset())
-            self.assertIn("reservado para a próxima versão", str(caught.exception))
+                roteiro.parse(_doc(f"## A\n[A-ROLL]\n{line}\nHi.\n"), plugins=frozenset())
+            self.assertIn("is reserved for the next version", str(caught.exception))
 
     def test_a_note_that_only_starts_like_a_reserved_name_is_still_a_note(self):
-        body = "## A\n[A-ROLL]\n[ritmo acelerado aqui]\n[velocidade da luz]\nOi.\n"
+        body = "## A\n[A-ROLL]\n[ritmo acelerado aqui]\n[velocidade da luz]\nHi.\n"
         doc = roteiro.parse(_doc(body), plugins=frozenset())
         self.assertEqual(("ritmo acelerado aqui", "velocidade da luz"), doc.scenes[0].notes)
 
     def test_directive_errors(self):
         cases = {
-            "## Sem layout\nSó fala.\n": "layout",
-            "## Dois\n[A-ROLL]\n[BROLL: x]\n": "mais de um layout",
+            "## Nothing on screen\nOnly a line.\n": "layout",
+            "## Two\n[A-ROLL]\n[BROLL: x]\n": "more than one layout",
             "## X\n[SPLTI: a | b]\n": "SPLIT",
-            "## X\n[SPLIT: só um lado]\n": "dois lados",
-            "## X\n[BROLL]\n": "alvo",
-            "## X\n[A-ROLL]\n[LETTERING: sem aspas]\n": "aspas",
+            "## X\n[SPLIT: one side only]\n": "two sides",
+            "## X\n[BROLL]\n": "needs a target",
+            "## X\n[A-ROLL]\n[LETTERING: no quotes]\n": "in quotes",
             "## X <!-- c01 -->\n[A-ROLL]\n## Y <!-- c01 -->\n[A-ROLL]\n": "c01",
-            "texto solto antes\n## X\n[A-ROLL]\n": "fora de cena",
+            "loose words before\n## X\n[A-ROLL]\n": "text outside a scene",
         }
         for body, fragment in cases.items():
             with self.subTest(body=body):
@@ -260,67 +261,67 @@ class SceneTests(unittest.TestCase):
         body = "\n## X <!-- c01 -->\n[A-ROLL]\n## Y <!-- c01 -->\n[A-ROLL]\n"
         with self.assertRaises(roteiro.RoteiroError) as ctx:
             roteiro.parse(_doc(body))
-        self.assertIn("linhas 10 e 12", str(ctx.exception))
+        self.assertIn("lines 10 and 12", str(ctx.exception))
 
     def test_three_digit_ids_and_h1(self):
-        doc = roteiro.parse(_doc("\n# Título do vídeo\n## X <!-- c100 -->\n[A-ROLL]\n"))
+        doc = roteiro.parse(_doc("\n# Title of the video\n## X <!-- c100 -->\n[A-ROLL]\n"))
         self.assertEqual(doc.scenes[0].scene_id, "c100")
 
     def test_markdown_lines_are_never_directives(self):
-        body = "\n## X\n[A-ROLL]\n- [ ] tarefa\n[link](https://a.b)\n[[Wiki]]\n"
+        body = "\n## X\n[A-ROLL]\n- [ ] task\n[link](https://a.b)\n[[Wiki]]\n"
         doc = roteiro.parse(_doc(body))
-        self.assertIn("- [ ] tarefa", doc.scenes[0].speech)
+        self.assertIn("- [ ] task", doc.scenes[0].speech)
 
 
 class EstimateTests(unittest.TestCase):
     def test_formula_minimum_and_notes(self):
         self.assertEqual(roteiro.estimate(""), (2.0, False))
-        self.assertEqual(roteiro.estimate("uma palavra"), (1.5, False))
-        self.assertEqual(roteiro.estimate(" ".join(["palavra"] * 25)), (10.0, False))
-        self.assertEqual(roteiro.estimate("duas palavras [risos] [pausa longa aqui]"), (1.5, False))
+        self.assertEqual(roteiro.estimate("one word"), (1.5, False))
+        self.assertEqual(roteiro.estimate(" ".join(["word"] * 25)), (10.0, False))
+        self.assertEqual(roteiro.estimate("two words [laughs] [long pause here]"), (1.5, False))
 
     def test_cap_and_target_warning(self):
-        duration, over = roteiro.estimate(" ".join(["palavra"] * 400))
+        duration, over = roteiro.estimate(" ".join(["word"] * 400))
         self.assertEqual((duration, over), (120.0, True))
-        long_body = "\n## X\n[A-ROLL]\n" + " ".join(["palavra"] * 400) + "\n"
+        long_body = "\n## X\n[A-ROLL]\n" + " ".join(["word"] * 400) + "\n"
         doc = roteiro.parse(_doc(long_body))
         text = " ".join(doc.warnings)
-        self.assertIn("divida a cena", text)
+        self.assertIn("split the scene", text)
         self.assertIn("duracao_alvo_s", text)
 
 
 class ObsidianCommentTests(unittest.TestCase):
-    """`%%comentário%%` some no modo leitura do Obsidian: a revisão não veria o texto que viraria fala."""
+    """`%%comment%%` vanishes in the reading view of Obsidian: the review would miss text that becomes a line."""
 
-    MESSAGE = "comentário do Obsidian (%%) esconde texto da revisão"
+    MESSAGE = "an Obsidian comment (%%) hides text from the review"
 
     def test_percent_in_the_frontmatter_is_not_a_comment(self):
-        text = "\n".join(VALID_HEAD).replace("editando reels #1", "100%% certo") + "\n\n## A\n[A-ROLL]\nOi.\n"
-        self.assertEqual(roteiro.parse(text, plugins=frozenset()).meta["tema"], "IA: 100%% certo")
+        text = "\n".join(VALID_HEAD).replace("editing reels #1", "100%% right") + "\n\n## A\n[A-ROLL]\nHi.\n"
+        self.assertEqual(roteiro.parse(text, plugins=frozenset()).meta["tema"], "AI: 100%% right")
 
     def test_percent_comment_anywhere_in_the_body_is_an_error(self):
         cases = {
-            "\n## A\n[A-ROLL]\nOi %%escondido%% tchau.\n": 12,
-            "\n## A\n[A-ROLL]\n%%\nescondido\n%%\n": 12,
-            "\n## A %%x%%\n[A-ROLL]\nOi.\n": 10,
-            "\n# Título %%x%%\n## A\n[A-ROLL]\n": 10,
+            "\n## A\n[A-ROLL]\nHi %%hidden%% bye.\n": 12,
+            "\n## A\n[A-ROLL]\n%%\nhidden\n%%\n": 12,
+            "\n## A %%x%%\n[A-ROLL]\nHi.\n": 10,
+            "\n# Title %%x%%\n## A\n[A-ROLL]\n": 10,
         }
         for body, line in cases.items():
             with self.subTest(body=body):
                 with self.assertRaises(roteiro.RoteiroError) as ctx:
                     roteiro.parse(_doc(body), plugins=frozenset())
-                self.assertIn(f"linha {line}: {self.MESSAGE}", str(ctx.exception))
+                self.assertIn(f"line {line}: {self.MESSAGE}", str(ctx.exception))
 
 
 class TakePrefixTests(unittest.TestCase):
-    """Take que começa com `a-`/`b-` colidiria com o nome do lado do SPLIT (`c03-a-t2`)."""
+    """A take that starts with `a-`/`b-` would collide with the name of the side of the SPLIT (`c03-a-t2`)."""
 
     def test_take_starting_with_a_side_prefix_is_rejected(self):
         for take in ("a-1", "B-final"):
             with self.subTest(take=take):
                 with self.assertRaises(roteiro.RoteiroError) as ctx:
                     roteiro.parse(_doc(f"\n## A\n[A-ROLL: {take}]\n"), plugins=frozenset())
-                self.assertIn(f'take "{take.lower()}" começa com "a-" ou "b-"', str(ctx.exception))
+                self.assertIn(f'take "{take.lower()}" starts with "a-" or "b-"', str(ctx.exception))
         self.assertIsNotNone(roteiro.take_problem("a-1"))
         self.assertIsNone(roteiro.take_problem("ab-1"))
         self.assertIsNone(roteiro.take_problem("t-a"))
@@ -328,6 +329,6 @@ class TakePrefixTests(unittest.TestCase):
 
 class ExtensionQuotedTests(unittest.TestCase):
     def test_extension_arguments_keep_their_quoted_flags(self):
-        text = _doc('\n## A\n[A-ROLL]\n[hf:zoom-in: "1.2" | forte]\nOi.\n')
+        text = _doc('\n## A\n[A-ROLL]\n[hf:zoom-in: "1.2" | strong]\nHi.\n')
         ext = roteiro.parse(text, plugins=frozenset({"hf"})).scenes[0].extensions[0]
-        self.assertEqual((ext.args, ext.quoted), (("1.2", "forte"), (True, False)))
+        self.assertEqual((ext.args, ext.quoted), (("1.2", "strong"), (True, False)))

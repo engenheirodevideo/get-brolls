@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use GET B-ROLLS in your work, please cite it with the information below."
+title: "GET B-ROLLS"
+type: software
+abstract: "An open source AI video editing tool for AI agents. It finds the exact B-roll for each line of a script, cuts only the exact moment and files every clip in the right folder, with source and credits."
+authors:
+  - given-names: Bruno
+    family-names: Moreira
+    alias: zbrunomoreira
+repository-code: "https://github.com/engenheirodevideo/get-brolls"
+url: "https://engenheirodevideo.com.br/get-brolls/"
+license: AGPL-3.0-only
+keywords:
+  - b-roll
+  - ai-video-editing
+  - ai-agents
+  - agent-skills
+  - video-production
+  - storyboard

@@ -10,7 +10,7 @@
     "legenda": true,
     "duracao_alvo_s": null,
     "genero": "reels",
-    "tema": "IA <editando> reels",
+    "tema": "AI <editing> reels",
     "projeto_id": null,
     "cliente": null,
     "estilo": null,
@@ -22,7 +22,7 @@
   "scenes": [
     {
       "id": "c01",
-      "title": "Gancho < script >alert(1)< /script >",
+      "title": "Hook < script >alert(1)< /script >",
       "line": 7,
       "start_s": 0.0,
       "duration_s": 5.2,
@@ -67,8 +67,8 @@
         {
           "kind": "LETTERING",
           "args": [
-            "3x mais <3 rápido>",
-            "destaque"
+            "3x more <3 fast>",
+            "highlight"
           ],
           "quoted": [
             true,
@@ -78,8 +78,8 @@
           "anchor": 1,
           "word_offset": 8,
           "at_s": 3.782,
-          "text": "3x mais <3 rápido>",
-          "name": "destaque",
+          "text": "3x more <3 fast>",
+          "name": "highlight",
           "media_id": null,
           "component_status": "pending",
           "ref": null
@@ -105,13 +105,13 @@
       ],
       "extensions": [],
       "direction": [],
-      "speech_clean": "Eu digo o tema < /script> e ele acha.\nCorta e entrega.",
+      "speech_clean": "I say the topic < /script> and it finds.\nCut and deliver.",
       "notes": [],
-      "content_hash": "82d492cdacf74ff53c6dc9a117ccf91d03f9614fb4ba589ff864131dbd5ea7d1"
+      "content_hash": "135ca05c0a290b72c5d5608d440435ce299d811b5ba373978ab1fa00a6816230"
     },
     {
       "id": "c02",
-      "title": "Problema",
+      "title": "Problem",
       "line": 14,
       "start_s": 5.2,
       "duration_s": 2.0,
@@ -121,7 +121,7 @@
       "layout": {
         "kind": "BROLL",
         "args": [
-          "timeline cheia"
+          "full timeline"
         ],
         "quoted": [
           false
@@ -131,7 +131,7 @@
           {
             "slot": "main",
             "role": "broll",
-            "text": "timeline cheia",
+            "text": "full timeline",
             "beat_id": "c02",
             "take": null,
             "prompt": null,
@@ -183,8 +183,8 @@
           "at_s": 7.2
         },
         {
-          "plugin": "outro",
-          "name": "brilho",
+          "plugin": "other",
+          "name": "glow",
           "args": [],
           "quoted": [],
           "line": 19,
@@ -194,13 +194,13 @@
         }
       ],
       "direction": [],
-      "speech_clean": "Horas cortando vídeo na mão.",
+      "speech_clean": "Hours cutting one café video.",
       "notes": [],
-      "content_hash": "4727b055abdbbe5ee57e12b5173e7f06f9fbeaac1fe62be4cc3193439b99edf6"
+      "content_hash": "fb83b2937bec65e7825fcbf7f31b1af5370b4ed321395ce4a3b76764515643ab"
     },
     {
       "id": "c03",
-      "title": "Prova",
+      "title": "Proof",
       "line": 21,
       "start_s": 7.2,
       "duration_s": 4.0,
@@ -210,7 +210,7 @@
       "layout": {
         "kind": "SPLIT",
         "args": [
-          "tela do get-brolls",
+          "get-brolls screen",
           "A-ROLL"
         ],
         "quoted": [
@@ -222,7 +222,7 @@
           {
             "slot": "a",
             "role": "broll",
-            "text": "tela do get-brolls",
+            "text": "get-brolls screen",
             "beat_id": "c03-a",
             "take": null,
             "prompt": null,
@@ -250,7 +250,7 @@
         {
           "kind": "COMP",
           "args": [
-            "grafico"
+            "chart"
           ],
           "quoted": [
             false
@@ -260,7 +260,7 @@
           "word_offset": 5,
           "at_s": 11.2,
           "text": null,
-          "name": "grafico",
+          "name": "chart",
           "media_id": null,
           "component_status": "pending",
           "ref": null
@@ -268,13 +268,13 @@
       ],
       "extensions": [],
       "direction": [],
-      "speech_clean": "Ele acha, corta e organiza.",
+      "speech_clean": "It finds, cuts and organizes.",
       "notes": [],
-      "content_hash": "e0314765017fae0a485ae7c930a9a670b800d9dc97dd22fb75bf58cae4ce1765"
+      "content_hash": "a89877b647275ca7c5a8616f2db8c36f1d589b51a996eb6af380cfa30b1a2156"
     },
     {
       "id": "c04",
-      "title": "Dupla",
+      "title": "Pair",
       "line": 26,
       "start_s": 11.2,
       "duration_s": 3.9,
@@ -323,13 +323,13 @@
       "layers": [],
       "extensions": [],
       "direction": [],
-      "speech_clean": "Nós dois falando.",
+      "speech_clean": "We both talk.",
       "notes": [],
-      "content_hash": "61fb8acba2322f132095ab2bd3977e9102a063a33856e8c62aa1661024dc52a2"
+      "content_hash": "77a21a9fe5bde8fc3412a69ceaf7d10b871cf6e16d20fb9b9d83194529104b09"
     },
     {
       "id": "c05",
-      "title": "Marca",
+      "title": "Brand",
       "line": 30,
       "start_s": 15.1,
       "duration_s": 2.0,
@@ -339,7 +339,7 @@
       "layout": {
         "kind": "FULL",
         "args": [
-          "selo"
+          "seal"
         ],
         "quoted": [
           false
@@ -349,11 +349,11 @@
           {
             "slot": "main",
             "role": "brand",
-            "text": "selo",
+            "text": "seal",
             "beat_id": null,
             "take": null,
             "prompt": null,
-            "media_id": "asset:marca:selo",
+            "media_id": "asset:marca:seal",
             "extra_media_ids": []
           }
         ]
@@ -385,11 +385,11 @@
       "direction": [],
       "speech_clean": "",
       "notes": [],
-      "content_hash": "44b239e9c571ea705c7f5b95e4669324a2a00e26c7557ea67fb7c9c93f3f24ff"
+      "content_hash": "c3e0fd0d2f98165064cab7ea1ec4e411dbe886d32f806726da61d89be4899f7c"
     },
     {
       "id": "c06",
-      "title": "Cartela",
+      "title": "Card",
       "line": 34,
       "start_s": 17.1,
       "duration_s": 2.0,
@@ -399,7 +399,7 @@
       "layout": {
         "kind": "FULL",
         "args": [
-          "Comenta BROLL"
+          "Comment BROLL"
         ],
         "quoted": [
           true
@@ -409,7 +409,7 @@
           {
             "slot": "main",
             "role": "card",
-            "text": "Comenta BROLL",
+            "text": "Comment BROLL",
             "beat_id": null,
             "take": null,
             "prompt": null,
@@ -426,11 +426,11 @@
       "direction": [],
       "speech_clean": "",
       "notes": [],
-      "content_hash": "69a20c133e32adc63853ac0a8aa8398feb327beb0fec70da54534aea00786041"
+      "content_hash": "2fe74d6e563c479a3919cb7b8dcf6a64e889e3295b5735a054b0a974d8fb1d17"
     },
     {
       "id": "c07",
-      "title": "Depoimento",
+      "title": "Testimonial",
       "line": 37,
       "start_s": 19.1,
       "duration_s": 1.5,
@@ -440,7 +440,7 @@
       "layout": {
         "kind": "UGC",
         "args": [
-          "moça no café"
+          "woman at the café"
         ],
         "quoted": [
           false
@@ -450,10 +450,10 @@
           {
             "slot": "main",
             "role": "presenter",
-            "text": "UGC: moça no café",
+            "text": "UGC: woman at the café",
             "beat_id": null,
             "take": null,
-            "prompt": "moça no café",
+            "prompt": "woman at the café",
             "media_id": "aroll:c07",
             "extra_media_ids": []
           }
@@ -467,9 +467,9 @@
       "layers": [],
       "extensions": [],
       "direction": [],
-      "speech_clean": "Testei e amei.",
+      "speech_clean": "I loved it.",
       "notes": [],
-      "content_hash": "26eb405a0b1b2828bc1e570d0b5210fdb2468317839798867fa27a08118e716a"
+      "content_hash": "e49550e757c957f64da498bd19666e82c4d3d81520babb20f73c9d4747c54bd3"
     },
     {
       "id": "c08",
@@ -511,7 +511,7 @@
         {
           "kind": "LETTERING",
           "args": [
-            "Siga"
+            "Follow"
           ],
           "quoted": [
             true
@@ -520,7 +520,7 @@
           "anchor": "fim",
           "word_offset": 3,
           "at_s": 22.1,
-          "text": "Siga",
+          "text": "Follow",
           "name": null,
           "media_id": null,
           "component_status": null,
@@ -529,9 +529,9 @@
       ],
       "extensions": [],
       "direction": [],
-      "speech_clean": "Segue para mais.",
+      "speech_clean": "Follow for more.",
       "notes": [],
-      "content_hash": "03c65d8a5d00b95ed37850b6f30e97027a9129afaee90f44124ef98885252744"
+      "content_hash": "67b98ae97db948fc99e64cad0e9c4b64a2b9dbe82d8880319f8cfdfad2ebc825"
     }
   ],
   "media": {
@@ -544,11 +544,11 @@
       "available": true,
       "problem": null,
       "has_audio": null,
-      "sha256": "abababababababababababababababababababababababababababababababab",
+      "sha256": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881",
       "duration_s": 4.5,
       "width": 1080,
       "height": 1920,
-      "credit": "Clipe pexels:1 — pexels (https://example.com/1)",
+      "credit": "Clip pexels:1 — pexels (https://example.com/1)",
       "expected": null
     },
     "clip:pixabay:2": {
@@ -560,7 +560,7 @@
       "available": true,
       "problem": null,
       "has_audio": null,
-      "sha256": "abababababababababababababababababababababababababababababababab",
+      "sha256": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881",
       "duration_s": 4.5,
       "width": 1080,
       "height": 1920,
@@ -628,7 +628,7 @@
       "duration_s": null,
       "width": null,
       "height": null,
-      "credit": "Licença informada pelo plugin exporter_example: media-use bgm [x](http://a)",
+      "credit": "License reported by the plugin exporter_example: media-use bgm [x](http://a)",
       "expected": null
     },
     "aroll:c03": {
@@ -679,7 +679,7 @@
       "credit": null,
       "expected": null
     },
-    "asset:marca:selo": {
+    "asset:marca:seal": {
       "kind": "image",
       "source": "asset",
       "store": "getbrolls",
@@ -692,7 +692,7 @@
       "duration_s": null,
       "width": null,
       "height": null,
-      "credit": "Selo — CC0 (freesound)",
+      "credit": "Seal — CC0 (freesound)",
       "expected": null
     },
     "aroll:c07": {
@@ -745,14 +745,14 @@
     }
   },
   "warnings": [
-    "c02: fala sem narração gravada (grave aroll/c02.mp4|mov|m4v)",
-    "c02: diretiva [outro:brilho] não é tratada pelo exporter exporter_example",
-    "c03: b-roll sem clipe coletado (beat c03-a)",
-    "c04: duas vozes na mesma cena: só o lado esquerdo tem som",
-    "c05: Plugin exporter_example: sfx pop não achado",
-    "c05: SFX \"pop\" pendente (não achei em sfx)",
-    "c07: A-ROLL não gravado (grave aroll/c07.(mp4|mov|m4v))",
-    "c08: marca \"logo\" pendente (ponha o arquivo em assets/marca/logo.<png|svg|webp|jpg|jpeg|mp4|mov>)",
-    "c08: fala sem narração gravada (grave aroll/c08.mp4|mov|m4v)"
+    "c02: script line without a recorded narration (record aroll/c02.mp4|mov|m4v)",
+    "c02: the directive [other:glow] is not handled by the exporter exporter_example",
+    "c03: B-roll without a collected clip (beat c03-a)",
+    "c04: two voices in the same scene: only the left side has sound",
+    "c05: Plugin exporter_example: sfx pop not found",
+    "c05: SFX \"pop\" is pending (not found in sfx)",
+    "c07: A-ROLL not recorded (record aroll/c07.(mp4|mov|m4v))",
+    "c08: brand \"logo\" is pending (put the file in assets/marca/logo.<png|svg|webp|jpg|jpeg|mp4|mov>)",
+    "c08: script line without a recorded narration (record aroll/c08.mp4|mov|m4v)"
   ]
 }

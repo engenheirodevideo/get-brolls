@@ -1,10 +1,10 @@
-"""Registro tipado: nomes, donos, colisões e rollback por dono."""
+"""Typed registry: names, owners, collisions and rollback per owner."""
 
 import unittest
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 from getbrolls import presets, providers
 from getbrolls.sdk.contracts import CORE, ProviderCapabilities
@@ -39,7 +39,7 @@ class RegistryTests(unittest.TestCase):
         reg = Registry()
         reg.add_provider(FakeProvider("youtube"))
         with self.assertRaises(RegistryError) as caught:
-            reg.add_provider(FakeProvider("youtube"), owner="intruso")
+            reg.add_provider(FakeProvider("youtube"), owner="intruder")
         self.assertIn("core", str(caught.exception))
         self.assertEqual(CORE, reg.owner("provider", "youtube"))
 
@@ -47,8 +47,8 @@ class RegistryTests(unittest.TestCase):
         reg = Registry()
         reg.add_provider(FakeProvider("youtube", url_hosts=("youtu.be",)))
         with self.assertRaises(RegistryError):
-            reg.add_provider(FakeProvider("outro", url_hosts=("youtu.be",)), owner="outro")
-        self.assertIsNone(reg.provider("outro"))
+            reg.add_provider(FakeProvider("other", url_hosts=("youtu.be",)), owner="other")
+        self.assertIsNone(reg.provider("other"))
         found = reg.provider_for_host("youtu.be")
         assert found is not None
         self.assertEqual("youtube", found.name)
@@ -58,8 +58,8 @@ class RegistryTests(unittest.TestCase):
         for bad in ("YouTube", "x", "a-b", "1abc"):
             with self.assertRaises(RegistryError):
                 reg.add_provider(FakeProvider(bad))
-        broken = FakeProvider("sem_caps")
-        broken.capabilities = {"search": True}  # type: ignore[assignment]  # propositalmente fora do contrato
+        broken = FakeProvider("no_caps")
+        broken.capabilities = {"search": True}  # type: ignore[assignment]  # outside the contract on purpose
         with self.assertRaises(RegistryError):
             reg.add_provider(broken)
 
@@ -67,14 +67,14 @@ class RegistryTests(unittest.TestCase):
         reg = Registry()
         reg.add_preset(
             "acme",
-            "https://acme.example/licenca",
-            "Condições — verifique a página da fonte: https://acme.example/licenca",
+            "https://acme.example/license",
+            "Conditions; check the source page: https://acme.example/license",
         )
         preset = reg.preset("acme")
         assert preset is not None
-        self.assertEqual("https://acme.example/licenca", preset.url)
+        self.assertEqual("https://acme.example/license", preset.url)
         with self.assertRaises(RegistryError):
-            reg.add_preset("ruim", "https://x.example", "Pode usar à vontade.")
+            reg.add_preset("bad", "https://x.example", "Use it freely.")
 
     def test_remove_owner_rolls_back_everything_of_that_owner(self):
         reg = Registry()
@@ -83,7 +83,7 @@ class RegistryTests(unittest.TestCase):
         reg.add_preset(
             "acme_drive",
             "https://acme.example",
-            "x — verifique a página da fonte: https://acme.example",
+            "x; check the source page: https://acme.example",
             owner="acme_drive",
         )
         reg.remove_owner("acme_drive")
@@ -101,7 +101,7 @@ class BuiltinProvidersTests(unittest.TestCase):
     def test_builtins_are_registered_in_canonical_order_owned_by_core(self):
 
         reg = get_registry()
-        # `direct_stream` e `embedded_player` (2.6.0) entram no fim: a ordem das fontes da 2.5 não muda.
+        # `direct_stream` and `embedded_player` (2.6.0) go at the end: the order of the 2.5 sources does not change.
         expected = (
             "youtube",
             "instagram",
@@ -137,7 +137,8 @@ class BuiltinProvidersTests(unittest.TestCase):
         )
         self.assertEqual("browser-cdn-pairs / yt-dlp", caps["instagram"]["transport"])
         self.assertEqual("local", caps["local"]["seek"])
-        self.assertFalse(caps["commons"]["resolve_url"])
+        self.assertTrue(caps["commons"]["resolve_url"])
+        self.assertFalse(caps["pexels"]["resolve_url"])
         self.assertEqual("PEXELS_API_KEY", caps["pexels"]["env_key"])
         self.assertNotIn("plugin", caps["pexels"])
 
@@ -164,8 +165,8 @@ class BuiltinPresetsTests(unittest.TestCase):
     def test_unknown_preset_is_a_clear_error(self):
 
         with self.assertRaises(ValueError) as caught:
-            presets.get("inexistente")
-        self.assertIn("inexistente", str(caught.exception))
+            presets.get("nonexistent")
+        self.assertIn("nonexistent", str(caught.exception))
 
 
 if __name__ == "__main__":

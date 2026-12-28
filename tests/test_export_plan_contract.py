@@ -1,4 +1,4 @@
-"""Contrato do plano de export: política de evolução, schema publicado aberto e plano de exemplo."""
+"""Export plan contract: evolution policy, open published schema and sample plan."""
 
 import json
 import re
@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import side effect: defines GB_HOME)  # pylint: disable=unused-import
 from _paths import ROOT
 from _schemas import example_plan, published, strict
 
@@ -22,7 +22,7 @@ TAG_ID = re.compile(
 
 
 def _objects(node, path="$"):
-    """Todo sub-schema de objeto (com `properties`) do schema, com o caminho."""
+    """Every object sub-schema (with `properties`) of the schema, with its path."""
     if not isinstance(node, dict):
         return []
     found = [(path, node)] if "properties" in node else []
@@ -34,35 +34,35 @@ def _objects(node, path="$"):
 
 
 EXTENSION = {
-    "plugin": "exemplo", "name": "zoom", "args": [], "quoted": [], "line": 1, "anchor": 0, "word_offset": 0,
+    "plugin": "example", "name": "zoom", "args": [], "quoted": [], "line": 1, "anchor": 0, "word_offset": 0,
     "at_s": 0.0,
 }  # fmt: skip
 
 
 def _targets(plan):
-    """Um objeto de cada nível do plano, para receber uma chave nova."""
+    """One object from each level of the plan, to receive a new key."""
     scene = plan["scenes"][0]
     scene["extensions"].append(dict(EXTENSION))
     plan["meta"]["fps"] = {"num": 30, "den": 1}
     plan["meta"]["canvas"] = {"width": 1080, "height": 1920}
     return {
-        "topo": plan,
+        "top": plan,
         "meta": plan["meta"],
         "fps": plan["meta"]["fps"],
         "canvas": plan["meta"]["canvas"],
-        "cena": scene,
+        "scene": scene,
         "layout": scene["layout"],
-        "vaga": scene["layout"]["slots"][0],
-        "palavra": next(s for s in plan["scenes"] if s["words_timed"])["words_timed"][0],
-        "camada": scene["layers"][0],
-        "extensão": scene["extensions"][-1],
-        "mídia": next(iter(plan["media"].values())),
+        "slot": scene["layout"]["slots"][0],
+        "word": next(s for s in plan["scenes"] if s["words_timed"])["words_timed"][0],
+        "layer": scene["layers"][0],
+        "extension": scene["extensions"][-1],
+        "media": next(iter(plan["media"].values())),
     }
 
 
 def _with_extra(where):
     plan = example_plan()
-    _targets(plan)[where]["campo_futuro"] = None
+    _targets(plan)[where]["future_field"] = None
     return plan
 
 
@@ -74,7 +74,7 @@ class PublishedSchemaTests(unittest.TestCase):
         self.assertRegex(published()["$id"], TAG_ID)
 
     def test_id_tag_matches_getbrolls_version(self):
-        """A tag do `$id` não é uma versão qualquer: é sempre `v{__version__}` — trava `bump_version.py`."""
+        """The tag in `$id` is not just any version: it is always `v{__version__}`. It guards `bump_version.py`."""
         self.assertIn(f"/get-brolls/v{__version__}/schemas/export_plan.schema.json", published()["$id"])
 
     def test_every_published_schema_points_to_the_release_tag(self):
@@ -86,9 +86,9 @@ class PublishedSchemaTests(unittest.TestCase):
         self.assertEqual({"const": 2}, published()["properties"]["export_version"])
 
     def test_plan_version_accepts_any_integer_from_3_and_is_informative(self):
-        """`plan_version` pode subir sem mudar nada para o exportador (SDK.md); o
-        schema publicado só exige `>= 3`, e diz isso na description. A variante
-        estrita dos testes continua exigindo exatamente 3 (`_schemas.strict`)."""
+        """`plan_version` can go up without changing anything for the exporter (SDK.md); the
+        published schema only requires `>= 3`, and says so in the description. The strict
+        variant of the tests still requires exactly 3 (`_schemas.strict`)."""
         node = published()["properties"]["plan_version"]
         self.assertEqual("integer", node["type"])
         self.assertEqual(3, node["minimum"])
@@ -99,13 +99,13 @@ class PublishedSchemaTests(unittest.TestCase):
     def test_description_states_the_evolution_policy(self):
         text = published()["description"]
         for fragment in (
-            "ignora chave desconhecida",
-            "em qualquer nível",
+            "ignores unknown keys",
+            "at any level",
             "PluginError",
-            "recusa export_version que não conhece",
+            "refuses an export_version that it does not know",
             "plan_version",
-            "aditiv",
-            "fora de required",
+            "additive",
+            "outside required",
         ):
             self.assertIn(fragment, text)
 
@@ -125,11 +125,11 @@ class PublishedSchemaTests(unittest.TestCase):
         for where in LEVELS:
             with self.subTest(where=where):
                 found = errors(_with_extra(where), strict())
-                self.assertTrue(any("campo_futuro: campo não previsto" in item for item in found), found)
+                self.assertTrue(any("future_field: field not defined" in item for item in found), found)
 
 
 class MetaReservationTests(unittest.TestCase):
-    """`meta` reserva ids e base de tempo: sempre presentes, `null` enquanto não houver valor."""
+    """`meta` reserves ids and the time base: always present, `null` while there is no value."""
 
     META = ("projeto_id", "cliente", "estilo", "fps", "canvas")
 
@@ -160,19 +160,19 @@ class MetaReservationTests(unittest.TestCase):
                 self.assertTrue(self.meta_errors(**values))
 
     def test_client_and_direction_are_slugs(self):
-        self.assertEqual([], self.meta_errors(cliente="acme-corp", estilo="rampa-e-whip"))
+        self.assertEqual([], self.meta_errors(cliente="acme-corp", estilo="ramp-and-whip"))
         for value in ("Acme Corp", "acme_corp", "-acme", ""):
             with self.subTest(value=value):
                 self.assertTrue(self.meta_errors(cliente=value))
-        for value in ("Ab c", "Rampa", "rampa_e_whip", "-rampa", ""):
+        for value in ("Ab c", "Ramp", "ramp_and_whip", "-ramp", ""):
             with self.subTest(estilo=value):
                 self.assertTrue(self.meta_errors(estilo=value))
 
 
 class CatalogReservationTests(unittest.TestCase):
-    """Escopo de cliente, referência de catálogo e direção por cena: nomeados, ainda sem uso."""
+    """Catalog reference and direction per scene are named, not used yet; `client` is a valid origin."""
 
-    def test_schema_reserves_client_origin_ref_and_direction(self):
+    def test_schema_names_client_origin_and_reserves_ref_and_direction(self):
         schema = published()
         scene = schema["properties"]["scenes"]["items"]
         layer = scene["properties"]["layers"]["items"]
@@ -182,8 +182,8 @@ class CatalogReservationTests(unittest.TestCase):
         self.assertEqual(["string", "null"], layer["properties"]["ref"]["type"])
         self.assertIn("direction", scene["required"])
         self.assertEqual("array", scene["properties"]["direction"]["type"])
-        for node in (origin, layer["properties"]["ref"], scene["properties"]["direction"]):
-            self.assertIn("reservad", node["description"].lower())
+        for node in (layer["properties"]["ref"], scene["properties"]["direction"]):
+            self.assertIn("reserved", node["description"].lower())
 
     def test_core_output_leaves_them_empty(self):
         plan = example_plan()
@@ -242,37 +242,37 @@ class ExamplePlanTests(unittest.TestCase):
             seen.append(plan)
             return ExportResult({"index.html": "<p>ok</p>"})
 
-        testing.check_exporter(ExporterSpec("demo_html", "Exporta", export))
+        testing.check_exporter(ExporterSpec("demo_html", "Export", export))
         self.assertEqual(sample_plan(), seen[0])
         self.assertGreaterEqual(len(seen[0]["scenes"]), 3)
 
 
 class CheckExporterGuardTests(unittest.TestCase):
     def test_check_refuses_a_core_file_name(self):
-        # O marcador (`.getbrolls-export.json`) já cai no validador: começa por ".".
+        # The marker (`.getbrolls-export.json`) already fails the validator: it starts with ".".
         for name in ("getbrolls-plan.json", "GETBROLLS-PLAN.json"):
             files = {"index.html": "<p>ok</p>", name: "{}"}
-            spec = ExporterSpec("demo_html", "Exporta", lambda plan, options, files=files: ExportResult(files))
+            spec = ExporterSpec("demo_html", "Export", lambda plan, options, files=files: ExportResult(files))
             with self.subTest(name=name), self.assertRaises(AssertionError) as caught:
                 testing.check_exporter(spec)
-            self.assertIn("nome reservado do getbrolls", str(caught.exception))
+            self.assertIn("name reserved by getbrolls", str(caught.exception))
 
     def test_a_missing_example_plan_is_a_clear_error(self):
 
         with (
             mock.patch.object(
-                exporters, "sample_plan_path", return_value=ROOT / "examples" / "plans" / "sumiu.plan.json"
+                exporters, "sample_plan_path", return_value=ROOT / "examples" / "plans" / "missing.plan.json"
             ),
             self.assertRaises(ValueError) as caught,
         ):
             sample_plan()
-        self.assertIn("plano de exemplo", str(caught.exception))
-        self.assertIn("examples/plans/sumiu.plan.json", str(caught.exception))
+        self.assertIn("sample plan", str(caught.exception))
+        self.assertIn("examples/plans/missing.plan.json", str(caught.exception))
 
     def test_an_unreadable_example_plan_names_the_package_and_how_to_reinstall_it(self):
         with tempfile.TemporaryDirectory() as tmp:
             broken = Path(tmp) / "reels.plan.json"
-            broken.write_text("{ não é json", encoding="utf-8")
+            broken.write_text("{ not json", encoding="utf-8")
             with (
                 mock.patch.object(exporters, "sample_plan_path", return_value=broken),
                 mock.patch.object(_paths, "origin", return_value="wheel"),
@@ -280,44 +280,44 @@ class CheckExporterGuardTests(unittest.TestCase):
             ):
                 sample_plan()
         message = str(caught.exception)
-        self.assertIn("do getbrolls", message)
+        self.assertIn("of getbrolls", message)
         self.assertIn(_paths.REINSTALL_COMMAND, message)
         self.assertIn(_paths.DATA_REINSTALL, message)
-        # O repositório se chama get-brolls; a prosa e o comando de instalação dizem "getbrolls".
+        # The repository is called get-brolls; the prose and the install command say "getbrolls".
         self.assertNotIn("get-brolls", message)
 
 
 class EvolutionDocTests(unittest.TestCase):
     def _doc_exporter_blocks(self):
-        """Todo bloco ```python``` da seção Exportadores do SDK.md, na ordem em que aparecem."""
+        """Every ```python``` block of the Exporters section of SDK.md, in the order they appear."""
         text = (ROOT / "docs" / "SDK.md").read_text(encoding="utf-8")
-        section = text.split("## Exportadores", 1)[1].split("\n## ", 1)[0]
+        section = text.split("## Exporters\n", 1)[1].split("\n## ", 1)[0]
         return [block.split("```", 1)[0] for block in section.split("```python\n")[1:]]
 
     def doc_exporter(self, index=0):
-        """Namespace do exemplo `index` (0-based) de Exportadores do SDK.md, executado como está."""
+        """Namespace of the example `index` (0-based) of Exporters in SDK.md, run as it is."""
         code = self._doc_exporter_blocks()[index]
         namespace = {}
-        # Roda o exemplo do próprio doc, como está.
+        # Runs the doc's own example, as it is.
         exec(compile(code, "SDK.md", "exec"), namespace)  # noqa: S102  # pylint: disable=exec-used
         return namespace
 
     def test_the_doc_example_refuses_an_unknown_export_version(self):
-        exporta = self.doc_exporter(0)["exporta"]
+        export_plan = self.doc_exporter(0)["export_plan"]
         self.assertEqual([], errors(sample_plan(), strict()))
-        testing.check_exporter(ExporterSpec("demo_html", "Exporta", exporta))
+        testing.check_exporter(ExporterSpec("demo_html", "Export", export_plan))
         with self.assertRaises(PluginError) as caught:
-            exporta({**sample_plan(), "export_version": 3}, {"args": {}})
-        self.assertIn("export_version 3 não é suportado", str(caught.exception))
+            export_plan({**sample_plan(), "export_version": 3}, {"args": {}})
+        self.assertIn("export_version 3 is not supported", str(caught.exception))
 
     def test_the_second_doc_example_registers_under_the_manifest_id(self):
-        """O segundo exemplo ('Com mídia') roda como está — dentro de `def register(api):`, sem
-        `NameError` — e registra um nome igual ao `id` do plugin do tutorial (`meu_exporter`) ou
-        começando por `meu_exporter_`, como a regra do manifesto exige (teste cego do exemplo do
-        manifesto: o exemplo antigo chamava `api.exporter(...)` solto, fora de `register`, e com
-        um nome que violava essa regra)."""
+        """The second example ('With media') runs as it is, inside `def register(api):` and without
+        a `NameError`. It registers a name equal to the `id` of the tutorial plugin (`my_exporter`) or
+        starting with `my_exporter_`, as the manifest rule requires (blind test of the manifest
+        example: the old example called a loose `api.exporter(...)`, outside `register`, and with
+        a name that broke that rule)."""
         namespace = self.doc_exporter(1)
-        self.assertIn("register", namespace, "o segundo exemplo tem que definir register(api)")
+        self.assertIn("register", namespace, "the second example has to define register(api)")
 
         registered = []
 
@@ -327,22 +327,22 @@ class EvolutionDocTests(unittest.TestCase):
 
         namespace["register"](FakeApi())
         self.assertEqual(1, len(registered))
-        name, exporta = registered[0]
-        self.assertTrue(name == "meu_exporter" or name.startswith("meu_exporter_"), name)
-        result = exporta(sample_plan(), {"args": {}})
+        name, export_plan = registered[0]
+        self.assertTrue(name == "my_exporter" or name.startswith("my_exporter_"), name)
+        result = export_plan(sample_plan(), {"args": {}})
         self.assertIsInstance(result, ExportResult)
 
     def test_sdk_doc_states_the_policy(self):
         text = (ROOT / "docs" / "SDK.md").read_text(encoding="utf-8")
-        self.assertIn("### Evolução do plano de export", text)
-        section = " ".join(text.split("### Evolução do plano de export", 1)[1].split("\n## ", 1)[0].split())
+        self.assertIn("### Export plan evolution\n", text)
+        section = " ".join(text.split("### Export plan evolution\n", 1)[1].split("\n## ", 1)[0].split())
         for fragment in (
-            "ignora chave desconhecida",
-            "em qualquer nível",
+            "ignores unknown keys",
+            "at any level",
             "PluginError",
-            "recusa `export_version` que não conhece",
-            "fora de `required`",
-            "Os testes do core",
+            "refuses an `export_version` that it does not know",
+            "outside `required`",
+            "The core tests",
             "export_version",
             "plan_version",
             "examples/plans/reels.plan.json",

@@ -1,4 +1,4 @@
-"""`analysis/`: índice por conteúdo, gravação sem seguir link, trava própria e o comando `analysis`."""
+"""`analysis/`: index by content, writes that follow no link, its own lock and the `analysis` command."""
 
 import json
 import os
@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import side effect: defines GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
 from _paths import CLI_ARGV
 
@@ -52,7 +52,7 @@ def marker(ident, media_id, start=1.0):
         "scene": None,
         "start": start,
         "end": None,
-        "name": "gancho",
+        "name": "hook",
         "color": "GREEN",
         "comment": None,
         "producer": {"tool": "x", "model": None, "version": None},
@@ -70,7 +70,7 @@ class StoreTestCase(unittest.TestCase):
         self.project = self.tmp / "video"
         (self.project / "aroll").mkdir(parents=True)
         self.clip = self.project / "aroll" / "c01.mp4"
-        self.clip.write_bytes(b"voz da cena um" * 100)
+        self.clip.write_bytes(b"voice of scene one" * 100)
 
     def register(self, rel="aroll/c01.mp4", role=None):
         return analysis.ensure_media(self.project, rel, role, probe=False)
@@ -105,7 +105,7 @@ class RegisterTests(StoreTestCase):
         self.assertEqual(ledger.digest(self.clip), media_doc["sha256"])
 
     def test_touched_file_is_hashed_again_and_keeps_its_media_id(self):
-        """mtime mudou: a amostra não prova nada, então o sha256 inteiro roda de novo."""
+        """The mtime changed: the sample proves nothing, so the full sha256 runs again."""
         first = self.register()
         os.utime(self.clip, ns=(5_000_000_000_000_000_000, 5_000_000_000_000_000_000))
         self.assertEqual("stale", analysis.match(self.project, "aroll/c01.mp4")[0])
@@ -118,13 +118,13 @@ class RegisterTests(StoreTestCase):
 
     def test_same_size_and_mtime_skip_the_full_hash(self):
         first = self.register()
-        with mock.patch.object(analysis.ledger, "digest", side_effect=AssertionError("hash completo")):
+        with mock.patch.object(analysis.ledger, "digest", side_effect=AssertionError("full hash")):
             again = self.register()
         self.assertEqual((False, first["media_id"]), (again["hashed"], again["media_id"]))
 
     def test_changed_content_hashes_again_and_replaces_the_entry(self):
         first = self.register()
-        self.clip.write_bytes(b"outra fala, outro take" * 100)
+        self.clip.write_bytes(b"another line, another take" * 100)
         seen = []
         again = analysis.ensure_media(self.project, "aroll/c01.mp4", probe=False, progress=lambda *a: seen.append(a))
         self.assertEqual([("aroll/c01.mp4", self.clip.stat().st_size)], seen)
@@ -139,7 +139,7 @@ class RegisterTests(StoreTestCase):
         first = self.register("aroll/c02.mp4")
         with big.open("r+b") as stream:
             stream.seek(analysis.SAMPLE_BYTES + 10)
-            stream.write(b"b")  # meio do arquivo: fora da amostra
+            stream.write(b"b")  # middle of the file: outside the sample
         stat = big.stat()
         os.utime(big, ns=(stat.st_atime_ns, stat.st_mtime_ns + 1_000_000_000))
         again = self.register("aroll/c02.mp4")
@@ -149,7 +149,7 @@ class RegisterTests(StoreTestCase):
 
     def test_old_media_folder_of_changed_content_is_an_orphan_not_deleted(self):
         first = self.register()
-        self.clip.write_bytes(b"outro take" * 100)
+        self.clip.write_bytes(b"another take" * 100)
         again = self.register()
         old = self.project / "analysis" / "media" / first["media_id"]
         self.assertTrue(old.is_dir())
@@ -162,17 +162,17 @@ class RegisterTests(StoreTestCase):
         self.assertNotIn(again["media_id"], json.dumps(report["problems"]))
 
     def test_recorded_role_wins_over_the_folder(self):
-        """Papel gravado com --role continua quando a mídia é registrada de novo sem --role."""
+        """A role recorded with --role stays when the media is registered again without --role."""
         self.assertEqual("narration", self.register(role="narration")["role"])
-        self.clip.write_bytes(b"regravado" * 100)
+        self.clip.write_bytes(b"recorded again" * 100)
         self.assertEqual("narration", self.register()["role"])
         self.assertEqual("footage", self.register(role="footage")["role"])
 
     def test_a_file_that_is_not_media_is_refused(self):
-        notes = self.project / "aroll" / "notas.txt"
-        notes.write_text("não é mídia", encoding="utf-8")
-        with self.assertRaisesRegex(ValueError, "notas.txt"):
-            self.register("aroll/notas.txt")
+        notes = self.project / "aroll" / "notes.txt"
+        notes.write_text("not media", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "notes.txt"):
+            self.register("aroll/notes.txt")
         self.assertFalse((self.project / "analysis").exists())
 
     def test_role_is_inferred_or_required(self):
@@ -188,7 +188,7 @@ class RegisterTests(StoreTestCase):
             self.assertEqual(role, self.register(rel)["role"], rel)
         other = self.project / "extra" / "n.wav"
         other.parent.mkdir()
-        other.write_bytes(b"narra")
+        other.write_bytes(b"narration")
         with self.assertRaisesRegex(ValueError, "--role"):
             self.register("extra/n.wav")
         self.assertEqual("narration", self.register("extra/n.wav", "narration")["role"])
@@ -196,25 +196,32 @@ class RegisterTests(StoreTestCase):
         self.assertEqual(sorted(paths), paths)
 
     def test_unsafe_paths_are_refused(self):
-        outside = self.tmp / "fora.mp4"
-        outside.write_bytes(b"fora")
-        for rel in (str(outside), "../fora.mp4", "aroll/../aroll/c01.mp4", "aroll\\c01.mp4", "aroll/nada.mp4", "aroll"):
+        outside = self.tmp / "outside.mp4"
+        outside.write_bytes(b"outside")
+        for rel in (
+            str(outside),
+            "../outside.mp4",
+            "aroll/../aroll/c01.mp4",
+            "aroll\\c01.mp4",
+            "aroll/missing.mp4",
+            "aroll",
+        ):
             with self.subTest(rel=rel), self.assertRaises(ValueError):
                 self.register(rel, "aroll")
         self.assertFalse((self.project / "analysis").exists())
 
     def test_linked_media_is_refused(self):
         if not _can_symlink(self.tmp):
-            self.skipTest("sem permissão para criar link simbólico")
+            self.skipTest("no permission to create a symbolic link")
         (self.project / "aroll" / "link.mp4").symlink_to(self.clip)
         with self.assertRaisesRegex(ValueError, "link"):
             self.register("aroll/link.mp4")
 
     def test_same_bytes_at_two_live_paths_is_refused(self):
         self.register()
-        shutil.copyfile(self.clip, self.project / "aroll" / "c01-copia.mp4")
+        shutil.copyfile(self.clip, self.project / "aroll" / "c01-copy.mp4")
         with self.assertRaisesRegex(ValueError, "aroll/c01.mp4"):
-            self.register("aroll/c01-copia.mp4")
+            self.register("aroll/c01-copy.mp4")
 
     def test_moved_file_takes_the_old_entry(self):
         first = self.register()
@@ -224,12 +231,20 @@ class RegisterTests(StoreTestCase):
         self.assertEqual(["aroll/c09.mp4"], [e["path"] for e in self.index()["media"]])
 
     def test_probe_without_ffprobe_is_unavailable_with_a_reason(self):
-        with mock.patch.object(analysis.media, "run", side_effect=analysis.PrerequisiteError("ffprobe não encontrado")):
+        with mock.patch.object(analysis.media, "run", side_effect=analysis.PrerequisiteError("ffprobe not found")):
             done = analysis.ensure_media(self.project, "aroll/c01.mp4")
         doc = ac.read_json(self.project, f"analysis/media/{done['media_id']}/media.json")
         self.assertEqual("unavailable", doc["status"])
         self.assertIn("ffprobe", doc["reason"])
         self.assertEqual([], ac.check_doc(doc, "media"))
+
+    def test_the_size_of_a_rotated_video_is_recorded_as_people_see_it(self):
+        stream = {"codec_type": "video", "codec_name": "hevc", "width": 1920, "height": 1080, "avg_frame_rate": "30/1"}
+        answer = json.dumps({"format": {}, "streams": [{**stream, "side_data_list": [{"rotation": -90}]}]})
+        with mock.patch.object(analysis.media, "run", return_value=answer):
+            done = analysis.ensure_media(self.project, "aroll/c01.mp4")
+        doc = ac.read_json(self.project, f"analysis/media/{done['media_id']}/media.json")
+        self.assertEqual((1080, 1920), (doc["width"], doc["height"]))
 
     def test_probe_facts_are_recorded(self):
         answer = json.dumps(
@@ -256,7 +271,7 @@ class LinkTests(StoreTestCase):
     def setUp(self):
         super().setUp()
         if not _can_symlink(self.tmp):
-            self.skipTest("sem permissão para criar link simbólico")
+            self.skipTest("no permission to create a symbolic link")
         self.elsewhere = self.tmp / "elsewhere"
         self.elsewhere.mkdir()
 
@@ -277,7 +292,7 @@ class LinkTests(StoreTestCase):
 
     def test_linked_component_file_is_replaced_not_followed(self):
         done = self.register()
-        target = self.elsewhere / "alvo.json"
+        target = self.elsewhere / "target.json"
         target.write_text("{}", encoding="utf-8")
         link = self.project / "analysis" / "media" / done["media_id"] / "transcript.json"
         link.symlink_to(target)
@@ -287,7 +302,7 @@ class LinkTests(StoreTestCase):
 
 
 class LinkTestsWithoutDirFd(LinkTests):
-    """Mesmas recusas pelo caminho sem `dir_fd` (o do Windows): `lstat` por pasta e identidade."""
+    """The same refusals on the path without `dir_fd` (the Windows one): `lstat` per folder and identity."""
 
     def setUp(self):
         super().setUp()
@@ -344,13 +359,13 @@ class ComponentTests(StoreTestCase):
 
     def test_markers_from_two_producers_coexist(self):
         analysis.write_markers(self.project, PRODUCER, [marker("m_aaaaaaaaaa", self.media_id)])
-        other = {"tool": "cortes", "model": None, "version": "1.0"}
+        other = {"tool": "cutter", "model": None, "version": "1.0"}
         analysis.write_markers(self.project, other, [marker("m_bbbbbbbbbb", self.media_id, 2.0)])
         analysis.write_markers(self.project, PRODUCER, [marker("m_cccccccccc", self.media_id, 3.0)])
         doc = ac.read_json(self.project, "analysis/markers.json")
         self.assertEqual([], ac.check_doc(doc, "markers"))
         found = {(m["id"], m["producer"]["tool"]) for m in doc["markers"]}
-        self.assertEqual({("m_bbbbbbbbbb", "cortes"), ("m_cccccccccc", "whisper_local")}, found)
+        self.assertEqual({("m_bbbbbbbbbb", "cutter"), ("m_cccccccccc", "whisper_local")}, found)
         with self.assertRaisesRegex(ValueError, "DUPLICATE_ID"):
             analysis.write_markers(self.project, PRODUCER, [marker("m_bbbbbbbbbb", self.media_id)])
         with self.assertRaisesRegex(ValueError, "register"):
@@ -374,29 +389,29 @@ class ComponentTests(StoreTestCase):
             assert found is not None
             self.assertEqual(self.media_id, found["media_id"])
             self.assertIsNone(analysis.lookup(self.project, "aroll/c02.mp4"))
-            self.clip.write_bytes(b"trocado")
+            self.clip.write_bytes(b"swapped")
             self.assertIsNone(analysis.lookup(self.project, "aroll/c01.mp4"))
             self.assertEqual("stale", analysis.match(self.project, "aroll/c01.mp4")[0])
 
     def test_lock_file_that_is_a_link_is_never_followed(self):
         if not _can_symlink(self.tmp):
-            self.skipTest("sem permissão para criar link simbólico")
-        target = self.tmp / "fora.lock"
+            self.skipTest("no permission to create a symbolic link")
+        target = self.tmp / "outside.lock"
         lock = self.project / "analysis" / ".lock"
         lock.unlink(missing_ok=True)
         lock.symlink_to(target)
-        with self.assertRaisesRegex(ValueError, "link"), runtime.exclusive_lock(lock, "ocupado"):
+        with self.assertRaisesRegex(ValueError, "link"), runtime.exclusive_lock(lock, "busy"):
             pass
         with self.assertRaisesRegex(ValueError, "link"):
             analysis.write_component(self.project, self.media_id, "transcript", transcript(), producer=PRODUCER)
         self.assertFalse(os.path.lexists(target))
 
     def test_busy_lock_is_a_clear_error(self):
-        held = runtime.exclusive_lock(self.project / "analysis" / ".lock", "ocupado")
+        held = runtime.exclusive_lock(self.project / "analysis" / ".lock", "busy")
         with (
             mock.patch.object(analysis, "LOCK_WAIT_S", 0),
             held,
-            self.assertRaisesRegex(ValueError, "Outra gravação em analysis/"),
+            self.assertRaisesRegex(ValueError, "Another write to analysis/"),
         ):
             analysis.write_component(self.project, self.media_id, "transcript", transcript(), producer=PRODUCER)
 
@@ -404,7 +419,7 @@ class ComponentTests(StoreTestCase):
 class CommandTests(StoreTestCase):
     def setUp(self):
         super().setUp()
-        # Sem ffprobe no PATH o registro fica `unavailable` (sucesso), e não `failed`.
+        # Without ffprobe on PATH the entry becomes `unavailable` (a success), not `failed`.
         self.no_ffprobe = {"PATH": str(self.tmp)}
 
     def test_list_and_check_create_nothing_without_analysis(self):
@@ -428,12 +443,12 @@ class CommandTests(StoreTestCase):
         self.assertEqual([], find_local_paths([registered, listed, checked]))
         self.assertNotIn(str(self.tmp), json.dumps([registered, listed, checked], ensure_ascii=False))
 
-    @unittest.skipUnless(shutil.which("ffprobe"), "precisa do ffprobe")
+    @unittest.skipUnless(shutil.which("ffprobe"), "ffprobe required")
     def test_register_of_unreadable_media_exits_1_but_keeps_the_entry(self):
         refused = run_cli("analysis", "--action", "register", "--path", "aroll/c01.mp4", project=self.project, expect=1)
         self.assertEqual("INVALID_DATA", refused["error_code"])
-        self.assertIn("a mídia foi registrada, mas o ffprobe não conseguiu ler:", refused["error"])
-        self.assertIn("confira o arquivo", refused["error"])
+        self.assertIn("The media was registered, but ffprobe could not read it:", refused["error"])
+        self.assertIn("Check the file", refused["error"])
         self.assertEqual(["MEDIA_PROBE_FAILED"], [w["code"] for w in refused["warnings"]])
         entry = self.index()["media"][0]
         self.assertEqual("failed", entry["components"]["media"])
@@ -447,7 +462,7 @@ class CommandTests(StoreTestCase):
         self.assertEqual("USAGE_ERROR", refused["error_code"])
         self.assertIn("--path", refused["error"])
         (self.project / "brolls").mkdir(exist_ok=True)
-        with runtime.exclusive_lock(self.project / "brolls" / ".command.lock", "ocupado"):
+        with runtime.exclusive_lock(self.project / "brolls" / ".command.lock", "busy"):
             done = run_cli(
                 "analysis", "--action", "register", "--path", "aroll/c01.mp4", project=self.project, env=self.no_ffprobe
             )
@@ -455,18 +470,18 @@ class CommandTests(StoreTestCase):
 
     def test_lock_held_by_another_process_exits_1(self):
         (self.project / "analysis").mkdir()
-        with runtime.exclusive_lock(self.project / "analysis" / ".lock", "ocupado"):
+        with runtime.exclusive_lock(self.project / "analysis" / ".lock", "busy"):
             refused = run_cli(
                 "analysis", "--action", "register", "--path", "aroll/c01.mp4", project=self.project, expect=1
             )
-        self.assertIn("Outra gravação em analysis/", refused["error"])
+        self.assertIn("Another write to analysis/", refused["error"])
 
     def test_register_of_a_non_media_file_exits_1(self):
-        (self.project / "aroll" / "notas.txt").write_text("texto", encoding="utf-8")
+        (self.project / "aroll" / "notes.txt").write_text("text", encoding="utf-8")
         refused = run_cli(
-            "analysis", "--action", "register", "--path", "aroll/notas.txt", project=self.project, expect=1
+            "analysis", "--action", "register", "--path", "aroll/notes.txt", project=self.project, expect=1
         )
-        self.assertIn("mídia", refused["error"])
+        self.assertIn("media file", refused["error"])
         self.assertFalse((self.project / "analysis").exists())
 
     def test_check_with_problems_exits_1_and_still_prints_the_report(self):

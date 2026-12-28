@@ -10,15 +10,16 @@ underlying helper functions. Where a scenario is already exercised this way
 elsewhere in the suite, this file says so instead of duplicating it.
 """
 
+import hashlib
 import json
 import tempfile
 import unittest
 from pathlib import Path
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 from getbrolls.ledger import Ledger
 from getbrolls.models import candidate, now, set_segment
@@ -40,11 +41,11 @@ def fetched_candidate(source_id, title, shot=None, clip="clips/x.mp4", sheet="pr
         "at": now(),
         "revision": 1,
         "channel": "chat",
-        "statement": "aprovo",
+        "statement": "I approve",
     }
     c["rights"]["status"] = "permitted"
-    c["rights"]["evidence"] = ["Condições conferidas na página da fonte"]
-    c["output"] = {"path": clip, "sha256": "a" * 64, "verified": True}
+    c["rights"]["evidence"] = ["Conditions checked on the source page"]
+    c["output"] = {"path": clip, "sha256": hashlib.sha256(f"content of {clip}".encode()).hexdigest(), "verified": True}
     c["state"] = "verified"
     if shot:
         c["shot"] = shot
@@ -57,13 +58,13 @@ def deliverable_project(tmp):
     ready for `deliver`.
     """
     ledger = Ledger(tmp)
-    stored = ledger.add(fetched_candidate("a", "Palco", shot="abertura"))
+    stored = ledger.add(fetched_candidate("a", "Stage", shot="opening"))
     ledger.save_many("fixture", [stored])
     for rel in (stored["output"]["path"], stored["preview"].get("contact_sheet_path")):
         if rel:
             path = ledger.root / rel
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(b"conteudo de " + rel.encode())
+            path.write_bytes(b"content of " + rel.encode())
     return ledger
 
 
@@ -86,7 +87,7 @@ class DeliveryDestinationConflictTests(unittest.TestCase):
         plan = run_cli("deliver", "--dry-run", project=tmp)
         dest = Path(tmp) / plan["items"][0]["path"]
         dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_bytes(b"corte que a pessoa mexeu na mao")
+        dest.write_bytes(b"cut that the person edited by hand")
         return dest
 
     def test_deliver_refuses_to_overwrite_a_foreign_file_at_the_destination(self):
@@ -100,7 +101,7 @@ class DeliveryDestinationConflictTests(unittest.TestCase):
             self.assertEqual("ValueError", error["type"])
             self.assertIn(dest.name, error["error"])
             # The person's file survives exactly as they left it.
-            self.assertEqual(b"corte que a pessoa mexeu na mao", dest.read_bytes())
+            self.assertEqual(b"cut that the person edited by hand", dest.read_bytes())
 
     def test_dry_run_reports_the_same_conflict_without_touching_it(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -116,8 +117,8 @@ class DeliveryDestinationConflictTests(unittest.TestCase):
             self.assertEqual([], plan["items"])
             self.assertEqual(1, len(plan["conflicts"]))
             self.assertIn(dest.name, plan["conflicts"][0])
-            self.assertIn("parece edição sua", plan["conflicts"][0])
-            self.assertEqual(b"corte que a pessoa mexeu na mao", dest.read_bytes())
+            self.assertIn("it looks like your edit", plan["conflicts"][0])
+            self.assertEqual(b"cut that the person edited by hand", dest.read_bytes())
             self.assertFalse((Path(tmp) / "entrega" / "README.md").exists())
             self.assertEqual(manifest_before, (ledger.root / "manifest.json").read_bytes())
 
@@ -210,7 +211,7 @@ class ManifestSchemaVersionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = self._manifest_path(tmp)
             # A real item shape, missing the required "media" mapping.
-            item = candidate("local", "a", "Sem media")
+            item = candidate("local", "a", "No media")
             del item["media"]
             raw = json.dumps({"schema_version": 1, "items": [item]})
             path.write_text(raw, encoding="utf-8")
@@ -222,14 +223,14 @@ class ManifestSchemaVersionTests(unittest.TestCase):
             self.assertEqual(raw, path.read_text(encoding="utf-8"))
 
     def test_a_wrong_type_is_refused_as_invalid_data_not_as_an_internal_error(self):
-        # `validate_manifest` levanta `TypeError` para tipo errado e ele mesmo o captura:
-        # o manifesto da pessoa sai com o `ValueError` de sempre (INVALID_DATA, saída 1),
-        # nunca como INTERNAL_ERROR (saída 3).
+        # `validate_manifest` raises `TypeError` for a wrong type and catches it itself:
+        # the person's manifest gives the usual `ValueError` (INVALID_DATA, exit 1),
+        # never INTERNAL_ERROR (exit 3).
         def manifest(**fields):
-            return {"schema_version": 1, "items": [{**candidate("local", "a", "Tipo errado"), **fields}]}
+            return {"schema_version": 1, "items": [{**candidate("local", "a", "Wrong type"), **fields}]}
 
         cases = {
-            "items_is_text": {"schema_version": 1, "items": "itens"},
+            "items_is_text": {"schema_version": 1, "items": "text"},
             "provider_is_a_number": manifest(provider=7),
             "media_is_null": manifest(media=None),
             "segment_is_a_list": manifest(segment=[]),
@@ -244,20 +245,20 @@ class ManifestSchemaVersionTests(unittest.TestCase):
 
                 self.assertEqual("INVALID_DATA", error["error_code"])
                 self.assertEqual("ValueError", error["type"])
-                self.assertIn("manifest.json inválido", error["error"])
+                self.assertIn("manifest.json is not valid", error["error"])
                 self.assertEqual(raw, path.read_text(encoding="utf-8"))
 
     def test_a_wrong_type_in_the_recovery_journal_is_refused_as_invalid_data(self):
         with tempfile.TemporaryDirectory() as tmp:
             pending = self._manifest_path(tmp).with_name(".pending-transaction.json")
-            raw = json.dumps({"data": {"schema_version": 1, "items": "itens"}, "events": []})
+            raw = json.dumps({"data": {"schema_version": 1, "items": "text"}, "events": []})
             pending.write_text(raw, encoding="utf-8")
 
-            error = run_cli("permit", "--candidate", "fantasma", "--evidence", "evidência", project=tmp, expect=1)
+            error = run_cli("permit", "--candidate", "ghost", "--evidence", "evidence", project=tmp, expect=1)
 
             self.assertEqual("INVALID_DATA", error["error_code"])
             self.assertEqual("ValueError", error["type"])
-            self.assertIn("Journal de recuperação inválido", error["error"])
+            self.assertIn("The recovery journal is not valid", error["error"])
             self.assertEqual(raw, pending.read_text(encoding="utf-8"))
 
 
@@ -265,7 +266,7 @@ class FailureEnvelopeClassesTests(unittest.TestCase):
     """One real example per failure class that `runtime.audited()` distinguishes
     in its except clauses, produced through the real CLI where feasible offline.
     Pins `error_code`/`type` (the exception class name) and the exit code —
-    not the PT-BR message text.
+    not the message text.
 
     Not reproduced here (already covered elsewhere, or not feasible offline):
     - KeyError/TypeError/AttributeError -> INTERNAL_ERROR: covered directly

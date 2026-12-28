@@ -1,4 +1,4 @@
-"""bootstrap_steps.py: eco no terminal, queda do grupo de processos e a trava de raiz nunca tomada."""
+"""bootstrap_steps.py: echo on the terminal, the kill of the process group and a root lock that was never taken."""
 
 import io
 import sys
@@ -8,8 +8,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  # pylint: disable=unused-import  # isola GB_HOME antes dos imports do getbrolls
-from _paths import ROOT  # noqa: F401  # pylint: disable=unused-import  # insere scripts/ em sys.path
+import _isolation  # noqa: F401  # pylint: disable=unused-import  # isolates GB_HOME before the getbrolls imports
+from _paths import ROOT  # noqa: F401  # pylint: disable=unused-import  # puts scripts/ on sys.path
 
 from getbrolls import bootstrap, bootstrap_steps
 

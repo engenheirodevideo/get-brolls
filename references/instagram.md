@@ -2,56 +2,56 @@
 type: reference
 status: current
 created: 2026-09-17
-updated: 2026-09-17
+updated: 2026-12-27
 tags: [get-brolls, instagram, reels, playwright]
 ---
 
-# Instagram — navegador, dois streams e MP4
+# Instagram: browser, two streams and MP4
 
-Esta é a rota mais frágil da skill. Siga o procedimento como está escrito; yt-dlp é outra rota possível, **não substitui** o processo do navegador.
+This is the most fragile route of the skill. Follow the procedure as written; yt-dlp is another possible route and **does not replace** the browser process.
 
-> **Caminhos.** Os exemplos escrevem `scripts/gb.py` por brevidade. Rode sempre pelo **caminho absoluto da instalação da skill** (no plugin, `${CLAUDE_PLUGIN_ROOT}/scripts/gb.py`) e passe `--project` com a pasta absoluta do usuário em todo comando. No Windows, use `python` no lugar de `python3`.
+> **Paths.** The examples write `scripts/gb.py` to stay short. Always run it by the **absolute path of the skill installation** (in the plugin, `${CLAUDE_PLUGIN_ROOT}/scripts/gb.py`) and pass `--project` with the absolute path of the person's folder in every command. On Windows, use `python` instead of `python3`.
 
-Leia antes a seção [Instagram](../docs/GUIDE.md#instagram--navegadorplaywright-dois-streams-e-mp4) do guia.
+First read the [Instagram](../docs/GUIDE.md#instagram-browserplaywright-two-streams-and-mp4) section of the guide.
 
-## Um Reel
+## One Reel
 
-1. Reutilize o Chrome logado indicado pelo usuário, só com o que as ferramentas e as políticas do host permitem; elas vêm primeiro. Nunca peça senha. Sem sessão existente, as ferramentas e a política do host decidem: uma sessão própria só se o host permitir e a pessoa entrar nela sozinha; senão, explique e aceite o MP4. Se o host não expõe respostas de rede ou proíbe reproduzir as URLs, diga isso e aceite o MP4 que a pessoa fornecer (`resolve --file`) ou outra fonte permitida; nunca leia o perfil, os cookies ou o tráfego por outro caminho.
-2. Abra o Reel nesse navegador/Playwright e identifique os streams **do mesmo post**: um de vídeo e um de áudio.
-3. Salve os pares privados `_video.conf` / `_audio.conf`.
-4. Execute o coletor, que baixa, junta e verifica os dois canais:
+1. Reuse the signed-in Chrome the person named, only with what the tools and policies of the host allow; those come first. Never ask for a password. Without an existing session, the tools and policy of the host decide: a separate session only if the host allows it and the person signs in to it themselves; otherwise, explain and accept the MP4. If the host does not expose network responses or forbids replaying the URLs, say so and accept the MP4 that the person provides (`resolve --file`) or another allowed source; never read the profile, the cookies or the traffic by another path.
+2. Open the Reel in that browser/Playwright and identify the streams **of the same post**: one of video and one of audio.
+3. Save the private pairs `_video.conf` / `_audio.conf`.
+4. Run the collector, which downloads, joins and checks the two channels:
 
 ```sh
 python3 scripts/getbrolls/instagram_pairs.py
 ```
 
-5. Importe o MP4 resultante como candidato:
+5. Import the resulting MP4 as a candidate:
 
 ```sh
-python3 scripts/gb.py resolve --file MP4 --source-url URL_DO_POST --creator AUTOR --shot BEAT_ID --project PROJETO
+python3 scripts/gb.py resolve --file MP4 --source-url POST_URL --creator CREATOR --shot BEAT_ID --project PROJECT
 ```
 
-Preserve a sessão e **nunca publique URLs assinadas nem os arquivos `.conf`**.
+Preserve the session and **never publish signed URLs or the `.conf` files**.
 
-## Lotes de Reels
+## Batches of Reels
 
-Enfileire, respeite o ritmo e feche cada item:
+Queue them, respect the pacing and close each item:
 
 ```sh
-python3 scripts/gb.py queue --action add --provider instagram --project PROJETO URLS
-python3 scripts/gb.py queue --action next --project PROJETO
-python3 scripts/gb.py queue --action mark --id ID --done --project PROJETO
-python3 scripts/gb.py queue --action mark --id ID --failed --reason "..." --project PROJETO
+python3 scripts/gb.py queue --action add --provider instagram --project PROJECT URLS
+python3 scripts/gb.py queue --action next --project PROJECT
+python3 scripts/gb.py queue --action mark --id ID --done --project PROJECT
+python3 scripts/gb.py queue --action mark --id ID --failed --reason "..." --project PROJECT
 ```
 
-Quando a resposta de `next` trouxer `wait_seconds` sem `item` e `reason` de ritmo (`pace`, `max_per_hour`, `max_per_day`), **aguarde esse tempo** antes de chamar de novo. Com `reason: cooldown` (limite temporário, 429), espere o que a CLI indicar e volte ao mesmo escopo; se o bloqueio voltar, pare. Se `next` recusar dizendo que a fila de `instagram` está parada, não espere nem tente de novo: é a parada descrita abaixo. Capture os pares do item retornado e só então feche com `mark`.
+When the `next` answer has `wait_seconds` without `item` and a pacing `reason` (`pace`, `max_per_hour`, `max_per_day`), **wait that long** before you call it again. With `reason: cooldown` (temporary limit, 429), wait as long as the CLI says and go back to the same scope; if the block comes back, stop. If `next` refuses and says that the `instagram` queue is stopped, do not wait or try again: that is the stop described below. Capture the pairs of the returned item and only then close it with `mark`.
 
-Rode o coletor em lote (`python3 scripts/getbrolls/instagram_pairs.py`) com `--pace 20-60 --max-per-run 25 --continue-on-error --project PROJETO`. Use sempre `--project`, não `--config-output-root`, para o cooldown e a parada irem para a fila certa e o coletor respeitar a parada; sem `--project`, a parada nunca é gravada.
+Run the collector in batch (`python3 scripts/getbrolls/instagram_pairs.py`) with `--pace 20-60 --max-per-run 25 --continue-on-error --project PROJECT`. Always use `--project`, not `--config-output-root`, so that the cooldown and the stop go to the right queue and the collector respects the stop; without `--project`, the stop is never recorded.
 
-Em batch, use `python3 scripts/getbrolls/instagram_pairs.py --fail-on-duplicate-audio`: é o que pega o erro de colar o áudio de um post noutro.
+In a batch, use `python3 scripts/getbrolls/instagram_pairs.py --fail-on-duplicate-audio`: it catches the mistake of joining the audio of one post to another.
 
-**Pare. Não insista.** Avise o usuário. Um HTTP 429 (limite de ritmo) abre cooldown na fila: o cooldown é ritmo, não liberação; espere o que a CLI indicar e volte ao mesmo escopo. Um 403 com a URL assinada vencida (`oe` no passado há mais de 5 minutos) é URL expirada: recapture só pela mesma rota autorizada. Login, CAPTCHA, desafio ou outro 401/403 param a fila do provedor, sem cooldown e sem horário para voltar (com causa desconhecida a fila não para sozinha: pare você mesmo e diagnostique), e o coletor com `--project` também não sai enquanto ela estiver parada ou em cooldown (relida antes de cada pedido, então vale também para uma parada gravada no meio do lote); se o resumo do lote trouxer `refusal_not_recorded: true`, a recusa não chegou à fila (projeto ocupado ou falha ao gravar o arquivo): confirme a fila com a pessoa antes de repetir: esperar não autoriza nada, então diagnostique com o usuário. Só a confirmação dele, no chat, libera: peça a frase exata e só então rode `python3 scripts/gb.py queue --action resume --provider instagram --by NOME --phrase "FRASE EXATA" --expect AT --project PROJETO` (o `AT` é o `stopped.at` do `status`). O agente nunca o roda por conta própria nem inventa a frase; editar o `queue.json` ou rodar o coletor sem `--project` para furar a parada também é proibido.
+**Stop. Do not insist.** Tell the person. An HTTP 429 (pacing limit) opens a cooldown in the queue. The cooldown is pacing, not permission: wait as long as the CLI says and go back to the same scope. A 403 whose signed URL is out of date (`oe` more than 5 minutes in the past) is an expired URL: recapture it only by the same authorized route. A login, a CAPTCHA, a challenge or any other 401/403 stops the queue of that source, with no cooldown and no set time to resume (with an unknown cause the queue does not stop on its own: stop yourself and diagnose). The collector with `--project` also sends no request while the queue is stopped or in cooldown (it reads the queue again before each request, so this also covers a stop recorded in the middle of the batch). If the batch summary has `refusal_not_recorded: true`, the refusal did not reach the queue (the project was busy or the file could not be written): check the queue with the person before you repeat. Waiting does not authorize anything, so diagnose with the person. The person decides and says so in the conversation: ask for their name and exact words, and only after they confirm that access is back run `python3 scripts/gb.py queue --action resume --provider instagram --by NAME --phrase "EXACT WORDS" --expect AT --project PROJECT` (`AT` is the `stopped.at` of `status`). The agent never runs it without that confirmation and never invents the words; editing `queue.json` or running the collector without `--project` to get around the stop is also forbidden.
 
-## Recuperação e auditoria
+## Recovery and audit
 
-Quando um lote quebrar no meio, a rotina de conferência está em [Instagram — recuperação e auditoria](../docs/GUIDE.md#instagram--recuperação-e-auditoria).
+When a batch breaks halfway, the checking routine is in [Instagram: recovery and audit](../docs/GUIDE.md#instagram-recovery-and-audit).

@@ -1,7 +1,7 @@
 version: 2
 updates:
   # requirements.txt is compiled from requirements.in by `uv pip compile --universal --generate-hashes
-  # --python-version 3.11` (header of the file; recipe in CONTRIBUTING.md). The `pip` ecosystem
+  # --python-version 3.11` (header of the file; recipe in docs/DEVELOPMENT.md). The `pip` ecosystem
   # recompiles it with pip-compile, which has no `--universal` (the PyPy-only entries brotlicffi,
   # cffi and pycparser disappear) and keeps extras (`yt-dlp==` becomes `yt-dlp[default]==`), so
   # its PRs fail the hashed install tests. The `uv` ecosystem reads the same requirements.in/.txt
@@ -20,27 +20,27 @@ updates:
       python-runtime:
         patterns: ["*"]
     ignore:
-      # ruff/pylint/astroid mudam a régua de lint sem ninguém tocar o repositório
-      # (o `extend-select` do ruff segue o conjunto padrão, que cresce nos minors 0.x);
-      # bump manual, junto com uma re-baseline das supressões existentes, para que
-      # regra nova nunca trave um PR de runtime do grupo acima.
+      # ruff/pylint/astroid change the lint rules without anyone touching the repository
+      # (ruff's `extend-select` follows the default set, which grows in the 0.x minors);
+      # bump by hand, together with a new baseline of the existing suppressions, so that
+      # a new rule never blocks a runtime PR from the group above.
       - dependency-name: ruff
       - dependency-name: pylint
       - dependency-name: astroid
-      # O yt-dlp e o yt-dlp-ejs são fixados em par: cada versão do yt-dlp exige uma
-      # versão exata do yt-dlp-ejs. O Dependabot atualiza um pacote por vez e nenhum
-      # dos dois resolve sozinho; sobem à mão, juntos, numa mesma mudança.
+      # yt-dlp and yt-dlp-ejs are pinned as a pair: each yt-dlp version requires an
+      # exact version of yt-dlp-ejs. Dependabot updates one package at a time and neither
+      # of the two resolves alone; raise them by hand, together, in the same change.
       - dependency-name: yt-dlp
       - dependency-name: yt-dlp-ejs
   - package-ecosystem: npm
-    directory: /
+    directory: /assets/playwright
     schedule:
       interval: weekly
     cooldown:
       default-days: 7
     ignore:
-      # Fixado de propósito; sobe à mão, junto com docs/GUIDE.md
-      # e os testes que citam a versão.
+      # Pinned on purpose; raised by hand, together with docs/GUIDE.md
+      # and the tests that name the version.
       - dependency-name: "@playwright/cli"
   - package-ecosystem: github-actions
     directory: /
@@ -48,7 +48,7 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
-    # Um PR só para todas as Actions: codeql-action/init e /analyze precisam da mesma versão.
+    # A single PR for all Actions: codeql-action/init and /analyze need the same version.
     groups:
       github-actions:
         patterns: ["*"]

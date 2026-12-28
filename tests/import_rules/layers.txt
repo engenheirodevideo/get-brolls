@@ -13,6 +13,7 @@ vocab 0
 versioning 0
 models 0
 _paths 0
+quoting 0
 sdk.names 0
 sdk.kinds 0
 sdk.errors 0
@@ -24,6 +25,8 @@ error_codes 0
 json_read 0
 redaction 0
 command_policy 0
+file_type 0
+source_clock 0
 # L1
 labels 1
 logs 1
@@ -56,6 +59,8 @@ sdk.safe_copy 2
 install_report 2
 delivery_files 2
 delivery_render 2
+delivery_slot 2
+serve_port 2
 # L3
 sdk 3
 sdk.contracts 3
@@ -68,6 +73,7 @@ ledger 4
 memory 4
 queue 4
 layout 4
+unfinished 4
 rules 4
 brief 4
 roteiro 4
@@ -83,6 +89,7 @@ recipe_init 4
 analysis_contract 4
 analysis 4
 review 4
+saved_decisions 4
 profile 4
 profile_load 4
 profile_trust 4
@@ -92,6 +99,7 @@ page_video 4
 stream_check 4
 social 4
 guidance 4
+guidance_shots 4
 browser 4
 venv_check 4
 reader 4
@@ -122,6 +130,7 @@ acquisition 6
 previewing 6
 rendering 6
 delivery 6
+delivery_plan 6
 export 6
 export_folder 6
 export_place 6

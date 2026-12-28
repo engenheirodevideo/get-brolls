@@ -1,7 +1,7 @@
 {
  "appends": {
   "gbhome/diagnostics.jsonl": [
-   "{\"at\": \"<TS>\", \"operation\": \"status\", \"status\": \"error\", \"state_committed\": false, \"recovered\": false, \"warnings\": [], \"recovery_pending\": false, \"type\": \"ValueError\", \"repr\": \"ValueError('Projeto não encontrado em <projeto>; nenhum arquivo foi criado.')\", \"traceback\": \"<TRACEBACK>\", \"error_code\": \"INVALID_DATA\", \"message\": \"Projeto não encontrado em <projeto>; nenhum arquivo foi criado.\", \"duration_ms\": \"<MS>\"}"
+   "{\"at\": \"<TS>\", \"operation\": \"status\", \"status\": \"error\", \"state_committed\": false, \"recovered\": false, \"warnings\": [], \"recovery_pending\": false, \"type\": \"ValueError\", \"repr\": \"ValueError('Project not found at <project>; no file was created.')\", \"traceback\": \"<TRACEBACK>\", \"error_code\": \"INVALID_DATA\", \"message\": \"Project not found at <project>; no file was created.\", \"duration_ms\": \"<MS>\"}"
   ]
  },
  "argv": [
@@ -16,10 +16,10 @@
   "json": {
    "app_log": null,
    "at": "<TS>",
-   "error": "Projeto não encontrado em <T>/work/proj; nenhum arquivo foi criado.",
+   "error": "Project not found at <T>/work/proj; no file was created.",
    "error_code": "INVALID_DATA",
    "log": "<T>/gbhome/diagnostics.jsonl",
-   "message": "Projeto não encontrado em <T>/work/proj; nenhum arquivo foi criado.",
+   "message": "Project not found at <T>/work/proj; no file was created.",
    "operation": "status",
    "recovered": false,
    "recovery_pending": false,

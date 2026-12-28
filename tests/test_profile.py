@@ -1,4 +1,4 @@
-"""getbrolls.toml: leitura, descoberta, confiança, `requires` e aplicação no ambiente."""
+"""getbrolls.toml: reading, discovery, trust, `requires` and how it is applied to the environment."""
 
 import hashlib
 import json
@@ -9,8 +9,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-import _paths  # noqa: F401  (efeito de import: põe scripts/ no sys.path)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+import _paths  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 from _posix import POSIX_OS
 
 from getbrolls import _paths as core_paths
@@ -25,8 +25,8 @@ POSIX = os.name != "nt"
 def write_profile(folder, text, name=profile.PROFILE_NAME):
     path = Path(folder) / name
     path.parent.mkdir(parents=True, exist_ok=True)
-    # `newline=""`: os bytes são os do texto, sem o `\n` → `\r\n` do modo texto do Windows
-    # (que transformaria um `\r\n` do teste em `\r\r\n`, TOML inválido).
+    # `newline=""`: the bytes are those of the text, without the `\n` → `\r\n` of the Windows text mode
+    # (which would turn a `\r\n` of the test into `\r\r\n`, invalid TOML).
     path.write_text(text, encoding="utf-8", newline="")
     if POSIX:
         path.chmod(0o644)
@@ -34,7 +34,7 @@ def write_profile(folder, text, name=profile.PROFILE_NAME):
 
 
 class ProfileCase(unittest.TestCase):
-    """Cada teste roda num ambiente limpo, com a descoberta ligada e estado zerado."""
+    """Each test runs in a clean environment, with discovery on and the state reset."""
 
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with
@@ -63,7 +63,7 @@ class ParseTests(ProfileCase):
             'home = "state"\n'
             'cache_dir = "../cache"\n'
             'runtime_dir = "rt"\n'
-            'plugins = ["alfa", "beta"]\n'
+            'plugins = ["alpha", "beta"]\n'
             f"[tools]\nffmpeg = {json.dumps(ffmpeg)}\n",
         )
         loaded = profile.load(path)
@@ -71,11 +71,11 @@ class ParseTests(ProfileCase):
         self.assertEqual(str(folder / "state"), loaded.values["GB_HOME"])
         self.assertEqual(str(self.tmp / "cache"), loaded.values["GB_CACHE_DIR"])
         self.assertEqual(str(folder / "rt"), loaded.values["GB_RUNTIME_DIR"])
-        self.assertEqual("alfa,beta", loaded.values["GB_PLUGINS"])
+        self.assertEqual("alpha,beta", loaded.values["GB_PLUGINS"])
         self.assertEqual(ffmpeg, loaded.values["GB_FFMPEG_PATH"])
         self.assertEqual(">=2.6", loaded.requires)
         self.assertEqual(path.resolve(), loaded.path)
-        self.assertEqual(("alfa", "beta"), loaded.plugins)
+        self.assertEqual(("alpha", "beta"), loaded.plugins)
         empty = profile.load(write_profile(self.tmp / "ws2", "plugins = []\n"))
         self.assertEqual("off", empty.values["GB_PLUGINS"])
         self.assertEqual((), empty.plugins)
@@ -112,9 +112,9 @@ class ParseTests(ProfileCase):
                 profile.load(write_profile(self.tmp, f"plugins = {value}\n"))
 
     def test_marketplaces_must_be_a_list_of_names(self):
-        loaded = profile.load(write_profile(self.tmp, 'marketplaces = ["oficial", "casa-2"]\n'))
-        self.assertEqual(("oficial", "casa-2"), loaded.marketplaces)
-        for value in ('"oficial"', "[1]", '["../x"]', '[""]'):
+        loaded = profile.load(write_profile(self.tmp, 'marketplaces = ["official", "house-2"]\n'))
+        self.assertEqual(("official", "house-2"), loaded.marketplaces)
+        for value in ('"official"', "[1]", '["../x"]', '[""]'):
             with self.subTest(value=value), self.assertRaises(UsageError):
                 profile.load(write_profile(self.tmp, f"marketplaces = {value}\n"))
 
@@ -156,10 +156,10 @@ class ParseTests(ProfileCase):
         try:
             link.symlink_to(real)
         except OSError:
-            self.skipTest("symlinks indisponíveis")
+            self.skipTest("symlinks not available")
         with self.assertRaises(UsageError) as caught:
             profile.load(link)
-        self.assertIn("link simbólico", str(caught.exception))
+        self.assertIn("symbolic link", str(caught.exception))
 
     def test_relative_dirs_resolve_against_the_located_folder_not_the_symlink_target(self):
         real = self.tmp / "real"
@@ -168,25 +168,25 @@ class ParseTests(ProfileCase):
         try:
             alias.symlink_to(real, target_is_directory=True)
         except OSError:
-            self.skipTest("symlinks indisponíveis")
+            self.skipTest("symlinks not available")
         loaded = profile.load(alias / profile.PROFILE_NAME)
         self.assertEqual(str(alias / "state"), loaded.values["GB_HOME"])
 
-    @unittest.skipUnless(POSIX, "permissões POSIX")
+    @unittest.skipUnless(POSIX, "POSIX permissions")
     def test_group_or_world_writable_profile_is_refused(self):
         for mode in (0o664, 0o646):
             path = write_profile(self.tmp, 'home = "x"\n')
             path.chmod(mode)
             with self.subTest(mode=oct(mode)), self.assertRaises(UsageError) as caught:
                 profile.load(path)
-            self.assertIn("gravável", str(caught.exception))
+            self.assertIn("can be written by other users", str(caught.exception))
 
-    @unittest.skipUnless(POSIX, "dono POSIX")
+    @unittest.skipUnless(POSIX, "POSIX owner")
     def test_profile_owned_by_another_user_is_refused(self):
         path = write_profile(self.tmp, 'home = "x"\n')
         with patch("os.getuid", return_value=POSIX_OS.getuid() + 1), self.assertRaises(UsageError) as caught:
             profile.load(path)
-        self.assertIn("dono", str(caught.exception))
+        self.assertIn("belongs to another user", str(caught.exception))
 
 
 class LocateTests(ProfileCase):
@@ -251,6 +251,12 @@ class LocateTests(ProfileCase):
         with self.assertRaises(UsageError):
             profile.locate(None, str(self.tmp), cwd=self.tmp)
 
+    def test_a_folder_as_explicit_profile_is_not_reported_as_missing(self):
+        with self.assertRaisesRegex(UsageError, "^--profile points to a folder, not to a file"):
+            profile.locate(None, str(self.tmp), cwd=self.tmp, environ={})
+        with self.assertRaisesRegex(UsageError, "^GB_PROFILE points to a folder, not to a file"):
+            profile.locate(None, None, cwd=self.tmp, environ={"GB_PROFILE": str(self.tmp)})
+
     def test_missing_project_starts_at_the_nearest_existing_parent(self):
         path = write_profile(self.tmp / "ws", "")
         located = profile.locate(str(self.tmp / "ws" / "new" / "deeper"), None, cwd=self.tmp)
@@ -269,7 +275,7 @@ class LocateTests(ProfileCase):
         try:
             (self.tmp / "ws" / profile.PROFILE_NAME).symlink_to(real)
         except OSError:
-            self.skipTest("symlinks indisponíveis")
+            self.skipTest("symlinks not available")
         located = profile.locate(str(self.tmp / "ws"), None, cwd=self.tmp)
         self.assertEqual(self.tmp / "ws" / profile.PROFILE_NAME, located.path)
         assert located.path is not None
@@ -306,7 +312,7 @@ class TrustTests(ProfileCase):
             profile.trust(path, located=self._located(path), yes=True, expect=None)
         with self.assertRaises(UsageError) as caught:
             profile.trust(path, located=self._located(path), yes=True, expect="0" * 64)
-        self.assertIn("mudou", str(caught.exception))
+        self.assertIn("changed after", str(caught.exception))
         self.assertFalse(store.exists())
         done = profile.trust(path, located=self._located(path), yes=True, expect=sha)
         self.assertTrue(done["trusted"])
@@ -344,7 +350,7 @@ class TrustTests(ProfileCase):
         try:
             link.symlink_to(real)
         except OSError:
-            self.skipTest("symlinks indisponíveis")
+            self.skipTest("symlinks not available")
         with self.assertRaises(UsageError):
             profile.load(link)
 
@@ -405,7 +411,7 @@ class TrustTests(ProfileCase):
             profile.trust(path, located=self._located(path), yes=True, expect=sha)
         self.assertIn("trusted-profiles.json", str(caught.exception))
 
-    @unittest.skipUnless(os.name == "nt", "normcase só muda o caminho no Windows")
+    @unittest.skipUnless(os.name == "nt", "normcase only changes the path on Windows")
     def test_trust_key_is_case_normalized_on_windows(self):
         path = write_profile(self.tmp / "WS", 'home = "x"\n')
         self.assertEqual(profile._key(path), profile._key(Path(str(path).lower())))
@@ -476,26 +482,26 @@ class ApplyTests(ProfileCase):
         self.assertEqual(expected, profile.from_profile())
 
     def test_plugins_from_a_profile_are_a_ceiling(self):
-        ceiling = self._load('plugins = ["beta", "gama"]\n')
+        ceiling = self._load('plugins = ["beta", "gamma"]\n')
         cases = (
-            ({"GB_PLUGINS": "alfa,beta"}, ceiling, "beta"),
-            ({"GB_PLUGINS": "alfa, beta"}, ceiling, "beta"),
+            ({"GB_PLUGINS": "alpha,beta"}, ceiling, "beta"),
+            ({"GB_PLUGINS": "alpha, beta"}, ceiling, "beta"),
             ({"GB_PLUGINS": "off"}, ceiling, "off"),
-            ({"GB_PLUGINS": "alfa"}, ceiling, "off"),
-            ({}, ceiling, "beta,gama"),
+            ({"GB_PLUGINS": "alpha"}, ceiling, "off"),
+            ({}, ceiling, "beta,gamma"),
         )
         for environ, loaded, expected in cases:
             with self.subTest(environ=environ):
                 profile.apply_rest(loaded, environ)
                 self.assertEqual(expected, environ["GB_PLUGINS"])
         none = profile.load(write_profile(self.tmp / "none", "plugins = []\n"))
-        environ = {"GB_PLUGINS": "alfa"}
+        environ = {"GB_PLUGINS": "alpha"}
         profile.apply_rest(none, environ)
         self.assertEqual("off", environ["GB_PLUGINS"])
 
     def test_apply_is_idempotent(self):
-        loaded = self._load('home = "h"\ncache_dir = "c"\nplugins = ["beta", "gama"]\n')
-        environ = {"GB_PLUGINS": "alfa,beta,gama"}
+        loaded = self._load('home = "h"\ncache_dir = "c"\nplugins = ["beta", "gamma"]\n')
+        environ = {"GB_PLUGINS": "alpha,beta,gamma"}
         profile.apply_home(loaded, environ)
         profile.apply_rest(loaded, environ)
         first = dict(environ)
@@ -504,12 +510,12 @@ class ApplyTests(ProfileCase):
         profile.apply_rest(loaded, environ)
         self.assertEqual(first, environ)
         self.assertEqual(registered, profile.from_profile())
-        self.assertEqual("beta,gama", environ["GB_PLUGINS"])
+        self.assertEqual("beta,gamma", environ["GB_PLUGINS"])
 
     def test_ceilings_are_pure_functions_of_the_profile(self):
-        loaded = self._load('plugins = ["beta"]\nmarketplaces = ["oficial"]\n')
+        loaded = self._load('plugins = ["beta"]\nmarketplaces = ["official"]\n')
         self.assertEqual(frozenset({"beta"}), profile.plugin_ceiling(loaded))
-        self.assertEqual(frozenset({"oficial"}), profile.marketplace_ceiling(loaded))
+        self.assertEqual(frozenset({"official"}), profile.marketplace_ceiling(loaded))
         bare = profile.load(write_profile(self.tmp / "bare", ""))
         self.assertIsNone(profile.plugin_ceiling(bare))
         self.assertIsNone(profile.marketplace_ceiling(bare))
@@ -546,9 +552,9 @@ class ApplyTests(ProfileCase):
 
 
 class BrokenDataRootTests(ProfileCase):
-    """Sem a pasta de dados, o store de confiança não tem versão para comparar: nenhum perfil vale por ele.
+    """Without the data folder, the trust store has no version to compare with: no profile is trusted through it.
 
-    O `doctor` ainda chega ao relatório (nunca a saída 4 antes dele), e nada é gravado por cima do store.
+    `doctor` still reaches the report (never exit 4 before it), and nothing is written over the store.
     """
 
     def setUp(self):
@@ -559,7 +565,7 @@ class BrokenDataRootTests(ProfileCase):
         profile.trust(self.toml, located=profile.Located(self.toml, "flag", False, ()), yes=True, expect=sha)
         self.store = self.home / profile.TRUST_FILE
         self.stored = self.store.read_bytes()
-        unknown = core_paths.detect(Path(tempfile.gettempdir()) / "nada" / "getbrolls")
+        unknown = core_paths.detect(Path(tempfile.gettempdir()) / "nothing" / "getbrolls")
         patcher = patch.object(core_paths, "install", return_value=unknown)
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -579,7 +585,7 @@ class BrokenDataRootTests(ProfileCase):
         self.assertEqual("store_corrupt", caught.exception.reason)
 
     def test_trusting_without_the_data_stops_before_writing(self):
-        other = write_profile(self.tmp / "outro", 'cache_dir = "d"\n')
+        other = write_profile(self.tmp / "other", 'cache_dir = "d"\n')
         sha = profile.load(other).sha256
         with self.assertRaises(DataRootError):
             profile.trust(other, located=profile.Located(other, "flag", False, ()), yes=True, expect=sha)
@@ -605,11 +611,11 @@ class BrokenDataRootTests(ProfileCase):
         self.assertEqual(self.stored, self.store.read_bytes())
 
     def test_a_declared_toml_version_is_an_invalid_profile_not_a_crash(self):
-        declared = write_profile(self.tmp / "declarado", 'schema_version = 1\ncache_dir = "c"\n')
+        declared = write_profile(self.tmp / "declared", 'schema_version = 1\ncache_dir = "c"\n')
         doctor = build_parser().parse_args(["--profile", str(declared), "doctor"])
         active = profile.activate(doctor)
         self.assertEqual("invalid", active.trust)
-        self.assertIn("reinstale", (active.error or "").lower())
+        self.assertIn("reinstall", (active.error or "").lower())
         self.assertIn("GB_CACHE_DIR", profile.load(self.toml).values)
 
 

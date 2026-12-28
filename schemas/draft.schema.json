@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "getbrolls draft v1",
-  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.5/schemas/draft.schema.json",
-  "description": "O getbrolls-draft.json de um rascunho (drafts/<NNN>/ de um projeto de layout 1): de onde ele saiu (origin), o que ele leu (inputs: a entrega recalcula e compara campo a campo, e uma diferença é DRAFT_STALE), o plano de export que ele decidiu (plan, export_version 2, conferido em código contra schemas/export_plan.schema.json), o que falta (missing) e as conferências (checks). Objetos abertos: quem lê ignora chave desconhecida. A versão do arquivo mora em schema (getbrolls.draft/<N>).",
+  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.6/schemas/draft.schema.json",
+  "description": "The getbrolls-draft.json of a draft (drafts/<NNN>/ of a layout 1 project): where it came from (origin), what it read (inputs: the delivery calculates them again and compares field by field, and a difference is DRAFT_STALE), the export plan it decided on (plan, export_version 2, checked in code against schemas/export_plan.schema.json), what is missing (missing) and the checks (checks). Open objects: the reader ignores an unknown key. The version of the file lives in schema (getbrolls.draft/<N>).",
   "type": "object",
   "required": ["schema", "origin", "inputs", "plan", "missing", "checks"],
   "properties": {
@@ -21,13 +21,13 @@
       "type": "object",
       "required": ["roteiro_sha256", "shelf_sha256", "recipe"],
       "properties": {
-        "roteiro_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "O review_hash do texto do roteiro no build." },
-        "shelf_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "sha256 da lista ordenada (media_id, sha256) de toda mídia que o plano usa." },
+        "roteiro_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "The review_hash of the script text at build time." },
+        "shelf_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "sha256 of the sorted list of (media_id, sha256) for all the media that the plan uses." },
         "recipe": {
           "type": ["object", "null"],
           "required": ["name", "version"],
           "properties": {
-            "name": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "maxLength": 64, "description": "O slug da receita, sem o cliente." },
+            "name": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "maxLength": 64, "description": "The slug of the recipe, without the client." },
             "version": { "type": "integer", "minimum": 1 }
           }
         }
@@ -37,7 +37,7 @@
       "type": "object",
       "required": ["export_version", "exporter", "out_dir", "scenes", "media"],
       "additionalProperties": true,
-      "description": "Plano de export v2 inteiro (as chaves de schemas/export_plan.schema.json). Aberto aqui de propósito: quem grava confere o plano em código contra schemas/export_plan.schema.json; este nó confere o que o rascunho e a entrega leem (export_version, exporter, out_dir, scenes, media) e deixa o resto das chaves passar. out_dir é a gramática do export_plan: exports/<nome>/NNN na exportação, handoffs/<ambiente>/NNN no pacote.",
+      "description": "The whole export plan v2 (the keys of schemas/export_plan.schema.json). Open here on purpose: the writer checks the plan in code against schemas/export_plan.schema.json; this node checks what the draft and the delivery read (export_version, exporter, out_dir, scenes, media) and lets the other keys through. out_dir follows the export_plan grammar: exports/<name>/NNN in an export, handoffs/<bridge>/NNN in a package.",
       "properties": {
         "export_version": { "const": 2 },
         "exporter": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,31}$" },
@@ -75,7 +75,7 @@
         "required": ["code", "status", "line"],
         "properties": {
           "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{1,63}$" },
-          "status": { "type": "string", "pattern": "^[a-z]{2,16}$", "description": "Enum aberto: warn nesta versão." },
+          "status": { "type": "string", "pattern": "^[a-z]{2,16}$", "description": "Open enum: warn in this version." },
           "line": { "type": "string", "minLength": 1, "maxLength": 500 }
         }
       }

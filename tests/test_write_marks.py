@@ -1,9 +1,9 @@
-"""Uma marca de gravação por ação da superfície da CLI (§2): nem ação sem marca, nem marca sem ação.
+"""One write mark per action of the CLI surface (§2): no action without a mark, no mark without an action.
 
-A tabela de `write_marks` é a terceira cópia do que cada ação grava (as outras duas são as tabelas de
-`runtime` e `sdk.cli`). Aqui ela é conferida nos dois sentidos: tudo o que o `runtime` trata como só
-leitura é `L`, e todo `L` é só leitura no `runtime`. A única saída é a lista `_PROJECT_READ_ONLY` abaixo,
-com o motivo de cada linha.
+The `write_marks` table is the third copy of what each action writes (the other two are the tables of
+`runtime` and `sdk.cli`). Here it is checked in both directions: everything that `runtime` treats as read
+only is `L`, and every `L` is read only in `runtime`. The only exceptions are in the `_PROJECT_READ_ONLY` list
+below, each line with its reason.
 """
 
 import argparse
@@ -11,24 +11,24 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 from getbrolls import cli, commands, runtime, write_marks
 from getbrolls.sdk.cli import WRITING_ACTIONS
 
-# Ação que o `runtime` trata como só leitura (sem a trava do projeto) e que mesmo assim grava, com o motivo.
-# O `runtime` olha o projeto; a marca olha tudo. Cada linha daqui tem de ser mesmo não-`L` e mesmo do `runtime`.
+# An action that `runtime` treats as read only (without the project lock) and that writes anyway, with the reason.
+# `runtime` looks at the project; the mark looks at everything. Each line here must really be non-`L` and in `runtime`.
 _PROJECT_READ_ONLY = {
-    ("setup", None): "instala o runtime em $GB_HOME/runtime; nunca toca um projeto",
-    ("x", None): "o comando do plugin grava o próprio resultado em analysis/ (trava própria), nunca em brolls/",
-    ("profile", "trust"): "grava $GB_HOME/trusted-profiles.json; nunca um projeto",
-    ("profile", "untrust"): "grava $GB_HOME/trusted-profiles.json; nunca um projeto",
-    ("serve", "--background"): "grava brolls/.serve.pid e .serve.log; `serve` em primeiro plano só serve arquivos",
-    ("serve", "--stop"): "apaga brolls/.serve.pid e encerra o servidor",
+    ("setup", None): "installs the runtime in $GB_HOME/runtime; never touches a project",
+    ("x", None): "the plugin command writes its own result in analysis/ (its own lock), never in brolls/",
+    ("profile", "trust"): "writes $GB_HOME/trusted-profiles.json; never a project",
+    ("profile", "untrust"): "writes $GB_HOME/trusted-profiles.json; never a project",
+    ("serve", "--background"): "writes brolls/.serve.pid and .serve.log; `serve` in the foreground only serves files",
+    ("serve", "--stop"): "deletes brolls/.serve.pid and stops the server",
 }
-# Flags de modo que tornam o comando um ensaio ou uma consulta (marca `L`) sem a ação ser do `runtime`.
+# Mode flags that make the command a dry run or a lookup (mark `L`) without the action being in `runtime`.
 _DRY_RUN = ("--dry-run",)
 
 
@@ -38,7 +38,7 @@ def _runtime_read_only(key):
 
 
 def _args(key):
-    """Os argumentos que a ação teria na CLI, só o que `runtime.writes_installation` lê."""
+    """The arguments that the action would have in the CLI, only what `runtime.writes_installation` reads."""
     command, action = key
     values = {"command": command, "action": action, "yes": True, "legacy": None}
     if action is not None and action.startswith("--"):
@@ -91,7 +91,7 @@ class AgainstTheRuntimeTests(unittest.TestCase):
         for command, flags in write_marks.MODE_FLAGS.items():
             if "--dry-run" in flags:
                 self.assertEqual("L", write_marks.MARKS[(command, "--dry-run")], command)
-        # `deliver` e `search` ensaiam pelo `runtime`; o `export` volta antes de gravar (`export._run`).
+        # `deliver` and `search` do the dry run through `runtime`; `export` returns before it writes (`export._run`).
         self.assertLessEqual({"deliver", "search"}, set(commands.DRY_RUN_COMMANDS))
         self.assertIn("--dry-run", write_marks.MODE_FLAGS["export"])
 
@@ -110,10 +110,10 @@ class AgainstTheRuntimeTests(unittest.TestCase):
                 continue
             if action in WRITING_ACTIONS:
                 self.assertNotEqual("L", level, action)
-            elif action not in ("new", "check"):  # `new` grava na pasta de --path, não em $GB_HOME
+            elif action not in ("new", "check"):  # `new` writes in the folder of --path, not in $GB_HOME
                 self.assertEqual("L", level, action)
         self.assertNotEqual("L", write_marks.MARKS[("plugins", "new")])
-        # `check` roda o `register()` do plugin: não toma a trava dos plugins, mas também não é só leitura.
+        # `check` runs the plugin's `register()`: it does not take the plugins lock, but it is not read only either.
         self.assertNotIn("check", WRITING_ACTIONS)
         self.assertEqual("G", write_marks.MARKS[("plugins", "check")])
         self.assertNotIn(("plugins", "check"), runtime.READ_ONLY_ACTIONS)
@@ -124,7 +124,7 @@ def tree(*roots):
 
 
 class ReadOnlyIsReadOnlyTests(unittest.TestCase):
-    """O que o `runtime` diz que só lê (e a marca `L`) realmente não deixa nada para trás."""
+    """What `runtime` says only reads (and the mark `L`) really leaves nothing behind."""
 
     def test_providers_and_plugins_list_and_check_write_nothing(self):
         with tempfile.TemporaryDirectory() as tmp:

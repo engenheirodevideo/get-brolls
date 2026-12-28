@@ -1,14 +1,14 @@
-"""O hash da pasta amarra o conteúdo: cada arquivo entra com o tamanho do nome e o sha256 dele.
+"""The folder hash binds the content: each file goes in with the length of its name and its sha256.
 
-O formato antigo (`caminho\\0conteúdo\\0` por arquivo, sem tamanho) deixava duas árvores diferentes com o
-mesmo hash. Um pin sem a chave `digest` é desse formato: o plugin fica `suspended` até um novo `enable`.
+The old format (`path\\0content\\0` per file, without a length) let two different trees have the same
+hash. A pin without the `digest` key has that format: the plugin stays `suspended` until a new `enable`.
 """
 
 import hashlib
 import json
 import re
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
 from test_sdk_loader import MANIFEST, LoaderTestCase
 
@@ -21,7 +21,7 @@ HEX64 = re.compile(r"[0-9a-f]{64}")
 
 
 def legacy_digest(folder):
-    """O sha256 que um `plugins.json` de antes da 2.6.0 guarda: `caminho\\0conteúdo\\0` por arquivo."""
+    """The sha256 that a `plugins.json` from before 2.6.0 keeps: `path\\0content\\0` per file."""
     digest = hashlib.sha256()
     for rel, path in counted_files(folder):
         digest.update(rel.as_posix().encode() + b"\0" + path.read_bytes() + b"\0")
@@ -29,7 +29,7 @@ def legacy_digest(folder):
 
 
 def old_entry(folder, manifest=None):
-    """Uma entrada de pin como a 2.5 gravava: sem a chave `digest`, com o sha256 antigo."""
+    """A pin entry as 2.5 wrote it: without the `digest` key, with the old sha256."""
     manifest = MANIFEST if manifest is None else manifest
     return {
         "version": manifest["version"],
@@ -83,7 +83,7 @@ class OldFormatPinTests(LoaderTestCase):
         self.write_state(enabled={"demo": old_entry(folder)})
         row = loader.inventory()[0]
         self.assertEqual("suspended", row["status"])
-        self.assertIn("formato", row["reason"])
+        self.assertIn("old format", row["reason"])
         self.assertIn("plugins --action enable --id demo", row["reason"])
         self.assertNotIn("demo", get_registry().provider_names())
 
@@ -98,7 +98,7 @@ class OldFormatPinTests(LoaderTestCase):
         self.write_state(enabled={"demo": old_entry(folder)})
         preview = loader.enable("demo", confirm=False)
         self.assertEqual({"added": [], "removed": [], "changed": []}, preview["diff"]["files"])
-        self.assertIn("formato", preview["diff"]["note"])
+        self.assertIn("old format", preview["diff"]["note"])
         self.assertIn("--expect", preview["note"])
         with self.assertRaises(UsageError):
             loader.enable("demo", confirm=True)
@@ -113,12 +113,12 @@ class OldFormatPinTests(LoaderTestCase):
         self.write_state(last_pins={"demo": old_entry(folder)})
         self.assertEqual("disabled", loader.inventory()[0]["status"])
         preview = loader.enable("demo", confirm=False)
-        self.assertIn("formato", preview["diff"]["note"])
+        self.assertIn("old format", preview["diff"]["note"])
         with self.assertRaises(UsageError):
             loader.enable("demo", confirm=True)
 
     def test_list_remove_and_doctor_work_with_many_old_pins(self):
-        ids = ("alfa", "beta", "gama")
+        ids = ("alpha", "beta", "gamma")
         enabled = {}
         for ident in ids:
             manifest = {**MANIFEST, "id": ident, "contributes": {"providers": [], "presets": []}}
@@ -131,4 +131,4 @@ class OldFormatPinTests(LoaderTestCase):
         self.assertIn("youtube", run_cli("providers", env=env))
         run_cli("doctor", env=env)
         listed = run_cli("plugins", "--action", "list", env=env)
-        self.assertEqual(["alfa", "gama"], [row["id"] for row in listed["plugins"]])
+        self.assertEqual(["alpha", "gamma"], [row["id"] for row in listed["plugins"]])

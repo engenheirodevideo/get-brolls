@@ -1,4 +1,4 @@
-"""Perfil `getbrolls.toml`, a confiança: o store `trusted-profiles.json`, `trust` e `untrust`."""
+"""The `getbrolls.toml` profile, trust: the `trusted-profiles.json` store, `trust` and `untrust`."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from . import _paths, effects, json_read, logs
+from . import _paths, effects, json_read, labels, logs
 from .errors import DataRootError, LockedError, UsageError
 from .profile_load import (
     _PRE_HOME,
@@ -35,14 +35,15 @@ _log = logs.get("profile")
 
 LOCK_TIMEOUT_S = 10.0
 _INSIDE_FOLDER = (
-    "`{field}` fica dentro da pasta do getbrolls.toml ({value}): quem grava nessa pasta (um repositório "
-    "compartilhado, por exemplo) pode deixar ali um `.env`, um `plugins.json` ou um runtime que o sha do "
-    "perfil não cobre. Prefira uma pasta fora do repositório; com `home` do perfil, o `.env` e o "
-    "`plugins.json` de lá só valem se forem seus e não graváveis por outros."
+    "`{field}` is inside the folder of getbrolls.toml ({value}): anyone who can write to that folder (a "
+    "shared repository, for example) can leave a `.env`, a `plugins.json` or a runtime there, and the sha of the "
+    "profile does not cover them. Prefer a folder outside the repository; with `home` from the profile, the `.env`, "
+    "the `plugins.json` and the `marketplaces.json` in there only count if they are yours and other users cannot write "
+    "to them."
 )
 _UNKNOWN_PLUGINS = (
-    "`plugins` cita ids que não estão instalados em {folder}: {ids}. Eles não têm efeito até serem "
-    "instalados e habilitados."
+    "`plugins` names ids that are not installed in {folder}: {ids}. They have no effect until they are "
+    "installed and enabled."
 )
 
 
@@ -51,7 +52,7 @@ def _inside(value: str, folder: Path) -> bool:
     base = os.path.normcase(os.path.realpath(folder))
     try:
         return os.path.commonpath([target, base]) == base
-    except ValueError:  # unidades diferentes no Windows
+    except ValueError:  # different drives on Windows
         return False
 
 
@@ -64,22 +65,25 @@ def _installed_plugins(home: Path) -> set[str]:
 
 
 def trust_warnings(loaded: Profile) -> list[str]:
-    """Avisos da prévia de confiança: pastas dentro da pasta do toml e plugins desconhecidos."""
+    """Warnings of the trust preview: folders inside the toml's own folder and unknown plugins."""
     warnings = []
     folder = loaded.path.parent
+    here = ((folder, "<folder of getbrolls.toml>"),)
     for field in DIR_FIELDS:
         value = loaded.values.get(FIELDS[field])
         if value is not None and _inside(value, folder):
-            warnings.append(_INSIDE_FOLDER.format(field=field, value=value))
+            warnings.append(_INSIDE_FOLDER.format(field=field, value=labels.shown(value, extra=here)))
     if loaded.plugins:
         home = Path(loaded.values["GB_HOME"]) if "GB_HOME" in loaded.values else trust_home()
         unknown = [item for item in loaded.plugins if item not in _installed_plugins(home)]
         if unknown:
-            warnings.append(_UNKNOWN_PLUGINS.format(folder=home / "plugins", ids=", ".join(unknown)))
+            warnings.append(
+                _UNKNOWN_PLUGINS.format(folder=labels.shown(home / "plugins", extra=here), ids=", ".join(unknown))
+            )
     return warnings
 
 
-# --- confiança -----------------------------------------------------------------------
+# --- trust ---------------------------------------------------------------------------
 
 
 def _key(path: Path) -> str:
@@ -87,17 +91,17 @@ def _key(path: Path) -> str:
 
 
 def _home_from(environ: Mapping[str, str]) -> Path:
-    """`GB_HOME` de `environ`, como `_paths.gb_home()` lê o do processo: o `~` cru vale a pasta pessoal."""
+    """`GB_HOME` from `environ`, as `_paths.gb_home()` reads the one of the process: a raw `~` is the home folder."""
     if environ is os.environ:
         return _paths.gb_home()
     return Path(environ.get("GB_HOME") or Path.home() / ".getbrolls").expanduser()
 
 
 def trust_home(environ: Mapping[str, str] | None = None) -> Path:
-    """`GB_HOME` de antes do perfil: onde mora o `trusted-profiles.json`.
+    """`GB_HOME` from before the profile: where `trusted-profiles.json` lives.
 
-    Se o perfil ativo trocou o `GB_HOME`, vale o de antes dele — o `home` escolhido pelo
-    próprio perfil nunca decide se ele é confiável.
+    If the active profile changed `GB_HOME`, the one from before it counts: the `home` chosen by the
+    profile itself never decides whether the profile is trusted.
     """
     environ = os.environ if environ is None else environ
     applied_home = _paths.profile_env().get("GB_HOME")
@@ -107,8 +111,8 @@ def trust_home(environ: Mapping[str, str] | None = None) -> Path:
 
 
 def _store_schema() -> tuple[int, dict] | None:
-    """(versão, schema) do trusted-profiles.json; `None` sem a pasta de dados do getbrolls."""
-    from .sdk import schemas  # tardio: o sdk carrega o contrato inteiro
+    """(version, schema) of trusted-profiles.json; `None` without the getbrolls data folder."""
+    from .sdk import schemas  # late import: the sdk loads the whole contract
 
     try:
         return schemas.version("trusted_profiles"), schemas.load("trusted_profiles")
@@ -117,19 +121,19 @@ def _store_schema() -> tuple[int, dict] | None:
 
 
 def read_store(home: Path) -> dict:
-    """`{"schema_version": N, "profiles": {chave: {"sha256", "trusted_at"}}}`; ausente = vazio.
+    """`{"schema_version": N, "profiles": {key: {"sha256", "trusted_at"}}}`; missing = empty.
 
-    Estrito: versão ausente, diferente da do schema ou documento fora do schema é `store_corrupt`.
-    Sem a pasta de dados (`DataRootError`) não há versão para comparar: a leitura confere só a forma
-    e devolve o store sem nenhum perfil (`schema_version` `None`), o lado seguro — nenhum perfil vale por
-    ele, e o `doctor` chega ao relatório. Gravar exige a versão (`_update_store`).
+    Strict: a missing version, a version other than the schema's or a document that does not match the schema is
+    `store_corrupt`. Without the data folder (`DataRootError`) there is no version to compare: the read checks only
+    the shape and returns the store without any profile (`schema_version` `None`), the safe side. No profile is
+    trusted through it, and `doctor` gets to its report. Writing requires the version (`_update_store`).
     """
     contract = _store_schema()
     supported = contract[0] if contract is not None else None
     raw = _read_guarded(Path(home) / TRUST_FILE, TRUST_FILE, missing_ok=True)
     if raw is None:
         return {"schema_version": supported, "profiles": {}}
-    invalid = UsageError(f"{TRUST_FILE} está corrompido; apague o arquivo e confie de novo nos perfis.")
+    invalid = UsageError(f"{TRUST_FILE} is corrupted; delete the file and trust the profiles again.")
     try:
         data = json_read.loads(raw, max_bytes=MAX_BYTES)
     except json_read.JsonReadError:
@@ -146,8 +150,8 @@ def read_store(home: Path) -> dict:
 
 
 def _store_matches(data: dict, supported: int, schema: dict) -> bool:
-    """A versão gravada é a do schema (inteiro, sem `True`) e o documento passa no schema."""
-    from .sdk import jsonschema  # tardio: o sdk carrega o contrato inteiro
+    """The recorded version is the schema's (an integer, not `True`) and the document matches the schema."""
+    from .sdk import jsonschema  # late import: the sdk loads the whole contract
 
     version = data.get("schema_version")
     return type(version) is int and version == supported and not jsonschema.errors(data, schema)
@@ -160,7 +164,7 @@ def trust_state(
     *,
     environ: Mapping[str, str] | None = None,
 ) -> str:
-    """`env`, `inside_home`, `trusted`, `changed` ou `untrusted` (ver o topo do módulo)."""
+    """`env`, `inside_home`, `trusted`, `changed` or `untrusted` (see the top of `profile`)."""
     environ = os.environ if environ is None else environ
     if located.source == "GB_PROFILE":
         expected = environ.get("GB_PROFILE_SHA256")
@@ -174,19 +178,17 @@ def trust_state(
 
 
 def _target(path: Path | None, located: Located, action: str) -> Path:
-    """O getbrolls.toml de `action` (`trust` ou `untrust`): o indicado, ou o que a busca achou."""
+    """The getbrolls.toml of `action` (`trust` or `untrust`): the one given, or the one that the search found."""
     target = path if path is not None else located.path
     if target is None:
-        raise _refused(
-            action, "no_profile", UsageError("Nenhum getbrolls.toml encontrado; indique o arquivo com `--profile`.")
-        )
+        raise _refused(action, "no_profile", UsageError("No getbrolls.toml was found; give the file with `--path`."))
     return Path(target)
 
 
 def _write_store(home: Path, data: dict) -> None:
-    """Grava atômico (temporário + `os.replace`), 0600; as pastas criadas ficam 0700.
+    """Write atomically (temporary file + `os.replace`), 0600; the folders it creates are 0700.
 
-    A versão gravada é sempre a do schema, nunca a que veio em `data`."""
+    The version written is always the schema's, never the one that came in `data`."""
     data = {"schema_version": _schema_version("trusted_profiles"), "profiles": data["profiles"]}
     effects.mkdir(home, parents=True, exist_ok=True, mode=0o700)
     with effects.op("fs.write", home / TRUST_FILE):
@@ -204,15 +206,15 @@ def _write_store(home: Path, data: dict) -> None:
 
 
 def _update_store(home: Path, change) -> bool:
-    """Lê, muda e grava o store sob a trava do SO (flock/msvcrt); devolve o que `change` diz.
+    """Read, change and write the store under the OS lock (flock/msvcrt); return what `change` says.
 
-    A trava é liberada pelo kernel se o processo morrer. Quem espera desiste depois de
-    `LOCK_TIMEOUT_S`, com um erro que pede para repetir.
+    The kernel releases the lock if the process dies. A process that waits gives up after
+    `LOCK_TIMEOUT_S`, with an error that says to try again.
     """
-    from . import runtime  # tardio: o runtime traz logs/http, que o perfil não precisa
+    from . import runtime  # late import: the runtime brings in logs/http, which the profile does not need
 
-    # Gravar exige a versão do schema: sem a pasta de dados, para aqui (`DataRootError`), antes de ler
-    # um store que a leitura sem dados devolveria vazio e de regravá-lo por cima do que existe.
+    # Writing requires the schema version: without the data folder it stops here (`DataRootError`), before it reads
+    # a store that the read without data would return empty and before it writes that over the existing one.
     _schema_version("trusted_profiles")
     effects.mkdir(home, parents=True, exist_ok=True, mode=0o700)
     lock_path = home / f"{TRUST_FILE}.lock"
@@ -226,7 +228,7 @@ def _update_store(home: Path, change) -> bool:
                 break
             except BlockingIOError:
                 if time.monotonic() >= deadline:
-                    busy = LockedError(f"Outro processo está gravando {TRUST_FILE}; tente de novo.")
+                    busy = LockedError(f"Another process is writing {TRUST_FILE}. Try again.")
                     raise runtime.lock_busy(lock_path.name, started, busy) from None
                 time.sleep(0.05)
         try:
@@ -240,7 +242,7 @@ def _update_store(home: Path, change) -> bool:
 
 
 def trust(path: Path | None, *, located: Located, yes: bool, expect: str | None) -> dict:
-    """Confia no perfil em dois passos: prévia com o sha, depois `--yes --expect <sha>`."""
+    """Trust the profile in two steps: a preview with the sha, then `--yes --expect <sha>`."""
     loaded = load(_target(path, located, "trust"))
     result = {
         "path": str(loaded.path),
@@ -277,13 +279,13 @@ def trust(path: Path | None, *, located: Located, yes: bool, expect: str | None)
         raise _refused(
             "trust",
             "expect_missing",
-            UsageError("`profile --action trust --yes` precisa de `--expect SHA256` da prévia."),
+            UsageError("`profile --action trust --yes` needs `--expect SHA256` from the preview."),
         )
     if expect != loaded.sha256:
         raise _refused(
             "trust",
             "expect_mismatch",
-            UsageError("O getbrolls.toml mudou desde a prévia; rode `profile --action trust` de novo e confira."),
+            UsageError("getbrolls.toml changed after the preview. Run `profile --action trust` again and check it."),
         )
     home = trust_home()
     entry = {"sha256": loaded.sha256, "trusted_at": datetime.now(UTC).isoformat()}
@@ -298,7 +300,7 @@ def trust(path: Path | None, *, located: Located, yes: bool, expect: str | None)
 
 
 def untrust(path: Path | None, *, located: Located) -> dict:
-    """Tira o perfil do store; não precisa que o arquivo ainda seja válido."""
+    """Take the profile out of the store; the file no longer has to be valid."""
     target = _target(path, located, "untrust")
     key = _key(target)
     removed = _update_store(trust_home(), lambda profiles: profiles.pop(key, None) is not None)

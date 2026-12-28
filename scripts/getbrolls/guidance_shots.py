@@ -1,0 +1,159 @@
+"""What `guidance` says about the shots of a step: their names, the range and link of a command, and why one stops."""
+
+import re
+import urllib.parse
+
+from .runtime import one_line
+
+# What a link keeps when it goes into a command. The rest of what a URL may hold (`$ ' ( ) ; !`) and everything that
+# it may not (quotes, a backtick, a space) can mean something to a terminal, inside double quotes too, and has a
+# percent form that names the same page.
+LINK_KEEPS = "-._~:/?#[]@&*+,=%"
+# `%DATABASE_URL%` survives that, because `%DA` looks like one more percent form, and cmd would put the value of the
+# variable in the address. With the next character in its percent form too, no name is left between the two `%`.
+_LINK_VARIABLE = re.compile(r"(%[A-Fa-f][0-9A-Fa-f])([A-Za-z0-9_.-])(?=[^%]*%)")
+
+# Why no command takes an approved shot further: (for the agent, for the person).
+STOPPED_REASONS = {
+    "rules": (
+        "RULES.md blocks its source now, and `permit` and `fetch` refuse it",
+        "your current rules (RULES.md) block its source",
+    ),
+    "view_only": (
+        "its source is view only, and there is no file for `fetch` to collect",
+        "its source only lets people watch, and has no file for me to collect",
+    ),
+    "original_changed": (
+        "its file on this computer has another content now, which is on record as another shot",
+        "its file changed on your computer after you approved it, and the new version is already another shot here",
+    ),
+}
+
+
+def shot_name(row):
+    """The title of the shot, and its beat when it has one, in one line."""
+    beat = f" (beat {one_line(row['shot'])})" if row.get("shot") else ""
+    return f"“{one_line(row.get('title') or row['id'])}”{beat}"
+
+
+def same_footage(row):
+    """Is the answer to this request a new preview of the same footage? Not for a photo, nor for a blocked source."""
+    another = row["state"] != "changes" and not row.get("same_video")
+    return not another and not row.get("image") and not row.get("refused")
+
+
+def request_how(row):
+    """How the agent answers the request, and what takes it out of the list."""
+    if same_footage(row):
+        return (
+            "generate its preview again with the range that the request asks for (the command has the current one), "
+            "look at the contact sheet and show the shot again"
+        )
+    if answer := row.get("answer"):
+        done = "show it" if answer["preview"] else "generate its preview, show it"
+        return f"the other one is already on record as {answer['id']}: {done}, and then `reject` this one"
+    why = (
+        ""
+        if row["state"] == "alternative"
+        else "RULES.md blocks its source now: "
+        if row.get("refused")
+        else "a photo has no range to change: "
+    )
+    return f"{why}record the other one, generate its preview, show it, and then `reject` this one"
+
+
+# An id shorter than this could be in the address of another page by chance.
+_TELLING_ID = 6
+
+
+def _page(link):
+    parts = urllib.parse.urlsplit(link)
+    return (parts.hostname or "").removeprefix("www."), urllib.parse.unquote(parts.path).rstrip("/")
+
+
+def same_video(c, link):
+    """Is this candidate the video of `link`? By the id of the source, or by the address of its page; nothing is asked
+    to the source, so a short link that leads to the page of the video is not recognized."""
+    ident = str(c.get("source_id") or "")
+    try:
+        if len(ident) >= _TELLING_ID and re.search(
+            rf"(?<![\w-]){re.escape(ident)}(?![\w-])", urllib.parse.unquote(link)
+        ):
+            return True
+        return bool(_page(link)[1]) and _page(c.get("source_url") or "") == _page(link)
+    except ValueError:
+        return False
+
+
+def link_for_command(link):
+    """The address of a link that somebody typed on the page, with nothing that a terminal could read as a command.
+
+    Quoting is not enough: a suggested command has double quotes on Windows, where PowerShell and Git Bash still run
+    `$(...)`. None when the address has no such form (a host name that does not exist as a DNS name).
+    """
+    try:
+        host = urllib.parse.urlsplit(link).netloc
+        if not host.isascii():
+            link = link.replace(host, host.encode("idna").decode("ascii"), 1)
+        link = urllib.parse.quote(re.sub(r"%(?![0-9A-Fa-f]{2})", "%25", link), safe=LINK_KEEPS)
+        return _LINK_VARIABLE.sub(lambda found: f"{found[1]}%{ord(found[2]):02X}", link)
+    except ValueError:
+        return None
+
+
+def stopped_texts(stopped, most):
+    """`(why, for_human)` of the approved shots that cannot go on as they are, with at most `most` of them named."""
+    listed = stopped[:most]
+    rest = len(stopped) - len(listed)
+    reasons = [f"{row['id']}: {STOPPED_REASONS[row['reason']][0]}" for row in listed]
+    shots = [f"{shot_name(row)}: {STOPPED_REASONS[row['reason']][1]}" for row in listed]
+    why = (
+        f"{len(stopped)} approved shot(s) cannot be collected: {'; '.join(reasons)}"
+        + (f"; and {rest} more. " if rest else ". ")
+        + "With the answer of the person: `resolve --file` records their own file, and `reject` takes the shot out."
+    )
+    each, them = ("each of them", "them") if len(stopped) > 1 else ("this shot", "it")
+    ask = f"Send me your own file for {each}, or tell me to take {them} out and I will look for another source."
+    if all(row["reason"] == "original_changed" for row in stopped):
+        ask = f"Shall I take {them} out and keep the new version? If you prefer the old one, put that file back first."
+    if any(row["reason"] == "rules" for row in stopped):
+        ask += " If the rule is what should change, tell me and we will change RULES.md."
+    if len(stopped) == 1:
+        return why, f"I cannot collect a shot that you approved. {shots[0]}. {ask}"
+    lines = [f"I cannot collect {len(stopped)} shots that you approved:", *(f"- {shot}" for shot in shots)]
+    return why, "\n".join([*lines, *([f"- (+{rest} more)"] if rest else []), ask])
+
+
+def deliver_texts(missing, outdated):
+    """`(why, for_human)` of `deliver`: `missing` checked clips are not in `entrega/`, `outdated` ones have to leave."""
+    if not missing:
+        them = "a clip that you" if outdated == 1 else f"{outdated} clips that you"
+        why = (
+            f"entrega/ still holds {outdated} clip(s) of shots that were rejected or that left the script: `deliver` "
+            "takes them out."
+        )
+        return why, (
+            f"The folder `entrega/` still has {them} did not keep. I will organize it again so that it holds only what "
+            "you approved. The clips stay in the project."
+        )
+    # `brolls/` stores by hash; whoever opens the folder needs names made for people.
+    return "A checked file is not yet in entrega/, the folder that the person opens.", (
+        "I will organize the checked clips in `entrega/`, one folder per beat, with the contact sheet and the origin "
+        "of each clip next to it: use it to check and to send. In the editor, import the collected clips themselves "
+        "(`broll/` in a project made with `init`), because their names never change."
+    )
+
+
+def nothing_left_texts(rejected, blocked):
+    """`(why, for_human)` when candidates exist and none of them can still be decided."""
+    parts = [f"{rejected} rejected"] if rejected else []
+    parts += [f"{blocked} that RULES.md blocks now, or whose source has nothing to show"] if blocked else []
+    reason = ": every one was rejected" if not blocked else ": the others were rejected" if rejected else ""
+    why = (
+        f"No candidate is left to decide ({' and '.join(parts)}): the project needs other footage, from another "
+        "search (`search`) or from a link or file that the person gives (`resolve`)."
+    )
+    return why, (
+        f"No shot found so far can be used{reason}. I will search for other ones and show you the options. If you know "
+        "what was missing in them, or have a link or a file, tell me before I start."
+    )

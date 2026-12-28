@@ -1,19 +1,19 @@
-"""`docs/SCHEMAS.md` lista todo formato publicado e os nomes que o código reserva.
+"""`docs/SCHEMAS.md` lists every published format and the names that the code reserves.
 
-Um `schemas/*.schema.json` novo, uma família `getbrolls.<nome>/<N>` nova, uma pasta de
-componente, um estado de análise, um papel de mídia, uma diretiva ou um id de plugin
-reservado só entra no código junto com a linha dele no documento.
+A new `schemas/*.schema.json`, a new `getbrolls.<name>/<N>` family, a component
+folder, an analysis status, a media role, a directive or a reserved plugin id
+only enters the code together with its line in the document.
 """
 
 import json
 import re
 import unittest
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import side effect: defines GB_HOME)  # pylint: disable=unused-import
 from _paths import ROOT
 
 # isort: split
-# `_paths` acima põe `scripts/` em sys.path; só depois dele o script do bump importa.
+# `_paths` above puts `scripts/` on sys.path; the bump script only imports after it.
 import bump_version
 
 from getbrolls import analysis_contract, assets, clients, layout, recipe_init, recipes, roteiro, vocab
@@ -29,7 +29,7 @@ def doc_text():
 
 
 def families_in_code():
-    """Toda família `getbrolls.<nome>/<N>` que o código grava ou confere."""
+    """Every `getbrolls.<name>/<N>` family that the code writes or checks."""
     found = {
         f"getbrolls.{layout.PROJECT_FAMILY}/{schemas.version(layout.PROJECT_FAMILY)}",
         f"getbrolls.{clients.CLIENT_SCHEMA}/{schemas.version(clients.CLIENT_SCHEMA)}",
@@ -81,22 +81,22 @@ class PublishedSchemas(unittest.TestCase):
             link = f"](../schemas/{name}.schema.json)"
             with self.subTest(schema=name):
                 rows = [line for line in lines if link in line]
-                self.assertTrue(rows, f"{name}: sem linha com o link")
+                self.assertTrue(rows, f"{name}: no line with the link")
                 self.assertTrue(
                     any(f"`{field}`" in row and shown in row for row in rows),
-                    f"{name}: nenhuma linha traz `{field}` com {shown}",
+                    f"{name}: no line has `{field}` with {shown}",
                 )
 
     def test_the_version_rule_names_the_registry_call(self):
         text = doc_text()
-        self.assertIn("A versão mora no schema", text)
+        self.assertIn("The version lives in the schema", text)
         self.assertIn("getbrolls.sdk.schemas.version", text)
         self.assertIn("tests/test_schema_registry.py", text)
 
     def test_the_id_host_constant_is_the_documented_one(self):
         text = doc_text()
         self.assertIn("`SCHEMA_ID_BASE`", text)
-        self.assertIn(f"{bump_version.SCHEMA_ID_BASE}/v<versão>/schemas/<arquivo>", text)
+        self.assertIn(f"{bump_version.SCHEMA_ID_BASE}/v<version>/schemas/<file>", text)
 
 
 class ReservedNamesAndVocabulary(unittest.TestCase):
@@ -107,7 +107,7 @@ class ReservedNamesAndVocabulary(unittest.TestCase):
                 row = re.search(rf"(?m)^\| `{status}` \| (.+) \|$", text)
                 self.assertIsNotNone(row, status)
                 assert row is not None
-                self.assertEqual(status in vocab.ANALYSIS_STATUSES_WITH_REASON, "exige `reason`" in row[1])
+                self.assertEqual(status in vocab.ANALYSIS_STATUSES_WITH_REASON, "requires `reason`" in row[1])
 
     def test_every_asset_folder_is_listed(self):
         text = doc_text()

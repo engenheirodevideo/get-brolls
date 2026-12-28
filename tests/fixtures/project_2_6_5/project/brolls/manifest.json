@@ -1,0 +1,619 @@
+{
+  "schema_version": 1,
+  "items": [
+    {
+      "schema_version": 1,
+      "id": "local:bbdecd2f2fecf3f0:shot:c02",
+      "provider": "local",
+      "source_id": "bbdecd2f2fecf3f0",
+      "source_url": null,
+      "title": "Cápsulas usadas na pia",
+      "creator": {
+        "name": "Equipe do canal",
+        "url": null
+      },
+      "query": null,
+      "collected_at": "2026-12-27T09:18:05.480047+00:00",
+      "match": {
+        "kind": "literal",
+        "reason": "Mostra o lixo de verdade, sem encenação."
+      },
+      "media": {
+        "duration_s": 3.0,
+        "width": 90,
+        "height": 160,
+        "fps": 10.0,
+        "kind": "video"
+      },
+      "preview": {
+        "embed_url": null,
+        "seek_mode": "local",
+        "poster_path": "previews/82fc285e233db56b-r1-ff8e3a2b-poster.jpg",
+        "contact_sheet_path": "previews/82fc285e233db56b-r1-ff8e3a2b-sheet.jpg",
+        "gif_path": "previews/82fc285e233db56b-r1-ff8e3a2b.gif",
+        "frame_times_s": [
+          0.5
+        ],
+        "sheet_grid": [
+          1,
+          1
+        ],
+        "sheet_labels": false,
+        "config": {
+          "scope": "broll",
+          "mode": "gif",
+          "width": 360,
+          "fps": 4,
+          "colors": 32,
+          "max_mb": 5,
+          "max_seconds": 10,
+          "frames": 1,
+          "scan_max_seconds": 900
+        },
+        "warning": null,
+        "gif_bytes": 2880,
+        "scope": "broll"
+      },
+      "segment": {
+        "start_s": 0.5,
+        "end_s": 2.5,
+        "revision": 1
+      },
+      "rights": {
+        "status": "permitted",
+        "license_name": null,
+        "license_url": null,
+        "evidence": [
+          "Declaração do usuário reviewer A: Gravei este material e autorizo o uso neste vídeo."
+        ],
+        "attribution": null,
+        "basis": "user_declaration",
+        "responsible_person": "reviewer A",
+        "declaration_channel": "chat"
+      },
+      "acquisition": {
+        "status": "available",
+        "method": "local",
+        "evidence": []
+      },
+      "approval": {
+        "status": "approved",
+        "by": "reviewer",
+        "at": "2026-12-27T09:18:12.542295+00:00",
+        "revision": 1,
+        "channel": "storyboard",
+        "statement": null,
+        "signature": "9f65f5fed557999d062094657ebcae79a5600d3dca7c9fd335f090cbdcda0f05"
+      },
+      "output": {
+        "path": "clips/82fc285e233db56b-r1.mp4",
+        "sha256": "ca16e7c713a29d6ae7f9bac824a0860ede37a955cf7cba20e8c0a798cfad73f0",
+        "verified": true
+      },
+      "state": "verified",
+      "errors": [],
+      "local_path": "<PROJECT>/material/capsulas.mp4",
+      "local_sha256": "bbdecd2f2fecf3f0a01e6238d060da146190be45369cafe70482901d4f54f181",
+      "asset_type": "video",
+      "shot": "c02",
+      "format": {
+        "target": "reels",
+        "source_width": 90,
+        "source_height": 160,
+        "fit": "matches",
+        "transform": "preserve_native"
+      },
+      "preview_scope": "broll",
+      "narration": "Cada cápsula custa caro e vira lixo em trinta segundos.",
+      "review": {
+        "state": "approved",
+        "comment": "",
+        "suggestion": "",
+        "by": "reviewer",
+        "at": "2026-12-27T09:18:12.542252+00:00",
+        "signature": "9f65f5fed557999d062094657ebcae79a5600d3dca7c9fd335f090cbdcda0f05"
+      },
+      "output_media": {
+        "duration_s": 2.0,
+        "width": 90,
+        "height": 160,
+        "fps": 10.0
+      },
+      "delivery": {
+        "path": "entrega/01-c02-capsulas-de-cafe-usadas-numa-pia/01-c02-capsulas-de-cafe-usadas-numa-pia.mp4",
+        "method": "hardlink",
+        "sheet_sha256": "92eb696b12fa7b340e403bc621eba97464fa1dde10a5c4b411f2e50c9712b0d8"
+      }
+    },
+    {
+      "schema_version": 1,
+      "id": "local:c8c06451953218d1:shot:abertura",
+      "provider": "local",
+      "source_id": "c8c06451953218d1",
+      "source_url": null,
+      "title": "Xícara fumegando na cozinha",
+      "creator": {
+        "name": null,
+        "url": null
+      },
+      "query": null,
+      "collected_at": "2026-12-27T09:18:06.033546+00:00",
+      "match": {
+        "kind": "literal",
+        "reason": null
+      },
+      "media": {
+        "duration_s": 3.0,
+        "width": 90,
+        "height": 160,
+        "fps": 10.0,
+        "kind": "video"
+      },
+      "preview": {
+        "embed_url": null,
+        "seek_mode": "local",
+        "poster_path": "previews/82363b07637094b8-r1-ff8e3a2b-poster.jpg",
+        "contact_sheet_path": "previews/82363b07637094b8-r1-ff8e3a2b-sheet.jpg",
+        "gif_path": "previews/82363b07637094b8-r1-ff8e3a2b.gif",
+        "frame_times_s": [
+          0.0
+        ],
+        "sheet_grid": [
+          1,
+          1
+        ],
+        "sheet_labels": false,
+        "config": {
+          "scope": "broll",
+          "mode": "gif",
+          "width": 360,
+          "fps": 4,
+          "colors": 32,
+          "max_mb": 5,
+          "max_seconds": 10,
+          "frames": 1,
+          "scan_max_seconds": 900
+        },
+        "warning": null,
+        "gif_bytes": 2432,
+        "context_path": "previews/82363b07637094b8-r1-ff8e3a2b-context-poster.jpg",
+        "scope": "broll"
+      },
+      "segment": {
+        "start_s": 0.0,
+        "end_s": 2.0,
+        "revision": 1
+      },
+      "rights": {
+        "status": "permitted",
+        "license_name": null,
+        "license_url": null,
+        "evidence": [
+          "Material próprio, gravado para este vídeo."
+        ],
+        "attribution": null,
+        "basis": "per_item_evidence"
+      },
+      "acquisition": {
+        "status": "available",
+        "method": "local",
+        "evidence": []
+      },
+      "approval": {
+        "status": "approved",
+        "by": "reviewer",
+        "at": "2026-12-27T09:18:12.542358+00:00",
+        "revision": 1,
+        "channel": "storyboard",
+        "statement": null,
+        "signature": "5202a32b97394e51311a5a6f1ac30c66fc9d6d9635a109fb01d1c253449038aa"
+      },
+      "output": {
+        "path": null,
+        "sha256": null,
+        "verified": false
+      },
+      "state": "approved",
+      "errors": [],
+      "local_path": "<PROJECT>/material/xicara.mp4",
+      "local_sha256": "c8c06451953218d1ca72edf2be96391d77e2a38629c2f6c50736a89bc2c7cec6",
+      "context_image_path": "<PROJECT>/material/quadro.png",
+      "context_image_sha256": "d24f7b6731c6682a7cecdd5b74750339d403f4af75fcf7e4ee668e01addb7103",
+      "context_image_media": {
+        "duration_s": 0.0,
+        "width": 90,
+        "height": 160,
+        "fps": 25.0
+      },
+      "asset_type": "video",
+      "shot": "abertura",
+      "format": {
+        "target": "reels",
+        "source_width": 90,
+        "source_height": 160,
+        "fit": "matches",
+        "transform": "preserve_native"
+      },
+      "preview_scope": "broll",
+      "narration": "Você não precisa de máquina para tomar um café bom.",
+      "review": {
+        "state": "approved",
+        "comment": "",
+        "suggestion": "",
+        "by": "reviewer",
+        "at": "2026-12-27T09:18:12.542347+00:00",
+        "signature": "5202a32b97394e51311a5a6f1ac30c66fc9d6d9635a109fb01d1c253449038aa"
+      }
+    },
+    {
+      "schema_version": 1,
+      "id": "local:18a686f55b360d9b:shot:c02",
+      "provider": "local",
+      "source_id": "18a686f55b360d9b",
+      "source_url": null,
+      "title": "pia.mp4",
+      "creator": {
+        "name": null,
+        "url": null
+      },
+      "query": null,
+      "collected_at": "2026-12-27T09:18:06.742754+00:00",
+      "match": {
+        "kind": "literal",
+        "reason": null
+      },
+      "media": {
+        "duration_s": 3.0,
+        "width": 90,
+        "height": 160,
+        "fps": 10.0,
+        "kind": "video"
+      },
+      "preview": {
+        "embed_url": null,
+        "seek_mode": "local",
+        "poster_path": "previews/51913feafa77767c-r1-ff8e3a2b-poster.jpg",
+        "contact_sheet_path": "previews/51913feafa77767c-r1-ff8e3a2b-sheet.jpg",
+        "gif_path": "previews/51913feafa77767c-r1-ff8e3a2b.gif",
+        "frame_times_s": [
+          0.0
+        ],
+        "sheet_grid": [
+          1,
+          1
+        ],
+        "sheet_labels": false,
+        "config": {
+          "scope": "broll",
+          "mode": "gif",
+          "width": 360,
+          "fps": 4,
+          "colors": 32,
+          "max_mb": 5,
+          "max_seconds": 10,
+          "frames": 1,
+          "scan_max_seconds": 900
+        },
+        "warning": null,
+        "gif_bytes": 2662,
+        "scope": "broll"
+      },
+      "segment": {
+        "start_s": 0.0,
+        "end_s": 2.0,
+        "revision": 1
+      },
+      "rights": {
+        "status": "unknown",
+        "license_name": null,
+        "license_url": null,
+        "evidence": [],
+        "attribution": null
+      },
+      "acquisition": {
+        "status": "available",
+        "method": "local",
+        "evidence": []
+      },
+      "approval": {
+        "status": "rejected",
+        "by": "reviewer",
+        "at": "2026-12-27T09:18:12.542404+00:00",
+        "revision": null
+      },
+      "output": {
+        "path": null,
+        "sha256": null,
+        "verified": false
+      },
+      "state": "rejected",
+      "errors": [],
+      "local_path": "<PROJECT>/material/pia.mp4",
+      "local_sha256": "18a686f55b360d9b474a5cc6485d94e0a8bc3d4535d1cafb645a282551d0d370",
+      "asset_type": "video",
+      "shot": "c02",
+      "format": {
+        "target": "reels",
+        "source_width": 90,
+        "source_height": 160,
+        "fit": "matches",
+        "transform": "preserve_native"
+      },
+      "preview_scope": "broll",
+      "review": {
+        "state": "rejected",
+        "comment": "Não parece uma cozinha de casa.",
+        "suggestion": "",
+        "by": "reviewer",
+        "at": "2026-12-27T09:18:12.542398+00:00",
+        "signature": "4813cfd874ad75f8fc92e9115eadaccc644f629d90142b8424c0dfa135c0ec86"
+      }
+    },
+    {
+      "schema_version": 1,
+      "id": "local:1c1b377f3812a279:shot:c03-a",
+      "provider": "local",
+      "source_id": "1c1b377f3812a279",
+      "source_url": null,
+      "title": "Água caindo no coador de pano",
+      "creator": {
+        "name": null,
+        "url": null
+      },
+      "query": null,
+      "collected_at": "2026-12-27T09:18:07.186997+00:00",
+      "match": {
+        "kind": "literal",
+        "reason": null
+      },
+      "media": {
+        "duration_s": 3.0,
+        "width": 90,
+        "height": 160,
+        "fps": 10.0,
+        "kind": "video"
+      },
+      "preview": {
+        "embed_url": null,
+        "seek_mode": "local",
+        "poster_path": "previews/a9ad9bca39c45f63-r1-ff8e3a2b-poster.jpg",
+        "contact_sheet_path": "previews/a9ad9bca39c45f63-r1-ff8e3a2b-sheet.jpg",
+        "gif_path": "previews/a9ad9bca39c45f63-r1-ff8e3a2b.gif",
+        "frame_times_s": [
+          0.0
+        ],
+        "sheet_grid": [
+          1,
+          1
+        ],
+        "sheet_labels": false,
+        "config": {
+          "scope": "broll",
+          "mode": "gif",
+          "width": 360,
+          "fps": 4,
+          "colors": 32,
+          "max_mb": 5,
+          "max_seconds": 10,
+          "frames": 1,
+          "scan_max_seconds": 900
+        },
+        "warning": null,
+        "gif_bytes": 2802,
+        "scope": "broll"
+      },
+      "segment": {
+        "start_s": 0.0,
+        "end_s": 2.0,
+        "revision": 1
+      },
+      "rights": {
+        "status": "unknown",
+        "license_name": null,
+        "license_url": null,
+        "evidence": [],
+        "attribution": null
+      },
+      "acquisition": {
+        "status": "available",
+        "method": "local",
+        "evidence": []
+      },
+      "approval": {
+        "status": "pending",
+        "by": null,
+        "at": null,
+        "revision": null
+      },
+      "output": {
+        "path": null,
+        "sha256": null,
+        "verified": false
+      },
+      "state": "awaiting_approval",
+      "errors": [],
+      "local_path": "<PROJECT>/material/coador.mp4",
+      "local_sha256": "1c1b377f3812a279053d72bd94b0ebb2205cf57f9c240d26a15a47237f41a42f",
+      "asset_type": "video",
+      "shot": "c03-a",
+      "format": {
+        "target": "reels",
+        "source_width": 90,
+        "source_height": 160,
+        "fit": "matches",
+        "transform": "preserve_native"
+      },
+      "preview_scope": "broll",
+      "review": {
+        "state": "changes",
+        "comment": "Começa um segundo depois, quando a água já está caindo.",
+        "suggestion": "",
+        "by": "reviewer",
+        "at": "2026-12-27T09:18:12.542436+00:00",
+        "signature": "82a861e7f351fcbb3270312570698109a3a57699cbcdca468db366dbacd438a8"
+      }
+    },
+    {
+      "schema_version": 1,
+      "id": "direct_stream:aed936d9896cd22e:shot:encerramento",
+      "provider": "direct_stream",
+      "source_id": "aed936d9896cd22e",
+      "source_url": "https://videos.example.com/garrafa-termica.mp4",
+      "title": "Vídeo direto · videos.example.com",
+      "creator": {
+        "name": null,
+        "url": null
+      },
+      "query": null,
+      "collected_at": "2026-12-27T09:18:07.635758+00:00",
+      "match": {
+        "kind": "literal",
+        "reason": null
+      },
+      "media": {
+        "duration_s": null,
+        "width": null,
+        "height": null,
+        "fps": null,
+        "kind": "video"
+      },
+      "preview": {
+        "embed_url": null,
+        "seek_mode": "unknown",
+        "warning": "Somente referência estática; o trecho animado requer original local autorizado."
+      },
+      "segment": {
+        "start_s": 1.0,
+        "end_s": 3.0,
+        "revision": 1
+      },
+      "rights": {
+        "status": "unknown",
+        "license_name": null,
+        "license_url": null,
+        "evidence": [],
+        "attribution": null
+      },
+      "acquisition": {
+        "status": "available",
+        "method": "yt-dlp",
+        "evidence": []
+      },
+      "approval": {
+        "status": "approved",
+        "by": "reviewer",
+        "at": "2026-12-27T09:18:12.542488+00:00",
+        "revision": 1,
+        "channel": "storyboard",
+        "statement": null,
+        "signature": "a5c67b0b19e4f8a3e941e4eb90058a86df0dab57d03430e58f773c1e627ee8ef"
+      },
+      "output": {
+        "path": null,
+        "sha256": null,
+        "verified": false
+      },
+      "state": "approved",
+      "errors": [],
+      "shot": "encerramento",
+      "format": {
+        "target": "reels",
+        "source_width": null,
+        "source_height": null,
+        "fit": "unknown",
+        "transform": "preserve_native"
+      },
+      "review": {
+        "state": "approved",
+        "comment": "",
+        "suggestion": "",
+        "by": "reviewer",
+        "at": "2026-12-27T09:18:12.542467+00:00",
+        "signature": "a5c67b0b19e4f8a3e941e4eb90058a86df0dab57d03430e58f773c1e627ee8ef"
+      }
+    },
+    {
+      "schema_version": 1,
+      "id": "youtube:gbFixture01:shot:passo-a-passo",
+      "provider": "youtube",
+      "source_id": "gbFixture01",
+      "source_url": "https://www.youtube.com/watch?v=gbFixture01",
+      "title": "Como moer café em casa",
+      "creator": {
+        "name": "Canal de exemplo",
+        "url": null
+      },
+      "query": "moer café em casa",
+      "collected_at": "2026-12-27T09:18:08.081308+00:00",
+      "match": {
+        "kind": "literal",
+        "reason": "Candidato de busca: correspondência visual deve ser revisada."
+      },
+      "media": {
+        "duration_s": 42,
+        "width": null,
+        "height": null,
+        "fps": null
+      },
+      "preview": {
+        "embed_url": "https://www.youtube-nocookie.com/embed/gbFixture01",
+        "seek_mode": "native",
+        "poster_url": null,
+        "warning": "Somente referência estática; o trecho animado requer original local autorizado."
+      },
+      "segment": {
+        "start_s": 5.0,
+        "end_s": 8.0,
+        "revision": 1
+      },
+      "rights": {
+        "status": "permitted",
+        "license_name": null,
+        "license_url": null,
+        "evidence": [
+          "Condições gerais do YouTube: cada vídeo pode estar sob a licença padrão (todos os direitos reservados) ou Creative Commons CC BY; a licença real aparece na página do próprio vídeo — verifique a página da fonte: https://www.youtube.com/t/terms"
+        ],
+        "attribution": null,
+        "basis": "per_item_evidence"
+      },
+      "acquisition": {
+        "status": "available",
+        "method": "yt-dlp",
+        "evidence": []
+      },
+      "approval": {
+        "status": "approved",
+        "by": "reviewer",
+        "at": "2026-12-27T09:18:12.542535+00:00",
+        "revision": 1,
+        "channel": "storyboard",
+        "statement": null,
+        "signature": "79084a4520faa197ac7cf160413dcbcb6b9b87f34a5fbe5719c54354e1bc533f"
+      },
+      "output": {
+        "path": null,
+        "sha256": null,
+        "verified": false
+      },
+      "state": "approved",
+      "errors": [],
+      "format": {
+        "target": "reels",
+        "source_width": null,
+        "source_height": null,
+        "fit": "unknown",
+        "transform": "preserve_native"
+      },
+      "shot": "passo-a-passo",
+      "review": {
+        "state": "approved",
+        "comment": "",
+        "suggestion": "",
+        "by": "reviewer",
+        "at": "2026-12-27T09:18:12.542520+00:00",
+        "signature": "79084a4520faa197ac7cf160413dcbcb6b9b87f34a5fbe5719c54354e1bc533f"
+      }
+    }
+  ],
+  "project_id": "216515cc-93fc-45d2-8750-c920f68dc4c3"
+}

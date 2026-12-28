@@ -1,13 +1,13 @@
-"""`--json` em todo comando e `GB_OUTPUT=json` (§2 do contrato): a saída já é JSON; a flag não muda nada."""
+"""`--json` in every command and `GB_OUTPUT=json` (§2 of the contract): already JSON; the flag changes nothing."""
 
 import argparse
 import os
 import unittest
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 from getbrolls import cli, cli_parser, config
 
@@ -25,7 +25,7 @@ class JsonFlagTests(unittest.TestCase):
         self.assertEqual(run_cli("providers"), run_cli("providers", "--json"))
 
     def test_json_stays_out_of_the_usage_line_of_the_2_5_commands(self):
-        """O `usage` do erro de uso de um comando da 2.5 sai byte a byte como antes (o ouro confere)."""
+        """The `usage` in the usage error of a 2.5 command comes out byte for byte as before (the golden checks it)."""
         parser = cli.build_parser()
         sub = next(a for a in parser._actions if isinstance(a, argparse._SubParsersAction))  # pylint: disable=protected-access
         for name in ("status", "search", "approve", "queue", "fetch", "deliver"):

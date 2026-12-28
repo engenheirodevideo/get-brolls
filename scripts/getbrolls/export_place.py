@@ -1,28 +1,28 @@
-"""Mídia dentro de uma pasta de export: posta pelo core, por id lógico, sem nunca mudar a fonte.
+"""Media inside an export folder: placed by the core, by logical id, without ever changing the source.
 
-Como cada fonte é posta:
+How each source is placed:
 
-- clipe (`broll/` no layout 1, `brolls/clips/` no 0) **congelado** (somente leitura, como o
-  `deliver` deixa): hardlink, cópia como alternativa (`delivery_files.link_or_copy`, sem
-  symlink e sem chmod);
-- clipe (`broll/` no layout 1, `brolls/clips/` no 0) ainda **gravável**: clone ou cópia, o
-  mesmo caminho de A-ROLL e componentes; nunca hardlink, para o original nunca ficar exposto
-  a uma escrita através do export;
-- mídia da pessoa (`aroll/`, `assets/`, biblioteca pessoal): clone (`cp -c` no macOS,
-  `cp --reflink=auto` no Linux) ou `shutil.copy2`; nunca hardlink;
-- mídia de resolvedor de plugin: cópia pelo descritor, pela função `copy_plugin(source, dest)`
-  que o chamador injeta.
+- **frozen** clip (`broll/` in layout 1, `brolls/clips/` in 0), read-only as `deliver`
+  leaves it: hardlink, with a copy as the alternative (`delivery_files.link_or_copy`, without
+  symlink and without chmod);
+- clip (`broll/` in layout 1, `brolls/clips/` in 0) that is still **writable**: clone or copy,
+  the same path as A-ROLL and components; never a hardlink, so that the original is never exposed
+  to a write through the export;
+- the person's media (`aroll/`, `assets/`, personal library): clone (`cp -c` on macOS,
+  `cp --reflink=auto` on Linux) or `shutil.copy2`; never a hardlink;
+- media from a plugin resolver: copy through the descriptor, by the function
+  `copy_plugin(source, dest)` that the caller injects.
 
-Antes de pôr, a fonte é conferida de novo (`lstat`): mesmo `st_dev`/`st_ino`/tamanho
-(e data, quando o plano a tem), arquivo regular e não link. Depois de pôr, confere de
-novo a fonte e o destino (hardlink = mesmo inode; cópia = mesmo tamanho): se algo
-mudou no meio, o destino sai e o export para com "mudou durante o export".
+Before placing, the source is checked again (`lstat`): same `st_dev`/`st_ino`/size
+(and date, when the plan has it), a regular file and not a link. After placing, the source and
+the destination are checked again (hardlink = same inode; copy = same size): if something
+changed in between, the destination is removed and the export stops with "changed during the export".
 
-O plano decide "congelado" no momento de montar o plano; entre o plano e o `place`
-alguém pode destravar o clipe (`chmod u+w`, ACL do macOS). Por isso o `place` reconfere
-"congelado" na própria hora do link, com o mesmo `lstat` já lido: se não estiver mais
-congelado, cai para clone/cópia em vez de ligar o original a um nome gravável dentro
-do export.
+The plan decides "frozen" at the moment the plan is built; between the plan and `place`
+someone can unlock the clip (`chmod u+w`, a macOS ACL). That is why `place` checks
+"frozen" again right when it links, with the same `lstat` already read: if the clip is no longer
+frozen, it falls back to clone/copy instead of linking the original to a writable name inside
+the export.
 """
 
 import contextlib
@@ -35,57 +35,59 @@ from pathlib import Path, PurePosixPath
 
 from . import delivery_files, effects
 
-# Método que com certeza não duplica bytes em disco: não conta nos MB copiados do resumo.
-# O clone (`cp -c`, `cp --reflink=auto`) conta o tamanho inteiro: num disco que não clona
-# (exFAT, HFS+, SMB) o `cp` faz cópia completa e ainda sai com 0, então o resumo diz "até N MB".
+# Method that certainly does not duplicate bytes on disk: the copied MB in the summary leave it out.
+# The clone (`cp -c`, `cp --reflink=auto`) counts the whole size: on a disk that does not clone
+# (exFAT, HFS+, SMB) `cp` makes a full copy and still exits with 0, so the summary says "up to N MB".
 SHARED_METHODS = ("hardlink",)
 
 
 def check_requests(requests, media, sources):
-    """Confere os pedidos de mídia do exporter contra o plano: devolve `[(media_id, dest)]` ou levanta.
+    """Check the exporter's media requests against the plan: return `[(media_id, dest)]` or raise.
 
-    Cada id existe no mapa do core e está disponível; o sufixo do destino é a extensão
-    da fonte (sem caixa: `.MOV` da câmera já virou `.mov` no plano); nenhum destino
-    repete outro depois de `casefold`.
+    Each id exists in the core's map and is available; the suffix of the destination is the
+    extension of the source (ignoring case: the camera's `.MOV` is already `.mov` in the plan); no
+    destination repeats another after `casefold`.
     """
     seen = {}
     checked = []
     for media_id, dest in requests:
         row = media.get(media_id)
         if row is None:
-            raise ValueError(f"O exporter pediu a mídia {media_id!r}, que não está no plano.")
+            raise ValueError(f"The exporter asked for the media {media_id!r}, which is not in the plan.")
         if not row["available"] or media_id not in sources:
-            raise ValueError(f"O exporter pediu a mídia {media_id!r}, que não está disponível.")
+            raise ValueError(f"The exporter asked for the media {media_id!r}, which is not available.")
         if any(part in ("", ".", "..") for part in dest.split("/")):
-            raise ValueError(f"Destino de mídia com trecho vazio, '.' ou '..': {dest!r}.")
+            raise ValueError(f"The media destination has an empty part, '.' or '..': {dest!r}.")
         path = PurePosixPath(dest)
-        if path.parts[:1] != ("assets",) or len(path.parts) < 2:  # noqa: PLR2004 - "assets/<nome>" at least
-            raise ValueError(f"Destino de mídia fora de assets/: {dest!r}.")
+        if path.parts[:1] != ("assets",) or len(path.parts) < 2:  # noqa: PLR2004 - "assets/<name>" at least
+            raise ValueError(f"The media destination is outside assets/: {dest!r}.")
         if path.suffix.casefold() != (row["ext"] or "").casefold():
-            raise ValueError(f"Destino {dest!r} não tem a extensão da mídia {media_id!r} ({row['ext']}).")
+            raise ValueError(
+                f"The destination {dest!r} does not have the extension of the media {media_id!r} ({row['ext']})."
+            )
         key = dest.casefold()
         if key in seen:
-            raise ValueError(f"Dois pedidos de mídia no mesmo destino: {seen[key]!r} e {dest!r}.")
+            raise ValueError(f"Two media requests for the same destination: {seen[key]!r} and {dest!r}.")
         seen[key] = dest
         checked.append((media_id, dest))
     return checked
 
 
 def _changed(path):
-    return ValueError(f"{Path(path).name} mudou durante o export: repita.")
+    return ValueError(f"{Path(path).name} changed during the export. Try again.")
 
 
 def verify_source(source):
-    """A fonte ainda é o arquivo visto no plano: regular, não link, mesmo `st_dev`/`st_ino`/tamanho.
+    """The source is still the file seen in the plan: regular, not a link, same `st_dev`/`st_ino`/size.
 
-    A data (`st_mtime_ns`) também conta quando o plano a registrou: mesmo tamanho com
-    outra data é outro conteúdo.
+    The date (`st_mtime_ns`) also counts when the plan recorded it: the same size with
+    another date is other content.
     """
     path = Path(source["path"])
     try:
         info = path.lstat()
     except OSError:
-        raise ValueError(f"{path.name} sumiu durante o export: repita.") from None
+        raise ValueError(f"{path.name} disappeared during the export. Try again.") from None
     same = (info.st_dev, info.st_ino, info.st_size) == (source["st_dev"], source["st_ino"], source["st_size"])
     mtime = source.get("st_mtime_ns")
     if mtime is not None and info.st_mtime_ns != mtime:
@@ -96,16 +98,16 @@ def verify_source(source):
 
 
 def _frozen(path, info):
-    """Congelado agora: sem bit de escrita pra ninguém no modo e sem acesso de escrita real.
+    """Frozen now: no write bit for anyone in the mode and no real write access.
 
-    As duas condições juntas cobrem ACL do macOS e grupo com escrita, que um `mode`
-    sozinho não vê (`chmod +a` dá acesso de escrita sem mudar `st_mode`).
+    The two conditions together cover a macOS ACL and a group with write access, which a `mode`
+    alone does not see (`chmod +a` gives write access without changing `st_mode`).
     """
     return not stat.S_IMODE(info.st_mode) & 0o222 and not os.access(path, os.W_OK)
 
 
 def _clone_platform():
-    """Onde clonar é possível: "darwin", o `cp` achado no Linux, ou None (Windows, `cp` ausente)."""
+    """The `cp` that can clone: `/bin/cp` on macOS, the `cp` found on Linux, or None (Windows, no `cp`)."""
     if sys.platform == "darwin":
         return "/bin/cp"
     if sys.platform.startswith("linux"):
@@ -114,12 +116,12 @@ def _clone_platform():
 
 
 def can_clone():
-    """True onde `clone_or_copy` tenta o clone (macOS; Linux com `cp`); no Windows é sempre cópia."""
+    """True where `clone_or_copy` tries the clone (macOS; Linux with `cp`); on Windows it is always a copy."""
     return _clone_platform() is not None
 
 
 def _clone_command(src, dest):
-    """(argv, método) do clone do sistema, ou None onde não há (Windows, `cp` ausente)."""
+    """(argv, method) of the system's clone, or None where there is none (Windows, no `cp`)."""
     cp = _clone_platform()
     if cp is None:
         return None
@@ -129,14 +131,14 @@ def _clone_command(src, dest):
 
 
 def clone_or_copy(src, dest):
-    """Clona quando o disco deixa (APFS, Btrfs, XFS); senão `shutil.copy2`. Nunca hardlink, nunca chmod.
+    """Clone when the disk allows it (APFS, Btrfs, XFS); otherwise `shutil.copy2`. Never a hardlink, never chmod.
 
-    Sem tempo-limite: a cópia completa de um A-ROLL grande pode demorar, e matar o `cp`
-    para refazer com `copy2` dobraria o tempo.
+    No time limit: the full copy of a large A-ROLL can take long, and killing `cp` to
+    start over with `copy2` would double the time.
     """
     src, dest = Path(src), Path(dest)
     if not (src.is_absolute() and dest.is_absolute()):
-        raise ValueError(f"Clone de mídia pede caminho absoluto: {src} → {dest}.")
+        raise ValueError(f"Cloning media needs absolute paths: {src} → {dest}.")
     command = _clone_command(src, dest)
     if command is not None:
         argv, method = command
@@ -154,13 +156,13 @@ def clone_or_copy(src, dest):
 
 
 def _undo(dest):
-    """Tira o destino recusado (só o nome no staging; num hardlink, a fonte fica intacta)."""
+    """Remove the refused destination (only the name in the staging; with a hardlink, the source stays intact)."""
     with contextlib.suppress(OSError):
         effects.unlink(dest, missing_ok=True)
 
 
 def _confirm(source, dest, method):
-    """Depois de pôr: a fonte ainda é a do plano e o destino é ela (mesmo inode ou mesmo tamanho)."""
+    """After placing: the source is still the one in the plan and the destination matches it (inode or size)."""
     try:
         if method != "plugin":
             verify_source(source)
@@ -178,17 +180,18 @@ def _confirm(source, dest, method):
 
 
 def place(source, dest, copy_plugin=None):
-    """Põe a fonte em `dest` (absoluto, dentro do staging) e devolve `(método, bytes copiados)`.
+    """Place the source at `dest` (absolute, inside the staging) and return `(method, bytes copied)`.
 
-    `copy_plugin(source, dest)` recebe a linha inteira do plano (`path`, `st_dev`,
-    `st_ino`, `st_size`, `store`); o que ela devolve é ignorado, e o destino tem de
-    ficar com o tamanho do plano.
+    `copy_plugin(source, dest)` receives the whole row of the plan (`path`, `st_dev`,
+    `st_ino`, `st_size`, `store`); what it returns is ignored, and the destination has to
+    end up with the size in the plan.
     """
     dest = Path(dest)
     # lenient: the staging folder was just created by this export; a name already there is refused
     if os.path.lexists(dest):
         raise ValueError(
-            f"{dest.name} já existe no export em montagem: não sobrescrevo nem sigo link; repita o export."
+            f"{dest.name} already exists in the export being assembled. It was not overwritten and no link was "
+            "followed. Run the export again."
         )
     effects.mkdir(dest.parent, parents=True, exist_ok=True)
     with effects.op("export.place", dest) as placing:
@@ -198,21 +201,21 @@ def place(source, dest, copy_plugin=None):
 
 
 def _place(source, dest, copy_plugin):
-    """O corpo de `place`, dentro da linha `export.place`."""
+    """The body of `place`, inside the `export.place` line."""
     kind = source["method"]
     if kind == "plugin":
         if copy_plugin is None:
-            raise ValueError("Mídia de resolvedor de plugin precisa da cópia pelo descritor do SDK.")
+            raise ValueError("Media from a plugin resolver must be copied through the SDK file descriptor.")
         copy_plugin(source, dest)
         _confirm(source, dest, "plugin")
         return "copy", source["st_size"]
     if kind not in ("hardlink", "clone"):
-        raise ValueError(f"Método de mídia desconhecido: {kind!r}.")
+        raise ValueError(f"Unknown media method: {kind!r}.")
     info = verify_source(source)
     if kind == "hardlink" and not _frozen(source["path"], info):
-        # O plano decidiu hardlink com o clipe congelado; destravou entre o plano e o
-        # `place` (chmod, ACL). Reconfere na hora do link e cai pra clone/cópia: o
-        # original nunca fica exposto a uma escrita através do nome do export.
+        # The plan decided on a hardlink with the clip frozen; it was unlocked between the plan and
+        # `place` (chmod, ACL). Check again right when linking and fall back to clone/copy: the
+        # original is never exposed to a write through the name in the export.
         kind = "clone"
     if kind == "hardlink":
         method = delivery_files.link_or_copy(
@@ -225,7 +228,7 @@ def _place(source, dest, copy_plugin):
 
 
 def same_as_before(source, marker_row):
-    """False quando a fonte de uma mídia do export anterior mudou (inode, data ou tamanho): só para aviso."""
+    """False when the source of media in the previous export changed (inode, date or size): only for warnings."""
     try:
         info = os.lstat(source["path"])
     # lenient: warning probe only: a source it cannot stat is reported as changed

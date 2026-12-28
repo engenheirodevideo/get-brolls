@@ -21,7 +21,7 @@
     <img src="https://img.shields.io/badge/license-AGPL--3.0--only-green?style=flat-square" alt="AGPL-3.0-only License">
     <img src="https://img.shields.io/github/actions/workflow/status/engenheirodevideo/get-brolls/test.yml?branch=main&style=flat-square&label=tests" alt="Tests status">
     <a href="https://github.com/engenheirodevideo/get-brolls/actions/workflows/codeql.yml"><img src="https://img.shields.io/github/actions/workflow/status/engenheirodevideo/get-brolls/codeql.yml?branch=main&style=flat-square&label=CodeQL" alt="CodeQL security analysis status"></a>
-    <img src="https://img.shields.io/badge/version-2.6.5-blue?style=flat-square" alt="Version 2.6.5">
+    <img src="https://img.shields.io/badge/version-2.6.6-blue?style=flat-square" alt="Version 2.6.6">
     <a href="https://www.npmjs.com/package/getbrolls"><img src="https://img.shields.io/npm/v/getbrolls?style=flat-square&logo=npm&label=npm&color=CB3837" alt="npm: getbrolls"></a>
     <a href="https://pypi.org/project/getbrolls/"><img src="https://img.shields.io/pypi/v/getbrolls?style=flat-square&logo=pypi&logoColor=white&label=PyPI&color=3775A9" alt="PyPI: getbrolls"></a>
     <a href="https://www.instagram.com/zbrunomoreira/"><img src="https://img.shields.io/badge/Instagram-@zbrunomoreira-E4405F?style=flat-square&logo=instagram&logoColor=white" alt="Instagram of Bruno Moreira, @zbrunomoreira"></a>
@@ -34,13 +34,13 @@
     <a href="https://argusic.com/subject/get-brolls"><img src="https://img.shields.io/badge/Tested%20by%20Argusic-100%2F100-16a34a?style=flat-square" alt="Tested by Argusic, 100/100" height="20" align="middle"></a>
     <a href="https://viralagent.si/agents/get-brolls/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://viralagent.si/badge/get-brolls/featured-dark.svg"><img src="https://viralagent.si/badge/get-brolls/featured-light.svg" alt="Featured on Viral Agent" width="170" height="36" align="middle"></picture></a>
     <a href="https://dedupedai.com/use-cases/engenheirodevideo-get-brolls/?utm_source=github&amp;utm_medium=badge&amp;utm_campaign=engenheirodevideo-get-brolls"><img src="https://dedupedai.com/badge/engenheirodevideo/get-brolls.svg" alt="Use cases on Deduped" height="20" align="middle"></a>
-    <br><sub>#9 of 33 in Deduped's <a href="https://dedupedai.com/best/content">Best AI repos for Content in 2026</a>, as of December 2026.</sub>
+    <br><sub>#9 of 33 in Deduped's <a href="https://dedupedai.com/best/content">Best AI repos for Content in 2026</a>, as of December 2026. Argusic tested version 2.5.2 in November 2026.</sub>
   </p>
   <p>
     <a href="https://engenheirodevideo.com.br/get-brolls/?lang=en&amp;utm_source=github&amp;utm_medium=readme&amp;utm_campaign=get-brolls&amp;utm_content=guia-visual"><img src="https://img.shields.io/badge/Open%20the%20visual%20guide-FF6A21?style=for-the-badge" alt="Open the visual guide" height="36"></a>
     <br><sub>Every step with screens, a live demo and all the commands. Start there, then come back here to install.</sub>
   </p>
-  <p><a href="#how-to-find-b-roll-for-each-line-of-a-script">How it works</a> · <a href="#the-best-of-26-eight-things-that-change-your-editing-day">Best of 2.6</a> · <a href="#quick-start">Quick start</a> · <a href="#works-with-any-ai-agent-and-any-video-editor">Any agent, any editor</a> · <a href="#getting-started">Installation</a> · <a href="#documentation">Documentation</a> · <a href="docs/MANUAL.md">Manual and tutorial</a> · <a href="docs/GUIDE.md#instalação">Full guide</a></p>
+  <p><a href="#how-to-find-b-roll-for-each-line-of-a-script">How it works</a> · <a href="#the-best-of-26-eight-things-that-change-your-editing-day">Best of 2.6</a> · <a href="#quick-start">Quick start</a> · <a href="#works-with-any-ai-agent-and-any-video-editor">Any agent, any editor</a> · <a href="#getting-started">Installation</a> · <a href="#documentation">Documentation</a> · <a href="docs/MANUAL.md">Manual and tutorial</a> · <a href="docs/GUIDE.md#installation">Full guide</a></p>
 </div>
 
 ## How to find B-roll for each line of a script
@@ -62,8 +62,8 @@ The same path in eight steps, like an editing workflow: ingest, selection, clien
 
 You see the scene before you cut it: the B-roll and you together, with the script line, the source and the credits of every shot on one page, the Storyboard:
 
-<p align="center"><img src="docs/images/storyboard.en.jpg" alt="GET B-ROLLS Storyboard: one shot open with the assembled scene, the B-roll on top and the presenter below, next to the script line, the source, the author, the exact time range and the frames of the clip; under it, one bar with previous, reject, adjust, approve and next, and three more scenes waiting for a decision" width="820"></p>
-<p align="center"><sub>A real collection, made by GET B-ROLLS for a video by <a href="https://www.instagram.com/zbrunomoreira/">@zbrunomoreira</a>. The interface is in Portuguese.<br>B-roll: ACS / SIU on <a href="https://www.youtube.com/watch?v=YQywN1VuMKU">YouTube</a>; <a href="https://commons.wikimedia.org/wiki/File:Plastic_bottles_for_recycling.jpg">bottles</a> by Radulf del Maresme, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</sub></p>
+<p align="center"><img src="docs/images/storyboard.en.jpg" alt="GET B-ROLLS Storyboard: one shot open with the assembled scene, a NASA rocket launch on top and the presenter below, next to the script line, the source, the creator, the exact time range and the frames of the clip; under it, one bar with previous, reject, ask for changes, approve and next, and three more scenes waiting for a decision" width="820"></p>
+<p align="center"><sub>A collection made with GET B-ROLLS. The rocket comes from the search in <a href="#first-b-roll-in-5-minutes">First B-roll in 5 minutes</a>.<br>B-roll: NASA (<a href="https://images.nasa.gov/details/Artemis%20I%20Launch%202022%20CU%20tracking%20from%20Press%20Site_compressed">Artemis I launch</a>, <a href="https://images.nasa.gov/details/art002e021278">Earthset</a>, <a href="https://images.nasa.gov/details/as17-147-22526">lunar rover</a>) and Wikimedia Commons (<a href="https://commons.wikimedia.org/wiki/File:Apollo_11_bootprint.jpg">Apollo 11 footprint</a>, NASA / Buzz Aldrin, public domain).</sub></p>
 
 ## The best of 2.6: eight things that change your editing day
 
@@ -72,13 +72,13 @@ GET B-ROLLS finds the B-roll and organizes everything around it: clients, projec
 <p align="center"><img src="assets/highlights.en.svg" alt="Diagram of the best of GET B-ROLLS 2.6: point your agent at your clients, one organized folder per client, format templates, video from the script, footage as data, approval in the browser, clips with their origin, commands your agent knows and a log of every command" width="700"></p>
 
 1. **[One organized folder per client](#point-your-agent-at-your-clients-folder).** Point your agent at your clients folder. Each client gets a shelf for brand, titles, sounds, music and images, plus a place for all of their videos.
-2. **[The client's format becomes a template](docs/MANUAL.md#clientes-e-receitas).** A ready-made recipe in the client's folder starts the next video with its scenes, style and components. This version uses recipes; it does not create them yet.
-3. **[The video starts from the script](docs/MANUAL.md#roteiro-o-vídeo-nasce-do-texto).** You write the scenes as text in a `ROTEIRO.md` (the script file), and the B-roll beats come from it. Experimental, vertical reels only.
-4. **[Your footage becomes data](docs/MANUAL.md#análise-de-mídia-seu-material-vira-dado).** Each file gets an id from its own content, with duration, frame size, frame rate and codecs. Rename it or move it, and the id stays the same.
+2. **[The client's format becomes a template](docs/MANUAL.md#clients-and-recipes).** A ready-made recipe in the client's folder starts the next video with its scenes, style and components. This version uses recipes; it does not create them yet.
+3. **[The video starts from the script](docs/MANUAL.md#script-the-video-starts-from-the-text).** You write the scenes as text in a `ROTEIRO.md` (the script file), and the B-roll beats come from it. Experimental, vertical reels only.
+4. **[Your footage becomes data](docs/MANUAL.md#media-analysis-your-footage-becomes-data).** Each file gets an id from its own content, with duration, frame size, frame rate and codecs. Rename it or move it, and the id stays the same.
 5. **[Shots are approved in the browser](#first-b-roll-in-5-minutes).** One page shows the GIF, the script line, the source and the reason for each shot. Approve, ask for changes or reject, with the name of whoever decided.
 6. **[Every clip knows where it came from](#what-goes-where-in-the-video-folder).** One folder per beat with the cut, the contact sheet and an `ORIGEM.md` (the origin record): source, creator, time range, and license or conditions of use.
 7. **[Your agent knows what each command does](docs/CLI_CONTRACT.md).** Commands answer in JSON, errors have a code, and `status` hands over the next step. The agent does not have to guess.
-8. **[A log of every command](docs/SCHEMAS.md#logs-e-arquivos-de-estado).** Each command that works on a project leaves a record: what ran, when, whether it worked and how long it took. The log keeps secrets and the paths of your machine out.
+8. **[A log of every command](docs/SCHEMAS.md#logs-and-state-files).** Each command that works on a project leaves a record: what ran, when, whether it worked and how long it took. The log keeps secrets and the paths of your machine out.
 
 ### Point your agent at your clients folder
 
@@ -114,7 +114,7 @@ GET B-ROLLS creates the folders and leaves the files you already have where they
 Paste these two lines:
 
 ```text
-/plugin marketplace add engenheirodevideo/get-brolls#v2.6.5
+/plugin marketplace add engenheirodevideo/get-brolls#v2.6.6
 /plugin install get-brolls@engenheirodevideo
 ```
 
@@ -176,13 +176,15 @@ Finding the exact B-roll is what GET B-ROLLS does best. The magic is in the orga
 
 **Can I use any clip it finds?** The tool records the source and the conditions of use; it does not clear rights. Whoever produces the video is responsible for its use.
 
-**Is everything in English?** Not yet. The Storyboard, the command output, the agent's default replies and most of the documentation are in Brazilian Portuguese. This page translates the buttons and the file names you will meet.
+**Is everything in English?** Yes. The Storyboard, the command output and the documentation are in English, and the agent answers in your language. Some file and folder names stay in Portuguese, such as `ROTEIRO.md` (the script file) and `entrega/` (the delivery folder). [This page](README.pt-BR.md) and the [manual](docs/MANUAL.pt-BR.md) also have a version in Portuguese.
 
 ## Community version
 
 This is the open source version of GET B-ROLLS. The project continues in the Engenheiros de Vídeo Community, where [@zbrunomoreira](https://www.instagram.com/zbrunomoreira/) develops the newest versions and the plugin library together with the members.
 
 <p align="center"><a href="https://engenheirodevideo.com.br/comunidade/?utm_source=github&amp;utm_medium=readme&amp;utm_campaign=get-brolls&amp;utm_content=versao-comunidade"><strong>Visit the Community →</strong></a></p>
+
+<a id="comece-aqui"></a>
 
 ## Getting started
 
@@ -208,9 +210,11 @@ macOS (Homebrew). On a Mac without Homebrew, install it first with the official 
 ```sh
 brew install python@3.14 ffmpeg node git curl
 echo 'export PATH="$(brew --prefix python@3.14)/libexec/bin:$PATH"' >> ~/.zprofile
+brew install ffmpeg-full
+echo 'export PATH="$(brew --prefix ffmpeg-full)/bin:$PATH"' >> ~/.zprofile
 ```
 
-Homebrew's `python@3.14` only puts `python3.14` on the `PATH`; the second line puts its `python3` first: open a new terminal and check with `python3 --version`.
+Homebrew's `python@3.14` only puts `python3.14` on the `PATH`; the second line puts its `python3` first. Homebrew's regular `ffmpeg` comes without `drawtext`; the last two lines install the build that has it and put it first on the `PATH`. Open a new terminal and check with `python3 --version`.
 
 Windows (winget, PowerShell 5.1 is enough):
 
@@ -263,7 +267,7 @@ The examples in this README use the `getbrolls …` command. In a clone, without
 #### As a skill (Codex, Claude Code and other agents)
 
 ```sh
-git clone --branch v2.6.5 --depth 1 https://github.com/engenheirodevideo/get-brolls.git
+git clone --branch v2.6.6 --depth 1 https://github.com/engenheirodevideo/get-brolls.git
 cd get-brolls
 ```
 
@@ -273,7 +277,16 @@ Copy the folder to your agent's skills location:
 |---|---|---|---|
 | Codex | `~/.agents/skills/get-brolls/` | `.agents/skills/get-brolls/` | `$get-brolls` |
 | Claude Code | `~/.claude/skills/get-brolls/` | `.claude/skills/get-brolls/` | `/get-brolls` |
+| Gemini CLI | import `SKILL.md` in `~/.gemini/GEMINI.md` | the same import in the project folder's `GEMINI.md` | through the context, already imported |
 | Other agents | the agent's skills folder | the project's skills folder, if any | by name, `get-brolls` |
+
+With Gemini CLI you do not copy the folder: add the line `@/absolute/path/to/get-brolls/SKILL.md` to your `GEMINI.md`, as in [GEMINI.md](GEMINI.md).
+
+For Codex, run this in the cloned folder first. The two folders it hides belong to the Claude Code plugin, and with them Codex lists the skill twice:
+
+```sh
+git sparse-checkout set --no-cone '/*' '!/skills/' '!/.claude-plugin/'
+```
 
 When copying, leave out `.venv/`, `.tools/`, caches, projects and private files. In the final folder, run your system's installer and check with that folder's own script (a `getbrolls` on the `PATH`, if any, may be another installation).
 
@@ -293,17 +306,17 @@ powershell -ExecutionPolicy RemoteSigned -File scripts/install.ps1
 python scripts/gb.py doctor
 ```
 
-`--check` only checks the prerequisites. The installer calls `setup`, which installs yt-dlp and Playwright CLI into `$GB_HOME/runtime`, outside the skill folder. A folder that came from a zip may need `Unblock-File -Path scripts\*.ps1` once, done by you. Outside Claude Code there are no slash commands: ask for the step in words. [Installation in detail.](docs/GUIDE.md#instalação)
+`--check` only checks the prerequisites. The installer calls `setup`, which installs yt-dlp and Playwright CLI into `$GB_HOME/runtime`, outside the skill folder. A folder that came from a zip may need `Unblock-File -Path scripts\*.ps1` once, done by you. Outside Claude Code there are no slash commands: ask for the step in words. [Installation in detail.](docs/GUIDE.md#installation)
 
 ### 2. Check
 
 It is ready when `doctor` answers `ready: true` and exits with `0`. When something is missing, it exits with `4` and lists it in `summary.missing`, each item with the command that fixes it.
 
-With the whole stack, `doctor` also shows `contact_sheet.labels: true`. If `drawtext` appears in `summary.optional`, your FFmpeg came without libfreetype: on macOS, `brew reinstall ffmpeg`.
+With the whole stack, `doctor` also shows `contact_sheet.labels: true`. If `drawtext` appears in `summary.optional`, your FFmpeg came without libfreetype. On macOS, run the two `ffmpeg-full` lines of [step 0](#0-install-the-whole-stack) and open a new terminal; reinstalling the regular `ffmpeg` does not bring the filter. Then run `doctor` again.
 
 ### First B-roll in 5 minutes
 
-It uses NASA, which needs no key. Run one at a time, in order. Replace `/path/my-video` with your video folder and `<ID>` with the code the search returns. Keep the quotes. Want every command explained? See the [manual and tutorial](docs/MANUAL.md) (in Portuguese).
+It uses NASA, which needs no key. Run one at a time, in order. Replace `/path/my-video` with your video folder and `<ID>` with the code the search returns. Keep the quotes. Want every command explained? See the [manual and tutorial](docs/MANUAL.md).
 
 ```sh
 getbrolls init --project /path/my-video
@@ -313,7 +326,9 @@ getbrolls review --project /path/my-video
 getbrolls serve --background --project /path/my-video
 ```
 
-Open the link `serve` returned. The bar at the bottom has the arrows on both sides and the decision in the middle: ✕ rejects, **Pedir ajuste** asks for changes and ✓ approves. Click ✓ on each shot, then **Salvar decisões** (save decisions). Always open it through the link: over `file://` saving may not work.
+For the rocket of the Storyboard at the top of this page, take the ID of “Artemis I Launch (Press Site)” and use `--start 56 --end 60`.
+
+Open the link `serve` returned. The bar at the bottom has the arrows on both sides and the decision in the middle: ✕ (reject), **Ask for changes** and ✓ (approve). Click ✓ on the shot you previewed, then **Save decisions**. Leave the other results without a decision: they have no range yet, and only a shot with a preview can be approved. Always open it through the link: over `file://` saving may not work.
 
 ```sh
 getbrolls import-review --by "Your name" --project /path/my-video
@@ -335,10 +350,20 @@ If you have never opened a terminal, this is the whole list. Every step is a con
 3. **Answer the interview.** The agent asks at most seven questions, one at a time. "Whatever" is a valid answer: it picks a default and shows what it assumed. To call it directly, use `/get-brolls:get-brolls-brief`.
 4. **Check the brief.** It gives back in five lines what it understood and asks "shall I lock it?". Correct it right there.
 5. **Look at the shortlist.** Before downloading anything, it lists 5 to 8 candidates with title, creator and the exact range. Say which ones work.
-6. **Approve the previews.** In chat ("approved all", or naming which ones) or in the Storyboard: ask for `/get-brolls:get-brolls-review`, open the link, decide each shot, click **Salvar decisões** (save decisions) and come back to say you saved.
+6. **Approve the previews.** In chat ("approved all", or naming which ones) or in the Storyboard: ask for `/get-brolls:get-brolls-review`, open the link, decide each shot, click **Save decisions** and come back to say you saved.
 7. **Say who owns the material.** The agent records the conditions of use with what you tell it. You are responsible for those conditions.
 8. **Receive.** The clips come out in `entrega/`, one folder per shot, with an `ORIGEM.md` saying where each one came from.
 9. **Lost track?** Ask for `/get-brolls:get-brolls-status`: it tells you where things stand and what the next step is.
+
+### Uninstall
+
+First run `getbrolls setup --where` and note the folders it shows. The plugin and the skill do not bring the `getbrolls` command: there, ask your agent to do it. Then remove GET B-ROLLS the way you installed it:
+
+- **Terminal command:** `uv tool uninstall getbrolls` (with pipx, `pipx uninstall getbrolls`).
+- **Claude Code plugin:** `/plugin uninstall get-brolls@engenheirodevideo` and `/plugin marketplace remove engenheirodevideo`.
+- **Skill:** delete the `get-brolls` folder in your agent's skills location. In Gemini CLI, also remove the import from your `GEMINI.md`.
+
+Your video folders are not touched, and two folders of GET B-ROLLS stay: `~/.getbrolls` (or `$GB_HOME`) and `~/.cache/getbrolls`. Delete them if no other installation uses them. Look inside the first one before you do: next to the runtime and the logs, it holds your library, client registry, plugins and `RULES.md`, and it may have a `.env` with your keys. [Uninstall in detail.](docs/GUIDE.md#uninstall)
 
 ## What goes where in the video folder
 
@@ -380,7 +405,7 @@ A 2.5 project, without `project.json`, stays as it is: the clips stay in `brolls
 
 Pexels and Pixabay are used only when you explicitly ask for stock. The default is the literal source of what the narration mentions.
 
-Instagram and TikTok depend on the URL found in the browser; there is no keyword search in them. For Instagram, the agent operates the authorized browser and hands both streams to the collector: see the [Instagram guide](docs/GUIDE.md#instagram--navegadorplaywright-dois-streams-e-mp4) (in Portuguese).
+Instagram and TikTok depend on the URL found in the browser; there is no keyword search in them. For Instagram, the agent operates the authorized browser and hands both streams to the collector: see the [Instagram guide](docs/GUIDE.md#instagram-browserplaywright-two-streams-and-mp4).
 
 The Instagram collector accepts only public HTTPS URLs without credentials, rejects resolution to local networks and does not follow redirects. How real runs are recorded, and the known limits, are in [Quality and evidence](docs/QUALITY.md).
 
@@ -458,7 +483,7 @@ Plugin without permissions: `expect` is the content `sha256` itself. Plugin with
 
 **The HyperFrames bridge.** GET B-ROLLS collects, previews and delivers the clips with their origin and conditions of use. HyperFrames itself (or your editor) assembles and renders the video. The bridge only hands off between the two: GET B-ROLLS does not export a HyperFrames timeline, and that is by design. `getbrolls environment --action list` shows its version and status.
 
-Using plugins: [Manual → Plugins](docs/MANUAL.md#plugins) (in Portuguese). Writing one: [quickstart](docs/PLUGIN_DEV_QUICKSTART.md) and [SDK reference](docs/SDK.md).
+Using plugins: [Manual → Plugins](docs/MANUAL.md#plugins). Writing one: [quickstart](docs/PLUGIN_DEV_QUICKSTART.md) and [SDK reference](docs/SDK.md).
 
 ## What's new in 2.6
 
@@ -479,11 +504,11 @@ The Storyboard is for trusted local projects and has no reviewer authentication.
 
 Final resolution depends on the source: prefer 1080p when available and check the real dimensions. The tool does not assemble or render the video, does not search images outside NASA and Commons, and does not deliver isolated audio as a final asset.
 
-Run one command per project at a time. If the record was saved and the page failed, run `review` again. See [compatibility](docs/GUIDE.md#compatibilidade) (in Portuguese).
+Run one command per project at a time. If the record was saved and the page failed, run `review` again. See [compatibility](docs/GUIDE.md#compatibility).
 
 ## Documentation
 
-Most documents below are in Portuguese (`.env.example` is in English).
+The documents below are in English. The manual is also [in Portuguese](docs/MANUAL.pt-BR.md).
 
 | For users | |
 |---|---|
@@ -498,7 +523,8 @@ Most documents below are in Portuguese (`.env.example` is in English).
 | [CLI contract](docs/CLI_CONTRACT.md) · [File formats](docs/SCHEMAS.md) | Output, exit and error codes, warnings and the format of every file written. |
 | [Security](docs/SECURITY.md) · [Quality](docs/QUALITY.md) | Private data, network, plugins, evidence and known limits. |
 | [AGENTS.md](AGENTS.md) · [SKILL.md](SKILL.md) | Repository map for agents and the skill's operating contract. |
-| [Contributing](CONTRIBUTING.md) · [Code style](docs/CODE_STYLE.md) | For people changing the code. |
+| [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) | Issues, suggestions, forks and plugins are welcome; outside code is not accepted. What changed in each version. |
+| [Development](docs/DEVELOPMENT.md) · [Code style](docs/CODE_STYLE.md) | For anyone who changes the code in a fork. |
 
 ## In other languages
 

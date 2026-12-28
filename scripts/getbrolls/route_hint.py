@@ -1,10 +1,10 @@
-"""O `suggested_route` de uma recusa do `resolve`: o que a página mostra de vídeo e o próximo comando.
+"""The `suggested_route` of a `resolve` refusal: the video that the page shows and the next command.
 
-Só o HTML já lido entra (nenhum pedido a mais), com teto de ocorrências e de tamanho por trecho:
-o custo fica linear no tamanho da página. O que se procura: link direto `.m3u8`/`.mp4` (HTTPS ou
-sem esquema), `<iframe>` de player e o player embutido. O link direto e o `<iframe>` de um host que
-uma fonte do getbrolls já atende (`url_hosts` do registro, perguntado por `source_for_host`) viram
-`next_command`; o resto vira dica em `alternatives`. Nada daqui vai para log.
+Only the HTML already read goes in (no extra request), with a limit on the number of matches and on the
+size of each snippet: the cost stays linear in the size of the page. What is looked for: a direct
+`.m3u8`/`.mp4` link (HTTPS or with no scheme), a player `<iframe>` and the embedded player. The direct link
+and the `<iframe>` of a host that a getbrolls source already serves (`url_hosts` of the registry, asked
+through `source_for_host`) become `next_command`; the rest becomes a hint in `alternatives`. Nothing here goes to a log.
 """
 
 import itertools
@@ -13,44 +13,46 @@ from urllib.parse import parse_qs, urlsplit, urlunsplit
 
 from .http import public_url
 
-# Quantas ocorrências de cada tipo são olhadas, e o tamanho máximo de um trecho (URL ou atributos).
+# How many matches of each kind are looked at, and the maximum size of a snippet (URL or attributes).
 SCAN_LIMIT = 256
 SNIPPET_MAX = 2048
-# Quantos endereços candidatos (já com o sufixo pedido) são conferidos, aceitos ou não.
+# How many candidate addresses (already with the suffix asked for) are checked, accepted or not.
 EXAMINE_LIMIT = 4 * SCAN_LIMIT
 
 DEVTOOLS_HINT = (
-    "Abra a página no navegador, DevTools > Network, filtre por m3u8 (ou mp4), dê play e passe o link direto "
-    "da requisição com `resolve --url LINK --referer PÁGINA`."
+    "Open the page in the browser, open DevTools > Network, filter by m3u8 (or mp4), press play and give the "
+    "direct link of the request with `resolve --url LINK --referer PAGE`."
 )
-SEARCH_HINT = "Sem vídeo na página, use a busca de um banco (`search --provider FONTE`) ou o original local."
-FILE_HINT = "Peça o arquivo original a quem publicou e importe com `resolve --file`."
+SEARCH_HINT = (
+    "If the page has no video, use the search of a stock library (`search --provider SOURCE`) or the local original."
+)
+FILE_HINT = "Ask whoever published it for the original file and import it with `resolve --file`."
 OFFICIAL_CLIP_HINT = (
-    "Busque o trailer ou um trecho oficial do mesmo vídeo no YouTube ou no Instagram e passe esse link "
-    "com `resolve --url`."
+    "Find the trailer or an official clip of the same video on YouTube or Instagram and give that link "
+    "with `resolve --url`."
 )
 
-# Endereço citado no texto: o esquema (opcional) e o resto até um separador de atributo ou de texto.
+# Address found in the text: the scheme (optional) and the rest up to a separator of attributes or of text.
 _URL = re.compile(
     r"(https?:)?//([A-Za-z0-9.-]{1,253}(?::[0-9]{1,5})?/[^\s\"'<>\\()]{0,2048})", re.IGNORECASE | re.ASCII
 )
-# Metacaractere de shell num link sugerido: o `next_command` é argv, mas um agente pode juntá-lo numa
-# linha de shell sem aspas. Link com um desses não é sugerido (o `&` também: o getbrolls não aceita query).
+# Shell metacharacter in a suggested link: `next_command` is an argv, but an agent may join it into a shell
+# line without quotes. A link with one of these is not suggested (`&` too: getbrolls does not accept a query).
 _SHELL_META = frozenset("`$;&|!*{}^[]~")
 _ASCII_URL = re.compile(r"[\x21-\x7e]+")
 _IFRAME = re.compile(r"<iframe\b", re.IGNORECASE | re.ASCII)
-# O atributo `src` da tag, e não o `data-src` (carregamento preguiçoso) nem outro nome que termina em `src`.
+# The `src` attribute of the tag, and not `data-src` (lazy loading) or another name that ends in `src`.
 _SRC = re.compile(r"(?<![A-Za-z0-9_:.-])src\s*=\s*[\"']([^\"']{1,2048})[\"']", re.IGNORECASE | re.ASCII)
 _ID = r"[A-Za-z0-9_-]"
 _YOUTUBE_EMBED = re.compile(rf"/embed/({_ID}{{11}})(?:[/?#]|$)", re.ASCII)
 _INSTAGRAM_EMBED = re.compile(rf"/(p|reel|tv)/({_ID}{{1,64}})/embed", re.ASCII)
 
-# Um `<iframe>` de host que nenhuma fonte atende só conta quando o endereço parece um player de vídeo.
+# An `<iframe>` of a host that no source serves only counts when the address looks like a video player.
 _PLAYER_WORDS = ("player", "embed", "video")
 
 
 def route(kind, reason, next_command=None, alternatives=()):
-    """O objeto `suggested_route`: `kind`, `reason` (pt-BR), `next_command` (argv ou `None`) e `alternatives`."""
+    """The `suggested_route` object: `kind`, `reason` (English), `next_command` (argv or `None`) and `alternatives`."""
     return {
         "kind": kind,
         "reason": reason,
@@ -60,51 +62,51 @@ def route(kind, reason, next_command=None, alternatives=()):
 
 
 def drm():
-    """DRM de CDM (Widevine, FairPlay, PlayReady): não há comando; a saída é outra fonte do mesmo vídeo."""
+    """DRM of a CDM (Widevine, FairPlay, PlayReady): there is no command; the way out is another source of the video."""
     return route(
         "drm",
-        "O vídeo usa DRM de navegador (Widevine, FairPlay ou PlayReady), e o getbrolls não contorna DRM.",
+        "The video uses browser DRM (Widevine, FairPlay or PlayReady), and getbrolls does not get around DRM.",
         alternatives=(OFFICIAL_CLIP_HINT, FILE_HINT),
     )
 
 
 def unknown_host():
-    """Host que nenhuma fonte reclama, numa chamada que não abre páginas (a fila)."""
+    """Host that no source claims, in a call that does not open pages (the queue)."""
     return route(
         "unknown_host",
-        "Nenhuma fonte do getbrolls reconhece este host, e esta chamada não abre páginas.",
+        "No getbrolls source recognizes this host, and this call does not open pages.",
         alternatives=(DEVTOOLS_HINT, SEARCH_HINT),
     )
 
 
 def page_unreadable():
-    """A página não abriu: só as dicas, sem comando."""
+    """The page did not open: only the hints, no command."""
     return route(
         "page_unreadable",
-        "Não consegui ler a página para procurar o vídeo.",
+        "Could not read the page to look for the video.",
         alternatives=(DEVTOOLS_HINT, SEARCH_HINT),
     )
 
 
 def referer_for(page_url):
-    """A página como referer: esquema, host e caminho, sem query nem fragmento."""
+    """The page as a referer: scheme, host and path, without query or fragment."""
     parts = urlsplit(page_url)
     return urlunsplit((parts.scheme, parts.netloc, parts.path or "/", "", ""))
 
 
 def _https(scheme, rest):
-    """O endereço com `https:`; `None` quando veio com `http:` (o getbrolls só lê HTTPS)."""
+    """The address with `https:`; `None` when it came with `http:` (getbrolls only reads HTTPS)."""
     if scheme and scheme.lower() == "http:":
         return None
     return "https://" + rest
 
 
 def https_urls(text, suffixes=None):
-    """Endereços HTTPS públicos na 443 citados no texto (com ou sem esquema), na ordem e sem repetir.
+    """Public HTTPS addresses on 443 found in the text (with or without a scheme), in order and without repeats.
 
-    Só ASCII visível; `http:` fica de fora (o getbrolls só lê HTTPS) e `\\/` de JSON vale como `/`. Com
-    `suffixes`, só os caminhos que terminam num deles (sem diferenciar maiúsculas). Confere no máximo
-    `EXAMINE_LIMIT` candidatos e devolve no máximo `SCAN_LIMIT` endereços.
+    Only visible ASCII; `http:` is left out (getbrolls only reads HTTPS) and the `\\/` of JSON counts as `/`. With
+    `suffixes`, only the paths that end in one of them (ignoring case). Checks at most
+    `EXAMINE_LIMIT` candidates and returns at most `SCAN_LIMIT` addresses.
     """
     found, examined = [], 0
     for match in _URL.finditer(text.replace("\\/", "/")):
@@ -122,7 +124,7 @@ def https_urls(text, suffixes=None):
             port = parts.port
         except ValueError:
             continue
-        # Só a 443: o `resolve` recusa outra porta.
+        # Only 443: `resolve` refuses another port.
         if port not in {None, 443} or not public_url(url) or url in found:
             continue
         found.append(url)
@@ -132,12 +134,12 @@ def https_urls(text, suffixes=None):
 
 
 def direct_links(text):
-    """Links `.m3u8`/`.mp4` HTTPS públicos na 443, sem metacaractere de shell, na ordem e sem repetir."""
+    """Public HTTPS `.m3u8`/`.mp4` links on 443, with no shell metacharacter, in order and without repeats."""
     return [url for url in https_urls(text, (".m3u8", ".mp4")) if not _SHELL_META.intersection(url)]
 
 
 def iframe_sources(text):
-    """`src` dos primeiros `SCAN_LIMIT` `<iframe>`, cada um lido só até o `>` da tag."""
+    """`src` of the first `SCAN_LIMIT` `<iframe>` tags, each one read only up to the `>` of the tag."""
     sources = []
     for match in itertools.islice(_IFRAME.finditer(text), SCAN_LIMIT):
         attributes = text[match.end() : match.end() + SNIPPET_MAX].partition(">")[0]
@@ -147,15 +149,15 @@ def iframe_sources(text):
     return sources
 
 
-# Um nome de DNS tem no máximo 253 caracteres: host maior nem é perguntado ao registro.
+# A DNS name has at most 253 characters: the registry is not even asked about a longer host.
 HOST_MAX = 253
 
 
 def _source_of(host, source_for_host):
-    """A fonte do getbrolls que atende `host` ou um domínio acima dele (`a.b.exemplo` → `b.exemplo`), ou `None`.
+    """The getbrolls source that serves `host` or a domain above it (`a.b.example` → `b.example`), or `None`.
 
-    Cada sufixo é um corte do próprio host (sem `join` por rótulo), e host acima de `HOST_MAX` não é
-    perguntado: o custo por iframe fica limitado.
+    Each suffix is a slice of the host itself (no `join` per label), and a host above `HOST_MAX` is not
+    asked about: the cost per iframe stays limited.
     """
     if source_for_host is None or not host or len(host) > HOST_MAX:
         return None
@@ -171,7 +173,7 @@ def _source_of(host, source_for_host):
 
 
 def _once_per_host(source_for_host):
-    """`source_for_host` com a resposta guardada por host: a mesma página não pergunta duas vezes."""
+    """`source_for_host` with the answer kept per host: the same page does not ask twice."""
     answers = {}
 
     def lookup(host):
@@ -183,7 +185,7 @@ def _once_per_host(source_for_host):
 
 
 def _canonical(name, parts):
-    """A URL que a fonte `name` resolve a partir do endereço do `<iframe>`, ou `None`."""
+    """The URL that the source `name` resolves from the address of the `<iframe>`, or `None`."""
     if name == "youtube":
         found = _YOUTUBE_EMBED.search(parts.path)
         ident = found.group(1) if found else (parse_qs(parts.query).get("v") or [None])[0]
@@ -197,10 +199,10 @@ def _canonical(name, parts):
 
 
 def _embed(src, source_for_host):
-    """`(fonte_ou_None, url_que_o_getbrolls_resolve_ou_None)` de um `src` de iframe; `None` se não parece player.
+    """`(source_or_None, url_that_getbrolls_resolves_or_None)` of an iframe `src`; `None` if it is not a player.
 
-    A fonte vem do registro (`source_for_host`); um host que nenhuma fonte atende só conta quando o
-    endereço parece um player de vídeo (`_PLAYER_WORDS`), e nunca vira comando.
+    The source comes from the registry (`source_for_host`); a host that no source serves only counts when
+    the address looks like a video player (`_PLAYER_WORDS`), and it never becomes a command.
     """
     text = src if not src.startswith("//") else "https:" + src
     try:
@@ -217,19 +219,19 @@ def _embed(src, source_for_host):
 
 
 def for_page(page_url, html, embedded_player=False, source_for_host=None):
-    """O `suggested_route` de uma página sem rota: link direto, `<iframe>` de fonte, player embutido ou nada.
+    """The `suggested_route` of a page with no route: direct link, `<iframe>` of a source, embedded player or nothing.
 
-    `embedded_player` diz que a página tem um player embutido cujo vídeo não foi achado no script público.
-    `source_for_host(host)` diz o nome da fonte do getbrolls que atende o host (o registro), ou `None`.
-    Link direto vem antes de tudo (é o próprio vídeo); depois o `<iframe>` que uma fonte resolve.
+    `embedded_player` says that the page has an embedded player whose video was not found in the public script.
+    `source_for_host(host)` gives the name of the getbrolls source that serves the host (the registry), or `None`.
+    A direct link comes before everything (it is the video itself); then the `<iframe>` that a source resolves.
     """
     links = direct_links(html)
     if links:
         return route(
             "direct_link",
-            "A página cita um link direto de vídeo; o getbrolls resolve esse link com a página como referer.",
+            "The page has a direct link to a video; getbrolls resolves that link with the page as the referer.",
             ["resolve", "--url", links[0], "--referer", referer_for(page_url)],
-            [f"Outros links diretos na página: {len(links) - 1}."] if len(links) > 1 else [],
+            [f"Other direct links on the page: {len(links) - 1}."] if len(links) > 1 else [],
         )
     if source_for_host is not None:
         source_for_host = _once_per_host(source_for_host)
@@ -238,35 +240,36 @@ def for_page(page_url, html, embedded_player=False, source_for_host=None):
         if supported:
             return route(
                 "player_embed",
-                f"A página embute um vídeo da fonte {name}, que o getbrolls resolve pela URL dele.",
+                f"The page embeds a video from the source {name}, which getbrolls resolves by its URL.",
                 ["resolve", "--url", supported],
             )
     if embedded_player:
         return route(
             "embedded_player",
-            "A página tem um player embutido, mas o endereço do vídeo não está no script público dele.",
+            "The page has an embedded player, but the address of the video is not in its public script.",
             alternatives=(DEVTOOLS_HINT,),
         )
     for name, _ in embeds:
         if name is not None:
             how = (
-                "Abra o vídeo no TikTok e passe a URL completa @usuario/video/ID com `resolve --url`."
+                "Open the video on TikTok and give the full URL @user/video/ID with `resolve --url`."
                 if name == "tiktok"
-                else f"Abra o vídeo na própria fonte ({name}) e passe a URL da página dele com `resolve --url`."
+                else f"Open the video at the source itself ({name}) and give the URL of its page with `resolve --url`."
             )
             return route(
                 "player_embed",
-                f"A página embute um player da fonte {name}, que o getbrolls não lê pelo endereço do player.",
+                f"The page embeds a player from the source {name}, which getbrolls does not read "
+                "from the player address.",
                 alternatives=(how, SEARCH_HINT),
             )
     if embeds:
         return route(
             "player_embed",
-            "A página embute um player de outro site, que o getbrolls não lê pela página.",
+            "The page embeds a player from another site, which getbrolls does not read from the page.",
             alternatives=(DEVTOOLS_HINT, SEARCH_HINT),
         )
     return route(
         "no_video",
-        "A página não traz link de vídeo nem player que o getbrolls reconheça no HTML.",
+        "The page has no video link and no player that getbrolls recognizes in the HTML.",
         alternatives=(DEVTOOLS_HINT, SEARCH_HINT),
     )

@@ -1,5 +1,5 @@
-"""Servidor de fundo no Windows e no POSIX, por simulação: liveness (`OpenProcess` +
-`GetExitCodeProcess`), flags do `Popen`, `taskkill`, e o escalonamento SIGTERM -> SIGKILL."""
+"""Background server on Windows and on POSIX, simulated: liveness (`OpenProcess` +
+`GetExitCodeProcess`), `Popen` flags, `taskkill`, and the escalation from SIGTERM to SIGKILL."""
 
 import json
 import os
@@ -12,9 +12,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 import _posix
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 from getbrolls import _paths, serve
 
@@ -22,7 +22,7 @@ STILL_ACTIVE = 259
 
 
 class _CodeBox:
-    """Dublê de `ctypes.c_ulong`: o `GetExitCodeProcess` falso escreve o código aqui."""
+    """Stand-in for `ctypes.c_ulong`: the fake `GetExitCodeProcess` writes the code here."""
 
     def __init__(self):
         self.value = 0
@@ -51,7 +51,7 @@ def _project(root):
 
 
 class FakeClock:
-    """Relógio que avança 1 s por leitura e dorme de mentira: o laço de espera termina na hora."""
+    """Clock that moves 1 s per reading and only pretends to sleep: the wait loop ends at once."""
 
     def __init__(self):
         self.now = 0.0
@@ -252,14 +252,14 @@ class StopTests(unittest.TestCase):
             self.assertFalse(pid_file.exists())
 
     def _stop_with_ignored_sigterm(self, root, survives_kill):
-        """`stop` num POSIX cujo processo ignora o SIGTERM; devolve (sinais enviados, resultado)."""
+        """`stop` on a POSIX system whose process ignores SIGTERM; returns (signals sent, result)."""
         sent = []
 
         def kill(pid, sig, *, target=None):
             del target
             sent.append((pid, sig))
             if sig == _posix.SIGKILL:
-                raise ProcessLookupError  # o `suppress(OSError)` do stop engole
+                raise ProcessLookupError  # the `suppress(OSError)` of stop swallows it
 
         def alive(_pid):
             return survives_kill or _posix.SIGKILL not in [sig for _pid, sig in sent]

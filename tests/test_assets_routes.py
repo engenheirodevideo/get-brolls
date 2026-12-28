@@ -1,4 +1,4 @@
-"""Rotas de componentes: diretiva → arquivo, projeto antes da biblioteca pessoal."""
+"""Component routes: directive → file, the project before the personal library."""
 
 import json
 import os
@@ -8,10 +8,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
 from _isolation import GB_HOME
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 from _symlink import needs_symlink
 
 from getbrolls import assets, clients, export, export_plan, layout, renamed, runtime
@@ -44,37 +44,37 @@ class AssetRouteTests(unittest.TestCase):
         self.assertEqual(found["origin"], "personal")
 
     def test_pending_and_license_warning(self):
-        pending = assets.resolve(self.project, "sfx", "nada")
+        pending = assets.resolve(self.project, "sfx", "nothing")
         self.assertEqual((pending["status"], pending["path"]), ("pending", None))
         self._put(self.project, "assets/sfx", "whoosh.wav")
         found = assets.resolve(self.project, "sfx", "whoosh")
-        self.assertIn("licença não registrada", " ".join(found["warnings"]))
+        self.assertIn("license not recorded", " ".join(found["warnings"]))
         self._put(
             self.project,
             "assets/sfx",
             "whoosh.licenca.json",
-            json.dumps({"origem": "banco X", "licenca": "CC0", "credito": "creator"}),
+            json.dumps({"origem": "library X", "licenca": "CC0", "credito": "creator"}),
         )
         found = assets.resolve(self.project, "sfx", "whoosh")
         self.assertEqual(found["license"]["licenca"], "CC0")
         self.assertEqual(found["warnings"], [])
 
     def test_license_sidecar_is_never_a_component(self):
-        self._put(self.project, "assets/composicao", "abertura.licenca.json", "{}")
-        self.assertEqual(assets.resolve(self.project, "composicao", "abertura")["status"], "pending")
+        self._put(self.project, "assets/composicao", "opening.licenca.json", "{}")
+        self.assertEqual(assets.resolve(self.project, "composicao", "opening")["status"], "pending")
 
-    def test_old_composicoes_folder_warns_with_the_migrate_command(self):
+    def test_old_composicoes_folder_warns_with_the_rename_and_not_with_migrate(self):
         renamed.reset_old_shape_warnings()
         self.addCleanup(renamed.reset_old_shape_warnings)
-        self._put(self.project, "assets/composicoes", "abertura.html", "<p/>")
+        self._put(self.project, "assets/composicoes", "opening.html", "<p/>")
         event = {"warnings": []}
         token = runtime.ACTIVE.set(event)
         self.addCleanup(runtime.ACTIVE.reset, token)
-        found = assets.resolve(self.project, "composicao", "abertura")
-        self.assertEqual("pending", found["status"])  # a pasta velha não é lida
+        found = assets.resolve(self.project, "composicao", "opening")
+        self.assertEqual("pending", found["status"])  # the old folder is not read
         messages = [row["message"] for row in event["warnings"] if row["code"] == "OLD_SHAPE"]
         self.assertEqual(1, len(messages))
-        self.assertIn("Renomeie a pasta `assets/composicoes/` para `assets/composicao/`.", messages[0])
+        self.assertIn("Rename the folder `assets/composicoes/` to `assets/composicao/`.", messages[0])
         self.assertNotIn("migrate", messages[0])
 
     def test_the_old_folder_warns_for_each_project(self):
@@ -86,18 +86,18 @@ class AssetRouteTests(unittest.TestCase):
         token = runtime.ACTIVE.set(event)
         self.addCleanup(runtime.ACTIVE.reset, token)
         for root in (self.project, other, self.project):
-            self._put(root, "assets/composicoes", "abertura.html", "<p/>")
-            assets.resolve(root, "composicao", "abertura")
+            self._put(root, "assets/composicoes", "opening.html", "<p/>")
+            assets.resolve(root, "composicao", "opening")
         self.assertEqual(2, len([row for row in event["warnings"] if row["code"] == "OLD_SHAPE"]))
 
-    @unittest.skipUnless(os.name != "nt" and os.geteuid() != 0, "permissões POSIX, sem root")
+    @unittest.skipUnless(os.name != "nt" and os.geteuid() != 0, "POSIX permissions, without root")
     def test_a_locked_assets_folder_is_an_io_error_not_an_absent_old_folder(self):
-        self._put(self.project, "assets/composicoes", "abertura.html", "<p/>")
+        self._put(self.project, "assets/composicoes", "opening.html", "<p/>")
         locked = self.project / "assets"
         locked.chmod(0o000)
         self.addCleanup(locked.chmod, 0o755)
         with self.assertRaises(PermissionError) as raised:
-            assets.resolve(self.project, "composicao", "abertura")
+            assets.resolve(self.project, "composicao", "opening")
         self.assertEqual("IO_ERROR", runtime.error_code_for(raised.exception))
 
     def test_wrong_extension_ignored(self):
@@ -126,7 +126,7 @@ class AssetRouteTests(unittest.TestCase):
         (self.project / "assets/sfx/boom.wav").symlink_to(outside / "boom.wav")
         with self.assertRaises(ValueError) as ctx:
             assets.resolve(self.project, "sfx", "boom")
-        self.assertIn("fora", str(ctx.exception))
+        self.assertIn("points outside", str(ctx.exception))
 
     def test_listing_does_not_create_folders(self):
         self.assertEqual(assets.listing(self.project), [])
@@ -161,18 +161,18 @@ class FrozenAssetFoldersTests(unittest.TestCase):
         self.assertTrue(spec.personal)
 
     def test_where_finds_an_image_with_the_licence_warning(self):
-        path = self.project / "assets" / "imagem" / "foto.png"
+        path = self.project / "assets" / "imagem" / "photo.png"
         path.parent.mkdir(parents=True)
         path.write_bytes(b"x")
-        found = run_cli("assets", "--action", "where", "--kind", "imagem", "--name", "foto", project=self.project)
+        found = run_cli("assets", "--action", "where", "--kind", "imagem", "--name", "photo", project=self.project)
         self.assertEqual("found", found["status"])
         self.assertEqual("project", found["origin"])
-        self.assertTrue(found["path"].endswith("foto.png"))
-        self.assertIn("foto.png: licença não registrada (foto.licenca.json)", found["warnings"])
+        self.assertTrue(found["path"].endswith("photo.png"))
+        self.assertIn("photo.png: license not recorded (photo.licenca.json)", found["warnings"])
 
 
 class ClientRouteTests(unittest.TestCase):
-    """Projeto de layout 1 com cliente: projeto, depois a pasta do cliente, depois a biblioteca pessoal."""
+    """Layout 1 project with a client: the project, then the client's folder, then the personal library."""
 
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="gb-assets-client-")).resolve()
@@ -180,7 +180,7 @@ class ClientRouteTests(unittest.TestCase):
         self.personal = GB_HOME / "assets"
         self.addCleanup(shutil.rmtree, self.personal, ignore_errors=True)
         self.addCleanup(self._unregister)
-        (self.tmp / "Clientes").mkdir()
+        (self.tmp / "Clients").mkdir()
         self.project = self.tmp / "video"
         self.project.mkdir()
         assets.reset_client_warnings()
@@ -190,8 +190,8 @@ class ClientRouteTests(unittest.TestCase):
             clients.remove(row["slug"])
 
     def _register(self, slug="acme"):
-        clients.add(slug, str(self.tmp / "Clientes"))
-        return self.tmp / "Clientes" / slug
+        clients.add(slug, str(self.tmp / "Clients"))
+        return self.tmp / "Clients" / slug
 
     def _project_json(self, client="acme"):
         layout.write_project(self.project, layout.new_project_doc(client=client))
@@ -216,7 +216,7 @@ class ClientRouteTests(unittest.TestCase):
             self.assertEqual("pending", assets.resolve(self.project, "sfx", "whoosh")["status"])
         messages = [row["message"] for row in event["warnings"] if row["code"] == "OLD_SHAPE"]
         self.assertEqual(1, len(messages))
-        self.assertIn("Mova cada pasta de `components/<tipo>/` para `assets/<tipo>/`", messages[0])
+        self.assertIn("Move each folder from `components/<type>/` to `assets/<type>/`", messages[0])
         self.assertNotIn("migrate", messages[0])
 
     def test_project_shadows_client_which_shadows_personal(self):
@@ -233,17 +233,17 @@ class ClientRouteTests(unittest.TestCase):
     def test_client_folder_names_follow_the_asset_folders(self):
         root = self._register()
         self._project_json()
-        self._put(root / "assets" / "composicao", "abertura.html")
-        found = assets.resolve(self.project, "composicao", "abertura")
+        self._put(root / "assets" / "composicao", "opening.html")
+        found = assets.resolve(self.project, "composicao", "opening")
         self.assertEqual("client", found["origin"])
 
     def test_client_licence_sidecar_is_honoured(self):
         root = self._register()
         self._project_json()
-        self._put(root / "assets" / "musica", "tema.mp3")
-        licence = {"origem": "banco X", "licenca": "CC0", "credito": "creator"}
-        self._put(root / "assets" / "musica", "tema.licenca.json", json.dumps(licence).encode())
-        found = assets.resolve(self.project, "musica", "tema")
+        self._put(root / "assets" / "musica", "theme.mp3")
+        licence = {"origem": "library X", "licenca": "CC0", "credito": "creator"}
+        self._put(root / "assets" / "musica", "theme.licenca.json", json.dumps(licence).encode())
+        found = assets.resolve(self.project, "musica", "theme")
         self.assertEqual(("client", "CC0", []), (found["origin"], found["license"]["licenca"], found["warnings"]))
 
     def test_aroll_never_resolves_from_the_client(self):
@@ -270,7 +270,7 @@ class ClientRouteTests(unittest.TestCase):
     def test_linked_client_component_folder_is_skipped(self):
         root = self._register()
         self._project_json()
-        outside = self.tmp / "fora"
+        outside = self.tmp / "outside"
         self._put(outside, "whoosh.wav")
         shutil.rmtree(root / "assets" / "sfx")
         (root / "assets" / "sfx").symlink_to(outside, target_is_directory=True)
@@ -301,10 +301,10 @@ class ClientRouteTests(unittest.TestCase):
                 return []
 
         machine = export._machine_paths(self.project, _Registry(), {})  # pylint: disable=protected-access
-        self.assertEqual(("a pasta do cliente", "<cliente>"), machine[str(root)])
-        text = export._scrub(f"arquivo em {root}/assets/sfx/whoosh.wav", machine)  # pylint: disable=protected-access
+        self.assertEqual(("the client folder", "<client>"), machine[str(root)])
+        text = export._scrub(f"file in {root}/assets/sfx/whoosh.wav", machine)  # pylint: disable=protected-access
         self.assertNotIn(str(root), text)
-        self.assertIn("<cliente>", text)
+        self.assertIn("<client>", text)
 
     def test_export_plan_names_the_client_origin(self):
         root = self._register()
@@ -312,4 +312,4 @@ class ClientRouteTests(unittest.TestCase):
         path = self._put(root / "assets" / "sfx", "whoosh.wav")
         collector = export_plan._Collector(self.project, None)  # pylint: disable=protected-access
         where = collector._where("client", path.parent, path)  # pylint: disable=protected-access
-        self.assertEqual("cliente acme: sfx/whoosh.wav", where)
+        self.assertEqual("client acme: sfx/whoosh.wav", where)

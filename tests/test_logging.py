@@ -5,8 +5,8 @@ import io
 import json
 import logging
 
-# Reimport com apelido só pra isolar o setup do teste que precisa dele
-# (mesmo motivo do redefined-outer-name em tests/pylintrc).
+# Reimport under an alias only to isolate the setup of the test that needs it
+# (same reason as redefined-outer-name in tests/pylintrc).
 import logging as stdlib_logging  # pylint: disable=reimported
 import os
 import shutil
@@ -16,12 +16,12 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temporary one: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import side effect: defines GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
 from _fake_secrets import joined
 
-# efeito de import: insere scripts/ em sys.path
+# import side effect: puts scripts/ on sys.path
 from _paths import CLI, CLI_ARGV, ROOT  # noqa: F401  # pylint: disable=unused-import
 
 from getbrolls import logs
@@ -130,14 +130,14 @@ class ReadOnlyCommandTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             done = _raw_run("status", project=tmp)
             self.assertEqual(1, done.returncode)
-            self.assertIn("Projeto não encontrado", done.stderr)
-            self.assertEqual([], list(Path(tmp).iterdir()), "status criou arquivos")
+            self.assertIn("Project not found", done.stderr)
+            self.assertEqual([], list(Path(tmp).iterdir()), "status created files")
 
 
 class FileModeAndRotationTests(unittest.TestCase):
     """(f) 0600 on POSIX; rotation keeps up to 3 backups."""
 
-    @unittest.skipIf(os.name == "nt", "permissões POSIX")
+    @unittest.skipIf(os.name == "nt", "POSIX permissions")
     def test_log_file_is_created_0600(self):
         with tempfile.TemporaryDirectory() as tmp:
             done = _raw_run("init-rules", project=tmp)
@@ -204,7 +204,7 @@ class RedactionTests(unittest.TestCase):
 
     def test_home_directory_is_scrubbed(self):
         home = str(Path.home())
-        out = self._filtered(f"path {home}/projeto/arquivo.mp4")
+        out = self._filtered(f"path {home}/project/file.mp4")
         self.assertNotIn(home, out)
 
 
@@ -214,7 +214,7 @@ class OptionValuesNeverLoggedTests(unittest.TestCase):
     def test_evidence_value_never_reaches_the_log(self):
         with tempfile.TemporaryDirectory() as tmp:
             run_cli("init-rules", project=tmp)
-            secret = joined("SEGREDO-EVIDENCIA-", "Q7F3")
+            secret = joined("PRIVATE-EVIDENCE-", "Q7F3")
             run_cli(
                 "permit",
                 "--candidate",
@@ -235,13 +235,13 @@ class OptionValuesNeverLoggedTests(unittest.TestCase):
             run_cli(
                 "browser-plan",
                 "--url",
-                "http://example.com/SEGREDO-URL-Z9K2",
+                "http://example.com/PRIVATE-URL-Z9K2",
                 project=tmp,
                 env={"GB_LOG_LEVEL": "DEBUG"},
                 expect=1,
             )
             text = _log_path(tmp).read_text(encoding="utf-8")
-            self.assertNotIn("SEGREDO-URL-Z9K2", text)
+            self.assertNotIn("PRIVATE-URL-Z9K2", text)
 
 
 class ConfigureRobustnessTests(unittest.TestCase):
@@ -301,7 +301,7 @@ class ConfigureRobustnessTests(unittest.TestCase):
             finally:
                 logs._degrade()
 
-    @unittest.skipIf(os.name == "nt", "permissões POSIX")
+    @unittest.skipIf(os.name == "nt", "POSIX permissions")
     def test_unwritable_directory_never_raises(self):
         with tempfile.TemporaryDirectory() as tmp:
             locked = Path(tmp) / "locked"
@@ -315,7 +315,7 @@ class ConfigureRobustnessTests(unittest.TestCase):
                 locked.chmod(0o700)
                 logs._degrade()
 
-    @unittest.skipIf(os.name == "nt", "permissões POSIX")
+    @unittest.skipIf(os.name == "nt", "POSIX permissions")
     def test_status_still_succeeds_when_the_project_is_unwritable(self):
         with tempfile.TemporaryDirectory() as tmp:
             project = Path(tmp) / "proj"
@@ -386,7 +386,7 @@ class EventRenderingTests(unittest.TestCase):
 
     def test_event_never_raises_on_a_broken_logger(self):
         class BrokenLogger:
-            # Nome exigido pela interface de logging.Logger.
+            # Name required by the interface of logging.Logger.
             def isEnabledFor(self, level):  # noqa: N802  # pylint: disable=invalid-name
                 raise RuntimeError("boom")
 
@@ -449,7 +449,7 @@ class ErrorEnvelopeAppLogTests(unittest.TestCase):
             self.assertEqual(str(_log_path(tmp)), payload["app_log"])
 
     def test_a_read_only_command_still_points_at_the_project_log(self):
-        """`status` não grava o log, mas o erro dele aponta o do projeto, onde está o histórico."""
+        """`status` does not write the log, but its error points at the one of the project, where the history is."""
         with tempfile.TemporaryDirectory() as tmp:
             run_cli("init-rules", project=tmp)
             payload = run_cli("status", project=tmp, env={"GB_LOG_LEVEL": "NONSENSE"}, expect=1)
@@ -478,7 +478,7 @@ class RecordWarningMirrorTests(unittest.TestCase):
                 "--candidate",
                 "ghost-candidate",
                 "--evidence",
-                "evidência sintética",
+                "synthetic evidence",
                 project=tmp,
                 env={"GB_LOG_LEVEL": "DEBUG"},
                 expect=1,
@@ -494,17 +494,17 @@ class OptionNamesTests(unittest.TestCase):
     def test_a_value_that_looks_like_a_flag_is_not_logged_as_a_name(self):
 
         # argparse only accepts a dash-leading value in the `--opt=value` form.
-        argv = ["reject", "--candidate", "x", "--reason=--minha-senha-secreta", "--project", "p"]
+        argv = ["reject", "--candidate", "x", "--reason=--my-secret-password", "--project", "p"]
         names = _given_option_names(argv, parse_args(argv))
         self.assertEqual("candidate,reason,project", names)
-        self.assertNotIn("senha", names or "")
+        self.assertNotIn("password", names or "")
 
     def test_the_equals_form_keeps_the_name_and_drops_the_value(self):
 
-        argv = ["reject", "--candidate=x", "--reason=segredo", "--project=p"]
+        argv = ["reject", "--candidate=x", "--reason=confidential", "--project=p"]
         names = _given_option_names(argv, parse_args(argv))
         self.assertEqual("candidate,reason,project", names)
-        self.assertNotIn("segredo", names or "")
+        self.assertNotIn("confidential", names or "")
 
 
 class ChildLoggerRedactionTests(unittest.TestCase):
@@ -547,7 +547,7 @@ class HandlersAreReleasedTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             with contextlib.redirect_stdout(io.StringIO()), self.assertRaises(OperationError):
-                main(["fetch", "--candidate", "nao-existe", "--project", tmp])
+                main(["fetch", "--candidate", "does-not-exist", "--project", tmp])
             self.assertEqual([], self._file_handlers())
 
     def test_the_next_command_logs_again_after_a_shutdown(self):

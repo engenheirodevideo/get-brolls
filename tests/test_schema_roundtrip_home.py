@@ -1,10 +1,10 @@
-"""Ida e volta por família (casa): o que o escritor grava vale o que o schema declara e valida contra ele.
+"""Round trip per family (home): what the writer writes is what the schema declares, and it validates against it.
 
-Famílias deste grupo: trusted_profiles, profile_toml, capabilities, runtime_marker, plugins_state,
+Families of this group: trusted_profiles, profile_toml, capabilities, runtime_marker, plugins_state,
 marketplaces, marketplace_index, plugin_manifest, client, clients, recipe, components, rules_block.
-Para cada uma, o teste grava com o escritor real, confere que a versão gravada é `schemas.version(nome)`
-e que o documento passa em `jsonschema.errors(doc, schemas.load(nome))`. Onde a família lê, o teste
-confere também a recusa limpa de uma versão mais nova e a leitura do arquivo sem versão (o de 2.5).
+For each one, the test writes with the real writer and checks that the written version is `schemas.version(name)`
+and that the document passes `jsonschema.errors(doc, schemas.load(name))`. Where the family reads, the test
+also checks the clean refusal of a newer version and the reading of a file without a version (the 2.5 one).
 """
 
 import hashlib
@@ -16,7 +16,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 import _schema_latency
 from test_recipe_store import RecipeCase
 
@@ -43,10 +43,10 @@ def _family_version(value: str) -> int:
 
 
 class _HomeCase(unittest.TestCase):
-    """Uma pasta pessoal temporária por teste."""
+    """One temporary personal folder per test."""
 
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with  # limpo no addCleanup
+        tmp = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with  # cleaned up by addCleanup
         self.addCleanup(tmp.cleanup)
         self.tmp = Path(tmp.name).resolve()
         self.home = self.tmp / "gbhome"
@@ -124,7 +124,7 @@ class ProfileTomlRoundTrip(_HomeCase):
 
     def test_the_declared_version_loads_and_the_document_validates(self):
         version = schemas.version("profile_toml")
-        # `tools.*` precisa ser absoluto no sistema que roda: `/x` no POSIX, `D:\\x` no Windows (lá `/x` não é).
+        # `tools.*` must be absolute on the running system: `/x` on POSIX, `D:\\x` on Windows (where `/x` is not).
         ffmpeg = str(Path(os.sep + "x").resolve())
         loaded = profile.load(
             self.write(f"schema_version = {version}\ncache_dir = \"c\"\n[tools]\nffmpeg = '{ffmpeg}'\n")
@@ -138,7 +138,7 @@ class ProfileTomlRoundTrip(_HomeCase):
 
     def test_a_newer_profile_is_the_existing_usage_refusal(self):
         newer = schemas.version("profile_toml") + 1
-        with self.assertRaisesRegex(UsageError, "schema_version do getbrolls.toml"):
+        with self.assertRaisesRegex(UsageError, "schema_version in getbrolls.toml"):
             profile.load(self.write(f"schema_version = {newer}\n"))
 
 
@@ -184,13 +184,13 @@ class PluginsStateRoundTrip(_HomeCase):
         newer = versioning.schema_name("plugins", schemas.version("plugins_state") + 1)
         text = json.dumps({"schema": newer, "enabled": {}})
         loader.state_path().write_text(text, encoding="utf-8")
-        with self.assertRaisesRegex(ValueError, "versão mais nova do getbrolls"):
+        with self.assertRaisesRegex(ValueError, "newer version of getbrolls"):
             loader.read_state()
         self.assertEqual(text, loader.state_path().read_text(encoding="utf-8"))
 
     def test_a_pin_outside_the_schema_is_an_invalid_state(self):
-        loader.state_path().write_text(json.dumps({"enabled": {"demo": {**PIN, "digest": "dois"}}}), encoding="utf-8")
-        with self.assertRaisesRegex(ValueError, "plugins.json inválido"):
+        loader.state_path().write_text(json.dumps({"enabled": {"demo": {**PIN, "digest": "two"}}}), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "plugins.json is not valid"):
             loader.read_state()
 
     def test_the_digest_enum_is_the_pin_format_of_the_code(self):
@@ -207,8 +207,8 @@ class PluginsStateRoundTrip(_HomeCase):
 
 class MarketplacesRoundTrip(_HomeCase):
     def test_the_state_stamps_the_family_and_validates(self):
-        # O escritor real do estado; o `marketplace-add` público passa pelo git, fora do alcance do teste.
-        marketplace._write_state({"marketplaces": {"loja": dict(RECORD)}})  # pylint: disable=protected-access
+        # The real writer of the state; the public `marketplace-add` goes through git, out of reach of the test.
+        marketplace._write_state({"marketplaces": {"store": dict(RECORD)}})  # pylint: disable=protected-access
         stored = json.loads(marketplace.state_path().read_text(encoding="utf-8"))
         self.assertEqual(schemas.version("marketplaces"), _family_version(stored["schema"]))
         self.assert_valid(stored, "marketplaces")
@@ -218,7 +218,7 @@ class MarketplacesRoundTrip(_HomeCase):
     def test_a_newer_state_is_refused(self):
         newer = versioning.schema_name("marketplaces", schemas.version("marketplaces") + 1)
         marketplace.state_path().write_text(json.dumps({"schema": newer, "marketplaces": {}}), encoding="utf-8")
-        with self.assertRaisesRegex(ValueError, "versão mais nova do getbrolls"):
+        with self.assertRaisesRegex(ValueError, "newer version of getbrolls"):
             marketplace.read_state()
 
 
@@ -236,7 +236,7 @@ class MarketplaceIndexRoundTrip(unittest.TestCase):
         )
         index = {
             "schema": versioning.schema_name(marketplace_index.FAMILY, schemas.version("marketplace_index")),
-            "name": "loja",
+            "name": "store",
             "plugins": [entry],
             "renames": {},
         }
@@ -247,8 +247,8 @@ class MarketplaceIndexRoundTrip(unittest.TestCase):
 
     def test_a_newer_index_is_refused(self):
         newer = versioning.schema_name(marketplace_index.FAMILY, schemas.version("marketplace_index") + 1)
-        with self.assertRaisesRegex(ValueError, "versão mais nova do getbrolls"):
-            marketplace_index.validate_index({"schema": newer, "name": "loja", "plugins": [], "renames": {}})
+        with self.assertRaisesRegex(ValueError, "newer version of getbrolls"):
+            marketplace_index.validate_index({"schema": newer, "name": "store", "plugins": [], "renames": {}})
 
     def test_the_entry_api_floor_is_the_one_the_schema_declares(self):
         entry_schema = schemas.load("marketplace_index")["properties"]["plugins"]["items"]
@@ -274,19 +274,19 @@ class PluginManifestRoundTrip(unittest.TestCase):
             raw["sdk_api"] = schemas.version("plugin_manifest") + 1
             raw["a_field_of_the_next_api"] = True
             path.write_text(json.dumps(raw), encoding="utf-8")
-            with self.assertRaisesRegex(ManifestError, "campo desconhecido"):
+            with self.assertRaisesRegex(ManifestError, "unknown field"):
                 read_manifest(Path(tmp) / "demo_plugin")
             del raw["a_field_of_the_next_api"]
             path.write_text(json.dumps(raw), encoding="utf-8")
             manifest = read_manifest(Path(tmp) / "demo_plugin")
         problem = compatibility_problem(manifest)
         assert problem is not None
-        self.assertIn("não é suportado", problem)
+        self.assertIn("is not supported", problem)
 
 
 class ClientsRoundTrip(_HomeCase):
     def test_the_registry_and_the_client_file_stamp_their_families_and_validate(self):
-        root = self.tmp / "Clientes"
+        root = self.tmp / "Clients"
         root.mkdir()
         clients.add("acme", str(root), name="Acme")
         registry = json.loads(clients.registry_path().read_text(encoding="utf-8"))
@@ -298,7 +298,7 @@ class ClientsRoundTrip(_HomeCase):
         self.assert_valid(clients.load_registry(), "clients")
 
     def test_a_registry_without_the_field_still_reads(self):
-        root = self.tmp / "Clientes"
+        root = self.tmp / "Clients"
         root.mkdir()
         clients.add("acme", str(root))
         registry = json.loads(clients.registry_path().read_text(encoding="utf-8"))
@@ -322,7 +322,7 @@ class RecipesRoundTrip(RecipeCase):
         self.seal()
         recipe = json.loads((self.slug_dir() / "1" / recipes.RECIPE_FILE).read_text(encoding="utf-8"))
         recipe["schema"] = versioning.schema_name(recipes.FAMILY, schemas.version("recipe") + 1)
-        with self.assertRaisesRegex(ValueError, "versão mais nova do getbrolls"):
+        with self.assertRaisesRegex(ValueError, "newer version of getbrolls"):
             recipes.validate_recipe(recipe)
 
 
@@ -333,13 +333,13 @@ class RulesBlockRoundTrip(_HomeCase):
 
     def test_the_rewritten_block_carries_the_schema_version_and_validates(self):
         template = _paths.data_path("docs", "RULES.md").read_text(encoding="utf-8")
-        text, _ = commands.rules_from_flags(template, "user_declaration", "Fulana", "Eu respondo.", "reels")
+        text, _ = commands.rules_from_flags(template, "user_declaration", "reviewer", "I take responsibility.", "reels")
         block = self.block(text)
         self.assertEqual(schemas.version("rules_block"), block["version"])
         self.assert_valid(block, "rules_block")
 
     def test_the_seeded_project_rules_validate_and_load(self):
-        project = self.tmp / "projeto"
+        project = self.tmp / "project"
         project.mkdir()
         written = rules.seed_project_rules(project, "horizontal")
         assert written is not None
@@ -350,12 +350,12 @@ class RulesBlockRoundTrip(_HomeCase):
         self.assertEqual(schemas.version("rules_block"), loaded["version"])
 
     def test_a_project_block_without_a_version_reads_as_the_first(self):
-        project = self.tmp / "projeto"
+        project = self.tmp / "project"
         project.mkdir()
         data = self.block(_paths.data_path("docs", "RULES.md").read_text(encoding="utf-8"))
         del data["version"]
         (project / "RULES.md").write_text("```json\n" + json.dumps(data) + "\n```\n", encoding="utf-8")
-        with patch.object(rules, "home_dir", return_value=self.tmp / "sem-global"):
+        with patch.object(rules, "home_dir", return_value=self.tmp / "no-global"):
             loaded = rules.load_rules(project)
         self.assertEqual(1, loaded["version"])
         self.assert_valid({key: loaded[key] for key in data}, "rules_block")

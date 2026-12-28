@@ -1,5 +1,5 @@
-"""`getbrolls._paths` nas bordas: instalação sem dados para o manifesto, `pyvenv.cfg` sem `home`
-e o `sys.argv` vazio de um processo embutido (sem o arquivo que o iniciou)."""
+"""`getbrolls._paths` at the edges: an installation without data for the manifest, a `pyvenv.cfg` without `home`
+and the empty `sys.argv` of an embedded process (without the file that started it)."""
 
 import shutil
 import tempfile
@@ -7,8 +7,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-import _paths as _test_paths  # noqa: F401  (efeito de import: põe scripts/ no sys.path)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+import _paths as _test_paths  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 from getbrolls import _paths as paths
 from getbrolls.errors import DataRootError
@@ -28,7 +28,7 @@ class ManifestEntriesTests(TmpCase):
         self.assertEqual("unknown", inst.origin)
         with self.assertRaises(DataRootError) as caught:
             paths.manifest_entries(inst)
-        self.assertIn("não estão junto do pacote", str(caught.exception))
+        self.assertIn("are not next to the package", str(caught.exception))
         self.assertNotIn(str(self.tmp), str(caught.exception))
 
 
@@ -38,13 +38,13 @@ class VenvBaseTests(TmpCase):
         return self.tmp
 
     def test_a_cfg_without_home_has_no_base_python(self):
-        venv = self.cfg("include-system-site-packages = false\nversion = 3.11.9\nlinha sem igual\n")
+        venv = self.cfg("include-system-site-packages = false\nversion = 3.11.9\nline without equals\n")
         self.assertFalse(paths._venv_base_exists(venv))
 
     def test_home_is_found_after_other_keys_and_must_exist(self):
         base = self.tmp / "python-base"
         base.mkdir()
-        venv = self.cfg(f"version = 3.11.9\nsem-separador\nHome = {base}\n")
+        venv = self.cfg(f"version = 3.11.9\nno-separator\nHome = {base}\n")
         self.assertTrue(paths._venv_base_exists(venv))
         shutil.rmtree(base)
         self.assertFalse(paths._venv_base_exists(venv))

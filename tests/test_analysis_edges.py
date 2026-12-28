@@ -1,5 +1,6 @@
-"""`analysis/`: recusas de gravação, índice ou componente corrompido, corrida e `check` sobre lixo no disco."""
+"""`analysis/`: refused writes, a corrupted index or component, races, and `check` over garbage on disk."""
 
+import contextlib
 import errno
 import hashlib
 import io
@@ -11,19 +12,19 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import side effect: defines GB_HOME)  # pylint: disable=unused-import
 import test_analysis_store as store
 from _logs import LogCase
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import side effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
-from getbrolls import analysis
+from getbrolls import analysis, bootstrap_steps
 from getbrolls import analysis_contract as ac
 
 PRODUCER = store.PRODUCER
-# Os testes que forçam a gravação por `dir_fd` só valem onde `os.open`, `mkdir`, `rename` e `unlink` o aceitam
-# (o Windows não): lá a gravação por `lstat` é a que roda, e tem os testes dela.
+# The tests that force the write by `dir_fd` only hold where `os.open`, `mkdir`, `rename` and `unlink` accept it
+# (Windows does not): there the write by `lstat` is the one that runs, and it has its own tests.
 HAS_DIR_FD = all(fn in os.supports_dir_fd for fn in (os.open, os.mkdir, os.rename, os.unlink))
-DIR_FD_REASON = "este sistema não aceita dir_fd em os.open, os.mkdir, os.rename e os.unlink"
+DIR_FD_REASON = "this system does not accept dir_fd in os.open, os.mkdir, os.rename and os.unlink"
 
 
 def files_under(folder):
@@ -31,7 +32,7 @@ def files_under(folder):
 
 
 class WriteFailureTests(store.StoreTestCase):
-    """Falhas no meio da troca do arquivo: nada fica pela metade."""
+    """Failures in the middle of the file swap: nothing is left half done."""
 
     def setUp(self):
         super().setUp()
@@ -69,7 +70,7 @@ class WriteFailureTests(store.StoreTestCase):
         self.assert_clean_failure()
 
     def test_folder_swapped_during_the_write_is_refused_without_dir_fd(self):
-        """A identidade de uma pasta do caminho mudou entre a ida e a conferência: recusa e não troca o arquivo."""
+        """The identity of a folder in the path changed between the walk and the check: refused, no swap."""
         real = analysis._checked_dir  # pylint: disable=protected-access
 
         def swapped(path, rel, create):
@@ -89,7 +90,7 @@ class WriteFailureTests(store.StoreTestCase):
 
         def deny_media(path, flags, *args, **kwargs):
             if path == "media" and "dir_fd" in kwargs:
-                raise PermissionError(errno.EACCES, "negado")
+                raise PermissionError(errno.EACCES, "denied")
             return real_open(path, flags, *args, **kwargs)
 
         with (
@@ -102,27 +103,27 @@ class WriteFailureTests(store.StoreTestCase):
 
     @unittest.skipUnless(HAS_DIR_FD, DIR_FD_REASON)
     def test_child_that_opens_but_is_not_a_directory_is_refused(self):
-        """Sem `O_DIRECTORY` (plataforma que não tem), `media` como arquivo abre; a conferência recusa."""
+        """Without `O_DIRECTORY` (a platform that lacks it), `media` as a file opens; the check refuses it."""
         media = self.project / "analysis" / "media"
         shutil.rmtree(media)
-        media.write_text("não sou pasta", encoding="utf-8")
+        media.write_text("I am not a folder", encoding="utf-8")
         flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
         with (
             mock.patch.object(analysis, "_DIR_FLAGS", flags),
             mock.patch.object(analysis, "_dir_fd_available", return_value=True),
-            self.assertRaisesRegex(ValueError, "link ou não é uma pasta comum"),
+            self.assertRaisesRegex(ValueError, "a link or is not a regular folder"),
         ):
             self.write()
-        self.assertEqual("não sou pasta", media.read_text(encoding="utf-8"))
+        self.assertEqual("I am not a folder", media.read_text(encoding="utf-8"))
         self.assertEqual([], [n for n in files_under(self.project) if n.endswith(".tmp")])
 
     def test_output_over_the_size_limit_is_refused_and_nothing_is_written(self):
         words = [
-            {"text": f"p{n}", "start": n, "end": n + 0.5, "probability": None, "speaker": None} for n in range(200)
+            {"text": f"w{n}", "start": n, "end": n + 0.5, "probability": None, "speaker": None} for n in range(200)
         ]
         with (
             mock.patch.object(analysis.contract, "MAX_FILE", 4096),
-            self.assertRaisesRegex(ValueError, "nada foi gravado"),
+            self.assertRaisesRegex(ValueError, "nothing was written"),
         ):
             analysis.write_component(
                 self.project, self.media_id, "transcript", store.transcript(words=words), producer=PRODUCER
@@ -140,12 +141,12 @@ class IndexAndContractRefusalTests(store.StoreTestCase, LogCase):
 
     def test_unusable_index_is_refused_for_register_and_list_and_stays_untouched(self):
         self.register()
-        for raw in ("{", json.dumps({"media": "nada"})):
+        for raw in ("{", json.dumps({"media": "nothing"})):
             with self.subTest(raw=raw):
                 self.index_path().write_text(raw, encoding="utf-8")
                 with self.captured("WARNING") as manager:
                     for call in (self.register, lambda: analysis.listing(self.project)):
-                        with self.assertRaisesRegex(ValueError, "não dá para usar"):
+                        with self.assertRaisesRegex(ValueError, "cannot be used"):
                             call()
                 row = self.rows(manager).all("analysis_refused")[0]
                 self.assertEqual("index_unusable", row["reason"])
@@ -197,7 +198,7 @@ class ProbeFactsTests(store.StoreTestCase):
     def test_unusable_facts_become_null(self):
         doc = self.facts(
             {
-                "format": {"duration": "não é número"},
+                "format": {"duration": "not a number"},
                 "streams": [{"codec_type": "video", "avg_frame_rate": "0/0", "width": True, "height": 0}],
             }
         )
@@ -213,7 +214,7 @@ class ProbeFactsTests(store.StoreTestCase):
         for answer in answers:
             with self.subTest(answer=answer):
                 self.assertIsNone(self.facts(answer)["duration_s"])
-                self.clip.write_bytes(os.urandom(64))  # outro conteúdo: novo registro
+                self.clip.write_bytes(os.urandom(64))  # other content: a new entry
 
     def test_duration_falls_back_to_the_video_stream(self):
         doc = self.facts({"streams": [{"codec_type": "video", "duration": "3.14159"}]})
@@ -230,19 +231,19 @@ class QuickKeyTests(store.StoreTestCase):
         self.assertEqual(hashlib.sha256(self.clip.read_bytes()).hexdigest(), key["sample_sha256"])
 
     def test_unopenable_file_is_refused(self):
-        with self.assertRaisesRegex(ValueError, "Não consegui ler aroll/c01.mp4"):
-            analysis.quick_key(self.project / "aroll" / "nada.mp4", self.info(), "aroll/c01.mp4")
+        with self.assertRaisesRegex(ValueError, "Could not read aroll/c01.mp4"):
+            analysis.quick_key(self.project / "aroll" / "missing.mp4", self.info(), "aroll/c01.mp4")
 
     def test_file_replaced_by_another_one_is_refused(self):
         other = self.project / "aroll" / "c02.mp4"
-        other.write_bytes(b"outro arquivo")
-        with self.assertRaisesRegex(ValueError, "mudou durante a leitura"):
+        other.write_bytes(b"another file")
+        with self.assertRaisesRegex(ValueError, "changed while it was being read. Try again"):
             analysis.quick_key(self.clip, os.lstat(other), "aroll/c01.mp4")
 
     def test_read_error_is_refused(self):
         with (
             mock.patch.object(analysis, "_read_at", side_effect=OSError(errno.EIO, "io")),
-            self.assertRaisesRegex(ValueError, "Não consegui ler"),
+            self.assertRaisesRegex(ValueError, "Could not read"),
         ):
             analysis.quick_key(self.clip, self.info(), "aroll/c01.mp4")
 
@@ -256,7 +257,7 @@ class RegisterRaceTests(store.StoreTestCase, LogCase):
     def test_unreadable_file_during_the_full_hash_is_refused_and_nothing_is_indexed(self):
         with (
             mock.patch.object(analysis.ledger, "digest", side_effect=OSError(errno.EIO, "io")),
-            self.assertRaisesRegex(ValueError, "Não consegui ler"),
+            self.assertRaisesRegex(ValueError, "Could not read"),
         ):
             self.register()
         self.assertFalse((self.project / "analysis" / "index.json").exists())
@@ -267,13 +268,13 @@ class RegisterRaceTests(store.StoreTestCase, LogCase):
         def growing(path):
             sha = real(path)
             with Path(path).open("ab") as stream:
-                stream.write(b"mais bytes")
+                stream.write(b"more bytes")
             return sha
 
         with (
             mock.patch.object(analysis.ledger, "digest", side_effect=growing),
             self.captured("WARNING") as manager,
-            self.assertRaisesRegex(ValueError, "mudou enquanto era lido"),
+            self.assertRaisesRegex(ValueError, "changed while it was being read. Register it again"),
         ):
             self.register()
         self.rows(manager).one("analysis_refused", reason="changed_while_reading")
@@ -309,7 +310,7 @@ class RegisterRaceTests(store.StoreTestCase, LogCase):
 
     def test_role_change_updates_media_json_without_rehashing(self):
         first = self.register()
-        with mock.patch.object(analysis.ledger, "digest", side_effect=AssertionError("hash completo")):
+        with mock.patch.object(analysis.ledger, "digest", side_effect=AssertionError("full hash")):
             again = self.register(role="footage")
         self.assertFalse(again["hashed"])
         doc = ac.read_json(self.project, f"analysis/media/{first['media_id']}/media.json")
@@ -325,9 +326,9 @@ class ComponentReadWriteEdgeTests(store.StoreTestCase):
         return self.project / "analysis" / "media" / self.media_id / "transcript.json"
 
     def test_unknown_component_is_refused_on_read_and_write(self):
-        with self.assertRaisesRegex(ValueError, "desconhecido: ocr"):
+        with self.assertRaisesRegex(ValueError, "Unknown analysis component: ocr"):
             analysis.read_component(self.project, self.media_id, "ocr")
-        with self.assertRaisesRegex(ValueError, "desconhecido: ocr"):
+        with self.assertRaisesRegex(ValueError, "Unknown analysis component: ocr"):
             analysis.write_component(self.project, self.media_id, "ocr", {}, producer=PRODUCER)
 
     def test_component_of_another_media_is_a_mismatch(self):
@@ -344,21 +345,21 @@ class ComponentReadWriteEdgeTests(store.StoreTestCase):
         )
 
     def test_non_object_component_is_refused(self):
-        for doc in ([1, 2], "texto", 7):
-            with self.subTest(doc=doc), self.assertRaisesRegex(ValueError, "objeto JSON"):
+        for doc in ([1, 2], "text", 7):
+            with self.subTest(doc=doc), self.assertRaisesRegex(ValueError, "JSON object"):
                 analysis.write_component(self.project, self.media_id, "transcript", doc, producer=PRODUCER)
         self.assertFalse(self.component_path().exists())
 
     def test_markers_must_be_a_list_of_objects(self):
         for bad in ({"id": "m"}, [1], "x"):
-            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "lista de objetos"):
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "list of objects"):
                 analysis.write_markers(self.project, PRODUCER, bad)
         self.assertFalse((self.project / "analysis" / "markers.json").exists())
 
     def test_corrupt_markers_file_is_refused_and_left_untouched(self):
         path = self.project / "analysis" / "markers.json"
         path.write_text("{", encoding="utf-8")
-        with self.assertRaisesRegex(ValueError, "não dá para usar"):
+        with self.assertRaisesRegex(ValueError, "cannot be used"):
             analysis.write_markers(self.project, PRODUCER, [store.marker("m_aaaaaaaaaa", self.media_id)])
         self.assertEqual("{", path.read_text(encoding="utf-8"))
 
@@ -373,25 +374,25 @@ class CheckAllDiskGarbageTests(store.StoreTestCase):
         return {(p["path"], p["code"]) for p in analysis.check_all(self.project)["problems"]}
 
     def test_unknown_entries_are_reported(self):
-        (self.folder / "notas.txt").write_text("x", encoding="utf-8")
+        (self.folder / "notes.txt").write_text("x", encoding="utf-8")
         media = self.folder / "media"
-        (media / "solto.txt").write_text("x", encoding="utf-8")
-        (media / "nome-errado").mkdir()
+        (media / "loose.txt").write_text("x", encoding="utf-8")
+        (media / "wrong-name").mkdir()
         (media / self.media_id / "extra.json").write_text("{}", encoding="utf-8")
-        (media / self.media_id / "leia-me.txt").write_text("x", encoding="utf-8")
+        (media / self.media_id / "read-me.txt").write_text("x", encoding="utf-8")
         self.assertEqual(
             {
-                ("analysis/notas.txt", "UNKNOWN_FILE"),
-                ("analysis/media/solto.txt", "UNKNOWN_FILE"),
-                ("analysis/media/nome-errado", "UNKNOWN_FILE"),
+                ("analysis/notes.txt", "UNKNOWN_FILE"),
+                ("analysis/media/loose.txt", "UNKNOWN_FILE"),
+                ("analysis/media/wrong-name", "UNKNOWN_FILE"),
                 (f"analysis/media/{self.media_id}/extra.json", "UNKNOWN_FILE"),
-                (f"analysis/media/{self.media_id}/leia-me.txt", "UNKNOWN_FILE"),
+                (f"analysis/media/{self.media_id}/read-me.txt", "UNKNOWN_FILE"),
             },
             self.problems(),
         )
 
     def test_media_that_is_a_file_is_unknown(self):
-        (self.folder / "media").replace(self.folder / "media-antiga")
+        (self.folder / "media").replace(self.folder / "old-media")
         (self.folder / "media").write_text("x", encoding="utf-8")
         self.assertIn(("analysis/media", "UNKNOWN_FILE"), self.problems())
 
@@ -407,14 +408,14 @@ class CheckAllDiskGarbageTests(store.StoreTestCase):
 
     def test_links_inside_analysis_are_reported_not_followed(self):
         if not store._can_symlink(self.tmp):  # pylint: disable=protected-access
-            self.skipTest("sem permissão para criar link simbólico")
+            self.skipTest("no permission to create a symbolic link")
         elsewhere = self.tmp / "elsewhere"
         elsewhere.mkdir()
-        (self.folder / "atalho").symlink_to(elsewhere, target_is_directory=True)
+        (self.folder / "shortcut").symlink_to(elsewhere, target_is_directory=True)
         (self.folder / "media" / self.media_id / "scenes.json").symlink_to(elsewhere / "x.json")
         self.assertEqual(
             {
-                ("analysis/atalho", "UNSAFE_LINK"),
+                ("analysis/shortcut", "UNSAFE_LINK"),
                 (f"analysis/media/{self.media_id}/scenes.json", "UNSAFE_LINK"),
             },
             self.problems(),
@@ -422,7 +423,7 @@ class CheckAllDiskGarbageTests(store.StoreTestCase):
 
     def test_analysis_that_is_a_link_or_a_file_is_reported(self):
         if not store._can_symlink(self.tmp):  # pylint: disable=protected-access
-            self.skipTest("sem permissão para criar link simbólico")
+            self.skipTest("no permission to create a symbolic link")
         elsewhere = self.tmp / "elsewhere"
         elsewhere.mkdir()
         self.folder.replace(self.project / "analysis-real")
@@ -433,13 +434,22 @@ class CheckAllDiskGarbageTests(store.StoreTestCase):
             (report["ok"], report["files"], report["problems"]),
         )
         self.folder.unlink()
-        self.folder.write_text("arquivo", encoding="utf-8")
+        self.folder.write_text("a file", encoding="utf-8")
         self.assertEqual(
             [{"path": "analysis", "code": "UNSAFE_LINK", "where": "$"}], analysis.check_all(self.project)["problems"]
         )
 
 
 class ProgressTests(store.StoreTestCase):
+    def test_a_progress_line_that_nobody_reads_does_not_stop_the_command(self):
+        class Closed(io.StringIO):
+            def write(self, s):
+                raise BrokenPipeError
+
+        with contextlib.redirect_stderr(Closed()):
+            analysis._progress("aroll/c01.mp4", analysis.PROGRESS_MIN_BYTES)  # pylint: disable=protected-access
+            bootstrap_steps._progress("a step")  # pylint: disable=protected-access
+
     def test_big_media_writes_one_json_progress_line_to_stderr(self):
         buffer = io.StringIO()
         with mock.patch.object(analysis.sys, "stderr", buffer):
@@ -461,11 +471,11 @@ class ProgressTests(store.StoreTestCase):
         with (
             mock.patch.object(analysis, "PROGRESS_MIN_BYTES", 1),
             mock.patch.object(analysis.sys, "stderr", buffer),
-            mock.patch.object(analysis.media, "run", side_effect=analysis.PrerequisiteError("sem ffprobe")),
+            mock.patch.object(analysis.media, "run", side_effect=analysis.PrerequisiteError("no ffprobe")),
         ):
             result = analysis.run(args)
         self.assertEqual("analysis_register", json.loads(buffer.getvalue())["progress"])
-        self.assertIn("registrada como", result["summary"]["line"])
+        self.assertIn("was registered as", result["summary"]["line"])
 
 
 if __name__ == "__main__":

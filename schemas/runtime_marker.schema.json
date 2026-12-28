@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "getbrolls runtime marker v1",
-  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.5/schemas/runtime_marker.schema.json",
-  "description": "O marcador .getbrolls-runtime-<parte>.json na raiz de uma parte do runtime ($GB_HOME/runtime/<sha da parte>/ ou a pasta explícita de GB_RUNTIME_DIR). Quem instala grava building (ou upgrading) antes e ready por último, com troca atômica; quem lê só aceita uma parte ready do sha atual. A versão é o inteiro schema, que o código também guarda numa constante de inicialização (MARKER_SCHEMA_VERSION, lida antes de a pasta de dados existir; um teste mantém as duas iguais). schema ausente vale 1; um schema maior que o suportado é de outra versão do getbrolls: a parte não está pronta e não é desta versão (o setup recusa com o conflito de runtime em vez de montar por cima). Objeto aberto: upgraded e outros campos informativos são aditivos.",
+  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.6/schemas/runtime_marker.schema.json",
+  "description": "The .getbrolls-runtime-<part>.json marker at the root of a part of the runtime ($GB_HOME/runtime/<part sha>/ or the explicit folder of GB_RUNTIME_DIR). The installer writes building (or upgrading) first and ready last, with an atomic swap; readers accept only a ready part of the current sha. The version is the integer schema, which the code also keeps in a startup constant (MARKER_SCHEMA_VERSION, read before the data folder exists; a test keeps the two equal). An absent schema counts as 1; a schema higher than the supported one is from another version of getbrolls: the part is not ready and does not belong to this version (setup refuses with the runtime conflict instead of installing over it). Open object: upgraded and other informative fields are additive.",
   "type": "object",
   "required": [
     "part",
@@ -27,7 +27,7 @@
         "string",
         "null"
       ],
-      "description": "Versão da parte (sha dos arquivos de dependência); null sem os dados da instalação."
+      "description": "Version of the part (sha of the dependency files); null without the installation data."
     },
     "status": {
       "enum": [
@@ -41,14 +41,14 @@
         "string",
         "null"
       ],
-      "description": "Python base que criou a .venv; null na .tools."
+      "description": "Base Python that created the .venv; null in .tools."
     },
     "getbrolls": {
       "type": "string"
     },
     "upgraded": {
       "type": "object",
-      "description": "Versões registradas pelo último setup --upgrade ytdlp que alterou o yt-dlp ou o yt-dlp-ejs. Campos yt-dlp, yt-dlp-ejs e at. Sem o campo yt-dlp-ejs, vale o EJS instalado quando o yt-dlp instalado é o registrado; caso contrário, vale o pino original do EJS."
+      "description": "Versions recorded by the last setup --upgrade ytdlp that changed yt-dlp or yt-dlp-ejs. Fields yt-dlp, yt-dlp-ejs and at. Without the yt-dlp-ejs field, the installed EJS counts when the installed yt-dlp is the recorded one; otherwise, the original pin of the EJS counts."
     }
   }
 }

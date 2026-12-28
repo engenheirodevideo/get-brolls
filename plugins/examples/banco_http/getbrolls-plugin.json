@@ -1,7 +1,7 @@
 {
   "id": "banco_http",
-  "name": "Banco HTTP (exemplo)",
-  "description": "Exemplo do SDK: banco de vídeos com API autenticada; o arquivo só é baixado no fetch, com Authorization.",
+  "name": "HTTP stock library (example)",
+  "description": "SDK example: a video stock library with an authenticated API; the file is downloaded only in fetch, with Authorization.",
   "version": "0.1.0",
   "sdk_api": 1,
   "requires_getbrolls": ">=2.5,<2.7",

@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "getbrolls analysis markers v1",
-  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.5/schemas/markers.schema.json",
-  "description": "analysis/markers.json: marcadores de todos os produtores do projeto. id é único no arquivo e start <= end quando end não é null (conferidos em código). Objetos abertos: campo novo opcional entra fora de required e o leitor ignora chave desconhecida; remover, renomear ou mudar o significado de um campo sobe o N de schema. Leitor recusa N maior do que conhece.",
+  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.6/schemas/markers.schema.json",
+  "description": "analysis/markers.json: markers from every producer of the project. id is unique in the file and start <= end when end is not null (both checked in code). Open objects: a new optional field goes outside required and the reader ignores an unknown key; removing, renaming or changing the meaning of a field raises the N of schema. A reader refuses an N higher than the one it knows.",
   "type": "object",
   "required": [
     "schema",
@@ -44,7 +44,7 @@
           "media_id": {
             "type": "string",
             "pattern": "^[0-9a-f]{16}$",
-            "description": "Primeiros 16 hex do sha256 dos bytes da mídia (o asset_id do contrato de ingest externo tem a mesma derivação)."
+            "description": "First 16 hex digits of the sha256 of the media bytes (the asset_id of the external ingestion contract is derived in the same way)."
           },
           "scene": {
             "type": [
@@ -56,7 +56,7 @@
           "start": {
             "type": "number",
             "minimum": 0,
-            "description": "Segundos (time_unit s), número finito (NaN e infinito recusados em código)."
+            "description": "Seconds (time_unit s), a finite number (NaN and infinity are refused in code)."
           },
           "end": {
             "type": [
@@ -64,7 +64,7 @@
               "null"
             ],
             "minimum": 0,
-            "description": "null = marcador de ponto."
+            "description": "null = point marker."
           },
           "name": {
             "type": "string",
@@ -85,7 +85,7 @@
               "BLACK",
               "WHITE"
             ],
-            "description": "Enum MarkerColor do OpenTimelineIO."
+            "description": "MarkerColor enum of OpenTimelineIO."
           },
           "comment": {
             "type": [
@@ -101,7 +101,7 @@
               "model",
               "version"
             ],
-            "description": "Quem gerou o dado: a ferramenta (id do plugin ou getbrolls), o modelo e a versão.",
+            "description": "What produced the data: the tool (the plugin id or getbrolls), the model and the version.",
             "properties": {
               "tool": {
                 "type": "string",

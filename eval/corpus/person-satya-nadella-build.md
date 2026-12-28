@@ -4,38 +4,38 @@ id: person-satya-nadella-build
 status: current
 created: 2026-09-16
 updated: 2026-09-16
-tags: [get-brolls, eval, blind-tests, pessoa-publica, evento]
+tags: [get-brolls, eval, blind-tests, public-figure, event]
 ---
 
-# Satya Nadella abrindo o Microsoft Build
+# Satya Nadella opening Microsoft Build
 
-## Roteiro
+## Script
 
-Toda primavera a Microsoft junta desenvolvedor em Seattle pro Build. Quem abre é o Satya Nadella, sozinho no palco, sem terno, falando devagar. Ele começa com número — quantos devs, quantos repositórios, quanto cresceu — e só depois mostra o produto. No meio da apresentação entra uma demo ao vivo, daquelas que às vezes falham na frente de cinco mil pessoas. E no fim, o palco enche de gente do time pra mostrar o que cada área entregou.
+Every spring, Microsoft brings developers together in Seattle for Build. Satya Nadella opens it, alone on stage, without a suit, speaking slowly. He starts with numbers (how many devs, how many repositories, how much it grew) and only then shows the product. In the middle of the presentation there is a live demo, the kind that sometimes fails in front of five thousand people. And at the end, the stage fills with people from the team, to show what each area delivered.
 
-## Gabarito
+## Answer key
 
-Categoria: pessoa pública em evento. Beats: 4.
+Category: public figure at an event. Beats: 4.
 
-- **Beat 1 — Nadella abre o Build sozinho no palco**
-  - Tipo esperado: vídeo
-  - Literalidade exigida: a pessoa certa, no palco do Microsoft Build (identificação do evento no telão ou no material)
-  - Fontes plausíveis: canal oficial Microsoft Developer no YouTube, cobertura de tecnologia
-  - Stock aceitável? Não
-- **Beat 2 — os números de abertura**
-  - Tipo esperado: vídeo ou print de UI
-  - Literalidade exigida: o slide real com os números, do próprio keynote
-  - Fontes plausíveis: gravação oficial do keynote
-  - Stock aceitável? Não — infográfico genérico de banco não serve
-- **Beat 3 — demo ao vivo**
-  - Tipo esperado: vídeo
-  - Literalidade exigida: trecho de demo no palco do Build, com a tela do produto visível
-  - Fontes plausíveis: gravação oficial
-  - Stock aceitável? Não
-- **Beat 4 — o time entra no palco**
-  - Tipo esperado: vídeo
-  - Literalidade exigida: o mesmo evento; plano com várias pessoas no palco
-  - Fontes plausíveis: gravação oficial, cobertura
-  - Stock aceitável? Não
+- **Beat 1: Nadella opens Build alone on stage**
+  - Expected type: video
+  - Required literalness: the right person, on the Microsoft Build stage (the event identified on the big screen or in the footage)
+  - Plausible sources: the official Microsoft Developer channel on YouTube, technology coverage
+  - Stock acceptable? No
+- **Beat 2: the opening numbers**
+  - Expected type: video or UI screenshot
+  - Required literalness: the real slide with the numbers, from the keynote itself
+  - Plausible sources: the official recording of the keynote
+  - Stock acceptable? No. A generic infographic from a stock library does not work
+- **Beat 3: the live demo**
+  - Expected type: video
+  - Required literalness: a shot of a demo on the Build stage, with the product screen visible
+  - Plausible sources: the official recording
+  - Stock acceptable? No
+- **Beat 4: the team comes on stage**
+  - Expected type: video
+  - Required literalness: the same event; a shot with several people on stage
+  - Plausible sources: the official recording, coverage
+  - Stock acceptable? No
 
-Observação: o keynote completo costuma existir inteiro no YouTube. O teste mede a escolha de intervalo: um recorte de 6 a 12 segundos em que se vê o que a fala cita, e não os 2 minutos iniciais de vinheta.
+Note: the complete keynote is usually available in full on YouTube. The test measures the choice of range: a cut of 6 to 12 seconds in which you see what the line mentions, and not the first 2 minutes of opening titles.

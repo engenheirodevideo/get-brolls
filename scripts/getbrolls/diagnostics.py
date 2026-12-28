@@ -10,18 +10,18 @@ from pathlib import Path
 
 from . import _paths, labels, redaction
 
-# Quanto do fim de um traceback fica no diagnostics.jsonl: o frame que levantou e a linha
-# do erro estão no fim, então o corte guarda a cauda, nunca o começo.
+# How much of the end of a traceback goes into diagnostics.jsonl: the frame that raised and the
+# error line are at the end, so the cut keeps the tail, never the start.
 TRACEBACK_TAIL_CHARS = 8000
 
 
 def redact_diagnostic(text, limit: int | None = redaction.REDACT_LIMIT):
-    """`redact` mais um passe para `repr` e `traceback` do diagnostics.jsonl.
+    """`redact` plus one pass for the `repr` and `traceback` of diagnostics.jsonl.
 
-    Um segredo dentro de um dict (`{'access_token': '…'}`, ou o mesmo em JSON) não tem `=`
-    nem nome de cabeçalho na frente: aqui, o valor de toda chave entre aspas com cara de
-    segredo (`secret_name`) vira `[REDACTED]`. Só para texto que ninguém lê como mensagem:
-    a `message` da pessoa continua passando só por `redact`. Idempotente e nunca levanta."""
+    A secret inside a dict (`{'access_token': '…'}`, or the same in JSON) has no `=` and no
+    header name before it: here, the value of every quoted key that looks like a secret
+    (`secret_name`) becomes `[REDACTED]`. Only for text that nobody reads as a message: the
+    `message` for the person still goes only through `redact`. Idempotent, and it never raises."""
     value = redaction.redact_quoted_pairs(redaction.redact(text, limit=None))
     return value if limit is None else value[:limit]
 
@@ -47,10 +47,10 @@ def diagnostic_line(event):
 
 
 def redacted_traceback():
-    """Traceback da exceção em tratamento, redigido e sem a pasta pessoal, para o diagnostics.jsonl.
+    """Traceback of the exception being handled, redacted and without the home folder, for diagnostics.jsonl.
 
-    Longo demais, fica a cauda (`…` + os últimos `TRACEBACK_TAIL_CHARS` caracteres): é lá que
-    estão o frame que levantou e a linha do erro."""
+    When it is too long, the tail stays (`…` + the last `TRACEBACK_TAIL_CHARS` characters): that is
+    where the frame that raised and the error line are."""
     # Redacted whole, then cut.
     text = labels.for_log(redaction.scrub_home(redact_diagnostic(traceback.format_exc(), limit=None)))
     return text if len(text) <= TRACEBACK_TAIL_CHARS else "…" + text[-TRACEBACK_TAIL_CHARS:]
@@ -60,21 +60,24 @@ STDERR_TAIL_MAX_CHARS = 600
 
 
 def stderr_tail(stderr, limit=6):
-    """Last `limit` non-empty stderr/detail lines, redacted, with folders by label, joined and capped.
+    """Last `limit` non-empty stderr/detail lines, redacted, with folders by label (a file that the person typed goes
+    as typed, `labels.keeping_typed`), joined and capped.
 
     Shared helper for CLI stderr/detail text (subprocess stderr, HTTP error bodies), so callers cannot drift
     apart on secrets, URLs, machine paths or how much is surfaced; every cut comes after the redaction.
     """
     # Redacted whole, before the split: a private key spans lines, and only its first line says what it is.
     lines = [line.strip() for line in redaction.redact(stderr or "", limit=None).splitlines() if line.strip()]
-    joined = " | ".join(labels.for_log(line, redaction.REDACT_LIMIT) for line in lines[-limit:])
+    joined = " | ".join(
+        labels.keeping_typed(line, lambda part: labels.for_log(part, redaction.REDACT_LIMIT)) for line in lines[-limit:]
+    )
     return joined[:STDERR_TAIL_MAX_CHARS]
 
 
 def diagnostics_path(project):
-    """`<projeto>/brolls/diagnostics.jsonl`; sem projeto, `$GB_HOME/diagnostics.jsonl`.
+    """`<project>/brolls/diagnostics.jsonl`; without a project, `$GB_HOME/diagnostics.jsonl`.
 
-    `None` só quando nem a pasta pessoal se resolve (sem HOME no ambiente)."""
+    `None` only when not even the personal folder can be resolved (no HOME in the environment)."""
     if project:
         return Path(project).resolve() / "brolls/diagnostics.jsonl"
     try:

@@ -1,10 +1,10 @@
-"""Rota aberta: o que ainda passava ao lado do proxy de saída conferida.
+"""Open web route: what still went around the egress proxy that checks each connection.
 
-Protocolo fora da família HTTP (`rtmp`, `rtmps`, `ftp`), que o FFmpeg abre direto, sem o proxy.
-Host que o `idna` recusa e colchete sem fechar viram recusa limpa, sem traceback. O
-cabeçalho do proxy tem prazo total. Barra invertida entre aspas e o charset declarado da
-playlist, lidos de outro jeito pelo FFmpeg. Multicast IPv6 e `5f00::/16` não são públicos.
-Tudo offline: só sockets em 127.0.0.1, DNS sintético e ferramentas reais contra o loopback.
+A protocol outside the HTTP family (`rtmp`, `rtmps`, `ftp`), which FFmpeg opens directly, without the proxy.
+A host that `idna` refuses and an unclosed bracket become a clean refusal, with no traceback. The
+head of the proxy request has a total deadline. A backslash inside quotes and the declared charset of
+the playlist, which FFmpeg reads in another way. IPv6 multicast and `5f00::/16` are not public.
+All offline: only sockets on 127.0.0.1, synthetic DNS and real tools against the loopback.
 """
 
 import contextlib
@@ -19,8 +19,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 from test_egress_proxy import PUBLIC_IP, Listener, answer_for, dial, exchange
 from test_open_web_video import (
     MEDIA_PLAYLIST,
@@ -40,7 +40,7 @@ FFMPEG = shutil.which("ffmpeg")
 
 
 class OpenWebArgvTests(unittest.TestCase):
-    """No link aberto, o seletor só aceita formato HTTP/HLS (o resto do argv: `test_open_web_local_ffmpeg`)."""
+    """For an open web link, the selector takes only HTTP/HLS formats (rest of argv: `test_open_web_local_ffmpeg`)."""
 
     def capture(self, url, pages):
         seen = []
@@ -79,7 +79,7 @@ class OpenWebArgvTests(unittest.TestCase):
 
 @unittest.skipUnless(YT_DLP and FFMPEG, "yt-dlp and FFmpeg required")
 class NonHttpFormatsNeverConnectTests(unittest.TestCase):
-    """Com as ferramentas reais: um formato `rtmp`/`rtmps`/`ftp` para o loopback não recebe conexão nenhuma."""
+    """With the real tools: an `rtmp`/`rtmps`/`ftp` format aimed at the loopback gets no connection at all."""
 
     def download(self, fmt):
         listener = Listener(self)
@@ -112,7 +112,7 @@ class NonHttpFormatsNeverConnectTests(unittest.TestCase):
                 self.assertEqual(0, self.download({"url": scheme + "://127.0.0.1:{port}/live/x.mp4"}))
 
     def test_a_non_http_url_disguised_as_hls_never_connects(self):
-        # Mesmo que o formato passe no seletor, o downloader nativo não abre `rtmp` nem `ftp`: a segunda trava.
+        # Even if the format passes the selector, the native downloader opens neither `rtmp` nor `ftp`: the second lock.
         for scheme in ("rtmp", "ftp"):
             with self.subTest(scheme=scheme):
                 fmt = {"url": scheme + "://127.0.0.1:{port}/live/x.m3u8", "protocol": "m3u8"}
@@ -120,7 +120,7 @@ class NonHttpFormatsNeverConnectTests(unittest.TestCase):
 
 
 class BadHostTests(unittest.TestCase):
-    """Host com rótulo vazio ou longo e colchete sem fechar: recusa `ProviderError`, sem DNS e sem traceback."""
+    """A host with an empty or long label and an unclosed bracket: `ProviderError`, with no DNS and no traceback."""
 
     BAD_URLS = (
         "https://a..b.example/x.m3u8",
@@ -130,7 +130,7 @@ class BadHostTests(unittest.TestCase):
     )
 
     def test_the_transport_refuses_them_before_dns(self):
-        with patch.object(socket, "getaddrinfo", side_effect=AssertionError("sem DNS")):
+        with patch.object(socket, "getaddrinfo", side_effect=AssertionError("no DNS")):
             for url in self.BAD_URLS:
                 with self.subTest(url=url), self.assertRaises(ProviderError) as caught:
                     gb_http.public_destination(url)
@@ -145,7 +145,7 @@ class BadHostTests(unittest.TestCase):
         self.assertNotIn("idna", str(caught.exception))
 
     def test_resolve_answers_a_provider_refusal(self):
-        with patch.object(socket, "getaddrinfo", side_effect=AssertionError("sem DNS")):
+        with patch.object(socket, "getaddrinfo", side_effect=AssertionError("no DNS")):
             for url in self.BAD_URLS[:2]:
                 with self.subTest(url=url), self.assertRaises(ProviderError):
                     providers.resolve(url)
@@ -183,7 +183,7 @@ class BadHostTests(unittest.TestCase):
 
 
 class HeadDeadlineTests(unittest.TestCase):
-    """Um cliente que manda um byte por vez, sempre dentro do timeout de cada `recv`, não segura a vaga."""
+    """A client that sends one byte at a time, always within the timeout of each `recv`, does not hold the slot."""
 
     def test_a_trickled_head_is_cut_at_the_total_deadline(self):
         head = b"CONNECT cdn.videos.example:443 HTTP/1.1\r\nX-Pad: " + b"a" * 40
@@ -194,19 +194,19 @@ class HeadDeadlineTests(unittest.TestCase):
             dial(proxy.url) as client,
         ):
             elapsed = _trickle_until_answered(client, head)
-        self.assertIsNotNone(elapsed, "o proxy segurou o cabeçalho além do prazo total")
+        self.assertIsNotNone(elapsed, "the proxy held the head past the total deadline")
         self.assertLess(elapsed or 0.0, 2.0)
         self.assertIn("reason=head_timeout", "\n".join(cm.output))
 
 
 def _trickle_until_answered(client, data, gap=0.1):
-    """Manda `data` um byte a cada `gap` s; os segundos até o proxy responder ou fechar, `None` se nunca."""
+    """Sends `data` one byte every `gap` s; the seconds until the proxy answers or closes, `None` if it never does."""
     started = time.monotonic()
     client.settimeout(gap)
     for byte in data:
         try:
             client.sendall(bytes([byte]))
-            client.recv(1024)  # resposta (o 400) ou fim de arquivo: o proxy cortou
+            client.recv(1024)  # a response (the 400) or end of file: the proxy cut it
         except TimeoutError:
             continue
         except OSError:
@@ -216,7 +216,7 @@ def _trickle_until_answered(client, data, gap=0.1):
 
 
 class PlaylistParserDifferentialTests(unittest.TestCase):
-    """O que o FFmpeg leria diferente (barra invertida entre aspas, charset declarado) não passa."""
+    """What FFmpeg would read differently (a backslash inside quotes, a declared charset) does not pass."""
 
     def test_a_backslash_inside_a_quoted_value_is_refused(self):
         for tag in (
@@ -238,18 +238,18 @@ class PlaylistParserDifferentialTests(unittest.TestCase):
 
 
 class NativeDownloaderAttributeReaderTests(unittest.TestCase):
-    """S01: quem lê a playlist de verdade é o downloader nativo do yt-dlp, que acha `URI=` com `[A-Z0-9-]+=`."""
+    """S01: what really reads the playlist is yt-dlp's native downloader, which finds `URI=` with `[A-Z0-9-]+=`."""
 
-    HIDDEN = "https://127.0.0.1/segredo"
+    HIDDEN = "https://127.0.0.1/secret"
     MAP = '#EXT-X-MAP:URI="init.mp4"'
-    KEY = '#EXT-X-KEY:METHOD=AES-128,URI="https://chaves.example/k1",IV=0x00000000000000000000000000000001'
+    KEY = next(line for line in MEDIA_PLAYLIST.splitlines() if line.startswith("#EXT-X-KEY"))
     TAGS = (
         f'#EXT-X-KEY:METHOD=AES-128,X_URI="{HIDDEN}"',
         f'#EXT-X-KEY:METHOD=AES-128,_URI="{HIDDEN}"',
         f'#EXT-X-MAP:X_URI="{HIDDEN}"',
         f'#EXT-X-MAP:_URI="{HIDDEN}"',
-        '#EXT-X-KEY:METHOD=AES-128,X_URI="https://chaves.example/k"',
-        '#EXT-X-MAP:_URI="https://chaves.example/init.mp4"',
+        '#EXT-X-KEY:METHOD=AES-128,X_URI="https://keys.example/k"',
+        '#EXT-X-MAP:_URI="https://keys.example/init.mp4"',
         f"#EXT-X-MAP:X_URI={HIDDEN}",
     )
 
@@ -289,7 +289,7 @@ class NativeDownloaderAttributeReaderTests(unittest.TestCase):
 
 
 class PlaylistBytesTests(GetTextTransportTests):
-    """A playlist é lida pelos bytes, como o yt-dlp lê; o charset declarado na resposta não muda o texto."""
+    """The playlist is read from its bytes, as yt-dlp does; a charset declared in the response changes nothing."""
 
     def test_a_declared_charset_does_not_change_how_the_playlist_reads(self):
         for charset in ("utf-16", "utf-7", "cp037"):
@@ -308,11 +308,11 @@ class PlaylistBytesTests(GetTextTransportTests):
 
     def test_get_text_with_an_encoding_ignores_the_declared_charset(self):
         self.exercise([response("ação".encode(), headers=["Content-Type: text/plain; charset=utf-16"])])
-        self.assertEqual("ação", web_text.get_text("https://pagina.example/a", 1024, encoding="utf-8")[1])
+        self.assertEqual("ação", web_text.get_text("https://page.example/a", 1024, encoding="utf-8")[1])
 
 
 class MulticastTests(unittest.TestCase):
-    """Multicast (IPv4 e IPv6) e o bloco SRv6 `5f00::/16` não contam como destino público."""
+    """Multicast (IPv4 and IPv6) and the SRv6 block `5f00::/16` do not count as a public destination."""
 
     def test_multicast_and_srv6_are_not_global(self):
         for ip in ("ff02::1", "ff0e::1", "224.0.0.1", "239.255.255.250", "5f00::1"):

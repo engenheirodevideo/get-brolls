@@ -1,8 +1,8 @@
-"""Leitura do arquivo de decisões do `import-review` pela CLI real: JSON hostil é INVALID_DATA, nunca INTERNAL_ERROR.
+"""Reading the `import-review` decisions file through the real CLI: hostile JSON is INVALID_DATA, never INTERNAL_ERROR.
 
-Aninhamento fundo, `NaN`/`Infinity` e escape de surrogate sozinho caem na mesma recusa de dados dos
-outros arquivos inválidos (saída 1, `error_code` INVALID_DATA, mensagem em português) e não gravam nada.
-Uma pasta ou um FIFO no lugar do arquivo é problema de E/S (IO_ERROR), como era antes da leitura única.
+Deep nesting, `NaN`/`Infinity` and a lone surrogate escape end in the same data refusal as the
+other invalid files (exit 1, `error_code` INVALID_DATA, a message in English) and write nothing.
+A folder or a FIFO in place of the file is an I/O problem (IO_ERROR), as it was before the single reader.
 """
 
 import json
@@ -10,8 +10,8 @@ import os
 import tempfile
 import unittest
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
 from _posix import POSIX_OS
 from test_trail_review_cli import exported, project_with, save_review
@@ -21,9 +21,9 @@ from getbrolls.ledger import Ledger
 
 class ReviewDecisionsReadTests(unittest.TestCase):
     def _refused(self, raw=None, tamper=None):
-        """Grava o arquivo de decisões e devolve o erro do `import-review` e se o manifesto ficou igual.
+        """Write the decisions file and return the error of `import-review` and whether the manifest stayed the same.
 
-        O arquivo é `raw` ou, com `tamper`, o JSON válido que a página salvaria depois de adulterado."""
+        The file is `raw` or, with `tamper`, the valid JSON that the page would save, after it is tampered with."""
         with tempfile.TemporaryDirectory() as tmp:
             ledger = project_with(tmp, "one")
             path = save_review(ledger, exported(ledger))
@@ -35,7 +35,7 @@ class ReviewDecisionsReadTests(unittest.TestCase):
     def _assert_invalid_data(self, raw=None, tamper=None):
         error, untouched = self._refused(raw, tamper)
         self.assertEqual("INVALID_DATA", error["error_code"])
-        self.assertIn("arquivo de escolhas", error["error"])
+        self.assertIn("decisions file", error["error"])
         self.assertNotIn("Traceback", error["error"])
         self.assertTrue(untouched)
 
@@ -67,9 +67,9 @@ class ReviewDecisionsReadTests(unittest.TestCase):
             folder.mkdir(parents=True)
             error = run_cli("import-review", "--file", str(folder), "--by", "reviewer", project=tmp, expect=1)
             self.assertEqual("IO_ERROR", error["error_code"])
-            self.assertIn("não é um arquivo comum", error["error"])
+            self.assertIn("not a regular file", error["error"])
 
-    @unittest.skipUnless(hasattr(os, "mkfifo"), "FIFO só existe em POSIX")
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "a FIFO only exists on POSIX")
     def test_a_fifo_in_place_of_the_file_is_an_io_error_without_blocking(self):
         with tempfile.TemporaryDirectory() as tmp:
             ledger = project_with(tmp, "one")
@@ -78,13 +78,13 @@ class ReviewDecisionsReadTests(unittest.TestCase):
             POSIX_OS.mkfifo(fifo)
             error = run_cli("import-review", "--file", str(fifo), "--by", "reviewer", project=tmp, expect=1)
             self.assertEqual("IO_ERROR", error["error_code"])
-            self.assertIn("não é um arquivo comum", error["error"])
+            self.assertIn("not a regular file", error["error"])
 
     def test_a_valid_file_still_imports_the_same_way(self):
         with tempfile.TemporaryDirectory() as tmp:
             ledger = project_with(tmp, "one")
             payload = exported(ledger)
-            payload["items"][0]["comment"] = "Plano aberto, ótimo — 🚀"
+            payload["items"][0]["comment"] = "Café at dawn, great — 🚀"
             path = save_review(ledger, payload)
             path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
             result = run_cli("import-review", "--file", str(path), "--by", "reviewer", project=tmp)
@@ -92,7 +92,7 @@ class ReviewDecisionsReadTests(unittest.TestCase):
             self.assertEqual([], result["skipped"])
             fresh = Ledger(tmp).get("local:one")
             self.assertEqual("approved", fresh["approval"]["status"])
-            self.assertEqual("Plano aberto, ótimo — 🚀", fresh["review"]["comment"])
+            self.assertEqual("Café at dawn, great — 🚀", fresh["review"]["comment"])
 
 
 if __name__ == "__main__":

@@ -1,27 +1,26 @@
-"""Varredura das conferências de existência de `scripts/getbrolls` (`test_py314_strict_paths`).
+"""Scan of the existence checks of `scripts/getbrolls` (`test_py314_strict_paths`).
 
-Toda conferência passa por `_paths.strict_*` (uma pasta sem permissão vira IO_ERROR em qualquer
-Python) ou leva o marcador `# lenient: <motivo>`: no fim da própria linha, ou num comentário
-sozinho na linha logo acima. Um marcador vale só para a linha a que se refere e para UMA
-conferência; uma linha com mais de uma usa `# lenient(N): <motivo>`, com o número exato. O
-marcador viaja com o código (um allowlist por arquivo:linha quebra a cada mudança) e deixa o
-motivo à vista de quem revisa. Só comentários de verdade contam (o `tokenize` separa um `#`
-dentro de uma string), e o motivo precisa dizer alguma coisa: nada de placeholder nem de
-enchimento.
+Every check goes through `_paths.strict_*` (a folder without permission becomes IO_ERROR on any
+Python) or carries the marker `# lenient: <reason>`: at the end of the line itself, or in a comment
+alone on the line just above it. A marker holds only for the line it refers to and for ONE
+check; a line with more than one uses `# lenient(N): <reason>`, with the exact number. The
+marker travels with the code (an allowlist by file:line breaks at every change) and keeps the
+reason in plain sight of the reviewer. Only real comments count (`tokenize` tells apart a `#`
+inside a string), and the reason must say something: no placeholder and no padding.
 
-Conta como conferência:
+What counts as a check:
 
-- método de `Path` (`exists`, `is_dir`, `is_file`, `is_symlink`, `is_mount`, `is_junction`,
-  `is_fifo`, `is_socket`, `is_block_device`, `is_char_device`), chamado ou passado como valor;
-- função de `os.path` por qualquer nome (`os.path`, `import os.path as x`, `from os import
-  path`, `from os.path import isdir`, `posixpath`/`ntpath`/`genericpath`) e as privadas do
+- a `Path` method (`exists`, `is_dir`, `is_file`, `is_symlink`, `is_mount`, `is_junction`,
+  `is_fifo`, `is_socket`, `is_block_device`, `is_char_device`), called or passed as a value;
+- an `os.path` function by any name (`os.path`, `import os.path as x`, `from os import
+  path`, `from os.path import isdir`, `posixpath`/`ntpath`/`genericpath`) and the private ones of
   `nt`/`posix` (`_path_isdir`, `_path_exists`…);
-- `getattr(x, "exists")` e qualquer `getattr` com nome que não é texto fixo (pode ser uma
-  conferência; só passa com marcador), e `operator.methodcaller("exists")`;
-- `__import__(...)` e `importlib.import_module` de `os`/`os.path` (desviam dos nomes acima);
-- um `try` que chama `stat`/`lstat` e cujo `except` de `OSError` (ou mais largo) só devolve
-  uma resposta calada (`return False`, `x = None`, `continue`): a conferência feita à mão. A
-  linha que conta é a do `except`.
+- `getattr(x, "exists")` and any `getattr` with a name that is not fixed text (it may be a
+  check; it passes only with a marker), and `operator.methodcaller("exists")`;
+- `__import__(...)` and `importlib.import_module` of `os`/`os.path` (they get around the names above);
+- a `try` that calls `stat`/`lstat` and whose `except` of `OSError` (or wider) only returns
+  a quiet answer (`return False`, `x = None`, `continue`): the hand-written check. The
+  line that counts is the `except` line.
 """
 
 import ast
@@ -73,7 +72,7 @@ PLACEHOLDER = re.compile(
 
 
 def _os_path_names(tree):
-    """Nomes que valem `os` (`os_names`), `os.path` (`modules`) e uma função de `os.path`."""
+    """Names that stand for `os` (`os_names`), `os.path` (`modules`) and a function of `os.path`."""
     os_names, modules, functions = set(), set(), set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
@@ -103,7 +102,7 @@ def _is_os_path(node, os_names, modules):
 
 
 def _call_name(node):
-    """Nome da função chamada (`x.y(...)` → `y`, `y(...)` → `y`), ou `None`."""
+    """Name of the called function (`x.y(...)` → `y`, `y(...)` → `y`), or `None`."""
     if not isinstance(node, ast.Call):
         return None
     if isinstance(node.func, ast.Attribute):
@@ -112,7 +111,7 @@ def _call_name(node):
 
 
 def _text_arg(node, index):
-    """O argumento `index` como texto fixo; `None` se é outra coisa; `False` se não existe."""
+    """The argument `index` as fixed text; `None` if it is something else; `False` if it does not exist."""
     if len(node.args) <= index:
         return False
     arg = node.args[index]
@@ -120,7 +119,7 @@ def _text_arg(node, index):
 
 
 def _call_probe(node):
-    """Conferência feita por chamada indireta: `getattr`, `methodcaller`, `__import__`."""
+    """A check made through an indirect call: `getattr`, `methodcaller`, `__import__`."""
     name = _call_name(node)
     if name == "getattr":
         attr = _text_arg(node, 1)
@@ -137,7 +136,7 @@ def _call_probe(node):
 
 
 def _probe_line(node, os_names, modules, functions):
-    """Linha da conferência que `node` é, ou `None`."""
+    """Line of the check that `node` is, or `None`."""
     if isinstance(node, ast.Attribute) and isinstance(node.ctx, ast.Load):
         os_path = node.attr in OS_PATH_PROBES and _is_os_path(node.value, os_names, modules)
         hit = node.attr in PATH_PROBES or os_path or PRIVATE_PROBE.match(node.attr)
@@ -155,7 +154,7 @@ def _catches_broadly(handler):
 
 
 def _quiet(statement):
-    """`return False`/`None`/`True`, `x = <constante>`, `pass` ou `continue`: a falha vira resposta."""
+    """`return False`/`None`/`True`, `x = <constant>`, `pass` or `continue`: the failure becomes an answer."""
     if isinstance(statement, (ast.Pass, ast.Continue)):
         return True
     if isinstance(statement, ast.Return):
@@ -164,9 +163,9 @@ def _quiet(statement):
 
 
 def _manual_check_lines(node):
-    """Linhas `except` de um `try` que faz `stat`/`lstat` e troca o `OSError` por uma resposta
-    calada (`return False`, `x = None`, `continue`…). Quem só pega `FileNotFoundError`/
-    `NotADirectoryError` (ausência de verdade), relança ou relata o erro não conta."""
+    """`except` lines of a `try` that runs `stat`/`lstat` and swaps the `OSError` for a quiet
+    answer (`return False`, `x = None`, `continue`…). One that only catches `FileNotFoundError`/
+    `NotADirectoryError` (a real absence), or that raises again or reports the error, does not count."""
     if not isinstance(node, ast.Try):
         return []
     if not any(_call_name(inner) in STAT_CALLS for stmt in node.body for inner in ast.walk(stmt)):
@@ -175,7 +174,7 @@ def _manual_check_lines(node):
 
 
 def probe_counts(tree):
-    """{linha: quantas conferências} do módulo."""
+    """{line: how many checks} of the module."""
     os_names, modules, functions = _os_path_names(tree)
     counts = {}
     for node in ast.walk(tree):
@@ -187,8 +186,8 @@ def probe_counts(tree):
 
 
 def markers(source):
-    """{linha coberta: (quantas, motivo)} de cada `# lenient:`: a própria linha do comentário
-    que fecha uma linha de código, ou a linha logo abaixo de um comentário sozinho."""
+    """{covered line: (how many, reason)} of each `# lenient:`: the line of the comment itself
+    when it closes a line of code, or the line just below a comment alone."""
     covered = {}
     for token in tokenize.generate_tokens(io.StringIO(source).readline):
         if token.type != tokenize.COMMENT:
@@ -203,7 +202,7 @@ def markers(source):
 
 
 def weak(reason):
-    """O motivo não diz nada: curto, placeholder, enchimento ou sem palavra do domínio."""
+    """The reason says nothing: short, a placeholder, padding or without a word of the domain."""
     words = {word.lower() for word in re.findall(r"[^\W\d_]{3,}", reason)}
     if len(reason) < MIN_REASON or PLACEHOLDER.fullmatch(reason) or len(words) < MIN_WORDS:
         return True
@@ -211,8 +210,8 @@ def weak(reason):
 
 
 def bare_probes(source):
-    """(linha, código, problema) de cada conferência sem marcador válido e de cada marcador
-    que não cobre conferência nenhuma."""
+    """(line, code, problem) of each check without a valid marker, and of each marker
+    that covers no check."""
     lines = source.splitlines()
     counts = probe_counts(ast.parse(source))
     covered = markers(source)
@@ -220,15 +219,15 @@ def bare_probes(source):
     for row in sorted(counts):
         code = lines[row - 1].strip()
         if row not in covered:
-            found.append((row, code, "sem marcador"))
+            found.append((row, code, "without marker"))
             continue
         count, reason = covered[row]
         if count != counts[row]:
-            found.append((row, code, f"marcador cobre {count} de {counts[row]}"))
+            found.append((row, code, f"marker covers {count} of {counts[row]}"))
         elif weak(reason):
-            found.append((row, code, "motivo vago"))
+            found.append((row, code, "vague reason"))
     found.extend(
-        (row, lines[row - 1].strip() if row <= len(lines) else "", "marcador sem conferência")
+        (row, lines[row - 1].strip() if row <= len(lines) else "", "marker without a check")
         for row in sorted(set(covered) - set(counts))
     )
     return found

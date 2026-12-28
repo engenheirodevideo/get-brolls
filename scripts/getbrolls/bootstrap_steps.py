@@ -1,5 +1,5 @@
-"""Os passos do `setup`: o único ponto que abre processo (`run_step`), a trava da raiz do runtime e a leitura
-da saída do pip. `bootstrap` monta as partes em cima disto e reexporta os nomes."""
+"""The steps of `setup`: the only point that starts a process (`run_step`), the lock of the runtime root and the
+reading of pip's output. `bootstrap` builds the parts on top of this and reexports the names."""
 
 import collections
 import contextlib
@@ -45,34 +45,35 @@ _log = logs.get("bootstrap")
 
 
 def _refused(reason: str, exc: Exception) -> Exception:
-    """Registra a recusa (`setup_refused`: motivo e `error_code`) e devolve `exc` para levantar."""
+    """Record the refusal (`setup_refused`: reason and `error_code`) and return `exc` to raise."""
     return logs.refusal(_log, "setup_refused", exc, reason=reason)
 
 
 @dataclass(frozen=True)
 class StepResult:
-    """Código de saída e as últimas linhas (stdout e stderr juntos) de um passo."""
+    """Exit code and the last lines (stdout and stderr together) of a step."""
 
     returncode: int
     output: tuple[str, ...]
 
 
 def _progress(message: str) -> None:
-    print(f"getbrolls setup: {message}", file=sys.stderr, flush=True)
+    with contextlib.suppress(OSError):  # nobody reads the progress (`2>&1 | head`): the setup goes on
+        print(f"getbrolls setup: {message}", file=sys.stderr, flush=True)
 
 
 def _assert_batch_safe(argv: list[str]) -> None:
-    """`.cmd`/`.bat` passam pelo cmd.exe: só argumentos constantes e inofensivos (bug se não)."""
+    """`.cmd`/`.bat` go through cmd.exe: only constant, harmless arguments (a bug otherwise)."""
     if argv and argv[0].lower().endswith((".cmd", ".bat")):
         unsafe = [arg for arg in argv[1:] if not _BATCH_SAFE.fullmatch(arg)]
         if unsafe:
-            raise RuntimeError(f"argumento não constante para um script .cmd/.bat: {unsafe!r}")
+            raise RuntimeError(f"argument that is not constant for a .cmd/.bat script: {unsafe!r}")
 
 
 def _install_env(*, keep: tuple[str, ...] = (), **extra: str) -> dict[str, str]:
-    """Ambiente do passo: sem segredos nem `PYTHONPATH`/`PYTHONHOME` herdados.
+    """Environment of the step: without the inherited secrets or `PYTHONPATH`/`PYTHONHOME`.
 
-    `keep` devolve segredos nomeados que o passo precisa (o `NPM_TOKEN` do `npm ci`).
+    `keep` gives back named secrets that the step needs (the `NPM_TOKEN` of `npm ci`).
     """
     env = {
         key: value
@@ -84,16 +85,15 @@ def _install_env(*, keep: tuple[str, ...] = (), **extra: str) -> dict[str, str]:
 
 
 def _kill_tree(proc: subprocess.Popen) -> None:
-    """Encerra o processo e os filhos dele (grupo próprio no POSIX, `taskkill /T` no Windows)."""
+    """End the process and its children (its own group on POSIX, `taskkill /T` on Windows)."""
     if proc.poll() is not None:
         return
     with effects.op("proc.kill", proc.args, pid=proc.pid):
         if os.name == "nt":
-            # taskkill travado ou ausente não pode esconder o erro do passo: o `kill` abaixo encerra o filho.
+            # A taskkill that hangs or is missing must not hide the error of the step: the `kill` below ends the child.
             with contextlib.suppress(subprocess.TimeoutExpired, OSError):
-                subprocess.run(
-                    ["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True, check=False, timeout=30
-                )
+                taskkill = effects.not_from_current_folder(["taskkill", "/F", "/T", "/PID", str(proc.pid)])
+                subprocess.run(taskkill, capture_output=True, check=False, timeout=30)
         else:
             killpg = getattr(os, "killpg", None)
             if killpg is not None:
@@ -106,7 +106,7 @@ def _kill_tree(proc: subprocess.Popen) -> None:
 
 
 class _Tail:
-    """As últimas `TAIL_LINES` linhas de um passo, mais as linhas `ERROR:` do começo que o corte levaria."""
+    """The last `TAIL_LINES` lines of a step, plus the early `ERROR:` lines that the cut would drop."""
 
     def __init__(self) -> None:
         self._last: collections.deque[tuple[int, str]] = collections.deque(maxlen=TAIL_LINES)
@@ -115,7 +115,7 @@ class _Tail:
         self._after_error = False
 
     def add(self, text: str) -> None:
-        """Registra a próxima linha; guarda também as `ERROR:` (e a linha seguinte) do começo."""
+        """Record the next line; also keep the early `ERROR:` lines (and the line after each)."""
         self._count += 1
         self._last.append((self._count, text))
         if (self._after_error or text.startswith("ERROR:")) and len(self._errors) < KEPT_ERROR_LINES:
@@ -123,7 +123,7 @@ class _Tail:
         self._after_error = text.startswith("ERROR:")
 
     def lines(self) -> tuple[str, ...]:
-        """Em ordem de leitura; uma linha `ERROR:` que ainda está na cauda não se repete."""
+        """In reading order; an `ERROR:` line that is still in the tail does not repeat."""
         first = self._last[0][0] if self._last else 0
         kept = [text for number, text in self._errors if number < first]
         return tuple(kept + [text for _number, text in self._last])
@@ -132,18 +132,18 @@ class _Tail:
 def run_step(
     argv: list[str], *, cwd: Path | None = None, env: dict[str, str] | None = None, timeout: int, label: str
 ) -> StepResult:
-    """Roda um passo da instalação: o único lugar deste módulo que abre processo.
+    """Run a step of the installation: the only place in this module that starts a process.
 
-    Nunca usa shell. A saída é lida numa thread (o tempo limite vale mesmo com o filho
-    calado) e só vai para o stderr quando ele é um terminal; o resultado guarda as últimas
-    linhas. Tempo esgotado encerra a árvore do processo e devolve 124; Ctrl+C encerra a
-    árvore e segue adiante; executável ausente devolve 127.
+    It never uses a shell. The output is read in a thread (the time limit applies even with a
+    silent child) and goes to stderr only when that is a terminal; the result keeps the last
+    lines. When the time runs out, it ends the process tree and returns 124; Ctrl+C ends the
+    tree and is raised again; a missing executable returns 127.
     """
     _assert_batch_safe(argv)
     windows = os.name == "nt"
     with effects.op("proc.run", argv) as running:
         try:
-            proc = subprocess.Popen(  # pylint: disable=consider-using-with  # encerrado abaixo em todo caminho
+            proc = subprocess.Popen(  # pylint: disable=consider-using-with  # ended below on every path
                 argv,
                 cwd=cwd,
                 env=env,
@@ -154,7 +154,7 @@ def run_step(
                 encoding="utf-8",
                 errors="replace",
                 shell=False,
-                # Grupo próprio: o tempo limite e o Ctrl+C encerram o passo e os filhos dele.
+                # Its own group: the time limit and Ctrl+C end the step and its children.
                 creationflags=getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0) if windows else 0,
                 start_new_session=not windows,
             )
@@ -164,14 +164,15 @@ def run_step(
         tail = _Tail()
         echo = sys.stderr.isatty()
         stream = proc.stdout
-        if stream is None:  # stdout=PIPE sempre abre o pipe; só para o verificador de tipos
-            raise RuntimeError("run_step sem pipe de saída")
+        if stream is None:  # stdout=PIPE always opens the pipe; only for the type checker
+            raise RuntimeError("run_step without an output pipe")
 
         def read():
             for line in stream:
                 tail.add(line.rstrip("\r\n"))
                 if echo:
-                    sys.stderr.write(line)
+                    with contextlib.suppress(OSError):  # the terminal went away: keep reading, or the step would hang
+                        sys.stderr.write(line)
 
         reader = threading.Thread(target=read, name=f"setup-{label}", daemon=True)
         reader.start()
@@ -191,7 +192,7 @@ def run_step(
 
 
 class _RootLock:
-    """Trava exclusiva de uma raiz do runtime; outro `setup` na mesma raiz é recusado."""
+    """Exclusive lock of a runtime root; another `setup` on the same root is refused."""
 
     def __init__(self, root: Path):
         self.root = root
@@ -199,7 +200,7 @@ class _RootLock:
 
     def __enter__(self):
         if _is_link(self.root):
-            # `runtime/<sha>` como link instalaria no alvo dele, fora do GB_HOME.
+            # `runtime/<sha>` as a link would install into its target, outside GB_HOME.
             raise _refused("runtime_link", UsageError(ROOT_IS_LINK.format(folder=self.root.name)))
         if self.root.is_relative_to(_paths.gb_home()):
             effects.mkdir(self.root, mode=0o700, parents=True, exist_ok=True)
@@ -225,7 +226,7 @@ class _RootLock:
 
 
 def _is_link(path: Path) -> bool:
-    """Link simbólico ou, no Windows, qualquer ponto de reanálise (junção inclusive)."""
+    """Symbolic link or, on Windows, any reparse point (a junction included)."""
     try:
         info = path.lstat()
     # lenient: link probe only: a path it cannot lstat is no link; the rmtree or install after it raises
@@ -236,10 +237,10 @@ def _is_link(path: Path) -> bool:
 
 
 def _classify_pip_code(result: StepResult, file: str = "requirements.txt") -> tuple[str, str]:
-    """`(código, mensagem)` da falha do pip: hash, versão do Python (só se o pip disser), conflito, rede ou genérica.
+    """`(code, message)` of a pip failure: hash, Python version (only if pip says so), conflict, network or generic.
 
-    Hash primeiro: é a falha final, e um retry de conexão antes dela, na mesma saída, não pode escondê-la.
-    `file` é o arquivo de requisitos do passo, nomeado na mensagem de hash.
+    Hash first: it is the final failure, and a connection retry before it, in the same output, must not hide it.
+    `file` is the requirements file of the step, named in the hash message.
     """
     text = "\n".join(result.output).lower()
     if any(marker in text for marker in _HASH_MARKERS):
@@ -257,7 +258,7 @@ def _classify_pip_code(result: StepResult, file: str = "requirements.txt") -> tu
 
 
 def _classify_pip(result: StepResult) -> str:
-    """Mensagem para a falha do pip (o código do log vem de `_classify_pip_code`)."""
+    """Message for the pip failure (the code for the log comes from `_classify_pip_code`)."""
     return _classify_pip_code(result)[1]
 
 
@@ -266,13 +267,13 @@ def _python_version() -> str:
 
 
 class _StepFailedError(Exception):
-    """Um passo da montagem falhou; `message` vai para a pessoa, `result` para o `output_tail`.
+    """A step of the build failed; `message` goes to the person, `result` to the `output_tail`.
 
-    `code` é o motivo estável para o log (`timeout`, `venv_failed`, `pip_network`, `npm_failed`…).
+    `code` is the stable reason for the log (`timeout`, `venv_failed`, `pip_network`, `npm_failed`…).
     """
 
-    # No `event=op` (`logs.error_code`, `logs.outcome_for`): erro de operação, não bug, e uma falha,
-    # não uma recusa.
+    # In `event=op` (`logs.error_code`, `logs.outcome_for`): an operation error, not a bug, and a failure,
+    # not a refusal.
     error_code = "INVALID_DATA"
     outcome = "error"
 
@@ -284,7 +285,7 @@ class _StepFailedError(Exception):
 
 
 def _log_step_end(label: str, kind: str, started: float, status: str, exit_code: int | None) -> None:
-    """`setup_step_end`: como o passo acabou e quanto levou; só o rótulo, nunca a linha de comando."""
+    """`setup_step_end`: how the step ended and how long it took; only the label, never the command line."""
     logs.event(
         _log,
         logging.INFO if status == "ok" else logging.WARNING,

@@ -1,12 +1,12 @@
-"""Garante que toda âncora `GUIDE.md#...` citada nos docs do plugin resolve
-para um heading real de `docs/GUIDE.md` (contrato de docs, não de código)."""
+"""Makes sure that every `GUIDE.md#...` anchor named in the plugin docs resolves
+to a real heading of `docs/GUIDE.md` (a contract of the docs, not of the code)."""
 
 import tempfile
 import unittest
 from pathlib import Path
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-import _paths  # noqa: F401  (põe scripts/ em sys.path)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+import _paths  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 # isort: split
 import check_anchors as anchors
@@ -19,14 +19,14 @@ class TestDocAnchors(unittest.TestCase):
 
     def test_slugify_matches_github_style(self):
         self.assertEqual(anchors.slugify("Instalação"), "instalação")
-        self.assertEqual(anchors.slugify("Fontes e transportes"), "fontes-e-transportes")
+        self.assertEqual(anchors.slugify("Sources and transports"), "sources-and-transports")
         self.assertEqual(
-            anchors.slugify("Instagram — navegador/Playwright, dois streams e MP4"),
-            "instagram--navegadorplaywright-dois-streams-e-mp4",
+            anchors.slugify("Instagram — browser/Playwright, two streams and MP4"),
+            "instagram--browserplaywright-two-streams-and-mp4",
         )
         self.assertEqual(
-            anchors.slugify("Bancos — busca, prévia e coleta"),
-            "bancos--busca-prévia-e-coleta",
+            anchors.slugify("Stock — search, preview and collection"),
+            "stock--search-preview-and-collection",
         )
 
     def test_extract_headings_ignores_fenced_code(self):
@@ -45,7 +45,7 @@ class TestDocAnchors(unittest.TestCase):
             guide.write_text("## Seção real\n", encoding="utf-8")
             target = tmp_path / "SKILL.md"
             target.write_text(
-                "veja [aqui](docs/GUIDE.md#secao-que-nao-existe) e [ali](docs/GUIDE.md#seção-real)\n",
+                "see [here](docs/GUIDE.md#section-that-does-not-exist) and [there](docs/GUIDE.md#seção-real)\n",
                 encoding="utf-8",
             )
 
@@ -59,7 +59,7 @@ class TestDocAnchors(unittest.TestCase):
                 anchors.ROOT, anchors.GUIDE_PATH, anchors.TARGET_FILES = original
 
             self.assertEqual(len(problems), 1, problems)
-            self.assertIn("secao-que-nao-existe", problems[0])
+            self.assertIn("section-that-does-not-exist", problems[0])
 
 
 if __name__ == "__main__":

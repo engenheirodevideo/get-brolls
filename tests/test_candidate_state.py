@@ -1,18 +1,18 @@
-"""Invariante do estado do candidato: `rejection` existe se e somente se a aprovação foi rejeitada."""
+"""Candidate state invariant: `rejection` exists if and only if the approval was rejected."""
 
 import unittest
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import side effect: defines GB_HOME)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import side effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 from getbrolls.commands import mark_rejected
 from getbrolls.models import candidate, invalidate_approval, set_segment
 
 
 def rejected():
-    c = candidate("youtube", "abc", "titulo")
+    c = candidate("youtube", "abc", "title")
     set_segment(c, 1, 3)
-    mark_rejected(c, "feio")
+    mark_rejected(c, "ugly")
     return c
 
 

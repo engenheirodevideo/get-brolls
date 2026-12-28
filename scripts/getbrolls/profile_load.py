@@ -1,7 +1,7 @@
-"""Perfil `getbrolls.toml`, a base: tipos, leitura com as recusas de segurança, `load`, descoberta e `requires`.
+"""Profile `getbrolls.toml`, the base: types, reading with the security refusals, `load`, discovery and `requires`.
 
-A confiança (`profile_trust`) e a aplicação (`profile_apply`) ficam acima; o módulo `profile` reúne os três e
-tem a documentação do perfil.
+Trusting it (`profile_trust`) and applying it (`profile_apply`) are in the modules above; the `profile` module joins
+the three and holds the documentation of the profile.
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from . import __version__, _paths, logs
+from . import __version__, _paths, labels, logs
 from .errors import DataRootError, PrerequisiteError, UsageError
 
 if TYPE_CHECKING:
@@ -41,45 +41,60 @@ FIELDS: dict[str, str] = {
 TOP_LEVEL = ("schema_version", "requires", "home", "cache_dir", "runtime_dir", "plugins", "marketplaces", "tools")
 TOOLS = ("ffmpeg", "ffprobe", "ytdlp", "venv")
 DIR_FIELDS = ("home", "cache_dir", "runtime_dir")
-# Comandos que relatam o problema do perfil em vez de falhar (o perfil confiável vale
-# neles do mesmo jeito). `setup` só é tolerante quando só confere (`--check`) ou só
-# responde onde fica o runtime (`--where`): instalar exige o perfil em ordem.
+# Commands that report the profile's problem instead of failing (a trusted profile applies in them just the same).
+# `setup` is only tolerant when it only checks (`--check`) or only answers where the runtime is (`--where`):
+# installing requires a profile without problems.
 TOLERANT_COMMANDS = ("doctor", "profile", "capabilities")
 TOLERANT_SETUP_FLAGS = ("check", "where")
-# Confianças com que o perfil vale (é aplicado e passado aos filhos).
+# Trust values with which the profile applies (it is applied and passed to the children).
 APPLIED_TRUST = ("env", "inside_home", "trusted")
-# Mesmo formato dos nomes de marketplace do core (`sdk/marketplace`).
+# Same format as the marketplace names of the core (`sdk/marketplace`).
 MARKETPLACE_RE = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?")
 
 _UNTRUSTED = (
-    "O getbrolls.toml deste workspace ainda não é confiável: ele pode fixar executáveis e pastas. "
-    "Revise com `getbrolls profile --action show` e confie com `getbrolls profile --action trust` "
-    "(ou ignore com `--profile off`)."
+    "The getbrolls.toml of this workspace is not trusted yet: it can pin executables and folders. "
+    "Review it with `{show}` and trust it with `{trust}` (or ignore it with `--profile off`)."
 )
-_CHANGED = "O getbrolls.toml mudou desde o `profile --action trust`; revise (`profile --action show`) e confie de novo."
+_CHANGED = "getbrolls.toml changed after `profile --action trust`. Review it with `{show}` and trust it again."
 _REQUIRES = (
-    "Este workspace pede getbrolls {spec} (getbrolls.toml); esta instalação é {version}. "
-    "Use uma instalação compatível ou ajuste `requires`."
+    "This workspace asks for getbrolls {spec} (getbrolls.toml); this installation is {version}. "
+    "Use a compatible installation or adjust `requires`."
 )
-MESSAGES = {"untrusted": _UNTRUSTED, "changed": _CHANGED}
-# Arquivos do `GB_HOME` que, com o `home` do perfil, passam pelas recusas do próprio toml.
-# `marketplaces/` (cache dos índices) passa pelas mesmas recusas: um link ali levaria a leitura e o `remove` para fora.
-HOME_FILES = (".env", "plugins.json", "marketplaces")
+_NOT_TRUSTED = {"untrusted": _UNTRUSTED, "changed": _CHANGED}
+# Files and folders of `GB_HOME` that, with the profile's `home`, go through the same refusals as the toml itself.
+# `plugins.json` says which plugins run and `marketplaces.json` says where they come from. `marketplaces/` is the cache
+# of the indexes: a link there would take the reading and the `remove` outside.
+HOME_FILES = (".env", "plugins.json", "marketplaces.json")
+HOME_FOLDERS = ("marketplaces",)
+_JUNCTION_TAG = 0xA0000003  # `stat.IO_REPARSE_TAG_MOUNT_POINT`, which `stat` only has on Windows
+
+
+def trust_message(state: str, path: Path | None) -> str | None:
+    """What to do with the profile `path`, whose trust is `state`, with the commands that run; `None` when it applies.
+
+    The commands name the file: the search starts in another folder when they run in another one."""
+    text = _NOT_TRUSTED.get(state)
+    if text is None:
+        return None
+    where = () if path is None else ("--path", str(path))
+    if path is not None:
+        labels.note_command_file(path)
+    show, trust = (_paths.cli_hint("profile", "--action", action, *where) for action in ("show", "trust"))
+    return text.format(show=show, trust=trust)
 
 
 class ProfileRefusedError(UsageError):
-    """O perfil não vale para este comando; `reason` diz por quê (`untrusted`, `changed` ou `invalid`)."""
+    """The profile does not apply to this command; `reason` says why (`untrusted`, `changed` or `invalid`)."""
 
     def __init__(self, message: str, reason: str):
         super().__init__(message, reason=reason)
 
 
 def _refused(action: str, reason: str, exc: Exception) -> Exception:
-    """Registra a recusa (`profile_refused`: ação, motivo e `error_code`) e devolve `exc` para levantar.
+    """Record the refusal (`profile_refused`: action, reason and `error_code`) and return `exc` to be raised.
 
-    Nunca o caminho do perfil nem o texto dele: só o motivo e o código. O `UsageError` leva o
-    motivo junto: recusado antes do log (arquivo do `GB_HOME` do perfil), ele é o `reason` do
-    `command_refused`.
+    Never the profile's path or its text: only the reason and the code. The `UsageError` carries the reason with it:
+    refused before the log (a file in the profile's `GB_HOME`), it is the `reason` of `command_refused`.
     """
     if isinstance(exc, UsageError) and exc.reason is None:
         exc.reason = reason
@@ -88,19 +103,19 @@ def _refused(action: str, reason: str, exc: Exception) -> Exception:
 
 @dataclass(frozen=True)
 class Profile:
-    """Um getbrolls.toml válido, já traduzido para chaves `GB_*`."""
+    """A valid getbrolls.toml, already translated to `GB_*` keys."""
 
-    path: Path  # caminho absoluto resolvido do arquivo
-    sha256: str  # dos bytes exatos que foram lidos
-    values: dict[str, str]  # chave GB → valor final (pastas absolutas; plugins "a,b" ou "off")
+    path: Path  # resolved absolute path of the file
+    sha256: str  # of the exact bytes that were read
+    values: dict[str, str]  # GB key → final value (absolute folders; plugins "a,b" or "off")
     requires: str | None
-    plugins: tuple[str, ...] | None = None  # None: o perfil não fala de plugins
-    marketplaces: tuple[str, ...] | None = None  # None: o perfil não restringe marketplaces
+    plugins: tuple[str, ...] | None = None  # None: the profile says nothing about plugins
+    marketplaces: tuple[str, ...] | None = None  # None: the profile does not restrict marketplaces
 
 
 @dataclass(frozen=True)
 class Located:
-    """Onde o perfil foi (ou não foi) encontrado."""
+    """Where the profile was (or was not) found."""
 
     path: Path | None
     source: str | None  # "flag" | "GB_PROFILE" | "project" | "cwd" | None
@@ -110,70 +125,76 @@ class Located:
 
 @dataclass
 class Active:  # pylint: disable=too-many-instance-attributes
-    """Estado do perfil desta execução, para `doctor` e `profile --action show`."""
+    """State of the profile in this run, for `doctor` and `profile --action show`."""
 
     located: Located
     profile: Profile | None
     trust: str  # "env" | "inside_home" | "trusted" | "untrusted" | "changed" | "disabled" | "none" | "invalid"
-    error: str | None  # mensagem do perfil inválido
+    error: str | None  # message of the invalid profile
     requires_problem: str | None
-    pre_home: Path  # GB_HOME de antes do perfil (onde mora o trusted-profiles.json)
-    applied: dict[str, str]  # chave GB → valor que este perfil pôs no ambiente
+    pre_home: Path  # GB_HOME from before the profile (where trusted-profiles.json lives)
+    applied: dict[str, str]  # GB key → value that this profile put in the environment
 
 
-# GB_HOME de antes de o perfil trocar o dele (o `profile_trust` acha o store por ele).
+# GB_HOME from before the profile changed it (`profile_trust` finds the store through it).
 _PRE_HOME: list[Path] = []
 
 
-# --- leitura -------------------------------------------------------------------------
+# --- reading -------------------------------------------------------------------------
 
 
 def _absolute(value: str | Path) -> Path:
-    """Caminho absoluto e normalizado, sem seguir links (o `abspath` do pathlib)."""
+    """Absolute, normalized path, without following links (the `abspath` of pathlib)."""
     return Path(os.path.normpath(Path(value).absolute()))
 
 
-def _check_owner(opened: os.stat_result, label: str) -> None:
-    """No POSIX: o arquivo é do usuário atual e ninguém mais escreve nele."""
-    if not stat.S_ISREG(opened.st_mode):
-        raise _refused("read", "not_regular", UsageError(f"O {label} não é um arquivo comum."))
+def _check_owner(opened: os.stat_result, label: str, *, folder: bool = False) -> None:
+    """On POSIX: the file (or the folder) belongs to the current user and nobody else can write to it."""
+    if folder and not stat.S_ISDIR(opened.st_mode):
+        raise _refused("read", "not_folder", UsageError(f"{label} is not a folder."))
+    if not folder and not stat.S_ISREG(opened.st_mode):
+        raise _refused("read", "not_regular", UsageError(f"{label} is not a regular file."))
     if os.name == "nt":
         return
     if opened.st_uid != os.getuid():
         raise _refused(
-            "read", "other_owner", UsageError(f"O {label} tem outro dono; só vale um arquivo do seu usuário.")
+            "read",
+            "other_owner",
+            UsageError(f"{label} belongs to another user; only what your own user owns is accepted."),
         )
     if opened.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
         raise _refused(
-            "read", "group_writable", UsageError(f"O {label} é gravável por outros usuários; rode `chmod go-w` nele.")
+            "read", "group_writable", UsageError(f"{label} can be written by other users; run `chmod go-w` on it.")
         )
 
 
 def _read_guarded(path: Path, label: str, *, missing_ok: bool = False) -> bytes | None:
-    """Bytes de um arquivo de configuração sensível, com as recusas de segurança.
+    """Bytes of a sensitive configuration file, with the security refusals.
 
-    Recusa link simbólico (lstat + `O_NOFOLLOW` onde existe), o que não for arquivo
-    regular e, no POSIX, arquivo de outro dono ou gravável por grupo/outros.
+    It refuses a symbolic link (lstat + `O_NOFOLLOW` where it exists), anything that is not a regular file and, on
+    POSIX, a file with another owner or writable by group/others.
     """
     try:
         info = os.lstat(path)
     except FileNotFoundError:
         if missing_ok:
             return None
-        raise _refused("read", "missing", UsageError(f"{label} não existe. Confira o caminho.")) from None
+        raise _refused("read", "missing", UsageError(f"{label} does not exist. Check the path.")) from None
     except OSError as exc:
-        raise _refused("read", "unreadable", UsageError(f"Não consegui ler o {label}: {exc.strerror}.")) from None
+        raise _refused("read", "unreadable", UsageError(f"Could not read {label}: {exc.strerror}.")) from None
     if stat.S_ISLNK(info.st_mode):
         raise _refused(
             "read",
             "link",
-            UsageError(f"O {label} é um link simbólico; use o arquivo de verdade no lugar do link."),
+            UsageError(f"{label} is a symbolic link; use the real file in place of the link."),
         )
+    if stat.S_ISDIR(info.st_mode):  # before the open: there is no file to read from a folder, and Windows denies it
+        raise _refused("read", "not_regular", UsageError(f"{label} is not a regular file."))
     flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
     try:
         fd = os.open(path, flags)
     except OSError as exc:
-        raise _refused("read", "unreadable", UsageError(f"Não consegui ler o {label}: {exc.strerror}.")) from None
+        raise _refused("read", "unreadable", UsageError(f"Could not read {label}: {exc.strerror}.")) from None
     with os.fdopen(fd, "rb") as stream:
         _check_owner(os.fstat(stream.fileno()), label)
         data = stream.read(MAX_BYTES + 1)
@@ -181,56 +202,55 @@ def _read_guarded(path: Path, label: str, *, missing_ok: bool = False) -> bytes 
         raise _refused(
             "read",
             "too_big",
-            UsageError(f"O {label} passa de {MAX_BYTES // 1024} KiB; um perfil é um arquivo pequeno."),
+            UsageError(f"{label} is over the limit of {MAX_BYTES // 1024} KiB; a profile is a small file."),
         )
     return data
 
 
-def _guard_file(path: Path, label: str) -> None:
-    """As recusas de `_read_guarded` (link, não regular, dono, gravável) sem ler o arquivo."""
+def _guard_file(path: Path, label: str, *, folder: bool = False) -> None:
+    """The refusals of `_read_guarded` (link, not regular, owner, writable) without reading the file or folder."""
     try:
         info = os.lstat(path)
     except FileNotFoundError:
         return
     except OSError as exc:
-        raise _refused("read", "unreadable", UsageError(f"Não consegui ler o {label}: {exc.strerror}.")) from None
-    if stat.S_ISLNK(info.st_mode):
-        raise _refused(
-            "read",
-            "link",
-            UsageError(f"O {label} é um link simbólico; use o arquivo de verdade no lugar do link."),
-        )
-    _check_owner(info, label)
+        raise _refused("read", "unreadable", UsageError(f"Could not read {label}: {exc.strerror}.")) from None
+    # On Windows, `lstat` shows a junction as a folder, but it leads to another path, like a link.
+    if stat.S_ISLNK(info.st_mode) or getattr(info, "st_reparse_tag", 0) == _JUNCTION_TAG:
+        what = "link (or a junction); use the real folder" if folder else "symbolic link; use the real file"
+        raise _refused("read", "link", UsageError(f"{label} is a {what} in place of the link."))
+    _check_owner(info, label, folder=folder)
 
 
 def check_home_files(home: Path | None = None) -> None:
-    """Com o `GB_HOME` vindo do perfil: `.env`, `plugins.json` e `marketplaces/` passam pelas recusas do toml.
+    """With the profile's `GB_HOME`, `HOME_FILES` and `HOME_FOLDERS` go through the toml's refusals.
 
-    Sem o `home` do perfil não faz nada: o `GB_HOME` do ambiente ou o padrão é da pessoa.
+    Without the profile's `home` it does nothing: the `GB_HOME` of the environment or the default belongs to the
+    person.
     """
     if not _paths.from_profile("GB_HOME"):
         return
     home = _paths.gb_home() if home is None else home
-    for name in HOME_FILES:
-        _guard_file(home / name, f"{name} do GB_HOME do perfil")
+    for name in (*HOME_FILES, *HOME_FOLDERS):
+        _guard_file(home / name, f"{name} in the GB_HOME of the profile", folder=name in HOME_FOLDERS)
 
 
 def _suggest(key: str, options: tuple[str, ...]) -> str:
     close = difflib.get_close_matches(key, options, n=1)
-    return f" Você quis dizer `{close[0]}`?" if close else " Aceitos: " + ", ".join(options) + "."
+    return f" Did you mean `{close[0]}`?" if close else " Accepted: " + ", ".join(options) + "."
 
 
 def _dir_value(field: str, value: object, folder: Path) -> str:
     if not isinstance(value, str) or not value.strip() or "\0" in value:
-        raise UsageError(f"{field} precisa ser um caminho (texto não vazio) no getbrolls.toml.")
+        raise UsageError(f"{field} must be a path (non-empty text) in getbrolls.toml.")
     if value.startswith("~"):
-        raise UsageError(f"{field} não expande `~`; use um caminho absoluto ou relativo ao getbrolls.toml.")
+        raise UsageError(f"{field} does not expand `~`; use an absolute path or a path relative to getbrolls.toml.")
     return os.path.normpath(folder / value)
 
 
 def _tool_value(name: str, value: object) -> str:
     if not isinstance(value, str) or not value or "\0" in value or not Path(value).is_absolute():
-        raise UsageError(f"tools.{name} precisa ser um caminho absoluto.")
+        raise UsageError(f"tools.{name} must be an absolute path.")
     return value
 
 
@@ -238,16 +258,16 @@ def _id_list(field: str, value: object, pattern: re.Pattern[str], hint: str) -> 
     if not isinstance(value, list) or not all(isinstance(item, str) and pattern.fullmatch(item) for item in value):
         raise UsageError(hint)
     if len(set(value)) != len(value):
-        raise UsageError(f"{field} tem ids repetidos no getbrolls.toml.")
+        raise UsageError(f"{field} has repeated ids in getbrolls.toml.")
     return tuple(value)
 
 
 def _requires_value(value: object) -> str:
-    from .sdk.manifest import ManifestError, satisfies  # tardio: o sdk carrega o contrato inteiro
+    from .sdk.manifest import ManifestError, satisfies  # late import: the sdk loads the whole contract
 
     message = (
-        f"requires inválido no getbrolls.toml: {value!r}; use cláusulas como "
-        '">=2.6,<3" ou "==2.6.0" (`==2.6` só casa com 2.6.0).'
+        f"requires is not valid in getbrolls.toml: {value!r}; use clauses such as "
+        '">=2.6,<3" or "==2.6.0" (`==2.6` only matches 2.6.0).'
     )
     if not isinstance(value, str):
         raise UsageError(message)
@@ -261,65 +281,65 @@ def _requires_value(value: object) -> str:
 def _check_keys(data: dict, tools: object) -> None:
     for key in data:
         if key not in TOP_LEVEL:
-            raise UsageError(f"getbrolls.toml: campo desconhecido `{key}`." + _suggest(key, TOP_LEVEL))
+            raise UsageError(f"getbrolls.toml: unknown field `{key}`." + _suggest(key, TOP_LEVEL))
     if not isinstance(tools, dict):
-        raise UsageError("tools no getbrolls.toml é uma tabela (`[tools]`).")
+        raise UsageError("tools in getbrolls.toml must be a table (`[tools]`).")
     for key in tools:
         if key not in TOOLS:
-            raise UsageError(f"getbrolls.toml: ferramenta desconhecida `tools.{key}`." + _suggest(key, TOOLS))
+            raise UsageError(f"getbrolls.toml: unknown tool `tools.{key}`." + _suggest(key, TOOLS))
     if "schema_version" not in data:
-        return  # ausente vale 1: o getbrolls.toml de antes do campo
+        return  # missing means 1: the getbrolls.toml from before the field
     supported = _toml_version()
     version = data["schema_version"]
     if type(version) is not int or version != supported:
-        raise UsageError(f"schema_version do getbrolls.toml tem que ser {supported}.")
+        raise UsageError(f"schema_version in getbrolls.toml must be {supported}.")
 
 
 def _schema_version(name: str) -> int:
-    from .sdk import schemas  # tardio: o sdk carrega o contrato inteiro
+    from .sdk import schemas  # late import: the sdk loads the whole contract
 
     return schemas.version(name)
 
 
 def _toml_version() -> int:
-    """A versão do getbrolls.toml, lida do schema; sem a pasta de dados, a conferência não dá para fazer.
+    """The version of getbrolls.toml, read from the schema; without the data folder, the check cannot be done.
 
-    Um perfil que declara `schema_version` sem a pasta de dados vira perfil inválido (recusado no comando
-    estrito, relatado no tolerante): o `doctor` ainda chega ao relatório e aponta a reinstalação.
+    A profile that declares `schema_version` without the data folder becomes an invalid profile (refused in a strict
+    command, reported in a tolerant one): `doctor` still reaches the report and points to the reinstall.
     """
     try:
         return _schema_version("profile_toml")
     except DataRootError as exc:
-        raise UsageError(f"Não deu para conferir o schema_version do getbrolls.toml: {exc}") from None
+        raise UsageError(f"Could not check the schema_version of getbrolls.toml: {exc}") from None
 
 
 def _check_schema(data: dict) -> None:
-    """Confere o getbrolls.toml contra o schema publicado, depois das conferências do código."""
-    from .sdk import jsonschema, schemas  # tardio: o sdk carrega o contrato inteiro
+    """Check getbrolls.toml against the published schema, after the checks in the code."""
+    from .sdk import jsonschema, schemas  # late import: the sdk loads the whole contract
 
     try:
         schema = schemas.load("profile_toml")
     except DataRootError:
-        return  # sem a pasta de dados, as conferências do código acima são a autoridade
+        return  # without the data folder, the checks in the code above are the authority
     problems = jsonschema.errors(data, schema)
     if problems:
-        raise UsageError("getbrolls.toml fora do formato: " + "; ".join(problems[:3]) + ".")
+        raise UsageError("getbrolls.toml does not match the format: " + "; ".join(problems[:3]) + ".")
 
 
 def load(path: Path) -> Profile:
-    """Lê e valida o getbrolls.toml; erro de conteúdo é `UsageError`, sem caminho absoluto.
+    """Read and validate getbrolls.toml; a content error is `UsageError`, without an absolute path.
 
-    Pastas relativas resolvem contra a pasta do caminho localizado (não a do alvo de um
-    link de diretório), com `normpath`, sem `expanduser` e sem `resolve`.
+    Relative folders resolve against the folder of the located path (not the folder of the target of a directory
+    link), with `normpath`, without `expanduser` and without `resolve`.
     """
     located = _absolute(path)
-    raw = _read_guarded(located, PROFILE_NAME) or b""  # sem missing_ok, ausente já levantou
+    raw = _read_guarded(located, PROFILE_NAME) or b""  # without missing_ok, a missing file has already raised
     try:
-        data = tomllib.loads(raw.decode("utf-8"))
+        data = tomllib.loads(raw.decode("utf-8-sig"))  # with or without the BOM of old Windows editors
     except UnicodeDecodeError:
-        raise UsageError("O getbrolls.toml não está em UTF-8.") from None
+        raise UsageError("getbrolls.toml is not in UTF-8.") from None
     except tomllib.TOMLDecodeError as exc:
-        raise UsageError(f"getbrolls.toml inválido: {exc}.") from None
+        raise UsageError(f"getbrolls.toml is not valid: {exc}.") from None
     tools = data.get("tools", {})
     _check_keys(data, tools)
     folder = located.parent
@@ -332,13 +352,13 @@ def load(path: Path) -> Profile:
             values[FIELDS[f"tools.{name}"]] = _tool_value(name, tools[name])
     plugins = None
     if "plugins" in data:
-        from .sdk.contracts import NAME_RE  # tardio: o sdk carrega o contrato inteiro
+        from .sdk.contracts import NAME_RE  # late import: the sdk loads the whole contract
 
-        plugins = _id_list("plugins", data["plugins"], NAME_RE, "plugins é uma lista de ids (use [] para nenhum).")
+        plugins = _id_list("plugins", data["plugins"], NAME_RE, "plugins must be a list of ids (use [] for none).")
         values["GB_PLUGINS"] = ",".join(plugins) or "off"
     marketplaces = None
     if "marketplaces" in data:
-        hint = "marketplaces é uma lista de nomes de marketplace (use [] para nenhum)."
+        hint = "marketplaces must be a list of marketplace names (use [] for none)."
         marketplaces = _id_list("marketplaces", data["marketplaces"], MARKETPLACE_RE, hint)
     requires = _requires_value(data["requires"]) if "requires" in data else None
     _check_schema(data)
@@ -352,14 +372,14 @@ def load(path: Path) -> Profile:
     )
 
 
-# --- descoberta ----------------------------------------------------------------------
+# --- discovery -----------------------------------------------------------------------
 
 
 def _is_candidate(path: Path) -> bool:
-    """Arquivo comum ou link com o nome do perfil; pasta com esse nome não conta.
+    """Regular file or link with the profile's name; a folder with that name does not count.
 
-    O link entra para ser recusado por `load` com a mensagem certa, em vez de a busca
-    seguir adiante e achar outro perfil em silêncio.
+    The link is included so that `load` refuses it with the right message, instead of the search going on and silently
+    finding another profile.
     """
     try:
         mode = os.lstat(path).st_mode
@@ -375,8 +395,10 @@ def _explicit(value: str, source: str) -> Located:
     path = _absolute(value)
     if not _is_candidate(path):
         if source == "flag":
-            raise UsageError("--profile não existe. Confira o caminho.")
-        raise UsageError("GB_PROFILE aponta para um arquivo que não existe. Confira o caminho ou remova a variável.")
+            missing = "The file given in --profile does not exist. Check the path."
+        else:
+            missing = "GB_PROFILE points to a file that does not exist. Check the path or remove the variable."
+        raise UsageError(_paths.not_a_file(path, "--profile" if source == "flag" else "GB_PROFILE") or missing)
     return Located(path, source, False, (path,))
 
 
@@ -396,10 +418,10 @@ def locate(
     cwd: Path | None = None,
     environ: Mapping[str, str] | None = None,
 ) -> Located:
-    """Flag, depois `GB_PROFILE`, depois subindo do projeto e, por fim, da pasta atual.
+    """Flag, then `GB_PROFILE`, then upward from the project and, last, from the current folder.
 
-    `off` (na flag ou na variável) desliga o perfil. Caminho explícito que não existe é
-    `UsageError`. A busca parte da pasta existente mais próxima do projeto, resolvida.
+    `off` (in the flag or in the variable) turns the profile off. An explicit path that does not exist is
+    `UsageError`. The search starts from the existing folder closest to the project, resolved.
     """
     environ = os.environ if environ is None else environ
     if flag:
@@ -428,15 +450,14 @@ def locate(
 
 
 def requires_problem(profile: Profile, version: str = __version__) -> str | None:
-    """Por que esta instalação não atende o `requires` do perfil, ou `None`.
+    """Why this installation does not meet the profile's `requires`, or `None`.
 
-    Usa a gramática de `requires_getbrolls` dos plugins; a versão instalada entra só com o
-    prefixo numérico (`2.6.0rc1` conta como 2.6.0). Versão curta completa com zeros:
-    `==2.6` só casa com 2.6.0.
+    It uses the grammar of the plugins' `requires_getbrolls`; the installed version goes in with only its numeric
+    prefix (`2.6.0rc1` counts as 2.6.0). A short version is completed with zeros: `==2.6` only matches 2.6.0.
     """
     if profile.requires is None:
         return None
-    from .sdk.manifest import satisfies  # tardio: o sdk carrega o contrato inteiro
+    from .sdk.manifest import satisfies  # late import: the sdk loads the whole contract
     from .sdk.requirements import leading_version
 
     if satisfies(leading_version(version.strip()), profile.requires):
@@ -445,7 +466,7 @@ def requires_problem(profile: Profile, version: str = __version__) -> str | None
 
 
 def check_requires(profile: Profile, version: str = __version__) -> None:
-    """`PrerequisiteError` (exit 4) quando o `requires` do perfil não é atendido."""
+    """`PrerequisiteError` (exit 4) when the profile's `requires` is not met."""
     problem = requires_problem(profile, version)
     if problem:
         raise PrerequisiteError(problem)

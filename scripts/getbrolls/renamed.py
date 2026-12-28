@@ -1,9 +1,9 @@
-"""Nomes antigos: cada um recusa com o caminho novo, sem alias nem rota dupla.
+"""Old names: each one is refused with a message that gives the new way, without an alias or a second route.
 
-Um nome antigo (comando, ação, flag, chave ou pasta) nunca funciona: a mensagem diz o nome novo e, para
-o que está em disco, o passo manual que converte (o `migrate` só adota o layout 1; ele não move pastas).
-Um comando novo que esta versão ainda não tem nunca é citado como se existisse. O evento `renamed_refused`
-leva só o motivo, nunca o que a pessoa digitou.
+An old name (command, action, flag, key or folder) never works: the message gives the new name and, for what is on
+disk, the manual step that converts it (`migrate` only adopts layout 1; it does not move folders). A new command that
+this version does not have yet is never mentioned as if it existed. The event `renamed_refused` carries only the
+reason, never what the person typed.
 """
 
 from typing import NamedTuple
@@ -15,10 +15,10 @@ _log = logs.get("renamed")
 
 
 class Rename(NamedTuple):
-    """Um nome que saiu: o antigo, o novo, o motivo do log e (no parse) a sugestão do argparse.
+    """A name that is gone: the old one, the new one, the log reason and (at parse time) the argparse suggestion.
 
-    É o que o gancho `GbArgumentParser.renamed` de um subcomando devolve; registrar outro nome
-    que saiu é só devolver mais um `Rename` dele.
+    It is what the `GbArgumentParser.renamed` hook of a subcommand returns; to record another name that is gone, just
+    return one more `Rename` for it.
     """
 
     old: str
@@ -29,53 +29,53 @@ class Rename(NamedTuple):
 
 
 def init_template() -> Rename:
-    """`init --template` (a flag antiga) vira `init --recipe`: o mesmo `Rename` no parse e na execução."""
+    """`init --template` (the old flag) becomes `init --recipe`: the same `Rename` at parse time and at run time."""
     return Rename(
         "init --template",
-        "init --recipe RECEITA",
+        "init --recipe RECIPE",
         "init_template",
         tail=(
-            " Um template antigo não vira receita sozinho: veja as receitas do cliente com "
-            "`recipe --action list` e crie o projeto com `init --recipe RECEITA`."
+            " An old template does not become a recipe by itself: see the client's recipes with "
+            "`recipe --action list` and create the project with `init --recipe RECIPE`."
         ),
         suggestion="--recipe",
     )
 
 
 def message(old: str, new: str, tail: str = "") -> str:
-    """ "`<old>` saiu: agora é `<new>`.<tail>": a mensagem, igual para quem recusa no parse e na execução."""
-    return f"`{old}` saiu: agora é `{new}`.{tail}"
+    """ "`<old>` was renamed: it is now `<new>`.<tail>": the same message for a refusal at parse and at run time."""
+    return f"`{old}` was renamed: it is now `{new}`.{tail}"
 
 
 def unavailable_message(old: str, tail: str) -> str:
-    """ "`<old>` saiu e não tem substituto nesta versão.<tail>"."""
-    return f"`{old}` saiu e não tem substituto nesta versão.{tail}"
+    """ "`<old>` was removed and has no replacement in this version.<tail>"."""
+    return f"`{old}` was removed and has no replacement in this version.{tail}"
 
 
 def message_en(old: str, new: str) -> str:
-    """A mesma recusa em inglês, para o `error_en` das ferramentas."""
+    """The same refusal without the tail, for the `error_en` that tools read."""
     return f"`{old}` was renamed: it is now `{new}`."
 
 
 def usage(old: str, new: str, *, reason: str, tail: str = "") -> UsageError:
-    """`UsageError` (saída 2) "`<old>` saiu: agora é `<new>`.<tail>", já registrada em `renamed_refused`."""
+    """`UsageError` (exit 2) "`<old>` was renamed: it is now `<new>`.<tail>", already recorded in `renamed_refused`."""
     return logs.refusal(_log, "renamed_refused", UsageError(message(old, new, tail)), reason=reason)
 
 
 def unavailable(old: str, *, reason: str, tail: str) -> UsageError:
-    """`UsageError` (saída 2) de um nome que saiu sem substituto nesta versão, registrada em `renamed_refused`."""
+    """`UsageError` (exit 2) for a name removed with no replacement in this version, recorded in `renamed_refused`."""
     return logs.refusal(_log, "renamed_refused", UsageError(unavailable_message(old, tail)), reason=reason)
 
 
 def refuse(found: Rename) -> UsageError:
-    """`usage` de um `Rename`, já registrada em `renamed_refused`."""
+    """`usage` of a `Rename`, already recorded in `renamed_refused`."""
     return usage(found.old, found.new, reason=found.reason, tail=found.tail)
 
 
 def refuse_at_parse(found: Rename) -> UsageError:
-    """`refuse` de antes do log abrir (o parse): como o `command_refused` do `.env`, só o espelho do stderr.
+    """`refuse` before the log opens (the parse): like the `command_refused` of the `.env`, only the stderr mirror.
 
-    Recusa nenhuma abre o log nem cria `$GB_HOME/logs/`; a linha só aparece com `GB_LOG_STDERR=1`.
+    No refusal opens the log or creates `$GB_HOME/logs/`; the line only appears with `GB_LOG_STDERR=1`.
     """
     logs.configure(None, read_only=True)
     try:
@@ -84,32 +84,32 @@ def refuse_at_parse(found: Rename) -> UsageError:
         logs.shutdown()
 
 
-# (`found`, `where`) já avisados neste processo: um comando dá o aviso uma vez por forma antiga e por
-# projeto ou cliente, não a cada componente.
+# (`found`, `where`) already warned about in this process: a command gives the warning once per old form and per
+# project or client, not for each component.
 _SEEN: set[tuple[str, str]] = set()
 
 
 def adopt_hint(*scope: str) -> str:
-    """A frase que manda adotar o layout 1: "Para adotar o layout 1 sem mover nada: <migrate --action plan …>."."""
-    return "Para adotar o layout 1 sem mover nada: " + _paths.cli_hint("migrate", "--action", "plan", *scope) + "."
+    """The sentence to adopt layout 1: "To adopt layout 1 without moving anything: <migrate --action plan …>."."""
+    return "To adopt layout 1 without moving anything: " + _paths.cli_hint("migrate", "--action", "plan", *scope) + "."
 
 
 def old_shape(found: str, fix: str, *, where: str = "", text: str | None = None) -> None:
-    """Aviso `OLD_SHAPE`, uma vez por processo, por `found` e por `where` (a pasta do projeto ou do cliente).
+    """Warning `OLD_SHAPE`, once per process, per `found` and per `where` (the project's or the client's folder).
 
-    Só conta como dado o aviso que chegou a um comando em andamento: sem evento ativo nada é
-    gravado e o próximo chamado ainda avisa. `text` troca o texto inteiro do aviso (o de um arquivo que
-    segue sendo lido, só com uma chave sobrando).
+    A warning only counts as given when it reached a command in progress: without an active event nothing is recorded
+    and the next call still warns. `text` replaces the whole text of the warning (the one for a file that is still
+    read, only with a leftover key).
     """
-    from . import runtime  # tardio: o runtime traz logs e http
+    from . import runtime  # late import: the runtime brings in logs and http
 
     key = (found, where)
     if key in _SEEN or runtime.ACTIVE.get() is None:
         return
-    runtime.record_warning("OLD_SHAPE", text or f"{found} é da forma antiga e não é lido. {fix}")
+    runtime.record_warning("OLD_SHAPE", text or f"{found} is in an old shape and is not read. {fix}")
     _SEEN.add(key)
 
 
 def reset_old_shape_warnings() -> None:
-    """Esquece os avisos `OLD_SHAPE` já dados (testes no mesmo processo)."""
+    """Forget the `OLD_SHAPE` warnings already given (tests in the same process)."""
     _SEEN.clear()

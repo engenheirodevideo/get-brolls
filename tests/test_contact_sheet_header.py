@@ -1,7 +1,7 @@
-"""Cabeçalho do contact sheet: um título hostil não pode derrubar o banner.
+"""Header of the contact sheet: a hostile title must not bring the banner down.
 
-Um título com `%` deixava a folha sem cabeçalho: o `drawtext` lia o `textfile` com expansão ligada, tentava expandir um
-`%{...}` que não existe, e desistia do filtro — a folha saía, o cabeçalho não.
+A title with `%` left the sheet without a header: `drawtext` read the `textfile` with expansion on, tried to expand a
+`%{...}` that does not exist, and gave up on the filter. The sheet came out, the header did not.
 """
 
 import os
@@ -11,24 +11,24 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import side effect: defines GB_HOME)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import side effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 from getbrolls import media
 from getbrolls.config import settings
 
-# Dois-pontos separam opções do filtro, aspas simples delimitam valores e `%` abre
-# uma expansão: os três caracteres que já quebraram o banner.
-HOSTILE = "NASA: “Artemis” 100% real — o 'foguete' às 10:30 \\ teste"
+# A colon separates filter options, single quotes delimit values and `%` opens
+# an expansion: the three characters that have broken the banner before.
+HOSTILE = "NASA: “Artemis” 100% real — the 'rocket' at 10:30 \\ test"
 
 
 class DrawtextEscapingTests(unittest.TestCase):
     def sheet_call(self, title):
-        """Roda `review_preview` com ffmpeg falso e devolve (filtro, texto do banner)."""
+        """Runs `review_preview` with a fake ffmpeg and returns (filter, banner text)."""
         seen: dict[str, Any] = {}
 
-        def fake_run(args):
+        def fake_run(args, **_more):
             if "-vf" in args:
                 flt = args[args.index("-vf") + 1]
                 if "tile=" in flt:
@@ -48,10 +48,10 @@ class DrawtextEscapingTests(unittest.TestCase):
             with (
                 patch.object(media, "run", fake_run),
                 patch.object(media, "drawtext_available", return_value=True),
-                patch.object(media, "find_font", return_value="/tmp/Fonte Teste.ttf"),
+                patch.object(media, "find_font", return_value="/tmp/Test Font.ttf"),
             ):
                 media.review_preview(
-                    "/tmp/origem.mp4",
+                    "/tmp/source.mp4",
                     previews,
                     "x",
                     0,
@@ -64,60 +64,60 @@ class DrawtextEscapingTests(unittest.TestCase):
     def test_the_banner_is_drawn_without_expansion(self):
         flt, _ = self.sheet_call(HOSTILE)
         self.assertIn("expansion=none", flt)
-        # O contador por célula continua expandindo: é ele que numera os quadros.
+        # The per-cell counter still expands: it is what numbers the frames.
         self.assertIn("%{eif", flt)
 
     def test_the_hostile_title_never_lands_inside_the_filter_string(self):
         flt, banner = self.sheet_call(HOSTILE)
         self.assertNotIn(HOSTILE, flt)
         self.assertNotIn("100% real", flt)
-        self.assertNotIn("'foguete'", flt)
-        # Ele chega inteiro pelo arquivo, que é o caminho seguro.
+        self.assertNotIn("'rocket'", flt)
+        # It arrives whole through the file, which is the safe path.
         self.assertIn(HOSTILE, banner)
         self.assertIn("[youtube:abc]", banner)
-        self.assertIn("corte 0:00.0–0:02.0 de 1:35.0", banner)
+        self.assertIn("cut 0:00.0–0:02.0 of 1:35.0", banner)
 
     def test_control_characters_never_break_the_banner_lines(self):
-        _, banner = self.sheet_call("Linha um\nlinha dois\x00\ttab")
+        _, banner = self.sheet_call("Line one\nline two\x00\ttab")
         self.assertNotIn("\x00", banner)
         first = banner.splitlines()[0]
-        self.assertEqual("Linha um linha dois  tab", first)
-        # O id e o corte continuam numa linha só, abaixo do título.
+        self.assertEqual("Line one line two  tab", first)
+        # The id and the cut stay on a single line, below the title.
         self.assertEqual(2, len(banner.splitlines()))
 
     def test_a_plain_title_is_untouched(self):
-        _, banner = self.sheet_call("Foguete decolando")
-        self.assertTrue(banner.startswith("Foguete decolando\n["))
+        _, banner = self.sheet_call("Rocket taking off")
+        self.assertTrue(banner.startswith("Rocket taking off\n["))
 
 
 class FilterPathTests(unittest.TestCase):
-    """Um caminho entra no filtro do ffmpeg escapado em dois níveis: opção e filtergraph."""
+    """A path enters the ffmpeg filter escaped at two levels: option and filtergraph."""
 
     def test_filter_path_escapes_the_option_and_the_filtergraph(self):
-        # Nível 1 (opção): `\`, `'` e `:` ganham `\`. Nível 2 (filtergraph): o valor vai entre
-        # aspas, e cada `'` fecha a aspa, entra escapado e abre outra; `[],;` ficam literais ali.
+        # Level 1 (option): `\`, `'` and `:` get a `\`. Level 2 (filtergraph): the value goes between
+        # quotes, and each `'` closes the quote, enters escaped and opens another; `[],;` stay literal there.
         self.assertEqual(
-            "'C\\:/Projetos/Mike\\'\\''s [a],b;c.txt'",
-            media._filter_path("C:\\Projetos\\Mike's [a],b;c.txt", "nt"),  # pylint: disable=protected-access
+            "'C\\:/Projects/editor\\'\\''s [a],b;c.txt'",
+            media._filter_path("C:\\Projects\\editor's [a],b;c.txt", "nt"),  # pylint: disable=protected-access
         )
 
     def test_a_backslash_outside_windows_is_part_of_the_name(self):
-        # Fora do Windows, `\` não separa pastas: vai escapado (`\\`), nunca trocado por `/`.
+        # Outside Windows, `\` does not separate folders: it goes escaped (`\\`), never swapped for `/`.
         self.assertEqual(
             "'/tmp/back\\\\slash/f.txt'",
             media._filter_path("/tmp/back\\slash/f.txt", "posix"),  # pylint: disable=protected-access
         )
 
     def test_preview_works_with_an_apostrophe_in_the_project_path(self):
-        self.assert_labelled_preview_in("Mike's reel")
+        self.assert_labelled_preview_in("editor's reel")
 
-    @unittest.skipIf(os.name == "nt", "no Windows, `\\` separa pastas e não entra no nome")
+    @unittest.skipIf(os.name == "nt", "on Windows, `\\` separates folders and cannot be in a name")
     def test_preview_works_with_a_backslash_in_the_project_path(self):
         self.assert_labelled_preview_in("back\\slash")
 
     def assert_labelled_preview_in(self, folder):
         if not media.drawtext_available() or not media.find_font():
-            self.skipTest("ffmpeg com drawtext e uma fonte TrueType são necessários")
+            self.skipTest("ffmpeg with drawtext and a TrueType font are required")
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / folder
             previews = root / "brolls" / "previews"
@@ -142,7 +142,7 @@ class FilterPathTests(unittest.TestCase):
             config["frames"] = 4
             config["mode"] = "static"
             result = media.review_preview(
-                src, previews, "x", 0, 2, config, label={"title": "Mike's take", "id": "a1", "duration": 3}
+                src, previews, "x", 0, 2, config, label={"title": "editor's take", "id": "a1", "duration": 3}
             )
             self.assertTrue(result["sheet_labels"])
             for key in ("poster_path", "contact_sheet_path"):

@@ -2,82 +2,82 @@
 type: documentation
 status: current
 created: 2026-09-29
-updated: 2026-12-15
+updated: 2026-12-27
 tags: [get-brolls, sdk, plugins, quickstart]
 ---
 
-# Quickstart — criar plugins do getbrolls
+# Quickstart: create getbrolls plugins
 
-Este guia é o caminho curto para uma pessoa externa criar um plugin com segurança. A referência completa continua em [`SDK.md`](SDK.md); os exemplos funcionais ficam em [`../plugins/examples/`](../plugins/examples/).
+This guide is the short path for someone outside the project to create a plugin safely. The full reference is still [`SDK.md`](SDK.md); the working examples are in [`../plugins/examples/`](../plugins/examples/).
 
-## O modelo mental
+## The mental model
 
-Um plugin é uma pasta local com:
+A plugin is a local folder with:
 
 ```text
-meu_plugin/
+my_plugin/
 ├── getbrolls-plugin.json
 ├── plugin.py
 ├── README.md
 └── tests/
 ```
 
-O plugin roda como código local do usuário. **Não é sandbox.** Leia o código antes de habilitar, confira permissões e use `--expect <sha256>` para garantir que o conteúdo instalado é o mesmo revisado. O comando `plugins --action check` também **executa o código do plugin** (`register()`), então revise a fonte e o manifesto antes de usá-lo em qualquer pasta que você não escreveu.
+The plugin runs as local code on the computer of whoever uses it. **There is no sandbox.** Read the code before you enable it, check the permissions and use `--expect <sha256>` to make sure that the installed content is the content you reviewed. The command `plugins --action check` also **runs the plugin's code** (`register()`), so review the source and the manifest before you use it on any folder that you did not write.
 
-## Tipos que existem hoje
+## Kinds available today
 
 ```text
-provider   busca candidatos e devolve metadados
-route      traz o arquivo para preview/fetch quando o core pedir
-command    adiciona comandos em getbrolls x <plugin> <comando>
-exporter   experimental: exporta o roteiro revisado para outro formato/app
-resolver   experimental: resolve mídia faltante no export, como SFX/música
+provider   searches for candidates and returns metadata
+route      brings the file for preview/fetch when the core asks
+command    adds commands under getbrolls x <plugin> <command>
+exporter   experimental: exports the reviewed script to another format/app
+resolver   experimental: finds media that is missing in the export, such as SFX/music
 ```
 
-`plugins --action new --kind` gera os quatro primeiros (`provider`, `route`, `command`, `exporter`); um resolvedor se escreve à mão, pelo [SDK](SDK.md#resolvedores).
+`plugins --action new --kind` generates the first four (`provider`, `route`, `command`, `exporter`); a resolver is written by hand, following the [SDK](SDK.md#resolvers).
 
-Para um plugin de motion/editor, comece por **exporter**. O exporter recebe o plano de roteiro do core e devolve arquivos de projeto, HTML, JSON, EDL, manifestos ou pedidos de mídia. O core continua dono de revisão, direitos, hash, entrega e escrita em disco.
+For a motion or editor plugin, start with an **exporter**. The exporter receives the script plan from the core and returns project files, HTML, JSON, EDL, manifests or media requests. Review, rights, hash, delivery and writing to disk still belong to the core.
 
-## Crie um plugin mínimo
+## Create a minimal plugin
 
-Crie o scaffold em uma pasta de trabalho **fora da instalação do getbrolls**, para não misturar rascunho com a release. Os comandos usam `getbrolls`; para rodar de um clone sem o pacote, veja [Instalar como pacote](GUIDE.md#instalar-como-pacote):
+Create the scaffold in a work folder **outside the getbrolls installation**, so that a draft does not mix with the release. The commands use `getbrolls`; to run from a clone without the package, see [Install as a package](GUIDE.md#install-as-a-package):
 
 ```sh
 mkdir -p "$HOME/getbrolls-plugin-lab"
-getbrolls plugins --action new --id meu_motion --kind exporter --path "$HOME/getbrolls-plugin-lab"
+getbrolls plugins --action new --id my_motion --kind exporter --path "$HOME/getbrolls-plugin-lab"
 ```
 
-No Windows PowerShell:
+In Windows PowerShell:
 
 ```powershell
 $lab = Join-Path $env:USERPROFILE "getbrolls-plugin-lab"
 New-Item -ItemType Directory -Force $lab | Out-Null
-getbrolls plugins --action new --id meu_motion --kind exporter --path $lab
+getbrolls plugins --action new --id my_motion --kind exporter --path $lab
 ```
 
-O scaffold `new` gera **provider**, **route**, **command** ou **exporter**. O `--kind exporter` traz um exportador puro que devolve um `index.html` com o título de cada cena, escapado com `html.escape`, sem pedir mídia, e recusa `export_version` diferente de 2. Depois de revisar o código gerado, valide:
+`new` generates the scaffold of a **provider**, a **route**, a **command** or an **exporter**. `--kind exporter` gives you a pure exporter: it returns an `index.html` with the title of each scene, escaped with `html.escape`, asks for no media, and refuses an `export_version` other than 2. After you review the generated code, validate it:
 
 ```sh
-getbrolls plugins --action check --path "$HOME/getbrolls-plugin-lab/meu_motion"
+getbrolls plugins --action check --path "$HOME/getbrolls-plugin-lab/my_motion"
 ```
 
-No PowerShell:
+In PowerShell:
 
 ```powershell
-getbrolls plugins --action check --path (Join-Path $lab "meu_motion")
+getbrolls plugins --action check --path (Join-Path $lab "my_motion")
 ```
 
-Para ir além do exporter gerado (pedir mídia, gravar outros formatos), veja [`SDK.md#exportadores`](SDK.md#exportadores) e use [`../plugins/examples/exporter_example`](../plugins/examples/exporter_example/) como referência, reduzindo ao menor caso possível. Lembre: `check` executa `register()` e, para exporter, roda o exportador contra um plano sintético; não use em código não revisado.
+To go beyond the generated exporter (ask for media, write other formats), see [`SDK.md#exporters`](SDK.md#exporters) and use [`../plugins/examples/exporter_example`](../plugins/examples/exporter_example/) as a reference, cut down to the smallest case possible. Remember: `check` runs `register()` and, for an exporter, runs the exporter against a synthetic plan; do not use it on code that was not reviewed.
 
-## O manifesto em uma tela
+## The manifest on one screen
 
-O `getbrolls-plugin.json` gerado já traz o obrigatório. Os campos opcionais que valem a pena preencher antes de publicar:
+The generated `getbrolls-plugin.json` already has the required fields. These optional fields are worth filling in before you publish:
 
 ```json
 {
-  "homepage": "https://example.com/meu_motion",
+  "homepage": "https://example.com/my_motion",
   "license": "Apache-2.0",
-  "author": "Seu nome",
+  "author": "Your name",
   "keywords": ["motion", "export"],
   "platforms": ["darwin", "linux", "windows"],
   "requires": {"python": ["jinja2>=3.1"], "binaries": ["node"], "runtimes": {"node": ">=18"}},
@@ -86,108 +86,109 @@ O `getbrolls-plugin.json` gerado já traz o obrigatório. Os campos opcionais qu
 }
 ```
 
-- `license` é escolha sua quando o plugin usa só a interface pública do SDK e não copia código do getbrolls além do que [PLUGIN_EXCEPTION.md](../PLUGIN_EXCEPTION.md) permite (o código gerado por `plugins --action new`, os exemplos de `plugins/examples/` e os trechos deste guia e do [SDK.md](SDK.md)); o getbrolls em si é AGPL-3.0-only.
-- `platforms` ausente vale todos os sistemas; fora da lista, o plugin fica `incompatible`.
-- `requires_getbrolls` precisa fechar até o próximo minor: na linha 2.6, `">=2.6,<2.7"` (o que o `new` grava). `">=2.6,<3"` ou uma faixa sem limite superior aceita uma linha mais nova, e o plugin fica `incompatible` aqui e é recusado pelo `install`. O motivo que a CLI mostra: `requires_getbrolls <faixa> aceita uma linha mais nova do que esta versão do getbrolls (<versão>) suporta; o plugin precisa fechar a faixa até "<2.7" (ex.: ">=2.6,<2.7").`
-- `requires` só informa: o getbrolls não instala nada nem executa binários do plugin para conferir.
-- `permissions.project_write` aceita só `"analysis"` nesta versão; deixe `[]` se o plugin não grava no projeto.
-- `metadata` é livre para ferramentas de terceiros e o core o ignora.
-- `engines` no topo foi aposentado: a faixa de versão de um motor vai em `requires.runtimes`.
+- `license` is your choice when the plugin uses only the public interface of the SDK and copies no getbrolls code beyond what [PLUGIN_EXCEPTION.md](../PLUGIN_EXCEPTION.md) allows (the code generated by `plugins --action new`, the examples in `plugins/examples/` and the code samples in this guide and in [SDK.md](SDK.md)); getbrolls itself is AGPL-3.0-only.
+- A missing `platforms` means every system; on a system outside the list, the plugin becomes `incompatible`.
+- `requires_getbrolls` needs an upper limit no higher than the next minor: in the 2.6 line, `">=2.6,<2.7"` (what `new` writes). `">=2.6,<3"`, or a range with no upper limit, accepts a newer line, so the plugin becomes `incompatible` here and `install` refuses it. The reason that the CLI shows: `requires_getbrolls <range> accepts a newer line than this version of getbrolls (<version>) supports; the plugin must limit the range to "<2.7" (example: ">=2.6,<2.7").`
+- `requires` is for information only: getbrolls does not install anything and does not run the plugin's binaries to check.
+- `permissions.project_write` accepts only `"analysis"` in this version; leave `[]` if the plugin does not write to the project.
+- `metadata` is free for third-party tools, and the core ignores it.
+- The top-level `engines` field was retired (only an empty `{}` is still accepted): the version range of an engine goes in `requires.runtimes`.
 
-Os campos de topo e as chaves de `permissions` estão congelados em `sdk_api` 1: campo novo só dentro de `metadata` ou com `sdk_api` 2. Qualquer outro campo recusa o manifesto. Referência completa em [`SDK.md#manifesto`](SDK.md#manifesto).
+The top-level fields and the `permissions` keys are frozen in `sdk_api` 1: a new field can only go inside `metadata` or come with `sdk_api` 2. Any other field gets the manifest refused. Full reference in [`SDK.md#manifest`](SDK.md#manifest).
 
-## Instale em dois passos
+## Install in two steps
 
-Nunca instale às cegas. Primeiro prévia:
-
-```sh
-getbrolls plugins --action install --source "$HOME/getbrolls-plugin-lab/meu_motion"
-```
-
-Revise id, versão, permissões e `sha256`. Depois confirme exatamente aquele hash:
+Never install blindly. First, the preview:
 
 ```sh
-getbrolls plugins --action install --source "$HOME/getbrolls-plugin-lab/meu_motion" --yes --expect <sha256-da-previa>
+getbrolls plugins --action install --source "$HOME/getbrolls-plugin-lab/my_motion"
 ```
 
-Se a pasta mudar, o plugin fica suspenso até nova revisão e novo `--expect`.
+Review the id, version, permissions and `sha256`. Then confirm exactly that hash:
 
-## Checklist de segurança antes de enviar ou habilitar
+```sh
+getbrolls plugins --action install --source "$HOME/getbrolls-plugin-lab/my_motion" --yes --expect <sha256-from-the-preview>
+```
 
-- [ ] sem `.env`, token, cookie, chave, URL assinada ou credencial;
-- [ ] sem `.git`, `.hg`, `.svn`, symlink, `__pycache__`, `.pyc`, `.pyo` dentro do plugin;
-- [ ] sem mídia, projeto de cliente, render, cache, output ou log privado;
-- [ ] `permissions.network` contém só hosts necessários;
-- [ ] `permissions.env` contém só variáveis do próprio plugin;
-- [ ] `permissions.paths` não aponta para home inteira, raiz do disco ou pasta ampla demais;
-- [ ] `permissions.project_write` fica `[]`, a menos que o plugin grave análises no projeto;
-- [ ] você leu `plugin.py` e `getbrolls-plugin.json` antes do `check`;
-- [ ] `plugins --action check --path <plugin>` retorna `"ok": true`;
-- [ ] README do plugin explica o que faz, permissões, instalação e teste;
-- [ ] se exportar projeto, não gravar caminhos absolutos nem dados privados nos arquivos gerados.
+If the folder changes, the plugin is suspended until a new review and a new `--expect`.
 
-## Exemplos incluídos
+## Security checklist before you send or enable
 
-| Exemplo | Use para aprender |
+- [ ] no `.env`, token, cookie, key, signed URL or credential;
+- [ ] no `.git`, `.hg`, `.svn`, symlink, `__pycache__`, `.pyc`, `.pyo` inside the plugin;
+- [ ] no media, client project, render, cache, output or private log;
+- [ ] `permissions.network` contains only the hosts it needs;
+- [ ] `permissions.env` contains only the plugin's own variables;
+- [ ] `permissions.paths` does not point to the whole home folder, the root of the disk or a folder that is too broad;
+- [ ] `permissions.project_write` stays `[]`, unless the plugin writes analysis files to the project;
+- [ ] you read `plugin.py` and `getbrolls-plugin.json` before `check`;
+- [ ] `plugins --action check --path <plugin>` returns `"ok": true`;
+- [ ] the plugin's README explains what it does, its permissions, how to install it and how to test it;
+- [ ] if it exports a project, it writes no absolute paths and no private data to the generated files.
+
+## Included examples
+
+| Example | Use it to learn |
 |---|---|
-| [`plugins/examples/pasta_local`](../plugins/examples/pasta_local/) | provider + route + command, sem rede |
-| [`plugins/examples/banco_http`](../plugins/examples/banco_http/) | API autenticada, token via `api.env`, download em `fetch` |
-| [`plugins/examples/exporter_example`](../plugins/examples/exporter_example/) | exporter puro: plano de export → CSV e Markdown |
+| [`plugins/examples/pasta_local`](../plugins/examples/pasta_local/) | provider + route + command, with no network |
+| [`plugins/examples/banco_http`](../plugins/examples/banco_http/) | authenticated API, token through `api.env`, download in `fetch` |
+| [`plugins/examples/exporter_example`](../plugins/examples/exporter_example/) | pure exporter: export plan → CSV and Markdown |
 
-## Caminho recomendado para plugin de motion
+## Recommended path for a motion plugin
 
-1. Gere o exporter mínimo com `plugins --action new --kind exporter` (só `index.html`) e adapte para o formato do seu editor.
-2. Revise a fonte e rode `plugins --action check` até passar.
-3. Instale/habilite com `install --yes --expect <sha256>` depois da prévia.
-4. Exporte com `getbrolls export --to <id> --dry-run --project <projeto-teste>` somente em projeto revisado/sincronizado.
-5. Só depois peça mídia via `MediaRequest`.
-6. Registre no README quais arquivos o editor/motion tool espera abrir.
-7. Trate tudo como experimental até rodar com um roteiro revisado real.
+1. Generate the minimal exporter with `plugins --action new --kind exporter` (only `index.html`) and adapt it to the format of your editor.
+2. Review the source and run `plugins --action check` until it passes.
+3. Install and enable it with `install --yes --expect <sha256>` after the preview.
+4. Export with `getbrolls export --to <id> --dry-run --project <test-project>`, only on a reviewed and synced project.
+5. Only after that, ask for media through `MediaRequest`.
+6. Write in the README which files the editor or motion tool expects to open.
+7. Treat everything as experimental until it has run with a real reviewed script.
 
-## Ponte HyperFrames e ids reservados
+## HyperFrames bridge and reserved ids
 
-A ponte HyperFrames é um plugin **oficial**: vem dentro do getbrolls e só carrega se a pasta bater com o pin do core. Plugin de terceiros não declara `environments` e não usa os ids oficiais (`hyperframes`, `davinci`, `asr`, `analysis_vision`, `analysis_audio`, `analysis_ocr`, `analysis_game`) nem o prefixo `<oficial>_`: `plugins --action new --id hyperframes` e `--id hyperframes_media` são recusados com "escolha outro". Para levar o roteiro a um editor ou a um motor de motion, escreva um **exporter** (acima). Detalhes em [`SDK.md`](SDK.md) e [`SECURITY.md#plugins`](SECURITY.md#plugins).
+The HyperFrames bridge is an **official** plugin: it ships inside getbrolls and loads only if the folder matches the pin in the core. A third-party plugin does not declare `environments` and does not use the official ids (`hyperframes`, `davinci`, `asr`, `analysis_vision`, `analysis_audio`, `analysis_ocr`, `analysis_game`) or the prefix `<official>_`: `plugins --action new --id hyperframes` and `--id hyperframes_media` are refused with "choose another one". To take the script to an editor or to a motion engine, write an **exporter** (above). Details in [`SDK.md`](SDK.md) and [`SECURITY.md#plugins`](SECURITY.md#plugins).
 
-## Publicar num marketplace
+## Publish to a marketplace
 
-Um marketplace é um repositório git com um `getbrolls-marketplace.json` na raiz (formato em [`../schemas/marketplace_index.schema.json`](../schemas/marketplace_index.schema.json)). Cada entrada diz de onde vem o plugin (repositório e commit) e traz o `content_sha256`: o mesmo `sha256` que a prévia do `install --source` mostra para a pasta. Quem usa instala com `getbrolls plugins --action install --id <id>@<marketplace>`, também em dois passos, e o getbrolls recusa o plugin se o conteúdo ou o manifesto não baterem com a entrada. O `tier` que a entrada declara não é verificado: a linha 2.6 não tem índice oficial remoto. Veja [`SDK.md#marketplaces`](SDK.md#marketplaces).
+A marketplace is a git repository with a `getbrolls-marketplace.json` at the root (format in [`../schemas/marketplace_index.schema.json`](../schemas/marketplace_index.schema.json)). Each entry says where the plugin comes from (repository and commit) and has the `content_sha256`: the same `sha256` that the preview of `install --source` shows for the folder. People install it with `getbrolls plugins --action install --id <id>@<marketplace>`, also in two steps, and getbrolls refuses the plugin if the content or the manifest does not match the entry. The `tier` that the entry declares is not verified: the 2.6 line has no remote official index. See [`SDK.md#marketplaces`](SDK.md#marketplaces).
 
-## Instalar plugins de um repositório privado
+## Install plugins from a private repository
 
-`marketplace-add --source` e `install --id <id>@<marketplace>` funcionam com um
-repositório git privado. O acesso vem da configuração de git da própria pessoa,
-nunca da URL: uma URL `https://` com usuário, senha ou token é recusada.
+`marketplace-add --source` and `install --id <id>@<marketplace>` work with a
+private git repository. Access comes from the person's own git configuration, never
+from the URL: an `https://` URL with a user, password or token is refused.
 
-- **HTTPS:** o credential helper do seu git global precisa já estar autenticado
-  (por exemplo, `gh auth login` e depois `gh auth setup-git`). O getbrolls nunca
-  abre pedido de login: roda o git sem terminal interativo. Ele também ignora a
-  configuração de sistema do git, então o helper tem que estar no seu `~/.gitconfig`.
-- **SSH:** `git@github.com:dono/repo.git` usa o seu agente ssh ou o
-  `core.sshCommand` da sua configuração global. O ssh roda em modo não interativo:
-  a chave precisa estar carregada no agente e o host já precisa constar no
-  `known_hosts`.
-- **Índice oficial:** a linha 2.6 não reconhece nenhum repositório como índice
-  oficial verificado; todo marketplace sai com o tier declarado, não verificado.
-  As conferências de conteúdo (o `sha256`, o manifesto e as permissões) valem do
-  mesmo jeito para qualquer marketplace.
+- **HTTPS:** the credential helper of your global git has to be authenticated
+  already (for example, `gh auth login` and then `gh auth setup-git`). getbrolls
+  never opens a login prompt: it runs git without an interactive terminal. It also
+  ignores the system configuration of git, so the helper has to be in your
+  `~/.gitconfig`.
+- **SSH:** `git@github.com:owner/repo.git` uses your ssh agent or the
+  `core.sshCommand` of your global configuration. ssh runs in non-interactive mode:
+  the key has to be loaded in the agent, and the host has to be in `known_hosts`
+  already.
+- **Official index:** the 2.6 line does not recognize any repository as a verified
+  official index; every marketplace comes out with its tier declared, not verified.
+  The content checks (the `sha256`, the manifest and the permissions) apply in the
+  same way to any marketplace.
 
 ```sh
-getbrolls plugins --action marketplace-add --source git@github.com:dono/repo.git
+getbrolls plugins --action marketplace-add --source git@github.com:owner/repo.git
 getbrolls plugins --action install --id <id>@<marketplace>
 ```
 
-## O que o plugin não deve fazer
+## What a plugin must not do
 
-- Não aprovar candidato por conta própria.
-- Não declarar licença inventada.
-- Não baixar mídia fora de rota/consentimento do core.
-- Não escrever em pastas do projeto fora do que o core fornece.
-- Não vazar caminho absoluto do computador do usuário.
-- Não depender de estado local secreto para funcionar sem documentar.
+- It must not approve a candidate on its own.
+- It must not declare a made-up license.
+- It must not download media outside the core's route and consent.
+- It must not write to project folders beyond what the core provides.
+- It must not leak an absolute path from the person's computer.
+- It must not depend on secret local state to work without documenting it.
 
-## Referências
+## References
 
-- [`SDK.md`](SDK.md) — contrato completo do SDK.
-- [`SECURITY.md#plugins`](SECURITY.md#plugins) — modelo de segurança.
-- [`MANUAL.md`](MANUAL.md) — comandos de operação.
-- [`plugins/examples/exporter_example/README.md`](../plugins/examples/exporter_example/README.md) — referência mais próxima de exportador.
+- [`SDK.md`](SDK.md): the full SDK contract.
+- [`SECURITY.md#plugins`](SECURITY.md#plugins): the security model.
+- [`MANUAL.md`](MANUAL.md): the operating commands.
+- [`plugins/examples/exporter_example/README.md`](../plugins/examples/exporter_example/README.md): the closest reference for an exporter.

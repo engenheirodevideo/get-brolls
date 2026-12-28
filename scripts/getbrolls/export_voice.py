@@ -1,17 +1,17 @@
-"""Voz de cada cena no export: duração real e trilha de áudio pelo ffprobe, e legenda por transcrição.
+"""Voice of each scene in the export: real duration and audio track from ffprobe, and captions from a transcript.
 
-O A-ROLL gravado (`aroll/cNN[-take].<ext>`) manda na duração da cena. A legenda
-palavra a palavra vem, nesta ordem:
+The recorded A-ROLL (`aroll/cNN[-take].<ext>`) sets the duration of the scene. The
+word-by-word captions come, in this order:
 
-1. de `aroll/<mesmo nome>.transcript.json`, ao lado do vídeo, no formato de palavras
-   do HyperFrames (`[{"text", "start", "end"}]`, segundos relativos ao arquivo). O
-   sidecar é da pessoa e sempre ganha quando é válido;
-2. da transcrição de `analysis/media/<media_id>/transcript.json` da mesma mídia,
-   achada pelo índice sem hashear o vídeo (a chave rápida tem que conferir);
-3. da estimativa.
+1. from `aroll/<same name>.transcript.json`, next to the video, in the word format
+   of HyperFrames (`[{"text", "start", "end"}]`, seconds relative to the file). The
+   sidecar belongs to the person and always wins when it is valid;
+2. from the transcript in `analysis/media/<media_id>/transcript.json` of the same media,
+   found through the index without hashing the video (the quick key has to match);
+3. from the estimate.
 
-Qualquer problema numa fonte vira aviso e a cena passa para a próxima; o export
-nunca cai por causa delas.
+Any problem in a source becomes a warning and the scene goes on to the next one; the export
+never fails because of them.
 """
 
 import errno
@@ -26,29 +26,29 @@ from . import media
 SIDECAR_SUFFIX = ".transcript.json"
 SIDECAR_MAX_BYTES = 1024 * 1024
 MAX_WORDS = 5000
-# Teto de palavras de uma transcrição de `analysis/` (o arquivo pode ter até 16 MiB).
+# Word limit of a transcript in `analysis/` (the file can have up to 16 MiB).
 MAX_ANALYSIS_WORDS = 200_000
 MAX_WORD_CHARS = 100
-# Folga do fim da última palavra sobre a duração do arquivo (arredondamento do whisper).
+# Slack for the end of the last word past the duration of the file (whisper rounding).
 END_TOLERANCE_S = 0.05
 
 
 class ProbeMissingError(ValueError):
-    """O ffprobe não está instalado (executável não achado): o problema é da ferramenta, não do arquivo."""
+    """ffprobe is not installed (executable not found): the problem is the tool, not the file."""
 
 
 def probe_voice(path):
-    """`{"duration_s", "width", "height", "has_audio"}` do vídeo de voz; `ValueError` quando o ffprobe não lê
-    e `ProbeMissingError` quando não há ffprobe."""
+    """`{"duration_s", "width", "height", "has_audio"}` of the voice video; `ValueError` when ffprobe cannot read it
+    and `ProbeMissingError` when there is no ffprobe."""
     try:
         raw = media.run(
             ["ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", str(path)],
             op="probe_voice",
         )
     except FileNotFoundError as exc:
-        raise ProbeMissingError("ffprobe não encontrado") from exc
+        raise ProbeMissingError("ffprobe not found") from exc
     except ValueError as exc:
-        if isinstance(exc.__cause__, FileNotFoundError):  # `media.run` embrulha o executável ausente
+        if isinstance(exc.__cause__, FileNotFoundError):  # `media.run` wraps the missing executable
             raise ProbeMissingError(str(exc)) from exc
         raise
     try:
@@ -56,12 +56,12 @@ def probe_voice(path):
         streams = data.get("streams") or []
         video = next((s for s in streams if s.get("codec_type") == "video"), None)
         if video is None:
-            raise ValueError("arquivo sem vídeo")
+            raise ValueError("the file has no video")
         duration = float((data.get("format") or {}).get("duration") or video.get("duration") or 0)
     except (json.JSONDecodeError, AttributeError, TypeError) as exc:
-        raise ValueError("resposta do ffprobe ilegível") from exc
+        raise ValueError("the ffprobe answer is not readable") from exc
     if not math.isfinite(duration) or duration <= 0:
-        raise ValueError("duração ilegível")
+        raise ValueError("the duration is not readable")
     return {
         "duration_s": round(duration, 3),
         "width": video.get("width"),
@@ -71,13 +71,13 @@ def probe_voice(path):
 
 
 def sidecar_path(voice_path):
-    """`aroll/c03.mov` → `aroll/c03.transcript.json` (mesmo nome, com take e lado)."""
+    """`aroll/c03.mov` → `aroll/c03.transcript.json` (same name, with take and side)."""
     voice_path = Path(voice_path)
     return voice_path.with_name(voice_path.stem + SIDECAR_SUFFIX)
 
 
 def _time(value):
-    """Segundos de um item do sidecar, ou None: só número finito (bool e texto não contam)."""
+    """Seconds of a sidecar item, or None: only a finite number (bool and text do not count)."""
     if type(value) not in (int, float):
         return None
     try:
@@ -88,52 +88,52 @@ def _time(value):
 
 
 def _word_problem(word, index, previous_start):
-    """Motivo de uma palavra inválida (com o índice), ou None."""
+    """Reason why a word is not valid (with the index), or None."""
     if not isinstance(word, dict):
-        return f"item {index} não é objeto"
+        return f"item {index} is not an object"
     text = word.get("text")
     if not isinstance(text, str) or not text.strip():
-        return f"item {index} sem texto"
+        return f"item {index} has no text"
     if len(text) > MAX_WORD_CHARS or any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in text):  # noqa: PLR2004 - control characters  # pylint: disable=line-too-long
-        return f"item {index} com texto longo demais ou em mais de uma linha"
+        return f"item {index} has text that is too long or on more than one line"
     start, end = _time(word.get("start")), _time(word.get("end"))
     if start is None or end is None or not 0 <= start < end:
-        return f"item {index} com tempo inválido"
+        return f"item {index} has a time that is not valid"
     if start < previous_start:
-        return f"item {index} começa antes do anterior"
+        return f"item {index} starts before the previous one"
     return None
 
 
 def _info_problem(info):
-    """Motivo para recusar o sidecar pelo `stat` (link, hardlink, pasta, grande demais), ou None."""
+    """Reason to refuse the sidecar by its `stat` (link, hardlink, folder, too large), or None."""
     if stat.S_ISLNK(info.st_mode):
-        return "é um link"
+        return "is a link"
     if not stat.S_ISREG(info.st_mode):
-        return "não é um arquivo"
+        return "is not a file"
     if info.st_nlink != 1:
-        return "é um link"
+        return "is a link"
     if info.st_size > SIDECAR_MAX_BYTES:
-        return "passa de 1 MiB"
+        return "is over 1 MiB"
     return None
 
 
 def _open(sidecar):
-    """(fd, motivo): recusa pelo `lstat` e abre sem seguir link nem travar em FIFO."""
+    """(fd, reason): refuse based on `lstat`, then open without following a link or hanging on a FIFO."""
     try:
         problem = _info_problem(sidecar.lstat())
     except OSError:
-        return None, "não consegui ler"
+        return None, "could not read it"
     if problem:
         return None, problem
     flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
     try:
         return os.open(sidecar, flags), None
     except OSError as exc:
-        return None, "é um link" if exc.errno == errno.ELOOP else "não consegui ler"
+        return None, "is a link" if exc.errno == errno.ELOOP else "could not read it"
 
 
 def _read_limited(fd):
-    """Até `SIDECAR_MAX_BYTES + 1` bytes do fd (um a mais revela o arquivo grande demais)."""
+    """Up to `SIDECAR_MAX_BYTES + 1` bytes of the fd (one more reveals a file that is too large)."""
     chunks, size = [], 0
     while size <= SIDECAR_MAX_BYTES:
         chunk = os.read(fd, SIDECAR_MAX_BYTES + 1 - size)
@@ -145,7 +145,7 @@ def _read_limited(fd):
 
 
 def _read_bytes(sidecar):
-    """(bytes, mtime_ns, motivo): confere pelo `fstat` o mesmo arquivo que lê."""
+    """(bytes, mtime_ns, reason): check with `fstat` the same file that it reads."""
     fd, problem = _open(sidecar)
     if fd is None:
         return None, None, problem
@@ -156,45 +156,45 @@ def _read_bytes(sidecar):
         if problem is None:
             raw, mtime_ns = _read_limited(fd), info.st_mtime_ns
     except OSError:
-        problem = "não consegui ler"
+        problem = "could not read it"
     finally:
         os.close(fd)
     if raw is not None and len(raw) > SIDECAR_MAX_BYTES:
-        problem = "passa de 1 MiB"
+        problem = "is over 1 MiB"
     return (None, None, problem) if problem else (raw, mtime_ns, None)
 
 
 def _read(sidecar):
-    """(lista crua, mtime_ns, motivo): o arquivo tem que ser regular, pequeno e JSON UTF-8."""
+    """(raw list, mtime_ns, reason): the file has to be regular, small and JSON in UTF-8."""
     raw, mtime_ns, problem = _read_bytes(sidecar)
     if problem or raw is None:
         return None, None, problem
     try:
-        data = json.loads(raw.decode("utf-8-sig"))  # BOM do Bloco de Notas/PowerShell
-    except (ValueError, RecursionError):  # UnicodeDecodeError e JSONDecodeError são ValueError; número enorme também
-        return None, None, "não é JSON UTF-8"
+        data = json.loads(raw.decode("utf-8-sig"))  # BOM from Notepad/PowerShell
+    except (ValueError, RecursionError):  # UnicodeDecodeError and JSONDecodeError are ValueError; so is a huge number
+        return None, None, "is not JSON in UTF-8"
     if not isinstance(data, list):
-        return None, None, "não é uma lista de palavras"
+        return None, None, "is not a list of words"
     if len(data) > MAX_WORDS:
-        return None, None, f"mais de {MAX_WORDS} palavras"
+        return None, None, f"more than {MAX_WORDS} words"
     return data, mtime_ns, None
 
 
 def _validated(data, voice_duration_s):
-    """(palavras, motivo) depois de conferir cada item e o fim contra a duração da voz."""
+    """(words, reason) after checking each item and the end against the duration of the voice."""
     previous = 0.0
     for index, word in enumerate(data):
         problem = _word_problem(word, index, previous)
         if problem:
             return None, problem
         if word["end"] > voice_duration_s + END_TOLERANCE_S:
-            return None, "passa da duração do vídeo"
+            return None, "goes past the end of the video"
         previous = word["start"]
     return data, None
 
 
 def _shifted(words, start_s, duration_s):
-    """Palavras em tempo global, cortadas à janela `[start_s, start_s + duration_s)`; e quantas caíram fora."""
+    """Words in global time, cut to the window `[start_s, start_s + duration_s)`; and how many fell outside."""
     limit = round(start_s + duration_s, 3)
     kept, dropped = [], 0
     for word in words:
@@ -208,7 +208,7 @@ def _shifted(words, start_s, duration_s):
 
 
 def _sidecar_words(voice_path, voice_duration_s, window, label):
-    """(palavras globais ou None, avisos) pelo sidecar da pessoa; sem sidecar, `(None, [])`."""
+    """(global words or None, warnings) from the person's sidecar; without a sidecar, `(None, [])`."""
     sidecar = sidecar_path(voice_path)
     relative = f"aroll/{sidecar.name}"
     # lenient(2): sidecar in the aroll/ folder whose voice file was just read
@@ -218,18 +218,18 @@ def _sidecar_words(voice_path, voice_duration_s, window, label):
     if problem is None and mtime_ns is not None:
         try:
             if mtime_ns < voice_path.stat().st_mtime_ns:
-                return None, [f"{label}: transcrição mais velha que o A-ROLL: gere de novo ({relative})"]
-        # lenient: reported as the problem "não consegui ler", not as an absent transcript
+                return None, [f"{label}: the transcript is older than the A-ROLL: generate it again ({relative})"]
+        # lenient: reported as the problem "could not read it", not as an absent transcript
         except OSError:
-            problem = "não consegui ler"
+            problem = "could not read it"
     if problem is None:
         data, problem = _validated(data, voice_duration_s)
     if problem is not None or data is None:
-        return None, [f"{label}: {relative} inválido ({problem}): legenda estimada"]
+        return None, [f"{label}: {relative} is not valid ({problem}): the captions are estimated"]
     if not data:
-        return None, [f"{label}: transcrição vazia: legenda estimada ({relative})"]
+        return None, [f"{label}: the transcript is empty: the captions are estimated ({relative})"]
     words, dropped = _shifted(data, *window)
-    warnings = [f"{label}: {dropped} palavra(s) de {relative} passam do fim da cena"] if dropped else []
+    warnings = [f"{label}: {dropped} word(s) of {relative} go past the end of the scene"] if dropped else []
     return words, warnings
 
 
@@ -241,52 +241,55 @@ def _relative_to(voice_path, project):
 
 
 def _analysis_transcript(voice_path, label, project):
-    """(transcrição `done`/`done_partial` de `analysis/` ou None, avisos); nunca hasheia o vídeo."""
+    """(`done`/`done_partial` transcript of `analysis/` or None, warnings); it never hashes the video."""
     from . import analysis
     from .analysis_contract import Invalid
 
     rel = _relative_to(voice_path, project)
     state, entry = analysis.match(project, rel) if rel is not None else ("absent", None)
     if state == "stale":
-        return None, [f"{label}: analysis/ é de outra versão do A-ROLL: rode analysis --action register"]
+        return None, [f"{label}: analysis/ is from another version of the A-ROLL: run analysis --action register"]
     if entry is None:
         return None, []
     try:
         doc = analysis.read_component(project, entry["media_id"], "transcript")
     except (ValueError, Invalid) as exc:
-        code = getattr(exc, "code", "ilegível")
-        return None, [f"{label}: transcrição de analysis/ inválida ({code}): legenda estimada"]
+        code = getattr(exc, "code", "not readable")
+        return None, [f"{label}: the transcript in analysis/ is not valid ({code}): the captions are estimated"]
     if doc is None or doc["status"] not in ("done", "done_partial"):
         return None, []
-    return doc, [f"{label}: transcrição de analysis/ parcial"] if doc["status"] == "done_partial" else []
+    return doc, [f"{label}: the transcript in analysis/ is partial"] if doc["status"] == "done_partial" else []
 
 
 def _analysis_words(voice_path, voice_duration_s, window, label, project):
-    """(palavras globais ou None, avisos) pela transcrição de `analysis/` da mesma mídia."""
+    """(global words or None, warnings) from the transcript of `analysis/` for the same media."""
     doc, warnings = _analysis_transcript(voice_path, label, project)
     if doc is None:
         return None, warnings
     if len(doc["words"]) > MAX_ANALYSIS_WORDS:
-        return None, [*warnings, f"{label}: transcrição de analysis/ com mais de {MAX_ANALYSIS_WORDS} palavras"]
-    # Palavra de duração zero (comum no whisper) não vira legenda: sai antes da conferência.
+        return None, [*warnings, f"{label}: the transcript in analysis/ has more than {MAX_ANALYSIS_WORDS} words"]
+    # A word with zero duration (common in whisper) does not become a caption: it is dropped before the check.
     spoken = [{k: w[k] for k in ("text", "start", "end")} for w in doc["words"] if w["end"] > w["start"]]
     data, problem = _validated(spoken, voice_duration_s)
     if problem is not None or data is None:
-        return None, [*warnings, f"{label}: transcrição de analysis/ inválida ({problem}): legenda estimada"]
+        return None, [
+            *warnings,
+            f"{label}: the transcript in analysis/ is not valid ({problem}): the captions are estimated",
+        ]
     if not data:
         return None, warnings
     words, dropped = _shifted(data, *window)
     if dropped:
-        warnings.append(f"{label}: {dropped} palavra(s) da transcrição de analysis/ passam do fim da cena")
+        warnings.append(f"{label}: {dropped} word(s) of the transcript in analysis/ go past the end of the scene")
     return words, warnings
 
 
 def timed_words(voice_path, voice_duration_s, window, label, project=None):
-    """(palavras em tempo global ou None, avisos) para a voz que toca na cena.
+    """(words in global time or None, warnings) for the voice that plays in the scene.
 
-    `window` = `(start_s, duration_s)` da cena no vídeo inteiro; `label` = id da cena;
-    `project` = raiz do projeto, para achar a transcrição de `analysis/` (sem ele, só o
-    sidecar vale). Sem nenhuma transcrição: `(None, [])` — a legenda é estimada, sem aviso.
+    `window` = `(start_s, duration_s)` of the scene in the whole video; `label` = id of the scene;
+    `project` = root of the project, to find the transcript of `analysis/` (without it, only the
+    sidecar counts). Without any transcript: `(None, [])`; the captions are estimated, with no warning.
     """
     voice_path = Path(voice_path)
     words, warnings = _sidecar_words(voice_path, voice_duration_s, window, label)

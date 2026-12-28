@@ -1,12 +1,12 @@
-"""O próximo passo acompanha o fluxo real, mesmo sem BRIEF.md, e nunca anda em círculo."""
+"""The next step follows the real flow, even without a BRIEF.md, and never goes in circles."""
 
 import json
 import tempfile
 import unittest
 from pathlib import Path
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
 from _media import skip_unless_ffmpeg, synth_video
 from _paths import suggested_argv
@@ -18,8 +18,8 @@ from getbrolls.guidance import next_action
 from getbrolls.ledger import Ledger
 from getbrolls.models import candidate
 
-PROJECT = "/tmp/projeto-sem-brief"
-NO_BRIEF_OPENING = "Antes de buscar qualquer coisa"
+PROJECT = "/tmp/project-without-brief"
+NO_BRIEF_OPENING = "Before I search for anything"
 
 
 def no_brief_state(**counts):
@@ -39,7 +39,7 @@ def no_brief_state(**counts):
 
 
 class NoBriefFollowsTheRealStage(unittest.TestCase):
-    """Sem BRIEF.md, `do` repetia "Antes de buscar..." até depois da entrega."""
+    """Without a BRIEF.md, `do` repeated "Before I search..." even after the delivery."""
 
     def test_an_empty_project_still_starts_with_the_brief(self):
         action = next_action(no_brief_state())
@@ -65,7 +65,7 @@ class NoBriefFollowsTheRealStage(unittest.TestCase):
         self.assertEqual("deliver", next_action(state)["step"])
 
     def test_a_preview_waiting_for_a_decision_outranks_the_missing_brief(self):
-        """Decisão humana pendente ganha, como em todo o resto da escada."""
+        """A pending human decision wins, as in all the rest of the ladder."""
         action = next_action(no_brief_state(candidates=3, previews=1, pending=1))
         self.assertEqual("approve", action["step"])
         self.assertTrue(action["blocking_human"])
@@ -76,8 +76,8 @@ class NoBriefFollowsTheRealStage(unittest.TestCase):
         self.assertNotEqual("init-brief", action["step"])
 
     def test_with_candidates_the_brief_suggestion_does_not_claim_nothing_was_searched(self):
-        # Antes da primeira aprovação o plano ainda ajuda a escolher; a frase só não
-        # pode dizer "antes de buscar" para quem já buscou.
+        # Before the first approval the plan still helps to choose; the sentence just cannot
+        # say "before I search" to someone who has already searched.
         action = next_action(no_brief_state(candidates=2))
         self.assertEqual("init-brief", action["step"])
         self.assertIn("/get-brolls:get-brolls-brief", action["for_human"])
@@ -98,20 +98,20 @@ class NoBriefDeliveryReadme(unittest.TestCase):
                 "--candidate",
                 cid,
                 "--by",
-                "Fixture Humano",
+                "reviewer",
                 "--channel",
                 "chat",
                 "--statement",
-                "Aprovo este trecho.",
+                "I approve this shot.",
                 project=root,
             )
             self.assertEqual("permit", run_cli("status", project=root)["summary"]["do"]["step"])
-            run_cli("permit", "--candidate", cid, "--evidence", "Vídeo sintético local", project=root)
+            run_cli("permit", "--candidate", cid, "--evidence", "Local synthetic video", project=root)
             run_cli("fetch", "--candidate", cid, project=root)
             run_cli("verify", project=root)
             delivered = run_cli("deliver", project=root)
             self.assertNotIn(NO_BRIEF_OPENING, delivered["summary"]["next"])
-            self.assertIn("Fluxo completo", delivered["summary"]["next"])
+            self.assertIn("All done", delivered["summary"]["next"])
             readme = (root / "entrega" / "README.md").read_text(encoding="utf-8")
             self.assertNotIn(NO_BRIEF_OPENING, readme)
             self.assertEqual("done", run_cli("status", project=root)["summary"]["do"]["step"])
@@ -124,7 +124,7 @@ def with_brief_state(**counts):
 
 
 class ApprovedItemsComeBeforeLeftoverPreviews(unittest.TestCase):
-    """Depois do `approve`, o próximo passo pedia prévia dos candidatos que sobraram."""
+    """After `approve`, the next step asked for a preview of the leftover candidates."""
 
     DOWNSTREAM: tuple[tuple[str, dict[str, int], int], ...] = (
         ("permit", {"approved": 1}, 0),
@@ -139,7 +139,7 @@ class ApprovedItemsComeBeforeLeftoverPreviews(unittest.TestCase):
                 with self.subTest(step=step, brief=factory.__name__):
                     state = factory(candidates=4, previews=1, **counts)
                     state.update(pending_preview=3, undelivered=undelivered)
-                    state.update(duration_unknown=3, inspect_candidate="youtube:sobra")
+                    state.update(duration_unknown=3, inspect_candidate="youtube:leftover")
                     self.assertEqual(step, next_action(state)["step"])
 
     def test_next_names_the_same_downstream_step(self):
@@ -148,47 +148,47 @@ class ApprovedItemsComeBeforeLeftoverPreviews(unittest.TestCase):
                 full = dict(no_brief_state(candidates=4, previews=1, **counts)["counts"])
                 phrase = status_next(full, 0, pending_preview=3, undelivered=undelivered)
                 self.assertIn(step, phrase)
-                self.assertNotIn("Gere prévias", phrase)
+                self.assertNotIn("Generate previews", phrase)
 
     def test_without_any_approval_leftovers_still_get_a_preview(self):
         state = with_brief_state(candidates=4, previews=0)
         state["pending_preview"] = 4
         self.assertEqual("preview", next_action(state)["step"])
         counts = dict(state["counts"])
-        self.assertIn("Gere prévias", status_next(counts, 0, pending_preview=4, undelivered=0))
+        self.assertIn("Generate previews", status_next(counts, 0, pending_preview=4, undelivered=0))
 
 
 LOCAL_BRIEF = {
     "version": 1,
     "video": {
-        "title": "Vídeo de teste",
-        "objective": "Conferir que o próximo passo avança",
-        "audience": "Testes",
+        "title": "Test video",
+        "objective": "Check that the next step moves forward",
+        "audience": "Tests",
         "delivery": {"format": "native", "duration_s": 30, "platform": "instagram"},
     },
     "rights": {"posture": "per_item_evidence", "stock_allowed": False, "notes": None},
     "defaults": {"allowed_sources": ["local"], "intent": "literal", "duration_hint_s": 3, "stock": False},
     "beats": [
         {
-            "id": "abertura",
-            "narration": "O padrão de teste aparece na tela.",
-            "target": "Padrão de teste colorido",
+            "id": "opening",
+            "narration": "The test pattern appears on the café screen.",
+            "target": "Colorful test pattern",
         }
     ],
 }
 
-# O que só o humano diria: o teste faz o papel dele e preenche os lugares em MAIÚSCULAS.
+# What only the human would say: the test plays that part and fills in the places in UPPERCASE.
 HUMAN_FILLS = {
-    '"FRASE EXATA DITA POR ELE"': "Aprovo este trecho para o vídeo.",
-    "NOME": "Fixture Humano",
-    "EVIDENCIA_REAL": "Vídeo sintético gerado localmente pelo teste",
+    '"THEIR EXACT WORDS"': "I approve this shot for the video.",
+    "NAME": "reviewer team",
+    "REAL_EVIDENCE": "Synthetic video generated locally by the test",
 }
 LADDER_ORDER = ("preview", "approve", "permit", "fetch", "verify", "deliver", "done")
 
 
 @skip_unless_ffmpeg
 class FollowingDoFinishesTheFlow(unittest.TestCase):
-    """Seguir `summary.do` ao pé da letra leva do candidato à entrega, sem voltar atrás."""
+    """Following `summary.do` to the letter goes from the candidate to the delivery, without going back."""
 
     def test_following_summary_do_reaches_done_and_never_repeats_a_step(self):
         parser = build_parser()
@@ -206,7 +206,7 @@ class FollowingDoFinishesTheFlow(unittest.TestCase):
                     rate=10,
                     pattern="testsrc" if name == "a.mp4" else "testsrc2",
                 )
-                run_cli("resolve", "--file", root / name, "--shot", "abertura", project=root)
+                run_cli("resolve", "--file", root / name, "--shot", "opening", project=root)
             seen = []
             for _ in range(12):
                 action = run_cli("status", project=root)["summary"]["do"]
@@ -216,20 +216,20 @@ class FollowingDoFinishesTheFlow(unittest.TestCase):
                 self.assertIn(action["step"], LADDER_ORDER, seen)
                 command = action["command"]
                 for placeholder, value in HUMAN_FILLS.items():
-                    command = command.replace(placeholder, quote_arg(value))  # aspas do SO, como a pessoa
+                    command = command.replace(placeholder, quote_arg(value))  # quoted for the OS, as the person would
                 argv = suggested_argv(command)
                 parser.parse_args(argv)
                 run_cli(*argv)
             self.assertEqual("done", seen[-1], seen)
             positions = [LADDER_ORDER.index(step) for step in seen]
-            # Cada degrau aparece uma vez e só para frente: nada de laço nem de volta.
+            # Each rung appears once and only forward: no loop and no going back.
             self.assertEqual(sorted(set(positions)), positions, seen)
             self.assertIn("permit", seen)
             self.assertEqual("permit", seen[seen.index("approve") + 1], seen)
 
 
 class InspectCommandCarriesTheBeat(unittest.TestCase):
-    """L-3: o `inspect` do degrau saía com `--query NARRACAO_OU_ALVO` mesmo com o beat no brief."""
+    """L-3: the `inspect` of the rung came out with `--query NARRATION_OR_TARGET` even with the beat in the brief."""
 
     def test_the_inspect_rung_uses_the_narration_of_the_candidates_beat(self):
 
@@ -242,13 +242,14 @@ class InspectCommandCarriesTheBeat(unittest.TestCase):
                 encoding="utf-8",
             )
             ledger = Ledger(tmp)
-            item = candidate("youtube", "abcdefghijk", "Sem duração", "https://www.youtube.com/watch?v=abcdefghijk")
-            item["id"] += ":shot:abertura"
-            item["shot"] = "abertura"
+            item = candidate("youtube", "abcdefghijk", "No duration", "https://www.youtube.com/watch?v=abcdefghijk")
+            item["id"] += ":shot:opening"
+            item["shot"] = "opening"
+            item["acquisition"].update(status="available", method="yt-dlp")
             ledger.save_many("fixture", [ledger.add(item)])
             action = run_cli("status", project=root)["summary"]["do"]
         self.assertEqual("inspect", action["step"])
-        self.assertNotIn("NARRACAO_OU_ALVO", action["command"])
+        self.assertNotIn("NARRATION_OR_TARGET", action["command"])
         argv = suggested_argv(action["command"])
         parsed = build_parser().parse_args(argv)
         self.assertEqual(LOCAL_BRIEF["beats"][0]["narration"], parsed.query)
@@ -256,7 +257,7 @@ class InspectCommandCarriesTheBeat(unittest.TestCase):
     def test_without_a_beat_the_placeholder_stays_for_the_agent_to_fill(self):
         state = with_brief_state(candidates=1)
         state.update(duration_unknown=1, inspect_candidate="youtube:abcdefghijk", pending_preview=1)
-        self.assertIn("NARRACAO_OU_ALVO", next_action(state)["command"])
+        self.assertIn("NARRATION_OR_TARGET", next_action(state)["command"])
 
 
 if __name__ == "__main__":

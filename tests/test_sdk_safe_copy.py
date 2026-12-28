@@ -1,4 +1,4 @@
-"""Abrir e copiar arquivo da pessoa pelo descritor, sem seguir link (`sdk.safe_copy`)."""
+"""Open and copy the person's file through the descriptor, without following links (`sdk.safe_copy`)."""
 
 import contextlib
 import logging
@@ -11,8 +11,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 from _posix import POSIX_OS, open_follows_links
 from _symlink import needs_symlink
 from test_sdk_loader import MANIFEST, LoaderTestCase
@@ -31,8 +31,8 @@ FD_DIR = Path("/dev/fd")
 
 @contextlib.contextmanager
 def swap_before_open(swap):
-    """Roda `swap` uma vez, logo antes da primeira abertura de `open_under`: a da raiz,
-    na descida por `dir_fd` (POSIX), ou a de `open_regular` onde ela não existe."""
+    """Runs `swap` once, right before the first open of `open_under`: the root, in the
+    descent by `dir_fd` (POSIX), or the open of `open_regular` where there is no such descent."""
     done = []
 
     def once():
@@ -64,8 +64,8 @@ class SafeCopyTestCase(unittest.TestCase):
     def setUp(self):
         self.base = Path(tempfile.mkdtemp(prefix="gb-safe-copy-"))
         self.addCleanup(shutil.rmtree, self.base, ignore_errors=True)
-        self.source = self.base / "som.wav"
-        self.source.write_bytes(b"onda sonora")
+        self.source = self.base / "sound.wav"
+        self.source.write_bytes(b"sound waves")
 
     def refused(self, reason, fn, *args, **kwargs):
         with self.assertRaises(UnsafeFileError) as caught:
@@ -78,31 +78,31 @@ class OpenRegularTests(SafeCopyTestCase):
     def test_regular_file_opens_with_its_stat(self):
         fd, info = safe_copy.open_regular(self.source)
         self.addCleanup(os.close, fd)
-        self.assertEqual(len(b"onda sonora"), info.st_size)
+        self.assertEqual(len(b"sound waves"), info.st_size)
         self.assertEqual(self.source.stat().st_ino, info.st_ino)
 
     def test_directory_and_missing_file_are_refused(self):
         with self.assertRaises(UnsafeFileError) as caught:
             safe_copy.open_regular(self.base)
-        # O Windows nem abre uma pasta com os.open; no POSIX ela abre e o fstat recusa.
+        # Windows does not even open a folder with os.open; on POSIX it opens and fstat refuses it.
         self.assertIn(caught.exception.reason, (safe_copy.NOT_REGULAR, safe_copy.OPEN_FAILED))
-        error = self.refused(safe_copy.OPEN_FAILED, safe_copy.open_regular, self.base / "nada.wav")
+        error = self.refused(safe_copy.OPEN_FAILED, safe_copy.open_regular, self.base / "missing.wav")
         self.assertEqual("FileNotFoundError", error.type_name)
 
     @needs_symlink
     def test_symlink_is_not_followed(self):
-        link = self.base / "atalho.wav"
+        link = self.base / "shortcut.wav"
         link.symlink_to(self.source)
         self.refused(safe_copy.OPEN_FAILED, safe_copy.open_regular, link)
 
-    @unittest.skipUnless(hasattr(os, "mkfifo"), "FIFO é POSIX")
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "FIFO is POSIX only")
     def test_fifo_is_refused_without_blocking(self):
-        fifo = self.base / "fila.wav"
+        fifo = self.base / "queue.wav"
         POSIX_OS.mkfifo(fifo)
         self.refused(safe_copy.NOT_REGULAR, safe_copy.open_regular, fifo)
 
     def test_hardlink_is_refused_unless_allowed(self):
-        os.link(self.source, self.base / "outro-nome.wav")
+        os.link(self.source, self.base / "other-name.wav")
         self.refused(safe_copy.LINKED, safe_copy.open_regular, self.source)
         fd, info = safe_copy.open_regular(self.source, single_link=False)
         os.close(fd)
@@ -116,28 +116,28 @@ class CopyFromFdTests(SafeCopyTestCase):
         return fd
 
     def test_copy_is_a_new_file_with_the_same_bytes(self):
-        target = self.base / "copia.wav"
+        target = self.base / "copy.wav"
         self.assertEqual(11, safe_copy.copy_from_fd(self.open(), target, cap=1024))
-        self.assertEqual(b"onda sonora", target.read_bytes())
+        self.assertEqual(b"sound waves", target.read_bytes())
         self.assertNotEqual(self.source.stat().st_ino, target.stat().st_ino)
         if POSIX:
             self.assertEqual(0o600, target.stat().st_mode & 0o777)
 
     def test_cap_counts_bytes_read_and_removes_the_partial_file(self):
-        target = self.base / "copia.wav"
+        target = self.base / "copy.wav"
         self.refused(safe_copy.TOO_BIG, safe_copy.copy_from_fd, self.open(), target, 4)
         self.assertFalse(target.exists())
 
     def test_existing_target_is_never_overwritten(self):
-        target = self.base / "copia.wav"
-        target.write_bytes(b"da pessoa")
+        target = self.base / "copy.wav"
+        target.write_bytes(b"from the person")
         self.refused(safe_copy.TARGET_EXISTS, safe_copy.copy_from_fd, self.open(), target, 1024)
-        self.assertEqual(b"da pessoa", target.read_bytes())
+        self.assertEqual(b"from the person", target.read_bytes())
 
     @needs_symlink
     def test_planted_link_at_the_target_is_not_followed(self):
-        planted = self.base / "plantado.wav"
-        target = self.base / "copia.wav"
+        planted = self.base / "planted.wav"
+        target = self.base / "copy.wav"
         target.symlink_to(planted)
         with self.assertRaises(UnsafeFileError):
             safe_copy.copy_from_fd(self.open(), target, 1024)
@@ -147,8 +147,8 @@ class CopyFromFdTests(SafeCopyTestCase):
     def test_a_dangling_link_is_refused_where_the_open_would_follow_it(self):
         # Windows has no O_NOFOLLOW and O_EXCL does not stop a dangling link: the link is
         # refused before the open, on every system, with the reason an existing name gets.
-        planted = self.base / "plantado.wav"
-        target = self.base / "copia.wav"
+        planted = self.base / "planted.wav"
+        target = self.base / "copy.wav"
         target.symlink_to(planted)
         with open_follows_links():
             self.refused(safe_copy.TARGET_EXISTS, safe_copy.copy_from_fd, self.open(), target, 1024)
@@ -157,13 +157,13 @@ class CopyFromFdTests(SafeCopyTestCase):
 
     @needs_symlink
     def test_a_link_to_a_file_is_refused_and_the_file_is_not_touched(self):
-        victim = self.base / "da-pessoa.wav"
-        victim.write_bytes(b"da pessoa")
-        target = self.base / "copia.wav"
+        victim = self.base / "from-the-person.wav"
+        victim.write_bytes(b"from the person")
+        target = self.base / "copy.wav"
         target.symlink_to(victim)
         with open_follows_links():
             self.refused(safe_copy.TARGET_EXISTS, safe_copy.copy_from_fd, self.open(), target, 1024)
-        self.assertEqual(b"da pessoa", victim.read_bytes())
+        self.assertEqual(b"from the person", victim.read_bytes())
 
 
 class RecheckTests(SafeCopyTestCase):
@@ -180,15 +180,15 @@ class RecheckTests(SafeCopyTestCase):
 
     def test_file_swapped_after_the_hit_is_refused(self):
         found = self.found()
-        swapped = self.base / "trocado.wav"
-        swapped.write_bytes(b"outro audio")
+        swapped = self.base / "swapped.wav"
+        swapped.write_bytes(b"other audio")
         swapped.replace(self.source)
         self.refused(safe_copy.CHANGED, safe_copy.recheck, self.source, *found)
 
     def test_changed_size_or_new_hardlink_is_refused(self):
         dev, ino, size = self.found()
         self.refused(safe_copy.CHANGED, safe_copy.recheck, self.source, dev, ino, size + 1)
-        os.link(self.source, self.base / "outro-nome.wav")
+        os.link(self.source, self.base / "other-name.wav")
         self.refused(safe_copy.LINKED, safe_copy.recheck, self.source, dev, ino, size)
 
 
@@ -196,16 +196,16 @@ class RootTests(SafeCopyTestCase):
     def setUp(self):
         super().setUp()
         self.base = self.base.resolve()
-        self.root = self.base / "acervo"
+        self.root = self.base / "archive"
         (self.root / "sub").mkdir(parents=True)
-        self.inner = self.root / "sub" / "eco.wav"
-        self.inner.write_bytes(b"eco")
+        self.inner = self.root / "sub" / "echo.wav"
+        self.inner.write_bytes(b"echo")
 
     def test_within_roots_compares_the_real_folders(self):
         self.assertTrue(safe_copy.within_roots(self.inner, [self.root]))
         self.assertFalse(safe_copy.within_roots(self.source, [self.root]))
-        self.assertFalse(safe_copy.within_roots(self.inner, [self.base / "nao-existe"]))
-        self.assertFalse(safe_copy.within_roots(self.root, [self.root]))  # a raiz em si não é um arquivo dentro dela
+        self.assertFalse(safe_copy.within_roots(self.inner, [self.base / "does-not-exist"]))
+        self.assertFalse(safe_copy.within_roots(self.root, [self.root]))  # the root itself is not a file inside it
 
     def test_open_under_accepts_a_file_inside(self):
         fd, info = safe_copy.open_under(self.inner, [self.root])
@@ -215,9 +215,9 @@ class RootTests(SafeCopyTestCase):
 
     @needs_symlink
     def test_folder_swapped_after_the_open_is_caught(self):
-        outside = self.base / "fora"
+        outside = self.base / "outside"
         outside.mkdir()
-        (outside / "eco.wav").write_bytes(b"outro eco")
+        (outside / "echo.wav").write_bytes(b"other echo")
 
         def swap():
             (self.root / "sub").rename(self.base / "sub-original")
@@ -227,7 +227,7 @@ class RootTests(SafeCopyTestCase):
             # Windows does not rename a folder with a file open inside it, so that swap cannot happen
             # there: the end state is built directly, with the descriptor on the file the path now reaches.
             swap()
-            fd, _ = safe_copy.open_regular(outside / "eco.wav")
+            fd, _ = safe_copy.open_regular(outside / "echo.wav")
         else:
             fd, _ = safe_copy.open_regular(self.inner)
             swap()
@@ -236,21 +236,21 @@ class RootTests(SafeCopyTestCase):
 
 
 class DescentTestCase(SafeCopyTestCase):
-    """Raiz com `sub/eco.wav` dentro e uma `sub/eco.wav` de fora, para trocar a pasta do meio."""
+    """Root with `sub/echo.wav` inside and another `sub/echo.wav` outside, to swap the folder in the middle."""
 
     def setUp(self):
         super().setUp()
         self.base = self.base.resolve()
-        self.root = self.base / "acervo"
+        self.root = self.base / "archive"
         (self.root / "sub").mkdir(parents=True)
-        self.inner = self.root / "sub" / "eco.wav"
-        self.inner.write_bytes(b"eco")
-        self.outside = self.base / "fora"
+        self.inner = self.root / "sub" / "echo.wav"
+        self.inner.write_bytes(b"echo")
+        self.outside = self.base / "outside"
         (self.outside / "sub").mkdir(parents=True)
-        (self.outside / "sub" / "eco.wav").write_bytes(b"de fora")
+        (self.outside / "sub" / "echo.wav").write_bytes(b"from outside")
 
     def swap_to_link(self):
-        """A pasta `sub` da raiz vira um link para a `sub` de fora."""
+        """The `sub` folder of the root becomes a link to the `sub` outside."""
         (self.root / "sub").rename(self.base / "sub-original")
         (self.root / "sub").symlink_to(self.outside / "sub")
 
@@ -259,32 +259,32 @@ class DescentTestCase(SafeCopyTestCase):
         (self.base / "sub-original").rename(self.root / "sub")
 
     def swap_root_to_link(self):
-        """A própria raiz vira um link para a pasta de fora (que também tem `sub/eco.wav`)."""
-        self.root.rename(self.base / "acervo-original")
+        """The root itself becomes a link to the folder outside (which also has `sub/echo.wav`)."""
+        self.root.rename(self.base / "archive-original")
         self.root.symlink_to(self.outside)
 
 
 class DescentTests(DescentTestCase):
-    """`open_under` no POSIX: desce da raiz uma pasta por vez, sem seguir link."""
+    """`open_under` on POSIX: it goes down from the root one folder at a time, without following links."""
 
-    @unittest.skipUnless(BY_COMPONENT, "a descida por dir_fd é do POSIX")
+    @unittest.skipUnless(BY_COMPONENT, "the descent by dir_fd is POSIX only")
     def test_a_root_swapped_for_a_link_before_the_call_is_refused(self):
         self.swap_root_to_link()
         self.refused(safe_copy.OUTSIDE, safe_copy.open_under, self.inner, [self.root])
 
-    @unittest.skipUnless(BY_COMPONENT, "a descida por dir_fd é do POSIX")
+    @unittest.skipUnless(BY_COMPONENT, "the descent by dir_fd is POSIX only")
     def test_a_root_swapped_for_a_link_right_before_it_is_opened_is_refused(self):
         real_open = safe_copy._open_at
 
         def swapping_open(name, flags, dir_fd=None):
             if dir_fd is None:
-                self.swap_root_to_link()  # depois da escolha da raiz, antes de abri-la
+                self.swap_root_to_link()  # after the root is chosen, before it is opened
             return real_open(name, flags, dir_fd)
 
         with patch.object(safe_copy, "_open_at", swapping_open):
             self.refused(safe_copy.OUTSIDE, safe_copy.open_under, self.inner, [self.root])
 
-    @unittest.skipUnless(BY_COMPONENT, "a descida por dir_fd é do POSIX")
+    @unittest.skipUnless(BY_COMPONENT, "the descent by dir_fd is POSIX only")
     def test_triple_swap_between_component_opens_is_refused(self):
         real_open = safe_copy._open_at
         opened = []
@@ -292,34 +292,34 @@ class DescentTests(DescentTestCase):
         def swapping_open(name, flags, dir_fd=None):
             opened.append(str(name))
             if name == "sub":
-                self.swap_to_link()  # 1: a pasta do meio vira link logo antes de abrir
+                self.swap_to_link()  # 1: the middle folder becomes a link right before the open
                 try:
                     return real_open(name, flags, dir_fd)
                 finally:
-                    self.swap_back()  # 2: volta a ser pasta antes de qualquer conferência
-                    self.swap_to_link()  # 3: e vira link de novo antes do arquivo
+                    self.swap_back()  # 2: it is a folder again before any check
+                    self.swap_to_link()  # 3: and it becomes a link again before the file
             return real_open(name, flags, dir_fd)
 
         with patch.object(safe_copy, "_open_at", swapping_open):
             self.refused(safe_copy.OUTSIDE, safe_copy.open_under, self.inner, [self.root])
         self.assertIn("sub", opened)
-        self.assertNotIn("eco.wav", opened)
+        self.assertNotIn("echo.wav", opened)
 
-    @unittest.skipUnless(BY_COMPONENT, "a descida por dir_fd é do POSIX")
+    @unittest.skipUnless(BY_COMPONENT, "the descent by dir_fd is POSIX only")
     def test_a_folder_swapped_after_it_was_opened_never_leads_outside(self):
         real_open = safe_copy._open_at
 
         def swapping_open(name, flags, dir_fd=None):
-            if name == "eco.wav":
-                self.swap_to_link()  # a pasta aberta já está presa pelo descritor
+            if name == "echo.wav":
+                self.swap_to_link()  # the open folder is already held by the descriptor
             return real_open(name, flags, dir_fd)
 
         with patch.object(safe_copy, "_open_at", swapping_open):
             fd, _ = safe_copy.open_under(self.inner, [self.root])
         self.addCleanup(os.close, fd)
-        self.assertEqual(b"eco", os.read(fd, 100))
+        self.assertEqual(b"echo", os.read(fd, 100))
 
-    @unittest.skipUnless(BY_COMPONENT, "a descida por dir_fd é do POSIX")
+    @unittest.skipUnless(BY_COMPONENT, "the descent by dir_fd is POSIX only")
     def test_a_root_replaced_before_it_is_opened_is_refused(self):
         real_open_root = safe_copy.open_root
 
@@ -341,9 +341,9 @@ class DescentTests(DescentTestCase):
             self.refused(safe_copy.OUTSIDE, safe_copy.open_under, self.inner, [self.root])
 
 
-@unittest.skipUnless(BY_COMPONENT and FD_DIR.is_dir(), "conta descritores por /dev/fd, na descida do POSIX")
+@unittest.skipUnless(BY_COMPONENT and FD_DIR.is_dir(), "counts descriptors through /dev/fd, in the POSIX descent")
 class DescriptorLeakTests(DescentTestCase):
-    """Nenhum ramo de `open_under` deixa descritor aberto (fora o que ele devolve)."""
+    """No branch of `open_under` leaves a descriptor open (except the one it returns)."""
 
     def open_fds(self):
         return len(list(FD_DIR.iterdir()))
@@ -359,17 +359,17 @@ class DescriptorLeakTests(DescentTestCase):
         self.assertEqual(before, self.open_fds())
 
     def test_every_refusal_and_the_success_close_what_they_opened(self):
-        (self.root / "sub" / "pasta.wav").mkdir()
-        (self.root / "sub" / "atalho.wav").symlink_to(self.inner)
-        os.link(self.root / "sub" / "eco.wav", self.root / "outro-nome.wav")
+        (self.root / "sub" / "folder.wav").mkdir()
+        (self.root / "sub" / "shortcut.wav").symlink_to(self.inner)
+        os.link(self.root / "sub" / "echo.wav", self.root / "other-name.wav")
         cases = {
             "success": (self.inner, {"single_link": False}),
             "linked": (self.inner, {}),
-            "outside": (self.outside / "sub" / "eco.wav", {}),
-            "missing_file": (self.root / "sub" / "nada.wav", {}),
-            "missing_folder": (self.root / "nada" / "eco.wav", {}),
-            "final_link": (self.root / "sub" / "atalho.wav", {}),
-            "not_regular": (self.root / "sub" / "pasta.wav", {}),
+            "outside": (self.outside / "sub" / "echo.wav", {}),
+            "missing_file": (self.root / "sub" / "missing.wav", {}),
+            "missing_folder": (self.root / "missing" / "echo.wav", {}),
+            "final_link": (self.root / "sub" / "shortcut.wav", {}),
+            "not_regular": (self.root / "sub" / "folder.wav", {}),
         }
         for label, (path, kwargs) in cases.items():
             with self.subTest(label):
@@ -377,13 +377,13 @@ class DescriptorLeakTests(DescentTestCase):
 
     @staticmethod
     def failing_at(call, calls):
-        """`_open_at` que recusa a `call`-ésima abertura (da âncora até o arquivo), anotando cada uma em `calls`."""
+        """`_open_at` that refuses open number `call` (from the anchor to the file) and notes each one in `calls`."""
         real_open = safe_copy._open_at
 
         def flaky_open(name, flags, dir_fd=None):
             calls.append(name)
             if len(calls) == call:
-                raise PermissionError("negado")
+                raise PermissionError("denied")
             return real_open(name, flags, dir_fd)
 
         return flaky_open
@@ -393,7 +393,7 @@ class DescriptorLeakTests(DescentTestCase):
         with patch.object(safe_copy, "_open_at", self.failing_at(0, opened)):
             fd, _ = safe_copy.open_under(self.inner, [self.root])
         os.close(fd)
-        self.assertEqual(["eco.wav", "sub"], opened[:-3:-1])
+        self.assertEqual(["echo.wav", "sub"], opened[:-3:-1])
         for call in range(1, len(opened) + 1):
             with self.subTest(call=call), patch.object(safe_copy, "_open_at", self.failing_at(call, [])):
                 self.assert_no_leak(lambda: safe_copy.open_under(self.inner, [self.root]))
@@ -427,7 +427,7 @@ class DescriptorLeakTests(DescentTestCase):
         self.assert_no_leak(lambda: safe_copy.open_under(self.inner, [self.root]))
 
     def test_a_check_that_raises_after_the_open_closes_the_file(self):
-        with patch.object(safe_copy, "_check_fd", side_effect=RuntimeError("falhou")):
+        with patch.object(safe_copy, "_check_fd", side_effect=RuntimeError("failed")):
             before = self.open_fds()
             with self.assertRaises(RuntimeError):
                 safe_copy.open_under(self.inner, [self.root])
@@ -439,11 +439,11 @@ class LocalFileSwapTests(LoaderTestCase):
         super().setUp()
         self.base = Path(tempfile.mkdtemp(prefix="gb-swap-")).resolve()
         self.addCleanup(shutil.rmtree, self.base, ignore_errors=True)
-        self.root, self.outside, self.work = self.base / "acervo", self.base / "fora", self.base / "work"
+        self.root, self.outside, self.work = self.base / "archive", self.base / "outside", self.base / "work"
         for folder in (self.root / "sub", self.outside / "sub", self.work):
             folder.mkdir(parents=True)
-        (self.root / "sub" / "praia.mp4").write_bytes(b"de dentro")
-        (self.outside / "sub" / "praia.mp4").write_bytes(b"de fora")
+        (self.root / "sub" / "beach.mp4").write_bytes(b"from inside")
+        (self.outside / "sub" / "beach.mp4").write_bytes(b"from outside")
         manifest = {**MANIFEST, "permissions": {**MANIFEST["permissions"], "paths": [str(self.root)]}}
         self.api = PluginApi(read_manifest(self.install(manifest)), Registry())
 
@@ -457,8 +457,8 @@ class LocalFileSwapTests(LoaderTestCase):
 
     def assert_refused_outside(self):
         with route_scope("demo", self.work), self.assertRaises(ProviderError) as caught:
-            self.api.local_file(self.root / "sub" / "praia.mp4")
-        self.assertIn("praia.mp4 está fora de permissions.paths", str(caught.exception))
+            self.api.local_file(self.root / "sub" / "beach.mp4")
+        self.assertIn("beach.mp4 is outside permissions.paths", str(caught.exception))
         self.assertEqual([], list(self.work.iterdir()))
 
     @needs_symlink
@@ -466,27 +466,27 @@ class LocalFileSwapTests(LoaderTestCase):
         with swap_before_open(self.swap_to_link):
             self.assert_refused_outside()
 
-    @unittest.skipUnless(BY_COMPONENT, "a descida por dir_fd é do POSIX")
+    @unittest.skipUnless(BY_COMPONENT, "the descent by dir_fd is POSIX only")
     def test_triple_swap_during_the_open_is_refused(self):
         real_open = safe_copy._open_at
 
         def swapping_open(name, flags, dir_fd=None):
             if name != "sub":
                 return real_open(name, flags, dir_fd)
-            self.swap_to_link()  # 1: a pasta do meio vira link logo antes de abrir
+            self.swap_to_link()  # 1: the middle folder becomes a link right before the open
             try:
                 return real_open(name, flags, dir_fd)
             finally:
-                self.swap_back()  # 2: volta a ser pasta para qualquer conferência depois
-                self.swap_to_link()  # 3: e vira link de novo antes do arquivo
+                self.swap_back()  # 2: it is a folder again for any later check
+                self.swap_to_link()  # 3: and it becomes a link again before the file
 
         with patch.object(safe_copy, "_open_at", swapping_open):
             self.assert_refused_outside()
 
 
 class AncestorTestCase(SafeCopyTestCase):
-    """`base/anc/root/sub/f.wav` dentro; `base/evil/root/sub/f.wav` de fora, com o mesmo
-    formato, para trocar uma pasta ACIMA da raiz (ou a própria raiz) por um link."""
+    """`base/anc/root/sub/f.wav` inside; `base/evil/root/sub/f.wav` outside, with the same
+    shape, to swap a folder ABOVE the root (or the root itself) for a link."""
 
     def setUp(self):
         super().setUp()
@@ -507,7 +507,7 @@ class AncestorTestCase(SafeCopyTestCase):
         (self.base / "anc-real").rename(self.anc)
 
     def read_under(self, path, roots):
-        """Bytes do arquivo aberto por `open_under`, ou o motivo da recusa."""
+        """Bytes of the file opened by `open_under`, or the reason for the refusal."""
         try:
             fd, _ = safe_copy.open_under(path, roots)
         except UnsafeFileError as exc:
@@ -518,9 +518,9 @@ class AncestorTestCase(SafeCopyTestCase):
             os.close(fd)
 
 
-@unittest.skipUnless(BY_COMPONENT, "a descida da âncora por dir_fd é do POSIX")
+@unittest.skipUnless(BY_COMPONENT, "the descent from the anchor by dir_fd is POSIX only")
 class AncestorTests(AncestorTestCase):
-    """A raiz já resolvida é aberta descendo de `/`: nenhuma pasta acima dela vira link."""
+    """The root, already resolved, is opened going down from `/`: no folder above it can become a link."""
 
     def test_open_root_walks_from_the_anchor_to_the_real_folder(self):
         fd = safe_copy.open_root(self.root)
@@ -528,9 +528,9 @@ class AncestorTests(AncestorTestCase):
         self.assertEqual(self.root.stat().st_ino, os.fstat(fd).st_ino)
 
     def test_a_link_missing_folder_or_file_on_the_way_is_outside(self):
-        self.refused(safe_copy.OUTSIDE, safe_copy.open_root, self.base / "nada" / "root")
+        self.refused(safe_copy.OUTSIDE, safe_copy.open_root, self.base / "missing" / "root")
         self.refused(safe_copy.OUTSIDE, safe_copy.open_root, self.target)
-        self.refused(safe_copy.OUTSIDE, safe_copy.open_root, Path("relativo"))
+        self.refused(safe_copy.OUTSIDE, safe_copy.open_root, Path("relative"))
         self.ancestor_to_link()
         self.refused(safe_copy.OUTSIDE, safe_copy.open_root, self.root)
 
@@ -561,10 +561,10 @@ class AncestorTests(AncestorTestCase):
         self.ancestor_to_link()
         self.assertEqual(safe_copy.OUTSIDE, self.read_under(self.target, [self.root]))
 
-    @unittest.skipUnless(FD_DIR.is_dir(), "conta descritores por /dev/fd")
+    @unittest.skipUnless(FD_DIR.is_dir(), "counts descriptors through /dev/fd")
     def test_every_root_walk_refusal_closes_what_it_opened(self):
         before = len(list(FD_DIR.iterdir()))
-        for root in (self.base / "nada" / "root", self.target):
+        for root in (self.base / "missing" / "root", self.target):
             with self.subTest(root=root.name), self.assertRaises(UnsafeFileError):
                 safe_copy.open_root(root)
         self.ancestor_to_link()
@@ -573,7 +573,7 @@ class AncestorTests(AncestorTestCase):
 
 
 class LocalFileRootTests(LoaderTestCase):
-    """`api.local_file` resolve as raízes uma vez só por instância."""
+    """`api.local_file` resolves the roots only once per instance."""
 
     def setUp(self):
         super().setUp()
@@ -595,7 +595,7 @@ class LocalFileRootTests(LoaderTestCase):
     def assert_refused(self):
         with self.assertRaises(ProviderError) as caught:
             self.copy()
-        self.assertIn("f.wav está fora de permissions.paths", str(caught.exception))
+        self.assertIn("f.wav is outside permissions.paths", str(caught.exception))
 
     @needs_symlink
     def test_a_root_swapped_for_a_link_between_calls_is_refused(self):
@@ -604,7 +604,7 @@ class LocalFileRootTests(LoaderTestCase):
         self.root.symlink_to(self.evil / "root")
         self.assert_refused()
 
-    @unittest.skipUnless(BY_COMPONENT, "a descida da âncora por dir_fd é do POSIX")
+    @unittest.skipUnless(BY_COMPONENT, "the descent from the anchor by dir_fd is POSIX only")
     def test_an_ancestor_swapped_for_a_link_between_calls_is_refused(self):
         self.assertEqual(b"INSIDE", self.copy())
         self.anc.rename(self.base / "anc-real")
@@ -612,7 +612,7 @@ class LocalFileRootTests(LoaderTestCase):
         self.assert_refused()
 
     def test_a_hardlink_is_copied_and_logged_without_the_path(self):
-        os.link(self.root / "sub" / "f.wav", self.base / "outro-nome.wav")
+        os.link(self.root / "sub" / "f.wav", self.base / "other-name.wav")
         with self.assertLogs("getbrolls.sdk", level="INFO") as cm:
             self.assertEqual(b"INSIDE", self.copy())
         joined = "\n".join(cm.output)
@@ -623,7 +623,7 @@ class LocalFileRootTests(LoaderTestCase):
     def test_a_single_name_file_is_not_logged_as_hardlink(self):
         with self.assertLogs("getbrolls.sdk", level="INFO") as cm:
             self.assertEqual(b"INSIDE", self.copy())
-            logging.getLogger("getbrolls.sdk").info("fim")
+            logging.getLogger("getbrolls.sdk").info("end")
         self.assertNotIn("plugin_path_hardlink", "\n".join(cm.output))
 
 

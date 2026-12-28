@@ -1,11 +1,11 @@
-"""Varredura de `entrega/`: apaga só o que o gerador escreveu e saiu do plano.
+"""Sweep of `entrega/`: deletes only what the generator wrote and is no longer in the plan.
 
-Separado de `delivery` para caber num módulo só o que decide "isto é nosso": os nomes
-que o gerador usa (e o `.part` de uma cópia que não terminou), o symlink que aponta
-para uma pasta de clipes do projeto, a confinação física dentro de `entrega/` antes de
-qualquer `unlink`/`rmdir` e, para a mídia, a prova de que o arquivo ainda é um clipe de
-`brolls/` (mesmo inode ou mesmos bytes): uma cópia que a pessoa editou nunca é apagada,
-e o `ORIGEM.md` dela fica junto.
+Separate from `delivery` so that one module alone holds what decides "this is ours". The place comes first: a name
+of the generator, one level down, in a beat folder (`slot_of`); the same name anywhere else is the person's. Then
+the proof that nobody changed the file: media is still a clip of `brolls/` (same inode or same bytes), a contact
+sheet is one that `deliver` left, an `ORIGEM.md` still has the mark of its own text, and a link leads into the clip
+folders. A file that fails the proof is never deleted, and the other files of its clip stay with it. Last, the
+physical place inside `entrega/` is checked before any `unlink`/`rmdir`.
 """
 
 import logging
@@ -15,29 +15,36 @@ import stat
 from collections import namedtuple
 from pathlib import Path
 
-from . import effects, labels, logs
-from ._paths import strict_is_dir
+from . import delivery_render, effects, labels, logs
+from ._paths import plain_name, strict_is_dir
 from .runtime import record_warning
 
 log = logs.get("delivery")
 
+# Derived folder, at the project root: next to `brolls/`, never inside it.
+DELIVERY_DIR = "entrega"
 INDEX = "README.md"
-# Só o que o gerador escreve pode ser apagado quando vira órfão.
-GENERATED = re.compile(r"^(ORIGEM(-\d+)?\.md|contact-sheet(-\d+)?\.[a-z0-9]+)$")
-BEAT_DIR_RE = re.compile(r"^\d{2}-[a-z0-9-]*$")
-# Sobra de uma cópia por `<destino>.part` que um kill à força (ou uma queda de energia)
-# não deixou terminar: nunca é obra da pessoa e nunca é o arquivo inteiro.
+# What the generator writes next to the media. A `contact-sheet.psd` is not one: previews are images.
+_ORIGIN_NAME = re.compile(r"ORIGEM(-\d+)?\.md")
+_SHEET_NAME = re.compile(r"contact-sheet(-\d+)?\.(?:jpe?g|png|webp)")
+# The number of the beat: two digits up to 99, three from 100 to 999. Never four: `2026-notes` belongs to the person.
+BEAT_DIR_RE = re.compile(r"^(?:\d{2}|[1-9]\d{2})-[a-z0-9-]*$")
+# Leftover of a copy through `<destination>.part` that a forced kill (or a power cut)
+# did not let finish: it is never the person's work and never the whole file.
 PART_SUFFIX = ".part"
-# Só no Windows o próprio link tem atributo somente-leitura que barra o `unlink`; no POSIX o modo de um link não conta.
+# The old file while the new one is put in its place (`delivery_slot`). One that a killed run left has the same proof
+# to pass as under its own name: the person may have saved it at that very moment.
+OLD_SUFFIX = ".old" + PART_SUFFIX
+# Only on Windows does a link have its own read-only attribute that blocks `unlink`; on POSIX its mode does not count.
 LINK_ATTRIBUTES = os.name == "nt"
 
 
 def thaw_unlink(path):
-    """Apaga o que este gerador congelou, inclusive no Windows.
+    """Delete what this generator froze, on Windows too.
 
-    `_freeze` tira o bit de escrita; no Windows isso vira o atributo somente-leitura
-    e `unlink` levanta `PermissionError`. Devolver a escrita antes é o único jeito de
-    `deliver` regenerar `entrega/` depois de um beat renomeado.
+    `_freeze` takes away the write bit; on Windows that becomes the read-only attribute
+    and `unlink` raises `PermissionError`. Giving write access back first is the only way for
+    `deliver` to generate `entrega/` again after a beat is renamed.
     """
     path = Path(path)
     with effects.op("fs.unlink", path) as first:
@@ -45,11 +52,11 @@ def thaw_unlink(path):
             path.unlink()
             return
         except PermissionError:
-            # Somente leitura (Windows): a tentativa falha como esperado e a de baixo, degelada, apaga.
+            # Read-only (Windows): this attempt fails as expected and the one below, thawed, deletes.
             first.skip(fallback="eacces")
     with effects.op("fs.unlink", path):
-        # `chmod` segue o link: num link, devolveria a escrita ao clipe de `brolls/` e ninguém a tiraria
-        # de novo. O link é degelado nele mesmo (`_thaw_link`), sem chegar ao clipe.
+        # `chmod` follows the link: on a link, it would give write access back to the clip in `brolls/` and nobody
+        # would take it away again. The link itself is thawed (`_thaw_link`), without reaching the clip.
         # lenient: link test of the path being thawed; a stat failure falls to the chmod/unlink below
         if not path.is_symlink():
             path.chmod(stat.S_IWRITE | stat.S_IREAD)
@@ -59,10 +66,10 @@ def thaw_unlink(path):
 
 
 def _thaw_link(path):
-    """Tira o somente-leitura do próprio link no Windows, sem seguir até o clipe de `brolls/`.
+    """Take the read-only attribute off the link itself on Windows, without following it to the clip in `brolls/`.
 
-    No Windows antes da 3.13 o `chmod` age no próprio link (é assim que `_freeze` o deixou somente-leitura,
-    e o atributo barra o `unlink`); da 3.13 em diante ele segue o link, e `follow_symlinks=False` o mantém no link.
+    On Windows before 3.13, `chmod` acts on the link itself (that is how `_freeze` left it read-only, and the
+    attribute blocks `unlink`); from 3.13 on it follows the link, and `follow_symlinks=False` keeps it on the link.
     """
     if os.chmod in os.supports_follow_symlinks:
         path.chmod(stat.S_IWRITE | stat.S_IREAD, follow_symlinks=False)
@@ -71,14 +78,14 @@ def _thaw_link(path):
 
 
 def unlink_keeping_mode(dest, src):
-    """Apaga o nome `dest` do mesmo inode de `src` sem destravar o clipe.
+    """Delete the name `dest`, of the same inode as `src`, without unlocking the clip.
 
-    No Windows, `unlink` de um somente-leitura falha e `thaw_unlink` devolve a escrita
-    ao inode antes de apagar — e o inode é o do clipe em `brolls/`. O modo dele volta
-    ao que era; sem isso, o clipe deixaria de estar congelado e o `export` passaria a
-    cloná-lo em vez de ligar. Volta também quando o `unlink` falha de novo depois do
-    degelo (o editor segura o arquivo aberto) ou um Ctrl+C cai no meio: o nome em
-    `entrega/` que ficou é o mesmo inode, e nada pode deixá-lo editável.
+    On Windows, `unlink` of a read-only file fails and `thaw_unlink` gives write access back
+    to the inode before it deletes, and that inode is the one of the clip in `brolls/`. The mode
+    of the clip goes back to what it was; without that, the clip would no longer be frozen and `export`
+    would start to clone it instead of linking it. It also goes back when `unlink` fails again after the
+    thaw (the editor holds the file open) or a Ctrl+C lands in the middle: the name that stayed
+    in `entrega/` is the same inode, and nothing may leave it editable.
     """
     try:
         mode = stat.S_IMODE(src.stat().st_mode)
@@ -93,25 +100,25 @@ def unlink_keeping_mode(dest, src):
 
 
 def _restore_mode(src, mode):
-    """Devolve `mode` a `src` se ele mudou; a falha vira aviso, nunca a exceção de quem chamou."""
+    """Give `mode` back to `src` if it changed; a failure becomes a warning, never the exception of the caller."""
     try:
         if stat.S_IMODE(src.stat().st_mode) != mode:
             src.chmod(mode)
     except OSError as exc:
         record_warning(
             "DELIVERY_FREEZE_FAILED",
-            f"Não consegui devolver o modo somente-leitura de {labels.shown(src)} ({labels.reason(exc)}): o clipe em "
-            "brolls/ ficou editável.",
+            f"Could not make {labels.shown(src)} read-only again ({labels.reason(exc)}): the collected clip "
+            "stayed editable.",
         )
 
 
-def _symlink_targets_brolls(path, brolls_root):
-    """Um symlink só é nosso quando aponta para um clipe dentro do `brolls/` deste projeto.
+def targets_brolls(path, brolls_root):
+    """A symlink is only ours when it points to a clip inside the `brolls/` of this project.
 
-    `brolls_root` é uma pasta ou uma lista delas: no layout 1 o clipe mora em `broll/`,
-    irmã de `brolls/`, e o link para lá também é do gerador. Um link que a pessoa criou
-    (para a própria mídia, um atalho, outra pasta) não bate com isso e não pode ser
-    tratado como órfão do gerador.
+    `brolls_root` is a folder or a list of them: in layout 1 the clip lives in `broll/`,
+    a sibling of `brolls/`, and the link to it is also from the generator. A link that the person
+    created (to their own media, a shortcut, another folder) does not match this and must not be
+    treated as an orphan of the generator.
     """
     roots = (brolls_root,) if isinstance(brolls_root, (str, Path)) else tuple(brolls_root or ())
     try:
@@ -122,42 +129,49 @@ def _symlink_targets_brolls(path, brolls_root):
     return any(target == real or real in target.parents for real in reals)
 
 
-def media_tail(name, folder):
-    """O `-N` de uma mídia do gerador (`<pasta do beat>[-N].<ext>`): `""` na primeira, `None` se não é mídia."""
+def is_origin(rel):
+    """Is `<beat folder>/<file>` the name of an `ORIGEM.md`?"""
+    return bool(_ORIGIN_NAME.fullmatch(rel.rpartition("/")[2]))
+
+
+def is_sheet(rel):
+    """Is `<beat folder>/<file>` the name of a contact sheet?"""
+    return bool(_SHEET_NAME.fullmatch(rel.rpartition("/")[2]))
+
+
+def slot_of(rel):
+    """(beat folder, `-N`) of a path that has a name of the generator, `""` for the first clip; otherwise `None`.
+
+    Only `<beat folder>/<file>`, one level down: the media repeats the name of the folder. A note that the person left
+    there, and a copy of the whole folder in another place, match none of this and are preserved.
+    """
+    folder, _, name = rel.partition("/")
     if not BEAT_DIR_RE.match(folder):
         return None
-    found = re.fullmatch(re.escape(folder) + r"(-\d+)?\.[A-Za-z0-9]+", name)
-    return None if found is None else found.group(1) or ""
+    media = re.compile(re.escape(folder) + r"(-\d+)?\.[A-Za-z0-9]+")
+    found = _ORIGIN_NAME.fullmatch(name) or _SHEET_NAME.fullmatch(name) or media.fullmatch(name)
+    return (folder, found.group(1) or "") if found else None
 
 
-def _ours(rel, path, owned, brolls_root):
-    """Só é órfão o que este gerador escreveu; o resto é da pessoa e fica.
+def delivered_name(c):
+    """`<beat folder>/<file>`: where the record of `c` says that its media is inside `entrega/`; otherwise `None`.
 
-    Reconhecemos três assinaturas: um caminho que o próprio manifesto registra em
-    `c["delivery"]`, os nomes que o gerador usa (`README.md`, `ORIGEM*.md`,
-    `contact-sheet*.*` e a mídia, que repete o nome da pasta do beat — também com o
-    `.part` de uma cópia interrompida) e, só quando o nome já bateu com uma dessas
-    assinaturas, um symlink que resolve para dentro de `brolls/`. Um bilhete — ou um
-    link — que a pessoa deixou dentro da pasta não casa com nada disso e é preservado.
+    Only the shape that `deliver` writes counts: a record that leads anywhere else (a manifest written by hand, or that
+    came with the folder of another person) names nothing that may be read, kept or removed.
     """
-    if rel in owned or rel == INDEX:
-        return True
-    name = path.name.removesuffix(PART_SUFFIX)
-    name_matches = bool(GENERATED.match(name)) or media_tail(name, path.parent.name) is not None
-    if not name_matches:
-        return False
-    # lenient: link test of a swept entry, which the sweep already stat'ed with strict_is_dir
-    if path.is_symlink():
-        return _symlink_targets_brolls(path, brolls_root)
-    return True
+    record = c.get("delivery")
+    value = record.get("path") if isinstance(record, dict) else None
+    top, _, rel = value.partition("/") if isinstance(value, str) else ("", "", "")
+    folder, _, name = rel.partition("/")
+    return rel if top == DELIVERY_DIR and plain_name(folder) and plain_name(name) else None
 
 
 def confined(path, real_root):
-    """A exclusão só é segura quando o local real de `path` está dentro de `real_root`.
+    """Deleting is only safe when the real location of `path` is inside `real_root`.
 
-    `entrega/` em si já foi recusada como symlink em `build_delivery`, mas uma pasta de
-    beat marcada à mão como link ainda poderia levar `rglob` para fora do projeto — esta
-    checagem confirma o caminho físico antes de qualquer `unlink`/`rmdir`.
+    `entrega/` itself was already refused as a symlink in `build_delivery`, but a beat folder
+    turned into a link by hand could still take `rglob` out of the project: this
+    check confirms the physical path before any `unlink`/`rmdir`.
     """
     try:
         parent_real = path.parent.resolve()
@@ -167,14 +181,14 @@ def confined(path, real_root):
 
 
 class Pristine:
-    # Um predicado com cache: só lê disco quando há o que conferir.
-    """Diz se um arquivo de `entrega/` ainda é um dos arquivos coletados (`sources`).
+    # A predicate with a cache: it only reads the disk when there is something to check.
+    """Say whether a file in `entrega/` is still one of the collected files (`sources`).
 
-    Mesmo inode (hardlink) ou mesmos bytes (sha256) que algum deles: apagar não perde
-    nada, o original continua em `brolls/`. `sources` só é percorrido na primeira
-    pergunta (pode ser um gerador que lista as pastas de clipe), o sha de cada original
-    só é calculado quando o tamanho bate, e uma vez só. A varredura pergunta pelos
-    órfãos; o `deliver`, pelo arquivo planejado que ainda é de outra revisão.
+    Same inode (hardlink) or same bytes (sha256) as one of them: deleting loses
+    nothing, the original is still in `brolls/`. `sources` is only walked on the first
+    question (it can be a generator that lists the clip folders), and the sha of each original
+    is only computed when the size matches, and only once. The sweep asks about the
+    orphans; `deliver`, about the planned file that is still from another revision.
     """
 
     def __init__(self, sources):
@@ -204,7 +218,7 @@ class Pristine:
         return self.match(path) is not None
 
     def match(self, path):
-        """`(original, mesmo_inode)` do arquivo coletado que `path` ainda é; senão `None`."""
+        """`(original, same_inode)` of the collected file that `path` still is; otherwise `None`."""
         from .ledger import digest
 
         try:
@@ -220,36 +234,35 @@ class Pristine:
             return next(((source, False) for source in same_size if mine == self._digest_of(source)), None)
         # lenient: without reading the file there is no proof it is ours: kept, never removed
         except OSError:
-            # Sem conseguir ler, não há prova de que é nosso: fica.
+            # Without being able to read it, there is no proof that it is ours: it stays.
             return None
 
 
-# `linked`: {caminho: clipe} da mídia fora do plano que ainda é hardlink de um clipe de `brolls/`.
-_SweepContext = namedtuple("_SweepContext", "expected dry_run owned brolls_root real_root pristine linked gone")
+# `owned`: what the manifest says that was delivered, media and contact sheets.
+# `known_sheet(path)`: is it a contact sheet that `deliver` left there?
+# `linked`: {path: clip} of the media outside the plan that is still a hardlink of a clip in `brolls/`.
+_SweepContext = namedtuple(
+    "_SweepContext", "expected dry_run owned brolls_root real_root pristine known_sheet linked gone"
+)
 
 
 def _is_empty(path, rel, ctx):
-    """A pasta está vazia, ou ficará: no ensaio nada sai do disco, então vale o que o ensaio já marcou para sair."""
+    """The folder is empty, or will be: a dry run removes nothing, so what it already marked as gone counts."""
     if not ctx.dry_run:
         return not any(path.iterdir())
     return all(f"{rel}/{child.name}" in ctx.gone for child in path.iterdir())
 
 
 def _sweep_empty_directory(path, rel, ctx):
-    """One orphaned-beat-directory candidate for `_sweep`: `"removed"`, `"kept"`, or
-    `None` (not a candidate at all — same gate `_sweep` used to apply inline).
+    """One empty folder: `"removed"`, `"kept"` or `None` (not a candidate at all).
 
-    A symlinked "directory" needs its own removal path: `rmdir` on a symlink to an
-    empty directory raises `NotADirectoryError` on POSIX, and blindly removing it
-    could take someone else's folder with it. It is only `unlink()`'d (never
-    `rmdir()`'d) when the same rules that already cover a symlinked FILE — `_ours`
-    and `_symlink_targets_brolls` — recognize it as this generator's own; otherwise
-    it is foreign and stays. A real empty directory that fails to `rmdir`
-    (permissions, a race) is left in place and reported as a warning, never an
-    aborted delivery.
+    Only the folder of a beat that this sweep emptied, or that the manifest names: an empty folder that the person
+    made is theirs, whatever its name, and so is a link (the generator never makes a folder that is a link). A folder
+    that fails to `rmdir` (permissions, a race) is left in place and reported as a warning, never an aborted delivery.
     """
     if not (
-        BEAT_DIR_RE.match(path.name)
+        "/" not in rel
+        and BEAT_DIR_RE.match(rel)
         and _is_empty(path, rel, ctx)
         and rel not in ctx.expected
         and confined(path, ctx.real_root)
@@ -257,113 +270,127 @@ def _sweep_empty_directory(path, rel, ctx):
         return None
     # lenient: link test of a swept entry, which the sweep already stat'ed with strict_is_dir
     if path.is_symlink():
-        if not _ours(rel, path, ctx.owned, ctx.brolls_root):
-            return "kept"
-        if not ctx.dry_run:
-            thaw_unlink(path)
-        return "removed"
+        return "kept"
+    if not any(name.startswith(rel + "/") for name in (*ctx.gone, *ctx.owned)):
+        return None
     if not ctx.dry_run:
         try:
             effects.rmdir(path)
         except OSError as exc:
             record_warning(
                 "DELIVERY_SWEEP_RMDIR_FAILED",
-                f"Não consegui apagar a pasta vazia {labels.shown(path)} ({labels.reason(exc)}); "
-                "ela continua em entrega/.",
+                f"Could not delete the empty folder {labels.shown(path)} ({labels.reason(exc)}); "
+                "it is still in entrega/.",
             )
             return None
     return "removed"
 
 
-def _mirrors_a_clip(rel, path, owned):
-    """Mídia entregue (arquivo comum, não link): espelha um clipe de `brolls/` e só sai se ainda for igual a ele.
-
-    Contact sheet e `ORIGEM.md` são derivados que o gerador refaz — o `preview` regrava o
-    sheet no mesmo caminho, com inode novo, e o antigo em `entrega/` vira só uma prévia
-    velha: saem pelo nome, como sempre.
-    """
-    # lenient: link test of a swept entry, which the sweep already stat'ed with strict_is_dir
-    if path.is_symlink():
+def _known(path, ctx):
+    """`ctx.known_sheet(path)`; a sheet that cannot be read is not proved to be ours."""
+    try:
+        return ctx.known_sheet is not None and ctx.known_sheet(path)
+    except OSError:
         return False
-    return rel in owned or media_tail(path.name, path.parent.name) is not None
 
 
 def _verdict(path, rel, ctx):
-    """Um arquivo fora do plano, só lendo: `"remove"`, `"kept"` (da pessoa) ou `"edited"` (nosso, mas mudado)."""
-    if not (_ours(rel, path, ctx.owned, ctx.brolls_root) and confined(path, ctx.real_root)):
+    """A file outside the plan, reading only: `"remove"`, `"kept"` (the person's) or `"edited"` (ours, but changed)."""
+    whole = rel.removesuffix(OLD_SUFFIX)
+    copying = whole == rel and rel.endswith(PART_SUFFIX)
+    whole = whole.removesuffix(PART_SUFFIX)
+    if not (rel in ctx.owned or slot_of(whole)) or not confined(path, ctx.real_root):
         return "kept"
-    if path.name.endswith(PART_SUFFIX):
-        # Cópia que não terminou: apagar não perde nada, o arquivo inteiro nunca chegou aqui.
-        return "remove"
-    if _mirrors_a_clip(rel, path, ctx.owned):
-        match = ctx.pristine.match(path)
-        if match is None:
-            return "edited"
-        clip, same_inode = match
+    changed = "edited" if rel in ctx.owned else "kept"
+    # lenient: link test of a swept entry, which the sweep already stat'ed with strict_is_dir
+    if path.is_symlink():
+        ours = targets_brolls(path, ctx.brolls_root)
+    elif copying:
+        # A copy that did not finish: deleting loses nothing.
+        ours = True
+    elif is_origin(whole):
+        ours, changed = delivery_render.untouched(path, delivery_render.ORIGIN_TYPE), "kept"
+    elif is_sheet(whole):
+        # With no record that says that `deliver` left one here, a changed one is a file of the person.
+        ours = _known(path, ctx)
+    else:
+        clip, same_inode = ctx.pristine.match(path) or (None, False)
+        ours, changed = clip is not None, "edited" if whole == rel else "kept"
         if same_inode:
-            # Apagar este nome não pode destravar o clipe que compartilha o inode.
+            # Deleting this name must not unlock the clip that shares the inode.
             ctx.linked[rel] = clip
-    return "remove"
-
-
-def _origins_beside(edited):
-    """O `ORIGEM[-N].md` de cada mídia editada: fica com ela, com a origem e as condições de uso."""
-    found = set()
-    for rel in edited:
-        folder, _, name = rel.rpartition("/")
-        tail = media_tail(name, folder.rpartition("/")[2])
-        if tail is not None:
-            found.add(f"{folder}/ORIGEM{tail}.md")
-    return found
+    return "remove" if ours else changed
 
 
 def _verdicts(paths, ctx):
-    """{caminho: veredito} de cada arquivo fora do plano, só lendo.
+    """{path: verdict} of each file outside the plan, reading only.
 
-    Vem antes de qualquer `unlink`: na ordem reversa o `ORIGEM.md` aparece antes da
-    mídia, e ele fica (`"kept"`) quando a mídia ao lado é uma cópia editada.
+    It comes before any `unlink`: a clip whose media or contact sheet the person edited keeps all its files
+    (`"kept"`), with the origin and the conditions of use.
     """
     found = {
         rel: _verdict(path, rel, ctx) for path, rel in paths if rel not in ctx.expected and not strict_is_dir(path)
     }
-    beside = _origins_beside(rel for rel, verdict in found.items() if verdict == "edited")
-    return {rel: "kept" if verdict == "remove" and rel in beside else verdict for rel, verdict in found.items()}
+    whole = {slot_of(rel) for rel, verdict in found.items() if verdict == "edited"} - {None}
+    return {rel: "kept" if verdict == "remove" and slot_of(rel) in whole else verdict for rel, verdict in found.items()}
 
 
-def _remove(path, linked):
-    """Apaga um arquivo fora do plano; o hardlink de um clipe (`linked`) sai sem destravar o clipe."""
-    if linked is None:
-        thaw_unlink(path)
-    else:
-        unlink_keeping_mode(path, linked)
+def _remove(path, rel, ctx):
+    """Delete a file outside the plan: `"removed"`, or `"kept"` with a warning when the system refuses."""
+    linked = ctx.linked.get(rel)
+    try:
+        if ctx.dry_run:
+            pass
+        elif linked is None:
+            thaw_unlink(path)
+        else:
+            unlink_keeping_mode(path, linked)
+    except OSError as exc:
+        record_warning(
+            "DELIVERY_SWEEP_UNLINK_FAILED",
+            f"Could not delete {labels.shown(path)}, which is no longer in the delivery plan ({labels.reason(exc)}). "
+            "If it is open in an editor, close it and run `deliver` again.",
+        )
+        return "kept"
+    return "removed"
+
+
+def _delete(paths, verdicts, ctx):
+    """Delete what may go, the media of each clip first: when it cannot be deleted, its origin and its sheet stay."""
+    files = [(path, rel) for path, rel in paths if verdicts.get(rel) == "remove"]
+    stuck = set()
+    for path, rel in sorted(files, key=lambda item: is_sheet(item[1]) or is_origin(item[1])):
+        slot = slot_of(rel)
+        verdicts[rel] = "kept" if slot and slot in stuck else _remove(path, rel, ctx)
+        if verdicts[rel] == "kept":
+            stuck.add(slot)
 
 
 def sweep(  # noqa: PLR0913 - one input per rule the sweep applies
-    root, expected, dry_run, owned=(), brolls_root=None, *, sources=(), edited=None
-):  # pylint: disable=too-many-arguments
-    """Apaga só o que este gerador escreveu e que deixou de existir no plano.
+    root, expected, dry_run, owned=(), brolls_root=None, *, sources=(), edited=None, known_sheet=None
+):  # pylint: disable=too-many-arguments,too-many-locals
+    """Delete only what this generator wrote and is no longer in the plan.
 
-    `sources` são os clipes de `brolls/` que a mídia de `entrega/` pode espelhar. Mídia
-    com nome do gerador só sai se ainda for um deles, pelo inode ou pelos bytes; a que a
-    pessoa editou fica em `kept`, com o `ORIGEM.md` ao lado, e, se `edited` for uma
-    lista, entra nela também, para quem chama tratar como conflito.
+    `sources` are the clips in `brolls/` that the media in `entrega/` can mirror. Media
+    with a name of the generator only goes if it is still one of them, by inode or by bytes; the one
+    that the person edited stays in `kept`, with the other files of its clip, and, if `edited` is a
+    list, goes into it too, so that the caller can treat it as a conflict. `known_sheet` says whether a
+    contact sheet is one that `deliver` left; `owned` is what the manifest says that was delivered.
     """
     removed, kept = [], []
     if not strict_is_dir(root):
         return removed, kept
-    ctx = _SweepContext(expected, dry_run, set(owned), brolls_root, root.resolve(), Pristine(sources), {}, set())
+    ctx = _SweepContext(
+        expected, dry_run, set(owned), brolls_root, root.resolve(), Pristine(sources), known_sheet, {}, set()
+    )
     paths = [(path, path.relative_to(root).as_posix()) for path in sorted(root.rglob("*"), reverse=True)]
     verdicts = _verdicts(paths, ctx)
+    _delete(paths, verdicts, ctx)
     for path, rel in paths:
-        if rel in verdicts:
-            outcome = verdicts[rel]
-            if outcome == "remove":
-                if not dry_run:
-                    _remove(path, ctx.linked.get(rel))
-                outcome = "removed"
-        elif rel in expected or not strict_is_dir(path):
-            continue
-        else:
+        outcome = verdicts.get(rel)
+        if not outcome:
+            if rel in expected or not strict_is_dir(path):
+                continue
             outcome = _sweep_empty_directory(path, rel, ctx)
         if outcome == "removed":
             removed.append(rel)

@@ -2,10 +2,10 @@
  "schema": "getbrolls.golden_accepted/1",
  "items": [
   {
-   "id": "caminho-da-maquina",
-   "lista": "acrescimo",
-   "accepted_at": "2026-10-10",
-   "diferencas_sha256": "80eb641ec9a9a6da3e438770f6b7f3a059fb850cb34de428bcc3c65a918a6292",
+   "id": "machine-path",
+   "list": "addition",
+   "accepted_at": "2026-12-27",
+   "differences_sha256": "534d5a8d531ab12c0df429fd47912b044c650209e3d8019af847f73e150a52dc",
    "match": [
     {
      "case": "fluxo/browser_plan",
@@ -23,111 +23,111 @@
      "case": "fluxo/browser_plan",
      "where": "stdout/json/instructions/0",
      "kind": "changed",
-     "new": "Rode os comandos na pasta do projeto (cwd)."
+     "new": "Run the commands in the project folder (cwd)."
     },
     {
      "case": "fluxo/browser_plan",
      "where": "stdout/json/instructions/1",
      "kind": "changed",
-     "new": "Execute open/resize e leia snapshot antes de interagir."
+     "new": "Run open/resize and read the snapshot before you interact."
     },
     {
      "case": "fluxo/browser_plan",
      "where": "stdout/json/instructions/2",
      "kind": "changed",
-     "new": "Confirme manchete, data, autor, URL e conteúdo carregado."
+     "new": "Confirm the headline, the date, the author, the URL and that the content loaded."
     },
     {
      "case": "fluxo/browser_plan",
      "where": "stdout/json/instructions/3",
      "kind": "changed",
-     "new": "Se necessário, interaja por refs do snapshot e tire novo snapshot."
+     "new": "If you need to, interact through the refs of the snapshot and take a new snapshot."
     },
     {
      "case": "fluxo/browser_plan",
      "where": "stdout/json/instructions/4",
      "kind": "changed",
-     "new": "Captura não passa por paywall/login nem autentica autoria automaticamente."
+     "new": "A capture does not get past a paywall/login and does not confirm the authorship by itself."
     },
     {
      "case": "fluxo/browser_plan",
      "where": "stdout/json/instructions/5",
      "kind": "changed",
-     "new": "Importe PNG com resolve --file --asset-type news_screenshot --source-url URL --title TITULO --captured-at ISO --shot ID."
+     "new": "Import the PNG with resolve --file --asset-type news_screenshot --source-url URL --title TITLE --captured-at ISO --shot ID."
     },
     {
      "case": "fluxo/browser_plan",
      "where": "stdout/json/instructions/6",
      "kind": "added",
-     "new": "Preview, revisão humana, permit e fetch continuam obrigatórios."
+     "new": "Preview, human review, permit and fetch are still required."
     },
     {
      "case": "fluxo/deliver",
      "where": "stdout/json/summary/line",
      "kind": "changed",
-     "new": "Organizei 1 trecho em 1 pasta dentro de <projeto>/entrega."
+     "new": "Organized 1 clip in 1 folder inside <project>/entrega."
     },
     {
      "case": "fluxo/deliver_dry",
      "where": "stdout/json/summary/line",
      "kind": "changed",
-     "new": "Organizaria 1 trecho em 1 pasta dentro de <projeto>/entrega."
+     "new": "Would organize 1 clip in 1 folder inside <project>/entrega."
     },
     {
      "case": "fluxo/err_library_locked",
      "where": "appends/work/proj/brolls/diagnostics.jsonl/0/message",
      "kind": "changed",
-     "new": "$GB_HOME/library/index.lock está travado há tempo demais por outro getbrolls. Espere a outra execução terminar ou apague esse arquivo."
+     "new": "$GB_HOME/library/index.lock has been locked for too long by another getbrolls. Wait for the other run to finish or delete that file."
     },
     {
      "case": "fluxo/err_library_locked",
      "where": "appends/work/proj/brolls/diagnostics.jsonl/0/repr",
      "kind": "changed",
-     "new": "LockedError('$GB_HOME/library/index.lock está travado há tempo demais por outro getbrolls. Espere a outra execução terminar ou apague esse arquivo.')"
+     "new": "LockedError('$GB_HOME/library/index.lock has been locked for too long by another getbrolls. Wait for the other run to finish or delete that file.')"
     },
     {
      "case": "fluxo/err_library_locked",
      "where": "stderr/json/error",
      "kind": "changed",
-     "new": "$GB_HOME/library/index.lock está travado há tempo demais por outro getbrolls. Espere a outra execução terminar ou apague esse arquivo."
+     "new": "$GB_HOME/library/index.lock has been locked for too long by another getbrolls. Wait for the other run to finish or delete that file."
     },
     {
      "case": "fluxo/err_library_locked",
      "where": "stderr/json/message",
      "kind": "changed",
-     "new": "$GB_HOME/library/index.lock está travado há tempo demais por outro getbrolls. Espere a outra execução terminar ou apague esse arquivo."
+     "new": "$GB_HOME/library/index.lock has been locked for too long by another getbrolls. Wait for the other run to finish or delete that file."
     },
     {
      "case": "fluxo/review",
      "where": "stdout/json/summary/line",
      "kind": "changed",
-     "new": "Gerei o Storyboard em <projeto>/brolls/review.html."
+     "new": "Generated the Storyboard in <project>/brolls/review.html."
     },
     {
      "case": "layout0/l0_deliver",
      "where": "stdout/json/summary/line",
      "kind": "changed",
-     "new": "Organizei 1 trecho em 1 pasta dentro de <projeto>/entrega."
+     "new": "Organized 1 clip in 1 folder inside <project>/entrega."
     },
     {
      "case": "layout0/l0_deliver_dry",
      "where": "stdout/json/summary/line",
      "kind": "changed",
-     "new": "Organizaria 1 trecho em 1 pasta dentro de <projeto>/entrega."
+     "new": "Would organize 1 clip in 1 folder inside <project>/entrega."
     },
     {
      "case": "layout0/l0_review",
      "where": "stdout/json/summary/line",
      "kind": "changed",
-     "new": "Gerei o Storyboard em <projeto>/brolls/review.html."
+     "new": "Generated the Storyboard in <project>/brolls/review.html."
     }
    ]
   },
   {
-   "id": "saidas",
-   "lista": "saidas",
-   "accepted_at": "2026-10-08",
-   "diferencas_sha256": "9ea949f13652eba4c8274d07838ee2122415c13b8f77693fed8086b3d8c8f0b2",
+   "id": "exits",
+   "list": "exits",
+   "accepted_at": "2026-12-27",
+   "differences_sha256": "2852c52ab7072c3fb966eb288fd14fd0048977b85b5cba52a0117b93fb2c12b0",
    "match": [
     {
      "case": [
@@ -188,45 +188,45 @@
      "case": "fluxo/err_project_locked",
      "where": "appends/*diagnostics.jsonl/0/repr",
      "kind": "changed",
-     "new": "LockedError('Outro comando está usando este projeto. Aguarde terminar antes de repetir.')"
+     "new": "LockedError('Another command is using this project. Wait for it to finish, then try again.')"
     }
    ]
   },
   {
-   "id": "comando-brief",
-   "lista": "comando-brief",
-   "accepted_at": "2026-10-08",
-   "diferencas_sha256": "f684bf043fb687282070813e035828e0ac51bd8e102ff04d8ad78c261d16d113",
+   "id": "brief-command",
+   "list": "brief-command",
+   "accepted_at": "2026-12-27",
+   "differences_sha256": "5f2d651e9752badee2468d87844e27950d900c50860e6a89b5526efee5c626a3",
    "match": [
     {
      "case": "fluxo/status_no_brief",
      "where": "stdout/json/summary/do/for_human",
      "kind": "changed",
-     "new": "O projeto já tem candidatos, mas ainda não tem o plano do vídeo (BRIEF.md) dizendo o que cada trecho precisa mostrar: rode `/get-brolls:get-brolls-brief` para eu te fazer as perguntas, ou `init-brief` para criar o modelo e preencher à mão."
+     "new": "The project already has candidates, but it does not have the plan of the video (BRIEF.md) yet, which says what each shot must show. Run `/get-brolls:get-brolls-brief` and I will ask you the questions, or run `init-brief` to create the template and fill it in by hand."
     }
    ]
   },
   {
-   "id": "versao",
-   "lista": "versao",
-   "accepted_at": "2026-10-08",
-   "diferencas_sha256": "d734ac456c233f6447815499f08ef760fe856f9b53d1cf3fab159c017c48eb95",
+   "id": "version",
+   "list": "version",
+   "accepted_at": "2026-12-27",
+   "differences_sha256": "d3104b14e8c71b9e658295e7735eb2db46a7008c6c71439545a623c448d339ef",
    "match": [
     {
      "case": "fluxo/version",
      "where": "stdout/text",
      "kind": "changed",
      "new": [
-      "getbrolls <VERSION> (Python <PYV>; dados: checkout)"
+      "getbrolls <VERSION> (Python <PYV>; data: checkout)"
      ]
     }
    ]
   },
   {
-   "id": "doctor-dados-sem-permissao",
-   "lista": "acrescimo",
+   "id": "doctor-data-without-permission",
+   "list": "addition",
    "accepted_at": "2026-10-09",
-   "diferencas_sha256": "463130e16d21c54b4af462e8788ea38de7b8fb6aa94d2b09ef4bfa09b5cf80ab",
+   "differences_sha256": "463130e16d21c54b4af462e8788ea38de7b8fb6aa94d2b09ef4bfa09b5cf80ab",
    "match": [
     {
      "case": "fluxo/doctor",
@@ -237,10 +237,10 @@
    ]
   },
   {
-   "id": "doctor-sal-do-log",
-   "lista": "acrescimo",
+   "id": "doctor-log-salt",
+   "list": "addition",
    "accepted_at": "2026-10-09",
-   "diferencas_sha256": "a75e1bacd0287c43fd7070ad1d13cc8fa46aa684ec4f938e174f9e3d61d2934a",
+   "differences_sha256": "a75e1bacd0287c43fd7070ad1d13cc8fa46aa684ec4f938e174f9e3d61d2934a",
    "match": [
     {
      "case": "fluxo/doctor",
@@ -252,9 +252,9 @@
   },
   {
    "id": "doctor-ready-install",
-   "lista": "doctor-ready-install",
+   "list": "doctor-ready-install",
    "accepted_at": "2026-12-27",
-   "diferencas_sha256": "b079990fb02d45eb6ea2430abeb9147dd8007acdd04b4c4f5528e7301466918c",
+   "differences_sha256": "2388a5b470ba077ed5c5c5478f2a0840e9df90b5baef20191d690c16d17a007f",
    "match": [
     {
      "case": "fluxo/doctor",
@@ -270,10 +270,10 @@
    ]
   },
   {
-   "id": "trava-biblioteca",
-   "lista": "trava-biblioteca",
+   "id": "library-lock",
+   "list": "library-lock",
    "accepted_at": "2026-10-10",
-   "diferencas_sha256": "98756c28ed61943a10a63222946ddffa7bd3c4433fa98d2da439c26847b27284",
+   "differences_sha256": "98756c28ed61943a10a63222946ddffa7bd3c4433fa98d2da439c26847b27284",
    "match": [
     {
      "case": "fluxo/err_library_locked",
@@ -313,9 +313,9 @@
   },
   {
    "id": "brief-md",
-   "lista": "brief-md",
-   "accepted_at": "2026-10-08",
-   "diferencas_sha256": "56e100592875f34f7129e4e5986104ca7e2ea1109d2869fc8b052cb4bf0d7412",
+   "list": "brief-md",
+   "accepted_at": "2026-12-27",
+   "differences_sha256": "12d4c87c45590168b0238a1a7280f4d4c5de0b7f480d11363acecd4671746adf",
    "match": [
     {
      "case": "fluxo/init_brief",
@@ -326,9 +326,9 @@
   },
   {
    "id": "status-layout",
-   "lista": "status-layout",
+   "list": "status-layout",
    "accepted_at": "2026-10-08",
-   "diferencas_sha256": "6c4cdc21be0d6797f3630382acead94071625c0f3e4c40583ffe640cb35d05e8",
+   "differences_sha256": "6c4cdc21be0d6797f3630382acead94071625c0f3e4c40583ffe640cb35d05e8",
    "match": [
     {
      "case": [
@@ -376,9 +376,9 @@
   },
   {
    "id": "hint",
-   "lista": "hint",
+   "list": "hint",
    "accepted_at": "2026-10-08",
-   "diferencas_sha256": "27c9f3dd20ca31539f8ff543142c1dc6735a0f8e79c04975bfd30311725e1ea4",
+   "differences_sha256": "27c9f3dd20ca31539f8ff543142c1dc6735a0f8e79c04975bfd30311725e1ea4",
    "match": [
     {
      "case": [
@@ -397,10 +397,10 @@
    ]
   },
   {
-   "id": "erro-uso-json",
-   "lista": "acrescimo",
-   "accepted_at": "2026-10-08",
-   "diferencas_sha256": "d9b05c4ebeac79d3e6a1bd9970bc30b8ecbb7ebfe31bcc36fcf9ad2f23bab1f6",
+   "id": "usage-error-json",
+   "list": "addition",
+   "accepted_at": "2026-12-27",
+   "differences_sha256": "a0233da891ca2c1583a24976572082c1bb4329c88a037e9c92bbc2c98e1512cc",
    "match": [
     {
      "case": [
@@ -469,10 +469,10 @@
    ]
   },
   {
-   "id": "erro-sem-traceback",
-   "lista": "acrescimo",
+   "id": "error-without-traceback",
+   "list": "addition",
    "accepted_at": "2026-10-08",
-   "diferencas_sha256": "bf8b188ba499f30793743d71866fd5dabc0a6d69a31a4fb02a2bd51ded415288",
+   "differences_sha256": "bf8b188ba499f30793743d71866fd5dabc0a6d69a31a4fb02a2bd51ded415288",
    "match": [
     {
      "case": [
@@ -505,10 +505,10 @@
    ]
   },
   {
-   "id": "brief-texto-de-modelo",
-   "lista": "acrescimo",
-   "accepted_at": "2026-10-08",
-   "diferencas_sha256": "5a5346a85e9e760d73fb6c40b1b494736f16b3ece440896fe8d021b50b9fa618",
+   "id": "brief-template-text",
+   "list": "addition",
+   "accepted_at": "2026-12-27",
+   "differences_sha256": "d4cd0103710c4082358b138a8e202ec115bba8ac9dc182eb549b3243c9d7da68",
    "match": [
     {
      "case": "fluxo/brief",
@@ -544,53 +544,53 @@
      "case": "fluxo/brief_validate",
      "where": "stdout/json/summary/line",
      "kind": "changed",
-     "new": "Brief de \"Troque pelo nome real do vídeo\" lido, com 1 beat, mas 4 pontos para resolver antes de buscar."
+     "new": "Read the brief for \"Replace with the real name of the video\", with 1 beat, but 4 points must be resolved before you search."
     },
     {
      "case": "fluxo/brief_validate",
      "where": "stdout/json/summary/next",
      "kind": "changed",
-     "new": "Resolva os pontos acima e repita `brief --validate --project ...`."
+     "new": "Resolve the points above and run `brief --validate --project PROJECT` again."
     }
    ]
   },
   {
-   "id": "fetch-sem-permissao",
-   "lista": "acrescimo",
-   "accepted_at": "2026-10-08",
-   "diferencas_sha256": "7d74cbbe94b6c04904439e74c2c0ddb4f8f059849010d785f3eeb4a1e71ddbd0",
+   "id": "fetch-without-permit",
+   "list": "addition",
+   "accepted_at": "2026-12-27",
+   "differences_sha256": "2f76bc73cd3e1f91fbcd2cb752c634ad5c8ac184f258f2c238ac42c37a890239",
    "match": [
     {
      "case": "fluxo/fetch_no_permit",
      "where": "stderr/json/error",
      "kind": "changed",
-     "new": "Registre a autorização/condições de uso com permit antes de obter mídia: --evidence com a condição real da fonte, --preset com as condições genéricas da fonte (nasa, commons...) ou --declared-by/--declaration-text com a declaração de quem responde pelo uso."
+     "new": "Record the authorization/conditions of use with permit before you get the media: --evidence with the real condition of the source, --preset with the generic conditions of the source (nasa, commons...) or --declared-by/--declaration-text with the declaration of the person responsible for the use."
     },
     {
      "case": "fluxo/fetch_no_permit",
      "where": "stderr/json/message",
      "kind": "changed",
-     "new": "Registre a autorização/condições de uso com permit antes de obter mídia: --evidence com a condição real da fonte, --preset com as condições genéricas da fonte (nasa, commons...) ou --declared-by/--declaration-text com a declaração de quem responde pelo uso."
+     "new": "Record the authorization/conditions of use with permit before you get the media: --evidence with the real condition of the source, --preset with the generic conditions of the source (nasa, commons...) or --declared-by/--declaration-text with the declaration of the person responsible for the use."
     },
     {
      "case": "fluxo/fetch_no_permit",
      "where": "appends/*diagnostics.jsonl/0/repr",
      "kind": "changed",
-     "new": "ValueError('Registre a autorização/condições de uso com permit antes de obter mídia: --evidence com a condição real da fonte, --preset com as condições genéricas da fonte (nasa, commons...) ou --declared-by/--declaration-text com a declaração de quem responde pelo uso.')"
+     "new": "ValueError('Record the authorization/conditions of use with permit before you get the media: --evidence with the real condition of the source, --preset with the generic conditions of the source (nasa, commons...) or --declared-by/--declaration-text with the declaration of the person responsible for the use.')"
     },
     {
      "case": "fluxo/fetch_no_permit",
      "where": "appends/*diagnostics.jsonl/0/message",
      "kind": "changed",
-     "new": "Registre a autorização/condições de uso com permit antes de obter mídia: --evidence com a condição real da fonte, --preset com as condições genéricas da fonte (nasa, commons...) ou --declared-by/--declaration-text com a declaração de quem responde pelo uso."
+     "new": "Record the authorization/conditions of use with permit before you get the media: --evidence with the real condition of the source, --preset with the generic conditions of the source (nasa, commons...) or --declared-by/--declaration-text with the declaration of the person responsible for the use."
     }
    ]
   },
   {
-   "id": "references-versao",
-   "lista": "acrescimo",
-   "accepted_at": "2026-10-08",
-   "diferencas_sha256": "efe3e2bddb96af328e67e60f6ecb73fa5cea8f188b606940ff71faa506254038",
+   "id": "references-version",
+   "list": "addition",
+   "accepted_at": "2026-12-27",
+   "differences_sha256": "8ec6a8a1574d705f4332ed06d0f3e31be073c784df37f328e0ff6ab3ca22518c",
    "match": [
     {
      "case": "fluxo/references",
@@ -607,9 +607,9 @@
   },
   {
    "id": "doctor-social",
-   "lista": "acrescimo",
+   "list": "addition",
    "accepted_at": "2026-10-08",
-   "diferencas_sha256": "5b43f62b8d39a703ffac46b4edcf60741c1c7b72ae4c76ddb94905b11349011e",
+   "differences_sha256": "5b43f62b8d39a703ffac46b4edcf60741c1c7b72ae4c76ddb94905b11349011e",
    "match": [
     {
      "case": "fluxo/doctor",
@@ -626,24 +626,24 @@
    ]
   },
   {
-   "id": "init-brief-linha",
-   "lista": "acrescimo",
-   "accepted_at": "2026-10-08",
-   "diferencas_sha256": "861e55e094ce016ec9ee168d665d4cb2ded1db7b8af26c2c475172965c022e73",
+   "id": "init-brief-line",
+   "list": "addition",
+   "accepted_at": "2026-12-27",
+   "differences_sha256": "4ebbe50c54998b7e43a34018ee20b015fcc4151cd049ff47a268f97542c2e5a0",
    "match": [
     {
      "case": "fluxo/init_brief",
      "where": "stdout/json/summary/line",
      "kind": "added",
-     "new": "BRIEF.md criado do modelo: preencha o plano e os beats."
+     "new": "Created BRIEF.md from the template: fill in the plan and the beats."
     }
    ]
   },
   {
    "id": "rules-md",
-   "lista": "acrescimo",
-   "accepted_at": "2026-10-08",
-   "diferencas_sha256": "5f172f2e021cdf5882331111358d7312c4781488b0972b0b60b21d16a5d2c2ea",
+   "list": "addition",
+   "accepted_at": "2026-12-27",
+   "differences_sha256": "fb904eb606c9c2bf771e7e3e98b306fa2945058d8b7274dfb524ed6209f5610e",
    "match": [
     {
      "case": "fluxo/init_rules",
@@ -653,10 +653,10 @@
    ]
   },
   {
-   "id": "diagnostico-recovered",
-   "lista": "acrescimo",
+   "id": "diagnostics-recovered",
+   "list": "addition",
    "accepted_at": "2026-10-08",
-   "diferencas_sha256": "1525f651cbf62a2da39ce63b67aaa7086d37a667c169300d8a77c47542d791c8",
+   "differences_sha256": "1525f651cbf62a2da39ce63b67aaa7086d37a667c169300d8a77c47542d791c8",
    "match": [
     {
      "case": "*",
@@ -682,10 +682,10 @@
    ]
   },
   {
-   "id": "diagnostico-fora-do-projeto",
-   "lista": "acrescimo",
-   "accepted_at": "2026-10-10",
-   "diferencas_sha256": "ed64757f3afed0fd9259a5634e0bfc817a9ea387fc278590e728df7761de2c72",
+   "id": "diagnostics-outside-project",
+   "list": "addition",
+   "accepted_at": "2026-12-27",
+   "differences_sha256": "7930d7e4ac1463f1bb254177e55fc9a1bb63f0ddd02603296e27fdc0d19db1ee",
    "match": [
     {
      "case": "fluxo/status_missing",
@@ -701,10 +701,10 @@
    ]
   },
   {
-   "id": "leitura-sem-log",
-   "lista": "acrescimo",
+   "id": "read-without-log",
+   "list": "addition",
    "accepted_at": "2026-10-08",
-   "diferencas_sha256": "b3aaf4dbfd6dc1d73c2c9f0877e678a61a0a9de2b61ae8efe0116c5404f9abd4",
+   "differences_sha256": "b3aaf4dbfd6dc1d73c2c9f0877e678a61a0a9de2b61ae8efe0116c5404f9abd4",
    "match": [
     {
      "case": "fluxo/rules",
@@ -724,10 +724,10 @@
    ]
   },
   {
-   "id": "entrega-sheet-sha256",
-   "lista": "acrescimo",
-   "accepted_at": "2026-10-08",
-   "diferencas_sha256": "b36935e52afe8313f1b6677c3a772145a9bc56f94d5543774d7159fd99af698a",
+   "id": "delivery-sheet-sha256",
+   "list": "addition",
+   "accepted_at": "2026-12-27",
+   "differences_sha256": "13a882f85551758fe43d61f1894437da41be67ce4919f969ebed5562d3761fac",
    "match": [
     {
      "case": "fluxo/verify",
@@ -778,23 +778,23 @@
      "case": "fluxo/reject",
      "where": "stdout/json/delivery/sheet_sha256",
      "kind": "added",
-     "new": "<SHA:work/proj/brolls/previews/61dd9e68d8fe00a4-r1-39854a0c-sheet.jpg>"
+     "new": "<SHA:work/proj/brolls/previews/a4460786097b5b2c-r1-39854a0c-sheet.jpg>"
     }
    ]
   },
   {
-   "id": "storyboard-motivo",
-   "lista": "acrescimo",
-   "accepted_at": "2026-12-27",
-   "diferencas_sha256": "955ec3a5f2f18e25f452ea16e8c7226bb090d1b708e9eefa34142b35eda77fb3",
+   "id": "storyboard-reason",
+   "list": "addition",
+   "accepted_at": "2026-12-28",
+   "differences_sha256": "9034c7b6404953bdef74e03b278fc8527bd86b1b5369733e253b5f76f2379835",
    "match": [
     {
      "case": "fluxo/preview",
      "where": "files/*brolls/review.html",
      "kind": "changed",
      "new": {
-      "bytes": 79954,
-      "sha256": "a52e7308ba6fea98bd41fba1fc56f0ba70ff2ffdf28fbe16e60c9e6d195c5b37"
+      "bytes": 99840,
+      "sha256": "a420dfd139f6b337e50db3a19bed11657d75c8c34302a1f6c90b39bfcdf05502"
      }
     },
     {
@@ -802,8 +802,8 @@
      "where": "files/*brolls/review.html",
      "kind": "changed",
      "new": {
-      "bytes": 79955,
-      "sha256": "f81bcc1674b26cfc483bbf984fecc314a535f48aea94541d230687c266109b8e"
+      "bytes": 99841,
+      "sha256": "459a25e37c0962daeaf418143703ab84cabdec47c64689102a8481a96cd67286"
      }
     },
     {
@@ -811,17 +811,8 @@
      "where": "files/*brolls/review.html",
      "kind": "changed",
      "new": {
-      "bytes": 79956,
-      "sha256": "e8d13240ea54a88be81cc559bc11ac104656f4e285981494feea12d55f502738"
-     }
-    },
-    {
-     "case": "fluxo/import_review",
-     "where": "files/*brolls/review.html",
-     "kind": "changed",
-     "new": {
-      "bytes": 80108,
-      "sha256": "27cbcdbbd24784e803d1bf1223b9bf5947b55fe0d0afb0544306608f96cb83f3"
+      "bytes": 99855,
+      "sha256": "71df12a14febc8d2951442113af8b853f8ff0a6ba487273e39fff7fd37d2ab62"
      }
     },
     {
@@ -829,8 +820,8 @@
      "where": "files/*brolls/review.html",
      "kind": "changed",
      "new": {
-      "bytes": 83494,
-      "sha256": "5638dd500e4de4a3fe7932c08a8484b0aabb4bc99adfe841068d5bd2a3d694fe"
+      "bytes": 103269,
+      "sha256": "313128c791009a661d0bf231744ca4b3b5089ba0bdab4cc06bc3e09051863db5"
      }
     },
     {
@@ -838,31 +829,31 @@
      "where": "files/*brolls/review.html",
      "kind": "changed",
      "new": {
-      "bytes": 79956,
-      "sha256": "18fed864648abfcbb9b3e9f7c35ac321855d6dea287b2d06f122d212192dffbb"
+      "bytes": 99857,
+      "sha256": "38ea80de0f9e34843e4095021b7b007abcc3e2e6df1090109600f7bcb0ec178d"
      }
     }
    ]
   },
   {
-   "id": "status-sem-brief-next",
-   "lista": "acrescimo",
-   "accepted_at": "2026-10-08",
-   "diferencas_sha256": "a2a99477336da1bd6d0d990b390e7cf8c7429fea36ac2842f44728ec573257f2",
+   "id": "status-without-brief-next",
+   "list": "addition",
+   "accepted_at": "2026-12-27",
+   "differences_sha256": "0ae3bf5f1848d7e138e058fcb12158212318bd9408c8331278ef2fa007f156da",
    "match": [
     {
      "case": "fluxo/status_no_brief",
      "where": "stdout/json/summary/next",
      "kind": "changed",
-     "new": "O projeto ainda não tem BRIEF.md, então nada define o que buscar."
+     "new": "The project does not have a BRIEF.md yet, so nothing defines what to search for."
     }
    ]
   },
   {
-   "id": "linhas-op-no-log",
-   "lista": "acrescimo",
-   "accepted_at": "2026-10-10",
-   "diferencas_sha256": "42f2e36a6cadf96f41e31e4b68e5b6cf8058102555882be5247565437a021cd5",
+   "id": "op-lines-in-log",
+   "list": "addition",
+   "accepted_at": "2026-12-27",
+   "differences_sha256": "f948a0d5af428e330cb9891350b582255151841072101bb6854d25305eced06e",
    "match": [
     {
      "case": [
@@ -902,10 +893,10 @@
    ]
   },
   {
-   "id": "fila-biblioteca-versao-2",
-   "lista": "acrescimo",
+   "id": "queue-library-version-2",
+   "list": "addition",
    "accepted_at": "2026-10-23",
-   "diferencas_sha256": "1663ba32a2bf3b54e0bff8233847fa0e38901bae9fbaffd532a77145f52c1965",
+   "differences_sha256": "1663ba32a2bf3b54e0bff8233847fa0e38901bae9fbaffd532a77145f52c1965",
    "match": [
     {
      "case": "fluxo/learn",
@@ -931,9 +922,9 @@
   },
   {
    "id": "open-web-route",
-   "lista": "acrescimo",
+   "list": "addition",
    "accepted_at": "2026-11-05",
-   "diferencas_sha256": "9cf9394a1c70bfe716f8dbc85be45ea8449c3162e29d77450c7085555c75f5ac",
+   "differences_sha256": "9cf9394a1c70bfe716f8dbc85be45ea8449c3162e29d77450c7085555c75f5ac",
    "match": [
     {
      "case": "fluxo/providers",
@@ -954,6 +945,837 @@
      "case": "fluxo/doctor",
      "where": "stdout/json/providers/embedded_player/*",
      "kind": "added"
+    }
+   ]
+  },
+  {
+   "id": "sample-beat-opening",
+   "list": "addition",
+   "accepted_at": "2026-12-27",
+   "differences_sha256": "865990ebeab78f639cdeb8536d1c392c6afc1d8525fd1bf4e08a7c01e81f8539",
+   "match": [
+    {
+     "case": [
+      "fluxo/approve",
+      "fluxo/fetch",
+      "fluxo/import_review",
+      "fluxo/permit",
+      "fluxo/preview",
+      "fluxo/reject",
+      "fluxo/remember",
+      "fluxo/resolve_file",
+      "fluxo/verify"
+     ],
+     "where": "appends/work/proj/brolls/events.jsonl/*/id",
+     "kind": "changed"
+    },
+    {
+     "case": "layout0/l0_verify",
+     "where": "files/work/layout0/proj/entrega/01-abertura-o-que-precisa-aparecer-na-tela-neste-trecho/ORIGEM.md",
+     "kind": "changed"
+    },
+    {
+     "case": [
+      "fluxo/approve",
+      "fluxo/fetch",
+      "fluxo/import_review",
+      "fluxo/permit",
+      "fluxo/preview",
+      "fluxo/reject",
+      "fluxo/resolve_file",
+      "fluxo/verify"
+     ],
+     "where": "files/work/proj/brolls/candidates/61dd9e68d8fe00a4.json",
+     "kind": "removed"
+    },
+    {
+     "case": [
+      "fluxo/approve",
+      "fluxo/fetch",
+      "fluxo/import_review",
+      "fluxo/permit",
+      "fluxo/preview",
+      "fluxo/reject",
+      "fluxo/resolve_file",
+      "fluxo/verify"
+     ],
+     "where": "files/work/proj/brolls/candidates/a4460786097b5b2c.json",
+     "kind": "added"
+    },
+    {
+     "case": "fluxo/fetch",
+     "where": "files/work/proj/brolls/clips/61dd9e68d8fe00a4-r1.mp4",
+     "kind": "removed"
+    },
+    {
+     "case": "fluxo/fetch",
+     "where": "files/work/proj/brolls/clips/a4460786097b5b2c-r1.mp4",
+     "kind": "added"
+    },
+    {
+     "case": [
+      "fluxo/preview",
+      "fluxo/resolve_file"
+     ],
+     "where": "files/work/proj/brolls/manifest.json",
+     "kind": "changed"
+    },
+    {
+     "case": "fluxo/preview",
+     "where": "files/work/proj/brolls/previews/61dd9e68d8fe00a4-r1-39854a0c-poster.jpg",
+     "kind": "removed"
+    },
+    {
+     "case": "fluxo/preview",
+     "where": "files/work/proj/brolls/previews/61dd9e68d8fe00a4-r1-39854a0c-sheet.jpg",
+     "kind": "removed"
+    },
+    {
+     "case": "fluxo/preview",
+     "where": "files/work/proj/brolls/previews/61dd9e68d8fe00a4-r1-39854a0c.gif",
+     "kind": "removed"
+    },
+    {
+     "case": "fluxo/preview",
+     "where": "files/work/proj/brolls/previews/a4460786097b5b2c-r1-39854a0c-poster.jpg",
+     "kind": "added"
+    },
+    {
+     "case": "fluxo/preview",
+     "where": "files/work/proj/brolls/previews/a4460786097b5b2c-r1-39854a0c-sheet.jpg",
+     "kind": "added"
+    },
+    {
+     "case": "fluxo/preview",
+     "where": "files/work/proj/brolls/previews/a4460786097b5b2c-r1-39854a0c.gif",
+     "kind": "added"
+    },
+    {
+     "case": "fluxo/verify",
+     "where": "files/work/proj/entrega/01-abertura-o-que-precisa-aparecer-na-tela-neste-trecho/01-abertura-o-que-precisa-aparecer-na-tela-neste-trecho.mp4",
+     "kind": "removed"
+    },
+    {
+     "case": [
+      "fluxo/deliver",
+      "fluxo/verify"
+     ],
+     "where": "files/work/proj/entrega/01-abertura-o-que-precisa-aparecer-na-tela-neste-trecho/ORIGEM.md",
+     "kind": "removed"
+    },
+    {
+     "case": "fluxo/verify",
+     "where": "files/work/proj/entrega/01-abertura-o-que-precisa-aparecer-na-tela-neste-trecho/contact-sheet.jpg",
+     "kind": "removed"
+    },
+    {
+     "case": "fluxo/verify",
+     "where": "files/work/proj/entrega/01-opening-what-must-appear-on-screen-in-this-beat/01-opening-what-must-appear-on-screen-in-this-beat.mp4",
+     "kind": "added"
+    },
+    {
+     "case": [
+      "fluxo/deliver",
+      "fluxo/verify"
+     ],
+     "where": "files/work/proj/entrega/01-opening-what-must-appear-on-screen-in-this-beat/ORIGEM.md",
+     "kind": "added"
+    },
+    {
+     "case": "fluxo/verify",
+     "where": "files/work/proj/entrega/01-opening-what-must-appear-on-screen-in-this-beat/contact-sheet.jpg",
+     "kind": "added"
+    },
+    {
+     "case": [
+      "fluxo/approve",
+      "fluxo/fetch",
+      "fluxo/permit",
+      "fluxo/reject"
+     ],
+     "where": "stdout/json/approval/signature",
+     "kind": "changed"
+    },
+    {
+     "case": "fluxo/brief",
+     "where": "stdout/json/beats/*/candidates/*",
+     "kind": "changed"
+    },
+    {
+     "case": "fluxo/brief",
+     "where": "stdout/json/beats/*/id",
+     "kind": "changed"
+    },
+    {
+     "case": "fluxo/brief",
+     "where": "stdout/json/beats/*/resolved/id",
+     "kind": "changed"
+    },
+    {
+     "case": "fluxo/reject",
+     "where": "stdout/json/delivery/path",
+     "kind": "changed"
+    },
+    {
+     "case": "fluxo/preview",
+     "where": "stdout/json/files/contact_sheet",
+     "kind": "changed"
+    },
+    {
+     "case": "fluxo/preview",
+     "where": "stdout/json/files/gif",
+     "kind": "changed"
+    },
+    {
+     "case": "fluxo/preview",
+     "where": "stdout/json/files/poster",
+     "kind": "changed"
+    },
+    {
+     "case": [
+      "fluxo/approve",
+      "fluxo/fetch",
+      "fluxo/permit",
+      "fluxo/preview",
+      "fluxo/reject",
+      "fluxo/remember",
+      "fluxo/resolve_file"
+     ],
+     "where": "stdout/json/id",
+     "kind": "changed"
+    },
+    {
+     "case": [
+      "fluxo/deliver",
+      "fluxo/deliver_dry"
+     ],
+     "where": "stdout/json/items/*/beat",
+     "kind": "changed"
+    },
+    {
+     "case": [
+      "fluxo/deliver",
+      "fluxo/deliver_dry",
+      "fluxo/references",
+      "fluxo/status_approved",
+      "fluxo/status_done",
+      "fluxo/status_no_brief",
+      "fluxo/status_previewed",
+      "fluxo/status_url"
+     ],
+     "where": "stdout/json/items/*/id",
+     "kind": "changed"
+    },
+    {
+     "case": [
+      "fluxo/status_done",
+      "fluxo/status_url"
+     ],
+     "where": "stdout/json/items/*/output",
+     "kind": "changed"
+    },
+    {
+     "case": [
+      "fluxo/deliver",
+      "fluxo/deliver_dry"
+     ],
+     "where": "stdout/json/items/*/path",
+     "kind": "changed"
+    },
+    {
+     "case": "fluxo/references",
+     "where": "stdout/json/items/*/signature",
+     "kind": "changed"
+    },
+    {
+     "case": [
+      "fluxo/status_approved",
+      "fluxo/status_done",
+      "fluxo/status_no_brief"
+     ],
+     "where": "stdout/json/journal/last/id",
+     "kind": "changed"
+    },
+    {
+     "case": "fluxo/fetch",
+     "where": "stdout/json/output/path",
+     "kind": "changed"
+    },
+    {
+     "case": "fluxo/fetch",
+     "where": "stdout/json/output/sha256",
+     "kind": "changed"
+    },
+    {
+     "case": [
+      "fluxo/approve",
+      "fluxo/fetch",
+      "fluxo/permit",
+      "fluxo/preview",
+      "fluxo/reject"
+     ],
+     "where": "stdout/json/preview/contact_sheet_path",
+     "kind": "changed"
+    },
+    {
+     "case": [
+      "fluxo/approve",
+      "fluxo/fetch",
+      "fluxo/permit",
+      "fluxo/preview",
+      "fluxo/reject"
+     ],
+     "where": "stdout/json/preview/gif_path",
+     "kind": "changed"
+    },
+    {
+     "case": [
+      "fluxo/approve",
+      "fluxo/fetch",
+      "fluxo/permit",
+      "fluxo/preview",
+      "fluxo/reject"
+     ],
+     "where": "stdout/json/preview/poster_path",
+     "kind": "changed"
+    },
+    {
+     "case": [
+      "fluxo/deliver",
+      "fluxo/deliver_dry"
+     ],
+     "where": "stdout/json/rows/*/beat",
+     "kind": "changed"
+    },
+    {
+     "case": [
+      "fluxo/deliver",
+      "fluxo/deliver_dry"
+     ],
+     "where": "stdout/json/rows/*/file",
+     "kind": "changed"
+    },
+    {
+     "case": [
+      "fluxo/approve",
+      "fluxo/fetch",
+      "fluxo/permit",
+      "fluxo/preview",
+      "fluxo/reject",
+      "fluxo/resolve_file"
+     ],
+     "where": "stdout/json/shot",
+     "kind": "changed"
+    },
+    {
+     "case": "fluxo/remember",
+     "where": "stdout/json/signature",
+     "kind": "changed"
+    },
+    {
+     "case": [
+      "fluxo/status_approved",
+      "fluxo/status_done",
+      "fluxo/status_url"
+     ],
+     "where": "stdout/json/stages/approved/*",
+     "kind": "changed"
+    },
+    {
+     "case": [
+      "fluxo/status_approved",
+      "fluxo/status_done",
+      "fluxo/status_no_brief",
+      "fluxo/status_previewed",
+      "fluxo/status_url"
+     ],
+     "where": "stdout/json/stages/candidates/*",
+     "kind": "changed"
+    },
+    {
+     "case": [
+      "fluxo/status_done",
+      "fluxo/status_url"
+     ],
+     "where": "stdout/json/stages/delivered/*",
+     "kind": "changed"
+    },
+    {
+     "case": "fluxo/status_previewed",
+     "where": "stdout/json/stages/pending/*",
+     "kind": "changed"
+    },
+    {
+     "case": [
+      "fluxo/status_done",
+      "fluxo/status_url"
+     ],
+     "where": "stdout/json/stages/permitted/*",
+     "kind": "changed"
+    },
+    {
+     "case": [
+      "fluxo/status_approved",
+      "fluxo/status_done",
+      "fluxo/status_previewed",
+      "fluxo/status_url"
+     ],
+     "where": "stdout/json/stages/previews/*",
+     "kind": "changed"
+    },
+    {
+     "case": [
+      "fluxo/status_done",
+      "fluxo/status_url"
+     ],
+     "where": "stdout/json/stages/verified/*",
+     "kind": "changed"
+    },
+    {
+     "case": [
+      "fluxo/status_approved",
+      "fluxo/status_done",
+      "fluxo/status_no_brief",
+      "fluxo/status_previewed",
+      "fluxo/status_url"
+     ],
+     "where": "stdout/json/summary/stages/*/items/*",
+     "kind": "changed"
+    },
+    {
+     "case": "fluxo/verify",
+     "where": "stdout/json/verified/*/id",
+     "kind": "changed"
+    }
+   ]
+  },
+  {
+   "id": "english-text",
+   "list": "addition",
+   "accepted_at": "2026-12-27",
+   "differences_sha256": "d3142b7563ea8f2ff17c3a08da6d82e0a4a453aee6971d864bd639dfae5675a1",
+   "match": [
+    {
+     "case": [
+      "fluxo/err_missing_candidate",
+      "fluxo/err_project_locked",
+      "fluxo/fetch_unapproved",
+      "fluxo/inspect_local",
+      "fluxo/search_dry"
+     ],
+     "where": "appends/work/proj/brolls/diagnostics.jsonl/*/message",
+     "kind": "changed"
+    },
+    {
+     "case": [
+      "fluxo/err_missing_candidate",
+      "fluxo/fetch_unapproved",
+      "fluxo/inspect_local",
+      "fluxo/search_dry"
+     ],
+     "where": "appends/work/proj/brolls/diagnostics.jsonl/*/repr",
+     "kind": "changed"
+    },
+    {
+     "case": [
+      "fluxo/resolve_url",
+      "fluxo/search_dry"
+     ],
+     "where": "appends/work/proj/brolls/diagnostics.jsonl/*/warnings/*/message",
+     "kind": "changed"
+    },
+    {
+     "case": "layout0/l0_review",
+     "where": "files/work/layout0/proj/brolls/credits.md",
+     "kind": "changed"
+    },
+    {
+     "case": "layout0/l0_verify",
+     "where": "files/work/layout0/proj/entrega/README.md",
+     "kind": "changed"
+    },
+    {
+     "case": [
+      "fluxo/fetch",
+      "fluxo/preview",
+      "fluxo/reject"
+     ],
+     "where": "files/work/proj/brolls/credits.md",
+     "kind": "changed"
+    },
+    {
+     "case": [
+      "fluxo/approve",
+      "fluxo/fetch",
+      "fluxo/permit"
+     ],
+     "where": "files/work/proj/brolls/manifest.json",
+     "kind": "changed"
+    },
+    {
+     "case": [
+      "fluxo/deliver",
+      "fluxo/verify"
+     ],
+     "where": "files/work/proj/entrega/README.md",
+     "kind": "changed"
+    },
+    {
+     "case": [
+      "fluxo/err_missing_candidate",
+      "fluxo/err_project_locked",
+      "fluxo/fetch_unapproved",
+      "fluxo/inspect_local",
+      "fluxo/search_dry",
+      "fluxo/status_missing"
+     ],
+     "where": "stderr/json/error",
+     "kind": "changed"
+    },
+    {
+     "case": [
+      "fluxo/err_missing_candidate",
+      "fluxo/err_project_locked",
+      "fluxo/fetch_unapproved",
+      "fluxo/inspect_local",
+      "fluxo/search_dry",
+      "fluxo/status_missing"
+     ],
+     "where": "stderr/json/message",
+     "kind": "changed"
+    },
+    {
+     "case": "fluxo/search_dry",
+     "where": "stderr/json/warnings/*/message",
+     "kind": "changed"
+    },
+    {
+     "case": "fluxo/brief",
+     "where": "stdout/json/beats/*/commands/inspect",
+     "kind": "changed"
+    },
+    {
+     "case": "fluxo/brief",
+     "where": "stdout/json/beats/*/commands/preview",
+     "kind": "changed"
+    },
+    {
+     "case": [
+      "fluxo/brief",
+      "layout0/l0_brief"
+     ],
+     "where": "stdout/json/beats/*/commands/resolve",
+     "kind": "changed"
+    },
+    {
+     "case": "fluxo/brief",
+     "where": "stdout/json/beats/*/commands/search",
+     "kind": "changed"
+    },
+    {
+     "case": "fluxo/brief",
+     "where": "stdout/json/beats/*/resolved/narration",
+     "kind": "changed"
+    },
+    {
+     "case": "fluxo/brief",
+     "where": "stdout/json/beats/*/resolved/target",
+     "kind": "changed"
+    },
+    {
+     "case": "fluxo/status_url",
+     "where": "stdout/json/queue/line",
+     "kind": "changed"
+    },
+    {
+     "case": [
+      "fluxo/deliver",
+      "fluxo/deliver_dry"
+     ],
+     "where": "stdout/json/rows/*/narration",
+     "kind": "changed"
+    },
+    {
+     "case": [
+      "fluxo/deliver",
+      "fluxo/deliver_dry"
+     ],
+     "where": "stdout/json/rows/*/target",
+     "kind": "changed"
+    },
+    {
+     "case": "fluxo/doctor",
+     "where": "stdout/json/social/instagram",
+     "kind": "changed"
+    },
+    {
+     "case": "fluxo/doctor",
+     "where": "stdout/json/social/scope",
+     "kind": "changed"
+    },
+    {
+     "case": [
+      "fluxo/status_approved",
+      "fluxo/status_previewed"
+     ],
+     "where": "stdout/json/summary/do/command",
+     "kind": "changed"
+    },
+    {
+     "case": [
+      "fluxo/status_approved",
+      "fluxo/status_done",
+      "fluxo/status_previewed",
+      "fluxo/status_url",
+      "layout0/l0_status",
+      "layout0/l0_status_done"
+     ],
+     "where": "stdout/json/summary/do/for_human",
+     "kind": "changed"
+    },
+    {
+     "case": [
+      "fluxo/status_approved",
+      "fluxo/status_done",
+      "fluxo/status_no_brief",
+      "fluxo/status_previewed",
+      "fluxo/status_url",
+      "layout0/l0_status",
+      "layout0/l0_status_done"
+     ],
+     "where": "stdout/json/summary/do/why",
+     "kind": "changed"
+    },
+    {
+     "case": [
+      "fluxo/approve",
+      "fluxo/brief",
+      "fluxo/fetch",
+      "fluxo/import_review",
+      "fluxo/permit",
+      "fluxo/preview",
+      "fluxo/queue_add",
+      "fluxo/queue_mark",
+      "fluxo/queue_next",
+      "fluxo/queue_status",
+      "fluxo/reject",
+      "fluxo/resolve_file",
+      "fluxo/resolve_url",
+      "fluxo/status_approved",
+      "fluxo/status_done",
+      "fluxo/status_no_brief",
+      "fluxo/status_previewed",
+      "fluxo/status_url",
+      "fluxo/verify",
+      "layout0/l0_brief",
+      "layout0/l0_status",
+      "layout0/l0_status_done",
+      "layout0/l0_verify"
+     ],
+     "where": "stdout/json/summary/line",
+     "kind": "changed"
+    },
+    {
+     "case": "fluxo/doctor",
+     "where": "stdout/json/summary/missing/*/fix",
+     "kind": "changed"
+    },
+    {
+     "case": "fluxo/doctor",
+     "where": "stdout/json/summary/missing/*/note",
+     "kind": "changed"
+    },
+    {
+     "case": [
+      "fluxo/brief",
+      "fluxo/deliver",
+      "fluxo/deliver_dry",
+      "fluxo/status_approved",
+      "fluxo/status_done",
+      "fluxo/status_previewed",
+      "fluxo/status_url",
+      "layout0/l0_brief",
+      "layout0/l0_deliver",
+      "layout0/l0_deliver_dry",
+      "layout0/l0_status",
+      "layout0/l0_status_done"
+     ],
+     "where": "stdout/json/summary/next",
+     "kind": "changed"
+    },
+    {
+     "case": "fluxo/doctor",
+     "where": "stdout/json/summary/optional/*/note",
+     "kind": "changed"
+    },
+    {
+     "case": [
+      "fluxo/status_approved",
+      "fluxo/status_done",
+      "fluxo/status_no_brief",
+      "fluxo/status_previewed",
+      "fluxo/status_url",
+      "layout0/l0_status",
+      "layout0/l0_status_done"
+     ],
+     "where": "stdout/json/summary/stages/*/stage",
+     "kind": "changed"
+    },
+    {
+     "case": "fluxo/brief",
+     "where": "stdout/json/video/objective",
+     "kind": "changed"
+    },
+    {
+     "case": "fluxo/brief",
+     "where": "stdout/json/video/title",
+     "kind": "changed"
+    },
+    {
+     "case": "fluxo/resolve_url",
+     "where": "stdout/json/warnings/*/message",
+     "kind": "changed"
+    }
+   ]
+  },
+  {
+   "id": "link-of-an-archive",
+   "list": "addition",
+   "accepted_at": "2026-12-27",
+   "differences_sha256": "b2442ea66de7d719e95ffa4697665c531dd174ce36b818f76b1dc9cc54f87dec",
+   "match": [
+    {
+     "case": "fluxo/doctor",
+     "where": "stdout/json/providers/*/resolve_url",
+     "kind": "changed"
+    },
+    {
+     "case": "fluxo/providers",
+     "where": "stdout/json/*/resolve_url",
+     "kind": "changed"
+    }
+   ]
+  },
+  {
+   "id": "change-requests-in-status",
+   "list": "addition",
+   "accepted_at": "2026-12-27",
+   "differences_sha256": "49e8149b684f4ad136af8384c4abb3ef663a474d334ff45879211353a3037ffd",
+   "match": [
+    {
+     "case": [
+      "fluxo/status_*",
+      "layout0/l0_status*"
+     ],
+     "where": "stdout/json/change_requests",
+     "kind": "added"
+    }
+   ]
+  },
+  {
+   "id": "rejection-keeps-the-old-approval-in-the-history",
+   "list": "addition",
+   "accepted_at": "2026-12-27",
+   "differences_sha256": "f31b00c8794ca4883eabbaec489d8c3b5202815898856e3daa09dcf70ccc10a1",
+   "match": [
+    {
+     "case": "fluxo/reject",
+     "where": "appends/work/proj/brolls/events.jsonl/0/replaced_approval/*",
+     "kind": "added"
+    },
+    {
+     "case": "fluxo/reject",
+     "where": "stdout/json/approval/*"
+    },
+    {
+     "case": "fluxo/reject",
+     "where": "stdout/json/rejection/invalidated_review",
+     "kind": "changed"
+    }
+   ]
+  },
+  {
+   "id": "rejected-clip-can-be-used-again",
+   "list": "addition",
+   "accepted_at": "2026-12-27",
+   "differences_sha256": "b6bb49e158eb3401a50bb74bdd8b869fcdb6dc22a6ee4d87f75cd33b9644a97a",
+   "match": [
+    {
+     "case": "fluxo/reject",
+     "where": "stdout/json/delivery/sha256",
+     "kind": "added"
+    },
+    {
+     "case": "fluxo/reject",
+     "where": "stdout/json/output/*"
+    }
+   ]
+  },
+  {
+   "id": "time-of-a-new-preview",
+   "list": "addition",
+   "accepted_at": "2026-12-27",
+   "differences_sha256": "65ec424c670cdcdaf0ca4efe975a254f1de40a39412fd8ef9b47d82f30610bad",
+   "match": [
+    {
+     "case": "fluxo/preview",
+     "where": "stdout/json/approval/at",
+     "kind": "changed"
+    }
+   ]
+  },
+  {
+   "id": "decision-already-on-record",
+   "list": "addition",
+   "accepted_at": "2026-12-27",
+   "differences_sha256": "ff5b5dd5bba9a2feb3bc8df8d8c9768be631c5e5f39d789ac9cb4d4ed382fb1e",
+   "match": [
+    {
+     "case": "fluxo/import_review",
+     "where": "*"
+    },
+    {
+     "case": "fluxo/deliver",
+     "where": "files/work/proj/entrega/README.md",
+     "kind": "removed"
+    },
+    {
+     "case": [
+      "fluxo/deliver",
+      "fluxo/deliver_dry"
+     ],
+     "where": "stdout/json/rows/0/state",
+     "kind": "changed"
+    },
+    {
+     "case": "fluxo/remember",
+     "where": "appends/work/proj/brolls/events.jsonl/0/state",
+     "kind": "changed"
+    },
+    {
+     "case": [
+      "fluxo/remember",
+      "fluxo/resolve_url",
+      "fluxo/reject"
+     ],
+     "where": "appends/work/proj/brolls/events.jsonl/0/transaction",
+     "kind": "changed"
+    },
+    {
+     "case": [
+      "fluxo/status_done",
+      "fluxo/status_url"
+     ],
+     "where": "stdout/json/items/0/state",
+     "kind": "changed"
+    },
+    {
+     "case": [
+      "fluxo/status_done",
+      "fluxo/status_url"
+     ],
+     "where": "stdout/json/journal/*",
+     "kind": "changed"
     }
    ]
   }

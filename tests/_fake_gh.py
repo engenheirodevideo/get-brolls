@@ -1,13 +1,13 @@
-"""`gh release` de mentira para executar os passos do workflow de release sem rede.
+"""A fake `gh release`, so that the tests run the steps of the release workflow without network.
 
-Roda como `python _fake_gh.py <args do gh>`. O estado fica num JSON (`FAKE_GH_STATE`): as
-releases (tag, rascunho ou publicada, pré-release, arquivos anexados) e cada chamada recebida,
-com o estado da release naquele momento. `fail_upload` faz o envio daquele arquivo falhar,
-depois de os anteriores já terem subido, como uma queda no meio do upload.
+Runs as `python _fake_gh.py <gh args>`. The state is a JSON file (`FAKE_GH_STATE`): the
+releases (tag, draft or published, pre-release, attached files) and every call received,
+with the state of the release at that moment. `fail_upload` makes the upload of that file fail
+after the previous ones are already up, like a connection that drops in the middle of the upload.
 
-Como o `gh` de verdade: `view`/`download` acham também o rascunho da tag;
-release inexistente sai com `release not found`; dois rascunhos com a mesma tag são permitidos
-(o GitHub aceita), e o upload não recusa release publicada — quem recusa é o workflow.
+Like the real `gh`: `view`/`download` also find the draft of the tag;
+a release that does not exist ends with `release not found`; two drafts with the same tag are allowed
+(GitHub accepts them), and the upload does not refuse a published release: the workflow does that.
 """
 
 import hashlib
@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 
 NOT_FOUND = "release not found"
-# `release <ação> <tag>`: o mínimo de argumentos de toda chamada aceita.
+# `release <action> <tag>`: the fewest arguments that any accepted call has.
 MIN_ARGS = 3
 
 
@@ -27,19 +27,19 @@ def _state_path() -> Path:
 
 
 def load_state(path: Path) -> dict:
-    """Estado gravado, ou um estado vazio."""
+    """The saved state, or an empty one."""
     if path.is_file():
         return json.loads(path.read_text(encoding="utf-8"))
     return {"releases": [], "calls": [], "fail_upload": None}
 
 
 def save_state(path: Path, state: dict) -> None:
-    """Grava o estado inteiro."""
+    """Write the whole state."""
     path.write_text(json.dumps(state, indent=2), encoding="utf-8")
 
 
 def asset_dir(path: Path, release: dict) -> Path:
-    """Pasta com os bytes dos arquivos anexados a uma release."""
+    """Folder with the bytes of the files attached to a release."""
     return path.parent / f"{path.name}.assets" / str(release["id"])
 
 
@@ -67,7 +67,7 @@ def _view(state: dict, args: list[str]) -> int:
         sys.stdout.write(f"{release['id']}\n")
         return 0
     if _option(args, "--json") != "isDraft" or _option(args, "--jq") != ".isDraft":
-        return _fail(f"view sem suporte no gh de mentira: {args}", 2)
+        return _fail(f"view not supported by the fake gh: {args}", 2)
     sys.stdout.write("true\n" if release["draft"] else "false\n")
     return 0
 
@@ -91,7 +91,7 @@ def _create(state: dict, args: list[str]) -> int:
 
 
 def _upload(state: dict, args: list[str], path: Path) -> int:
-    """POST pelo ID via curl. A API não substitui um anexo com o mesmo nome."""
+    """POST by ID through curl. The API does not replace an attached file with the same name."""
     release = _find(state, args[0])
     source = Path((_option(args, "--data-binary") or "")[1:])
     expected = (
@@ -99,12 +99,12 @@ def _upload(state: dict, args: list[str], path: Path) -> int:
         if release
         else None
     )
-    if release is None or args[-1] != expected or sys.stdin.read().strip() != "Authorization: Bearer token-de-teste":
-        return _fail("upload com destino ou autorização inválida")
+    if release is None or args[-1] != expected or sys.stdin.read().strip() != "Authorization: Bearer test-token":
+        return _fail("upload with an invalid destination or authorization")
     if source.name == state.get("fail_upload"):
-        return _fail(f"HTTP 502: upload de {source.name} interrompido")
+        return _fail(f"HTTP 502: upload of {source.name} interrupted")
     if source.name in release["assets"]:
-        return _fail("anexo já existe")
+        return _fail("the attached file already exists")
     target = asset_dir(path, release)
     target.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(source, target / source.name)
@@ -128,9 +128,13 @@ def _download(state: dict, args: list[str], path: Path) -> int:
 
 
 def _api(state: dict, args: list[str], path: Path) -> int:
-    """Lê a tag ou a release pelo ID e aceita somente o PATCH de publicação."""
+    """Read the tag, or the release by its ID, and accept only the PATCH that publishes."""
     tag, *options = args
     root = f"repos/{os.environ['GITHUB_REPOSITORY']}"
+    passed = f"branch=main&event=push&status=success&head_sha={os.environ['GITHUB_SHA']}"
+    if options == [f"{root}/actions/workflows/test.yml/runs?{passed}", "--jq", ".total_count"]:
+        sys.stdout.write(f"{state.get('tests_passed', 1)}\n")
+        return 0
     if options == [f"{root}/git/ref/tags/{tag}", "--jq", ".object.sha"]:
         sys.stdout.write(state.get("sha", os.environ["GITHUB_SHA"]) + "\n")
         return 0
@@ -143,7 +147,7 @@ def _api(state: dict, args: list[str], path: Path) -> int:
         return 0
     query = '.tag_name, (.draft | tostring), (.assets[] | ((.digest // "missing") + "  " + .name))'
     if options != [endpoint, "--jq", query]:
-        return _fail(f"operação de API inesperada: {options}")
+        return _fail(f"unexpected API operation: {options}")
     sys.stdout.write(f"{release['tag']}\n{json.dumps(release['draft'])}\n")
     for name in release["assets"]:
         digest = hashlib.sha256((asset_dir(path, release) / name).read_bytes()).hexdigest()
@@ -152,7 +156,7 @@ def _api(state: dict, args: list[str], path: Path) -> int:
 
 
 def _after_download(state: dict, release: dict, path: Path) -> None:
-    """Simula alterações externas entre a conferência dos bytes e o PATCH."""
+    """Simulate outside changes between the check of the bytes and the PATCH."""
     match state.get("after_download"):
         case "tag":
             state["sha"] = "b" * 40
@@ -165,18 +169,18 @@ def _after_download(state: dict, release: dict, path: Path) -> None:
 
 
 def main(argv: list[str]) -> int:
-    """Executa uma chamada gh ou curl contra o estado gravado."""
+    """Run a gh or curl call against the saved state."""
     path = _state_path()
     state = load_state(path)
     if len(argv) < MIN_ARGS or not os.environ.get("GH_TOKEN"):
-        return _fail(f"comando inválido ou sem token: {argv}", 2)
+        return _fail(f"invalid command or no token: {argv}", 2)
     if argv[0] in ("api", "curl"):
         action = "upload" if argv[0] == "curl" else "edit" if "--method" in argv else "api"
-        args = [os.environ["TAG"], *argv[1:]]
+        args = [os.environ.get("TAG", os.environ["GITHUB_REF_NAME"]), *argv[1:]]
     elif argv[0] == "release":
         action, args = argv[1], argv[2:]
     else:
-        return _fail(f"comando sem suporte no gh de mentira: {argv}", 2)
+        return _fail(f"command not supported by the fake gh: {argv}", 2)
     before = _find(state, args[0])
     state["calls"].append({"action": action, "argv": argv, "draft_before": None if before is None else before["draft"]})
     handlers = {
@@ -188,7 +192,7 @@ def main(argv: list[str]) -> int:
         "api": lambda: _api(state, args, path),
     }
     handler = handlers.get(action)
-    code = handler() if handler else _fail(f"ação sem suporte no gh de mentira: {action}", 2)
+    code = handler() if handler else _fail(f"action not supported by the fake gh: {action}", 2)
     if action == "download" and before and not code:
         _after_download(state, before, path)
     save_state(path, state)

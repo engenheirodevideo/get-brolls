@@ -1,28 +1,31 @@
-"""Comandos que agem sobre um candidato: approve, reject, permit, preview e fetch, e o registro de cada um."""
+"""Commands that act on one candidate: approve, reject, permit, preview and fetch, and the log of each one."""
 
 import logging
 
 from . import logs
 from .config import CAP_EPSILON
-from .fetch_commands import _apply_fetch, preview_files, reference_poster
+from .fetch_commands import _apply_fetch, preview_files, reference_poster, warn_missing_creator
 from .inspect_commands import _validate_scan_flags, scan_candidate
-from .models import approve, empty_output, now, pending_approval, set_segment, signature
-from .rendering import render
-from .runtime import record_warning
-from .summaries import (
-    _has_preview,
-    _is_plugin_candidate,
-    _plugin_nothing_seen,
-    _refuse_blind_plugin_approval,
-    _stage_status,
+from .models import (
+    approve,
+    cut_source,
+    empty_output,
+    reject,
+    set_segment,
+    signature,
+    withdraw_decision,
 )
+from .rendering import render
+from .review import approval_gate
+from .runtime import record_warning
+from .summaries import _refuse_blind_plugin_approval
 
 _log = logs.get("commands")
 
 
-# Nomes de uma palavra que não identificam ninguém. "teste" fica de fora de propósito:
-# como segunda palavra (`reviewer teste`) ele passa na regra de duas palavras. A lista
-# só morde quando a palavra vem sozinha.
+# One-word names that identify nobody. "teste" is left out on purpose: as a second word
+# (`reviewer teste`) it passes the two-word rule. The list only bites when the word
+# comes alone.
 GENERIC_NAMES = (
     "usuário",
     "usuario",
@@ -36,69 +39,71 @@ GENERIC_NAMES = (
     "pessoa",
     "responsável",
     "responsavel",
+    "client",
+    "customer",
+    "person",
+    "someone",
+    "you",
+    "i",
+    "owner",
+    "responsible",
 )
 
 
 def _check_declared_by(name):
-    """Quem assina a declaração precisa ser identificável: nome e sobrenome.
+    """Whoever signs the declaration has to be identifiable: first and last name.
 
-    Duas recusas, com mensagens diferentes porque o conserto é diferente: uma
-    palavra genérica ("eu", "cliente") pede o nome da pessoa; uma palavra só, ainda
-    que seja um nome de verdade, pede o sobrenome. "teste" continua valendo como
-    segunda palavra (`reviewer teste`), que já cumpre a regra das duas palavras.
+    Two refusals, with different messages because the fix is different: a generic
+    word ("eu", "cliente") asks for the name of the person; a single word, even
+    when it is a real name, asks for the last name. "teste" is still valid as a
+    second word (`reviewer teste`), which already meets the two-word rule.
     """
     if not name:
-        raise ValueError("Informe em --declared-by o nome real de quem assume a responsabilidade.")
+        raise ValueError("In --declared-by, give the real name of the person who takes responsibility.")
     parts = [part for part in name.split() if part.strip(".")]
     if len(parts) == 1 and parts[0].lower() in GENERIC_NAMES:
         raise ValueError(
-            f"--declared-by recusa {parts[0]!r}: isso não identifica ninguém. "
-            "Escreva o nome e o sobrenome de quem assume a responsabilidade."
+            f"--declared-by refuses {parts[0]!r}: it does not identify anyone. "
+            "Write the first and last name of the person who takes responsibility."
         )
     if len(parts) < 2:  # noqa: PLR2004 - first name + surname, the minimum the message below asks for
         raise ValueError(
-            "--declared-by precisa de pelo menos duas palavras (nome e sobrenome, ou "
-            f"nome e inicial). {name!r} tem só uma: quem assina precisa dar para "
-            "identificar depois."
+            "--declared-by needs at least two words (first and last name, or first name "
+            f"and initial). {name!r} has only one: the person who signs must be identifiable later."
         )
 
 
 def mark_rejected(c, reason=None):
-    """Descarta o candidato e guarda o porquê, quando a pessoa disse por quê.
+    """Drop the candidate and keep the reason, when the person gave one.
 
-    O motivo vive em `rejection`, não em `approval`: `approval` é o registro da
-    decisão humana e seu formato é lido pela revisão. Sem motivo, nada é gravado —
-    inventar um texto aqui seria pôr palavra na boca de quem descartou.
+    The reason lives in `rejection`, not in `approval`: `approval` is the record of the
+    human decision and its format is read by the review. With no reason, nothing is written:
+    making up a text here would put words in the mouth of whoever dropped it.
     """
-    c["approval"]["status"] = "rejected"
-    c["state"] = "rejected"
-    # Só há revisão a invalidar quando o item já tinha uma; num candidato recém-buscado
-    # não havia passo nenhum, e anunciar que ele foi desfeito assusta à toa.
+    at = reject(c)
+    # There is only a review to invalidate when the item already had one; a freshly found
+    # candidate had no step at all, and saying that it was undone alarms the person for no reason.
     had_review = c.pop("review", None) is not None
-    # Um candidato já coletado não pode continuar contando como entregue/verificado
-    # depois de rejeitado: zera `output` no mesmo formato de `invalidate_approval`,
-    # sem tocar no clipe em brolls/ nem em `segment.revision`.
-    c["output"] = empty_output()
     c["rejection"] = {
         "reason": (reason or "").strip() or None,
-        "at": now(),
+        "at": at,
         "invalidated_review": had_review,
     }
     return c
 
 
 def reject_all(ledger, only, reason=None):
-    """Rejeita vários itens de uma vez, como `approve` faz com os IDs mostrados.
+    """Reject several items at once, as `approve` does with the IDs shown.
 
-    Valida antes de gravar: um ID desconhecido derruba a leva inteira, e só depois
-    disso as mudanças vão em uma única transação. Não existe `--all` aqui: rejeitar
-    em massa o que ninguém olhou apagaria candidato bom sem ninguém ver.
+    It validates before it writes: one unknown ID brings down the whole batch, and the changes
+    go in a single transaction only after that. There is no `--all` here: rejecting
+    in bulk what nobody looked at would drop good candidates without anyone seeing it.
     """
     known = {c["id"]: c for c in ledger.data["items"]}
     missing = [i for i in only if i not in known]
     if missing:
-        raise ValueError("Candidato não registrado no projeto: " + ", ".join(missing) + ".")
-    # Ordem da pessoa, sem repetir o mesmo item duas vezes na transação.
+        raise ValueError("Candidate not recorded in the project: " + ", ".join(missing) + ".")
+    # The person's order, without repeating the same item twice in the transaction.
     chosen, seen = [], set()
     for ident in only:
         if ident in seen:
@@ -122,7 +127,7 @@ def reject_all(ledger, only, reason=None):
                 output_cleared=True,
             )
     except Exception:  # noqa: BLE001, S110 -- pylint: disable=broad-exception-caught
-        # Legado: ocorrência pré-existente (corpo idêntico ao código anterior à 2.6.0); logging must
+        # Legacy: occurrence that already existed (body identical to the code before 2.6.0); logging must
         # never break a command.
         pass
     return {
@@ -132,62 +137,16 @@ def reject_all(ledger, only, reason=None):
     }
 
 
-def approval_gate(c, rules, *, bulk, by_id):
-    """Por que este candidato não pode ser aprovado agora, ou None se pode.
-
-    Um portão só para `approve --candidate ID` e para o lote (`--all`, vários IDs): sem
-    nada que a pessoa tenha visto, sem prévia, barrado pelas regras ou sem intervalo, a
-    aprovação não vale em caminho nenhum. `bulk` diz se o item vem num lote; `by_id`, se
-    a pessoa o nomeou por ID (`--candidate`, uma ou várias vezes). Três diferenças ficam
-    de propósito:
-
-    - no lote só conta a prévia gravada em disco; com um ID só, a fonte de plugin vale
-      também pela miniatura ou pelo embed que mostrou (`docs/SDK.md`);
-    - já aprovado sai do lote, para a leva não reassinar o que já vale;
-    - rejeitado sai só do `--all`: o ID explícito, um ou vários, pode reaprovar um item
-      rejeitado, e o lote sem IDs nunca aprova o que a pessoa descartou.
-    """
-    from .rules import allowed
-
-    checks = [
-        (_plugin_nothing_seen(c), "fonte de plugin sem nada para mostrar (sem prévia, poster_url nem embed_url)"),
-        (
-            not _has_preview(c) and (bulk or not _is_plugin_candidate(c)),
-            "sem prévia gerada; rode preview antes",
-        ),
-        (not allowed(c, rules), "bloqueado pelas regras atuais do usuário"),
-    ]
-    if not by_id:
-        checks.append((_stage_status(c, "approval") == "rejected", "rejeitado por decisão humana"))
-    if bulk:
-        checks.append(
-            (
-                _stage_status(c, "approval") == "approved" and c["approval"].get("signature") == signature(c),
-                "já tem aprovação válida para este intervalo",
-            )
-        )
-    checks.append(
-        (
-            c["segment"]["start_s"] is None and c.get("media", {}).get("kind") != "image",
-            "sem intervalo escolhido; rode preview --start e --end",
-        )
-    )
-    for skip, reason in checks:
-        if skip:
-            return reason
-    return None
-
-
 def _refuse_ungated_approval(c, rules):
-    """`approve --candidate ID`: recusa pelo mesmo motivo que tiraria o item do lote."""
+    """`approve --candidate ID`: refuses for the same reason that would take the item out of the batch."""
     _refuse_blind_plugin_approval(c)
     reason = approval_gate(c, rules, bulk=False, by_id=True)
     if reason is not None:
-        raise ValueError(f"Não registrei a aprovação de {c['id']}: {reason}.")
+        raise ValueError(f"The approval of {c['id']} was not recorded: {reason}.")
 
 
 def _log_approve_all(args, approved, skipped):
-    """Loga cada aprovação do lote e o resumo; nunca deixa uma falha de log derrubar o comando."""
+    """Log each approval of the batch and the summary; never let a log failure bring down the command."""
     try:
         for c in approved:
             logs.event(
@@ -207,12 +166,12 @@ def _log_approve_all(args, approved, skipped):
 
 
 def approve_all(ledger, args, rules, only=None):
-    """Aplica a mesma decisão humana a vários itens de uma vez.
+    """Apply the same human decision to several items at once.
 
-    `only` é a lista de IDs que o agente disse ter mostrado à pessoa: aprova
-    exatamente esses, inclusive um que tinha sido rejeitado — e um id desconhecido é
-    erro, nunca silêncio. Sem `only` (`--all`), o alvo é todo item com prévia e sem
-    aprovação válida, nunca um rejeitado.
+    `only` is the list of IDs that the agent said it showed to the person: it approves
+    exactly those, including one that had been rejected, and an unknown id is an
+    error, never silence. Without `only` (`--all`), the target is every item with a preview and
+    without a valid approval, never a rejected one or one that the person sent back.
     """
     approved, skipped = [], []
     wanted = list(only) if only else None
@@ -220,7 +179,7 @@ def approve_all(ledger, args, rules, only=None):
         known = {c["id"] for c in ledger.data["items"]}
         missing = [i for i in wanted if i not in known]
         if missing:
-            raise ValueError("Candidato não registrado no projeto: " + ", ".join(missing) + ".")
+            raise ValueError("Candidate not recorded in the project: " + ", ".join(missing) + ".")
     for c in ledger.data["items"]:
         if wanted is not None and c["id"] not in wanted:
             continue
@@ -235,23 +194,23 @@ def approve_all(ledger, args, rules, only=None):
         render(ledger)
     _log_approve_all(args, approved, skipped)
     if wanted is None and approved:
-        # `--all` mira o disco, não a conversa: a prévia de um candidato descartado
-        # continua lá e entra na leva. Dizer em voz alta o que foi aprovado é o que
-        # permite desfazer na hora, enquanto a pessoa ainda está na frente.
+        # `--all` looks at the disk, not at the conversation: the preview of a dropped candidate
+        # is still there and goes into the batch. Saying out loud what was approved is what
+        # makes it possible to undo it right away, while the person is still there.
         record_warning(
             "APPROVE_ALL_WIDE",
-            f"`--all` aprovou {len(approved)} item(ns) em nome de {args.by}: "
+            f"`--all` approved {len(approved)} shot(s) in the name of {args.by}: "
             + ", ".join(c["id"] for c in approved)
-            + ". Ele pega todo candidato com prévia em disco, inclusive o que você "
-            "descartou sem rejeitar. Se a pessoa não viu exatamente esses, rejeite o "
-            "que sobrou com `reject` — e da próxima vez aprove pelos IDs que você "
-            "mostrou: `approve --candidate ID1 --candidate ID2`.",
+            + ". It takes every candidate with a preview on disk, even the ones you "
+            "dropped without rejecting. If the person did not see exactly these, reject "
+            "the extra ones with `reject`. Next time, approve by the IDs that you "
+            "showed: `approve --candidate ID1 --candidate ID2`.",
         )
     return {
         "approved": [c["id"] for c in approved],
-        # A trilha de auditoria precisa dizer *o quê* foi aprovado, não só quantos:
-        # a folha de contato é a imagem que a pessoa viu e o intervalo é o que ela
-        # aceitou. Sem isso, `--all` vira um número sem como conferir depois.
+        # The audit trail has to say *what* was approved, not only how many: the
+        # contact sheet is the image that the person saw and the range is what they
+        # accepted. Without that, `--all` becomes a number with no way to check it later.
         "approved_items": [_approved_row(c) for c in approved],
         "skipped": skipped,
         "by": args.by,
@@ -261,7 +220,7 @@ def approve_all(ledger, args, rules, only=None):
 
 
 def _approved_row(c):
-    """O registro mínimo para conferir uma aprovação: id, o que foi visto, e o intervalo."""
+    """The minimum record to check an approval: id, what was seen, and the range."""
     return {
         "id": c["id"],
         "title": c.get("title"),
@@ -275,20 +234,20 @@ def _approved_row(c):
 
 
 def _bulk_approve_result(args, ledger, rules):
-    """Resolve `approve --all`/vários `--candidate`, ou normaliza `args.candidate` para um só."""
+    """Resolve `approve --all`/several `--candidate`, or normalize `args.candidate` to a single one."""
     chosen = list(args.candidate or [])
     if args.channel == "chat" and not (args.statement or "").strip():
-        raise ValueError("Aprovação pelo chat exige --statement com a frase exata dita pela pessoa.")
+        raise ValueError("Approval in the chat needs --statement with the person's exact words.")
     if args.all and chosen:
-        raise ValueError("Use --all sozinho ou --candidate ID (repetindo a flag), nunca os dois juntos.")
+        raise ValueError("Use --all alone or --candidate ID (repeat the flag), never both together.")
     if args.all and (args.start is not None or args.end is not None):
-        raise ValueError("--all aprova os intervalos já escolhidos; não use --start/--end.")
+        raise ValueError("--all approves the ranges already chosen; do not use --start/--end.")
     if not args.all and not chosen:
         raise ValueError(
-            "Informe --candidate ID (repita a flag para vários), ou use --all para todos os candidatos com prévia."
+            "Give --candidate ID (repeat the flag for several), or use --all for every candidate with a preview."
         )
     if len(chosen) > 1 and (args.start is not None or args.end is not None):
-        raise ValueError("--start/--end valem para um candidato só; aprove um por vez para mudar o intervalo.")
+        raise ValueError("--start/--end apply to one candidate only; approve one at a time to change the range.")
     if args.all:
         return approve_all(ledger, args, rules)
     if len(chosen) > 1:
@@ -298,8 +257,8 @@ def _bulk_approve_result(args, ledger, rules):
 
 
 def _bulk_reject_result(args, ledger):
-    """Resolve vários `--candidate` de `reject` de uma vez, ou normaliza para um candidato só."""
-    # `--candidate` é repetível: `argparse` entrega lista mesmo com um ID só.
+    """Resolve several `--candidate` of `reject` at once, or normalize to a single candidate."""
+    # `--candidate` is repeatable: `argparse` delivers a list even with a single ID.
     chosen = list(args.candidate or [])
     if len(chosen) > 1:
         return reject_all(ledger, chosen, getattr(args, "reason", None))
@@ -308,7 +267,7 @@ def _bulk_reject_result(args, ledger):
 
 
 def _bulk_candidate_result(cmd, args, ledger, rules):
-    """Resolve `approve --all`/vários `--candidate` de uma vez, ou normaliza para um candidato só."""
+    """Resolve `approve --all`/several `--candidate` at once, or normalize to a single candidate."""
     if cmd == "approve":
         return _bulk_approve_result(args, ledger, rules)
     if cmd == "reject":
@@ -317,61 +276,61 @@ def _bulk_candidate_result(cmd, args, ledger, rules):
 
 
 def _validate_candidate_guard(c, rules, cmd):
-    """Bloqueia preview/approve/permit/fetch num asset que as regras atuais não permitem."""
+    """Block preview/approve/permit/fetch on an asset that the current rules do not allow."""
     from getbrolls.rules import allowed
 
     if not allowed(c, rules) and cmd in ("preview", "approve", "permit", "fetch"):
-        raise ValueError("Asset bloqueado pelas regras atuais do usuário.")
+        raise ValueError("This shot is blocked by your current rules.")
 
 
 def _apply_start_end(cmd, c, args):
-    """Confere/grava o intervalo de origem para preview/approve, ou recusa quando não cabe."""
+    """Check/write the source range for preview/approve, or refuse it when it does not fit."""
     if cmd not in ("preview", "approve"):
         return
-    # `--reference-only` não pede mídia nenhuma: é o cartaz estático de um vídeo que
-    # a fonte não deixa baixar. Exigir intervalo aqui obrigaria a inventar um.
+    # `--reference-only` asks for no media at all: it is the still poster of a video that
+    # the source does not let anyone download. Requiring a range here would mean making one up.
     reference_without_range = cmd == "preview" and args.reference_only and args.start is None and args.end is None
-    # `approve --candidate ID` sozinho confirma o intervalo que a pessoa acabou de
-    # ver na prévia: exigir `--start/--end` de novo obrigaria a redigitar o que já
-    # está gravado, e digitar errado apagaria a prévia que ela aprovou.
+    # `approve --candidate ID` alone confirms the range that the person has just seen
+    # in the preview: requiring `--start/--end` again would mean typing again what is
+    # already recorded, and a typing mistake would erase the preview that they approved.
     approving_current = cmd == "approve" and args.start is None and args.end is None
     if approving_current:
         pass
     elif c.get("media", {}).get("kind") != "image" and not reference_without_range:
         if args.start is None or args.end is None:
             raise ValueError(
-                "Vídeo exige --start e --end. Se a fonte não libera o trecho, use "
-                "`--reference-only` sozinho e eu gero só o cartaz estático."
+                "A video needs --start and --end. If the source does not give access to the range, "
+                "use `--reference-only` alone: it generates only the still poster."
             )
         set_segment(c, args.start, args.end)
     elif args.start is not None or args.end is not None:
-        raise ValueError("Imagem estática não precisa de intervalo de origem.")
+        raise ValueError("A still image does not need a source range.")
 
 
 def _permit_via_preset(c, args, preset):
-    """Rota `--preset`: condição genérica da fonte, com verificação opcional anexada."""
-    # O preset nunca vira licença: ele diz o que a fonte costuma exigir e manda
-    # conferir a página do item. Quem assina continua responsável, e `fetch`
-    # continua exigindo a aprovação humana.
+    """Route `--preset`: generic condition of the source, with an optional check attached."""
+    # The preset never becomes a license: it says what the source usually requires and tells
+    # the person to check the page of the item. Whoever signs is still responsible, and `fetch`
+    # still requires the human approval.
     from getbrolls import presets
 
     evidence = presets.get(preset)["text"]
     if args.evidence is not None:
         if not args.evidence.strip():
-            raise ValueError("Evidência não pode ser vazia.")
-        evidence += " | Verificado por quem pediu: " + args.evidence.strip()
+            raise ValueError("The evidence cannot be empty.")
+        evidence += " | Checked by the person who asked: " + args.evidence.strip()
     c["rights"]["basis"] = "per_item_evidence"
     return evidence, "preset", preset
 
 
 def _permit_via_declared_by(c, args):
-    """Rota `--declared-by`/`--declaration-text`: declaração literal dita no chat."""
+    """Route `--declared-by`/`--declaration-text`: literal declaration given in the chat."""
     name = (args.declared_by or "").strip()
     text = (args.declaration_text or "").strip()
     _check_declared_by(name)
-    if len(text) < 20:  # noqa: PLR2004 - matches the "20 caracteres ou mais" message below
-        raise ValueError("--declaration-text precisa da frase literal da pessoa, com 20 caracteres ou mais.")
-    evidence = "Declaração do usuário " + name + ": " + text
+    if len(text) < 20:  # noqa: PLR2004 - matches the "20 characters or more" message below
+        raise ValueError("--declaration-text needs the person's exact words, with 20 characters or more.")
+    evidence = "User declaration " + name + ": " + text
     c["rights"]["basis"] = "user_declaration"
     c["rights"]["responsible_person"] = name
     c["rights"]["declaration_channel"] = "chat"
@@ -379,70 +338,117 @@ def _permit_via_declared_by(c, args):
 
 
 def _permit_via_rules_declaration(c, rules):
-    """Rota `--declaration`: usa a declaração já configurada em RULES.md."""
+    """Route `--declaration`: uses the declaration already configured in RULES.md."""
     rights = rules["copyright"]
     if rights["mode"] != "user_declaration":
-        raise ValueError("Usuário deve configurar sua declaração em RULES.md primeiro.")
-    evidence = "Declaração do usuário " + rights["responsible_person"] + ": " + rights["declaration"]
+        raise ValueError("The person must first fill in their declaration in RULES.md.")
+    evidence = "User declaration " + rights["responsible_person"] + ": " + rights["declaration"]
     c["rights"]["basis"] = "user_declaration"
     c["rights"]["responsible_person"] = rights["responsible_person"]
     return evidence, "declaration", None
 
 
 def _permit_via_evidence(c, args):
-    """Rota padrão: `--evidence` com o texto literal das condições de uso."""
+    """Default route: `--evidence` with the literal text of the conditions of use."""
     if args.evidence is None:
         raise ValueError(
-            'Diga as condições de uso: --evidence TEXTO, ou --declared-by NOME --declaration-text "frase da pessoa".'
+            'Give the conditions of use: --evidence TEXT, or --declared-by NAME --declaration-text "EXACT WORDS".'
         )
     if not args.evidence.strip():
-        raise ValueError("Evidência não pode ser vazia.")
+        raise ValueError("The evidence cannot be empty.")
     c["rights"]["basis"] = "per_item_evidence"
     return args.evidence, "evidence", None
 
 
 def _apply_permit(c, args, rules):
-    """Aplica `permit`: registra a evidência/preset/declaração e devolve (rota, nome do preset)."""
+    """Apply `permit`: record the evidence/preset/declaration and return (route, preset name)."""
     preset = getattr(args, "preset", None)
-    if preset and (args.declaration or args.declared_by or args.declaration_text):
+    declared = args.declared_by is not None or args.declaration_text is not None
+    if preset and (args.declaration or declared):
         raise ValueError(
-            "--preset registra as condições genéricas da fonte; não combine com "
-            "declaração de responsabilidade. Escolha um dos dois."
+            "--preset records the generic conditions of the source; do not combine it with "
+            "a declaration of responsibility. Choose one of the two."
+        )
+    # One `permit` records one route. Taking the first one and saying nothing about the other lost conditions of use
+    # that the person had given.
+    if declared and args.evidence is not None:
+        raise ValueError(
+            "--evidence gives the conditions of the source, and --declared-by with --declaration-text gives a "
+            "declaration of responsibility: one permit records only one of them, and nothing was recorded now. "
+            "To keep both, run permit once with each."
+        )
+    if declared and args.declaration:
+        raise ValueError(
+            "--declaration records the declaration that is in RULES.md, and --declared-by with --declaration-text the "
+            "one given in the chat. Choose one of the two; nothing was recorded now."
         )
     if preset:
         evidence, permit_route, permit_preset_name = _permit_via_preset(c, args, preset)
-    elif args.declared_by or args.declaration_text:
+    elif declared:
         evidence, permit_route, permit_preset_name = _permit_via_declared_by(c, args)
     elif args.declaration:
         evidence, permit_route, permit_preset_name = _permit_via_rules_declaration(c, rules)
     else:
         evidence, permit_route, permit_preset_name = _permit_via_evidence(c, args)
     c["rights"]["status"] = "permitted"
-    c["rights"]["evidence"].append(evidence)
+    # The same `permit` again adds nothing: credits.md and ORIGEM.md would repeat the sentence.
+    if evidence not in c["rights"]["evidence"]:
+        c["rights"]["evidence"].append(evidence)
+    warn_missing_creator(c)
     return permit_route, permit_preset_name
 
 
+def _reference_note(c):
+    """Warning of a preview that is only a still reference: how to get the real one from this source."""
+    from .acquisition import candidate_arg, fetch_only, route_name
+
+    if not c.get("local_path"):
+        if fetch_only(c):
+            return (
+                "Still reference only: this source gives the file only in `fetch`, after the approval and the permit."
+            )
+        if route_name(c) is None and c["acquisition"].get("method") not in ("yt-dlp", "https"):
+            return "Still reference only; the moving preview needs an authorized local original."
+    command = f"preview --candidate {candidate_arg(c)}"
+    if (c.get("media") or {}).get("kind") == "image":
+        return f"Still reference only: to see the photo itself, run `{command}`."
+    start, end = c["segment"]["start_s"], c["segment"]["end_s"]
+    span = "--start START --end END" if start is None or end is None else f"--start {start} --end {end}"
+    return f"Still reference only: for the moving preview, run `{command} {span}`."
+
+
+def _forget_clip_of_another_file(c, cut_before):
+    """The working file changed (a source gave other bytes for the same range): the collected clip is not of it.
+
+    The clip stays on disk under its own revision; the next `fetch` cuts the new file as the next revision.
+    """
+    if c["output"].get("sha256") and cut_source(c) != cut_before:
+        c["output"] = empty_output()
+        c["segment"]["revision"] += 1
+
+
 def _apply_preview(c, args, ledger, config):
-    """Aplica `preview`: gera a mídia (ou referência), atualiza estado e devolve (modo, invalidou_aprovação)."""
-    context_before = signature(c)
+    """Apply `preview`: generate the media (or reference), update the state, return (mode, approval_invalidated)."""
+    context_before, cut_before = signature(c), cut_source(c)
     if not args.reference_only and c["provider"] != "local" and c.get("media", {}).get("kind") == "image":
-        # Foto remota (NASA, Commons): sem intervalo nem teto de segundos. A prévia
-        # é o cartaz da própria foto, baixada uma vez para o cache privado.
+        # Remote photo (NASA, Commons): no range and no limit in seconds. The preview
+        # is the poster of the photo itself, downloaded once to the private cache.
         from .acquisition import prepare_image_source
 
         prepare_image_source(ledger, c)
     elif not args.reference_only and c["provider"] != "local":
-        # Vídeo sem --start/--end já parou antes, no guard de `preview`/`approve`.
+        # A video without --start/--end already stopped earlier, in the guard of `preview`/`approve`.
         asked = args.end - args.start  # pyright: ignore[reportOptionalOperand]
         if asked > float(config["max_seconds"]) + CAP_EPSILON:
             raise ValueError(
-                f"Trecho de {asked:g} s excede o teto de prévia: GB_PREVIEW_MAX_SECONDS "
-                f"está em {config['max_seconds']} s. Encurte o intervalo, ou aumente a "
-                "variável se você realmente precisa de uma prévia mais longa."
+                f"A range of {asked:g} s is over the preview limit: GB_PREVIEW_MAX_SECONDS "
+                f"is {config['max_seconds']} s. Shorten the range, or raise the variable "
+                "if you really need a longer preview."
             )
         from .acquisition import prepare_source
 
         prepare_source(ledger, c, args.start, args.end)
+    _forget_clip_of_another_file(c, cut_before)
     if c.get("local_path") and not args.reference_only:
         from .previewing import prepare_preview
 
@@ -453,10 +459,10 @@ def _apply_preview(c, args, ledger, config):
             c["state"] = "rejected" if c["approval"]["status"] == "rejected" else "awaiting_approval"
         preview_mode = "image" if c.get("media", {}).get("kind") == "image" else "cut"
     else:
-        c["preview"]["warning"] = "Somente referência estática; o trecho animado requer original local autorizado."
+        c["preview"]["warning"] = _reference_note(c)
         c["state"] = "reference_only"
-        # Sem um arquivo de imagem ninguém decide nada, e `status` nem conta o item
-        # como tendo prévia. A miniatura pública da fonte já basta para isso.
+        # Without an image file nobody decides anything, and `status` does not even count the
+        # item as having a preview. The public thumbnail of the source is already enough for that.
         reference_poster(ledger, c)
         preview_mode = "reference_only"
     if c["preview"].get("warning"):
@@ -467,15 +473,15 @@ def _apply_preview(c, args, ledger, config):
         c["match"]["reason"] = args.reason
     approval_invalidated = False
     if context_before != signature(c):
-        c["approval"] = pending_approval()
-        c.pop("review", None)
+        withdraw_decision(c)
         c["state"] = "awaiting_approval" if c.get("local_path") else "reference_only"
         approval_invalidated = True
+    warn_missing_creator(c)
     return preview_mode, approval_invalidated
 
 
 def _log_approve(args, c):
-    """Loga a decisão de `approve` para um candidato."""
+    """Log the `approve` decision for a candidate."""
     logs.event(
         _log,
         logging.INFO,
@@ -489,12 +495,12 @@ def _log_approve(args, c):
 
 
 def _log_permit(c, permit_route, permit_preset_name):
-    """Loga a rota de `permit` (preset/declaração/evidência) usada para o candidato."""
+    """Log the `permit` route (preset/declaration/evidence) used for the candidate."""
     logs.event(_log, logging.INFO, "permit", candidate=c["id"], route=permit_route, preset=permit_preset_name)
 
 
 def _log_reject(c):
-    """Loga a rejeição de um candidato, com o motivo (se houver) e o que foi invalidado."""
+    """Log the rejection of a candidate, with the reason (if there is one) and what was invalidated."""
     rejection = c.get("rejection") or {}
     logs.event(
         _log,
@@ -508,7 +514,7 @@ def _log_reject(c):
 
 
 def _log_preview(c, approval_invalidated, preview_mode):
-    """Loga a geração de prévia e, se a aprovação anterior caiu, o aviso correspondente."""
+    """Log the generation of a preview and, if the previous approval was dropped, the matching warning."""
     if approval_invalidated:
         logs.event(
             _log,
@@ -531,7 +537,7 @@ def _log_preview(c, approval_invalidated, preview_mode):
 
 
 def _log_candidate_command(cmd, args, c, extra):
-    """Loga approve/permit/reject/preview; nunca deixa uma falha de log derrubar o comando.
+    """Log approve/permit/reject/preview; never let a log failure bring down the command.
 
     `extra` = {permit_route, permit_preset_name, approval_invalidated, preview_mode}.
     """
@@ -550,7 +556,7 @@ def _log_candidate_command(cmd, args, c, extra):
 
 
 def _execute_candidate_command(cmd, args, config, rules, ledger):
-    """Pipeline compartilhado de preview/approve/permit/reject/fetch/remember para um candidato só."""
+    """Shared pipeline of preview/approve/permit/reject/fetch/remember for a single candidate."""
     _validate_scan_flags(cmd, args)
     bulk = _bulk_candidate_result(cmd, args, ledger, rules)
     if bulk is not None:
@@ -571,8 +577,8 @@ def _execute_candidate_command(cmd, args, config, rules, ledger):
     preview_mode = None
     approval_invalidated = False
     if cmd == "approve":
-        # Depois de `_apply_start_end`: um intervalo novo no `approve` derruba a
-        # prévia, e o trecho que ninguém viu não pode ser aprovado.
+        # After `_apply_start_end`: a new range in `approve` drops the
+        # preview, and a shot that nobody saw cannot be approved.
         _refuse_ungated_approval(c, rules)
         approve(c, args.by, args.channel, args.statement)
     elif cmd == "permit":
@@ -583,7 +589,7 @@ def _execute_candidate_command(cmd, args, config, rules, ledger):
         preview_mode, approval_invalidated = _apply_preview(c, args, ledger, config)
     elif cmd == "fetch":
         return _apply_fetch(args, ledger, c)
-    # O journal distingue a decisão dita no chat da que veio assinada pelo Storyboard.
+    # The journal tells the decision given in the chat apart from the one that came signed by the Storyboard.
     ledger.save("approve-chat" if cmd == "approve" and args.channel == "chat" else cmd, c)
     render(ledger)
     _log_candidate_command(

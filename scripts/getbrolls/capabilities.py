@@ -1,13 +1,13 @@
-"""`capabilities`: manifesto JSON dos comandos, derivado do parser e das tabelas do runtime.
+"""`capabilities`: JSON manifest of the commands, derived from the parser and from the runtime tables.
 
-Nada aqui é escrito à mão por comando: nomes, flags, `choices`, defaults e ajuda vêm do
-`argparse`; o que só lê vem de `command_policy.READ_ONLY_*`; os códigos de saída, de `cli_summaries.EXIT_CODES`
-e `runtime.ERROR_EXIT`. Os comandos de plugin saem do manifesto, sem rodar código de plugin.
+Nothing here is written by hand per command: names, flags, `choices`, defaults and help come from
+`argparse`; what only reads comes from `command_policy.READ_ONLY_*`; the exit codes, from `cli_summaries.EXIT_CODES`
+and `runtime.ERROR_EXIT`. The plugin commands come from the manifest, without running plugin code.
 """
 
 # pylint: disable=cyclic-import
-# `cyclic-import` vem de getbrolls.capabilities <-> getbrolls.commands: o `commands` importa este
-# módulo dentro de `_execute_toolchain`, que só roda depois de tudo carregado.
+# `cyclic-import` comes from getbrolls.capabilities <-> getbrolls.commands: `commands` imports this
+# module inside `_execute_toolchain`, which runs only after everything is loaded.
 import argparse
 from pathlib import PurePath
 
@@ -91,21 +91,21 @@ def _command(name, parser):
     }
 
 
-# Estados de plugin que não são problema: habilitado ou desligado de propósito.
+# Plugin states that are not a problem: enabled, or turned off on purpose.
 _PLUGIN_OK_STATUSES = ("enabled", "disabled")
 
 
 def _plugin_rows():
-    """`(comandos, problemas, erro)`, lidos do manifesto, sem rodar código de plugin.
+    """`(commands, problems, error)`, read from the manifest, without running plugin code.
 
-    Comandos: só de plugins habilitados. Problemas: todo plugin que não está habilitado nem
-    desligado (inválido, com falha, suspenso…), com o motivo — o agente vê por que um comando
-    esperado não apareceu.
+    Commands: only from enabled plugins. Problems: every plugin that is neither enabled nor
+    turned off (invalid, failed, suspended…), with the reason, so that the agent sees why an
+    expected command did not show up.
     """
     try:
         inventory = loader.inventory()
     except (ValueError, OSError) as exc:
-        # `plugins.json` que não dá para ler (pasta, sem permissão) sai como E/S, sem mandar apagar.
+        # A `plugins.json` that cannot be read (folder, no permission) is an I/O error: nobody is told to delete it.
         return [], [], marketplace.portable_text(labels.os_message(exc) if isinstance(exc, OSError) else exc)
     commands = [
         {"plugin": row["id"], "command": command, "status": row["status"], "argv": ["x", row["id"], command]}
@@ -126,13 +126,13 @@ def _plugin_rows():
 
 
 def _invocation():
-    """Como chamar a CLI desta instalação, sem caminho da máquina; `module` só fora do checkout."""
+    """How to call the CLI of this installation, with no machine path; `module` only outside the checkout."""
     module = None if _paths.origin() == "checkout" else " ".join(_paths.module_invocation())
     return {"argv": _paths.portable_cli_argv(), "module": module}
 
 
 def describe(parser):
-    """O manifesto de capacidades desta instalação, em ordem estável."""
+    """The capabilities manifest of this installation, in a stable order."""
     subparsers = next(a for a in parser._actions if isinstance(a, argparse._SubParsersAction)).choices  # pylint: disable=protected-access
     plugin_commands, plugins_problems, plugins_error = _plugin_rows()
     manifest = {
@@ -141,7 +141,7 @@ def describe(parser):
         "version": __version__,
         "prog": parser.prog,
         "invocation": _invocation(),
-        "output": {"stdout": "JSON do resultado", "stderr": "JSON do erro, com error_code"},
+        "output": {"stdout": "JSON of the result", "stderr": "JSON of the error, with error_code"},
         "global_options": [_option(a) for a in _described_actions(parser) if a.option_strings],
         "commands": [_command(name, subparsers[name]) for name in sorted(subparsers)],
         "exit_codes": [
@@ -163,8 +163,8 @@ def describe(parser):
         manifest["marketplaces"] = marketplace.summary()
     except (ValueError, OSError) as exc:
         manifest["marketplaces"] = []
-        # Sem caminho da máquina: o estado é sempre `$GB_HOME/marketplaces.json`. Arquivo que não dá
-        # para ler (pasta, FIFO, sem permissão) sai como E/S, sem mandar apagar.
+        # No machine path: the state is always `$GB_HOME/marketplaces.json`. A file that cannot be
+        # read (folder, FIFO, no permission) is an I/O error: nobody is told to delete it.
         manifest["marketplaces_error"] = marketplace.portable_text(
             labels.os_message(exc) if isinstance(exc, OSError) else exc
         )

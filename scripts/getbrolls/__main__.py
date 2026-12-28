@@ -1,4 +1,4 @@
-"""`python -m getbrolls`: o mesmo ponto de entrada do comando `getbrolls`."""
+"""`python -m getbrolls`: the same entry point as the `getbrolls` command."""
 
 from getbrolls.cli import entrypoint
 

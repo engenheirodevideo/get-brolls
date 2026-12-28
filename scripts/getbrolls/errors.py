@@ -1,11 +1,11 @@
-"""Exceções do core que a CLI traduz em código de saída."""
+"""Core exceptions that the CLI turns into an exit code."""
 
 
 class UsageError(ValueError):
-    """Invocação ou configuração errada (exit 2).
+    """Wrong invocation or configuration (exit 2).
 
-    `reason`: motivo estável e curto (`env_missing`, `untrusted`…) para o log, quando quem
-    levanta o dá; o `command_refused` do `.env` e do perfil o registra.
+    `reason`: a short, stable reason (`env_missing`, `untrusted`…) for the log, when whoever
+    raises the error gives one; the `command_refused` of the `.env` and of the profile records it.
     """
 
     reason: str | None = None
@@ -17,40 +17,40 @@ class UsageError(ValueError):
 
 
 class PrerequisiteError(ValueError):
-    """Falta algo da instalação: dados, ffmpeg, yt-dlp... (exit 4)."""
+    """Something from the installation is missing: data, ffmpeg, yt-dlp... (exit 4)."""
 
 
 class DataRootError(PrerequisiteError):
-    """Arquivos de dados do pacote ausentes."""
+    """The package's data files are missing."""
 
 
 class LockedError(ValueError):
-    """Outro processo segura a trava (projeto ou runtime); repita quando ele terminar (exit 1)."""
+    """Another process holds the lock (project or runtime); try again when it finishes (exit 1)."""
 
 
 class EnvReadError(OSError):
-    """O `.env` escolhido existe mas não abre (sem permissão de leitura): E/S da pessoa (exit 1).
+    """The chosen `.env` exists but does not open (no read permission): an I/O error for the person to fix (exit 1).
 
-    `shown` é o arquivo como a mensagem o nomeia: o `--env-file`/`GB_ENV_FILE` como digitado, ou a marca.
+    `shown` is the file as the message names it: the `--env-file`/`GB_ENV_FILE` as typed, or its label.
 
-    Separado do `OSError` comum para que a recusa antes do comando diga que o problema é o
-    `.env` (`reason=env_unreadable`) só quando é ele, e não uma pasta no caminho.
+    It is separate from the plain `OSError` so that the refusal before the command says that the problem is
+    the `.env` (`reason=env_unreadable`) only when it is the `.env`, and not a folder on the path.
     """
 
     shown: str | None = None
 
 
 def _rebuild_refusal(cls, message, reason_code):
-    """Refaz um `Refusal` (ou subclasse) para `pickle`, `copy` e `deepcopy`: o `reason_code` é só de palavra-chave."""
+    """Rebuild a `Refusal` (or subclass) for `pickle`, `copy` and `deepcopy`: `reason_code` is keyword-only."""
     return cls(message, reason_code=reason_code)
 
 
-class Refusal(ValueError):  # noqa: N818 - o nome vem do contrato (`Refusal`), não de `Error`
-    """Recusa de dados com um motivo estável para quem automatiza (exit 1, `INVALID_DATA`).
+class Refusal(ValueError):  # noqa: N818 - the name comes from the contract (`Refusal`), not from `Error`
+    """Refusal of data with a stable reason for automation (exit 1, `INVALID_DATA`).
 
-    `reason_code` é um nome em MAIÚSCULAS da tabela "Motivos de recusa" do docs/CLI_CONTRACT.md, passado
-    sempre como argumento nomeado e literal. É enum aberto: quem lê trata um motivo novo como uma recusa
-    qualquer. O JSON do erro de operação o leva ao lado do `error_code`; a mensagem segue sendo a frase.
+    `reason_code` is an UPPERCASE name from the "Refusal reasons" table of docs/CLI_CONTRACT.md, always passed
+    as a literal keyword argument. It is an open enum: a reader treats a new reason like any other refusal.
+    The JSON of the operation error carries it next to `error_code`; the message is still the sentence.
     """
 
     reason_code: str
@@ -64,20 +64,27 @@ class Refusal(ValueError):  # noqa: N818 - o nome vem do contrato (`Refusal`), n
 
 
 class ProviderError(ValueError):
-    """Falha de um provedor, da rede ou de uma fonte (`http`, `providers`, plugins): o comando diz o que houve."""
+    """Failure of a provider, the network or a source (`http`, `providers`, plugins): the command says what happened."""
+
+
+class UnreachableError(ProviderError):
+    """No connection to the address: the name does not resolve, or the site does not answer. `hint` closes the message
+    that the person reads."""
+
+    hint = "Check the link and your connection."
 
 
 def _rebuild_route_refusal(cls, message, suggested_route):
-    """Refaz um `RouteRefusal` para `pickle`, `copy` e `deepcopy`: o `suggested_route` é só de palavra-chave."""
+    """Rebuild a `RouteRefusal` for `pickle`, `copy` and `deepcopy`: `suggested_route` is keyword-only."""
     return cls(message, suggested_route=suggested_route)
 
 
-class RouteRefusal(ProviderError):  # noqa: N818 - par do `Refusal`: recusa com rota, não um erro do provedor
-    """O `resolve` não tem rota para a URL e diz ao agente qual é o próximo passo (`suggested_route`).
+class RouteRefusal(ProviderError):  # noqa: N818 - counterpart of `Refusal`: refusal with a route, not a provider error
+    """`resolve` has no route for the URL and tells the agent what the next step is (`suggested_route`).
 
-    `suggested_route` é `{kind, reason, next_command, alternatives}` (docs/CLI_CONTRACT.md, "Erro de
-    operação"). `next_command` nasce como o argv a partir do subcomando (`["resolve", "--url", …]`);
-    `route_for` o completa com o prefixo da CLI e o `--project` do comando que falhou.
+    `suggested_route` is `{kind, reason, next_command, alternatives}` (docs/CLI_CONTRACT.md, "Operation
+    error"). `next_command` starts as the argv from the subcommand on (`["resolve", "--url", …]`);
+    `route_for` completes it with the CLI prefix and the `--project` of the command that failed.
     """
 
     def __init__(self, message: str, *, suggested_route: dict):
@@ -88,7 +95,7 @@ class RouteRefusal(ProviderError):  # noqa: N818 - par do `Refusal`: recusa com 
         return (_rebuild_route_refusal, (type(self), self.args[0], self.suggested_route))
 
     def route_for(self, prefix: list[str], project: str | None) -> dict:
-        """O `suggested_route` com `next_command` pronto para rodar: `prefix`, o subcomando e `--project`."""
+        """`suggested_route` with `next_command` ready to run: `prefix`, the subcommand and `--project`."""
         route = dict(self.suggested_route)
         tail = route.get("next_command")
         if tail:

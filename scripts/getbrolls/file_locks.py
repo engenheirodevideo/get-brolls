@@ -67,7 +67,9 @@ _LOCK_FLAGS = os.O_RDWR | os.O_CREAT | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0
 
 
 def _open_lock_file(path):
-    refusal = ValueError(f"{path.name} em {labels.shown(path.parent)} é um link; apague o link e repita o comando.")
+    refusal = ValueError(
+        f"{path.name} in {labels.shown(path.parent)} is a link. Delete the link and run the command again."
+    )
     # lenient: link refusal where O_NOFOLLOW is missing; the open below raises on a locked folder
     if not getattr(os, "O_NOFOLLOW", 0) and path.is_symlink():
         raise refusal
@@ -83,11 +85,11 @@ def _open_lock_file(path):
 
 
 def lock_busy(name, started, error):
-    """Registra `lock_busy` (WARNING, com o `error_code` do erro) e devolve `error` para levantar.
+    """Log `lock_busy` (WARNING, with the `error_code` of the error) and return `error` to be raised.
 
-    Diz qual trava estava ocupada e quanto se esperou por ela: só o nome do arquivo de trava
-    (`.plugins.lock`, `.command.lock`…), nunca o caminho. `started` é o `time.monotonic()` de
-    quando a espera começou. O log nunca derruba o comando.
+    It says which lock was busy and how long the wait was: only the name of the lock file
+    (`.plugins.lock`, `.command.lock`…), never the path. `started` is the `time.monotonic()` of
+    when the wait began. Logging never breaks the command.
     """
     try:
         from . import logs  # local: logs imports this module
@@ -101,11 +103,11 @@ def lock_busy(name, started, error):
 
 @contextlib.contextmanager
 def exclusive_lock(path, busy_message, wait_s=0.0):
-    """Trava exclusiva no arquivo `path` (criado se faltar); a pasta tem que existir.
+    """Exclusive lock on the file `path` (created if missing); the folder must exist.
 
-    O arquivo é aberto sem seguir link (`O_NOFOLLOW`; onde não existe, um `lstat` antes):
-    uma trava trocada por link nunca cria nem trava um arquivo fora do lugar.
-    Tenta de novo por até `wait_s` segundos; depois, `LockedError(busy_message)` (código `LOCKED`).
+    The file is opened without following a link (`O_NOFOLLOW`; where that does not exist, an `lstat` first):
+    a lock swapped for a link never creates or locks a file out of place.
+    It tries again for up to `wait_s` seconds, then raises `LockedError(busy_message)` (code `LOCKED`).
     """
     with _open_lock_file(Path(path)) as lock:
         started = time.monotonic()
@@ -129,11 +131,11 @@ _QUIET_LOCK_POLL_S = 0.005
 
 @contextlib.contextmanager
 def try_lock(path, wait_s):
-    """Trava exclusiva em `path`, como `exclusive_lock`, mas quieta: rende `False` em vez de levantar.
+    """Exclusive lock on `path`, like `exclusive_lock`, but quiet: it yields `False` instead of raising.
 
-    `False` quando a trava segue ocupada depois de `wait_s` segundos ou não abre (link no
-    lugar, pasta sem permissão); `True` com ela tomada. Nunca loga: o próprio log do app a
-    toma em volta de cada linha do log da instalação, e logar aqui seria recursão.
+    `False` when the lock is still busy after `wait_s` seconds or does not open (a link in its
+    place, a folder without permission); `True` while it is held. It never logs: the app's own log
+    takes it around every line of the installation log, and logging here would be recursion.
     """
     try:
         stream = _open_lock_file(Path(path))

@@ -1,12 +1,12 @@
-# AGPL-3.0-only. A permissão adicional para plugins está em PLUGIN_EXCEPTION.md.
-"""SDK de extensões do getbrolls.
+# AGPL-3.0-only. The additional permission for plugins is in PLUGIN_EXCEPTION.md.
+"""Extension SDK of getbrolls.
 
-Só o que este pacote exporta é contrato público; o resto de `getbrolls` é
-interno e pode mudar sem aviso. `SDK_API` muda só em major.
+Only what this package exports is a public contract; the rest of `getbrolls` is
+internal and can change without notice. `SDK_API` changes only in a major version.
 
-Os nomes públicos são resolvidos sob demanda (PEP 562): importar o pacote não
-carrega nenhum submódulo. Em particular, `getbrolls.sdk.registry`, que instala o
-construtor do registro, só é importado no primeiro acesso a `get_registry`.
+The public names are resolved on demand (PEP 562): importing the package does not
+load any submodule. In particular, `getbrolls.sdk.registry`, which installs the
+registry builder, is only imported on the first access to `get_registry`.
 """
 
 from typing import TYPE_CHECKING

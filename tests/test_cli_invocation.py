@@ -1,4 +1,4 @@
-"""Comando sugerido que roda: a CLI desta instalação no checkout, no pacote e no Windows."""
+"""A suggested command that runs: the CLI of this installation in the checkout, in the package and on Windows."""
 
 import os
 import shutil
@@ -10,7 +10,7 @@ from contextlib import ExitStack
 from pathlib import Path
 from unittest import mock
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _paths import ROOT, command_text, split_command, suggested_argv
 from test_guidance import ABSOLUTE, LADDER_STATES
 from test_sdk_loader import LoaderTestCase
@@ -26,32 +26,44 @@ FOREIGN = "/x/bin/getbrolls"
 
 
 def wheel_install():
-    """Instalação de pacote fingida: só a origem importa para o prefixo da CLI."""
+    """A fake package installation: only the origin matters for the prefix of the CLI."""
     package = Path(tempfile.gettempdir()) / "site-packages" / "getbrolls"
     return _paths.Install("wheel", package, package / "_data", None)
 
 
 def command_for(step, project):
-    """`guidance.command_for` de um degrau que sempre tem comando."""
+    """`guidance.command_for` of a rung that always has a command."""
     command = guidance.command_for(step, project)
     assert command is not None
     return command
 
 
 def as_wheel(stack, which):
-    """Faz o processo se ver como pacote instalado, com `getbrolls` no PATH ou não."""
+    """Make the process see itself as an installed package, with `getbrolls` on PATH or not."""
     stack.enter_context(mock.patch.object(_paths, "install", return_value=wheel_install()))
     stack.enter_context(mock.patch.object(_paths.shutil, "which", return_value=which))
 
 
 class CheckoutCommand(unittest.TestCase):
-    @unittest.skipIf(os.name == "nt", "o prefixo da 2.5 é o do POSIX")
+    @unittest.skipIf(os.name == "nt", "the 2.5 prefix is the POSIX one")
     def test_checkout_command_is_byte_identical_to_2_5(self):
         script = ROOT / "scripts" / "gb.py"
         self.assertEqual(
             f'python3 "{script}" verify --project /tmp/p',
             command_for("verify", "/tmp/p"),
         )
+
+
+class ProgramInText(unittest.TestCase):
+    def test_a_text_that_names_the_program_gives_it(self):
+        program = _paths.cli_prefix_text()
+        self.assertEqual(program, _paths.program_in(f"Run {program} status"))
+        self.assertIsNone(_paths.program_in("Run getbrolls status in another place"))
+
+    def test_an_installation_that_cannot_be_found_does_not_break_the_message(self):
+        for error in (OSError("gone"), RuntimeError("no home"), ValueError("not valid")):
+            with self.subTest(error=error), mock.patch.object(_paths, "cli_prefix_text", side_effect=error):
+                self.assertIsNone(_paths.program_in("Run getbrolls status"))
 
 
 class EveryInstallRuns(unittest.TestCase):
@@ -81,17 +93,17 @@ class EveryInstallRuns(unittest.TestCase):
 
     def test_brief_beat_commands_use_the_same_prefix(self):
         beat = {
-            "id": "abertura",
+            "id": "opening",
             "intent": "literal",
-            "target": "ponte ao amanhecer",
-            "narration": "a cidade acorda",
+            "target": "bridge at dawn",
+            "narration": "the city wakes up",
             "allowed_sources": ["commons"],
             "resolved": {},
         }
         with mock.patch.object(
             brief,
             "search_plan",
-            return_value={"provider": "commons", "query": "ponte", "media_image": False, "note": None},
+            return_value={"provider": "commons", "query": "bridge", "media_image": False, "note": None},
         ):
             for label, which in (("checkout", None), ("wheel", OURS)):
                 with self.subTest(install=label), ExitStack() as stack:
@@ -100,13 +112,13 @@ class EveryInstallRuns(unittest.TestCase):
                     commands = brief.beat_commands("/tmp/p", beat)
                     self.assertTrue(commands["search"].startswith(_paths.cli_prefix_text() + " "), commands["search"])
                     parsed = build_parser().parse_args(suggested_argv(commands["search"]))
-                    self.assertEqual("abertura", parsed.shot)
+                    self.assertEqual("opening", parsed.shot)
 
 
 class ModuleText(unittest.TestCase):
     def test_instagram_pairs_text_isolates_the_package(self):
         self.assertEqual("scripts/getbrolls/instagram_pairs.py", social._instagram_pairs_command())  # pylint: disable=protected-access
-        for interpreter in (sys.executable, r"D:\Ferramentas uv\tools\getbrolls\Scripts\python.exe"):
+        for interpreter in (sys.executable, r"D:\uv Tools\tools\getbrolls\Scripts\python.exe"):
             with self.subTest(interpreter=interpreter), ExitStack() as stack:
                 as_wheel(stack, OURS)
                 stack.enter_context(mock.patch.object(_paths.sys, "executable", interpreter))
@@ -121,7 +133,7 @@ class ModuleText(unittest.TestCase):
 
 class WindowsCommand(unittest.TestCase):
     def test_windows_command_is_double_quoted_and_round_trips(self):
-        project = r"D:\Projetos Revisao\projeto do video"
+        project = r"D:\Review Projects\video project"
         text = command_text("verify", "--project", project, os_name="nt")
         self.assertIn(f'"{project}"', text)
         self.assertEqual(["verify", "--project", project], split_command(text, os_name="nt")[2:])
@@ -132,6 +144,13 @@ class WindowsCommand(unittest.TestCase):
             argv = split_command(command)
             self.assertEqual(["verify", "--project", project], argv[2:])
 
+    def test_what_powershell_reads_as_a_list_or_a_variable_has_quotes(self):
+        for value in ("launch,pad", "@launch"):
+            with self.subTest(value=value):
+                text = command_text("search", "--query", value, os_name="nt")
+                self.assertIn(f'--query "{value}"', text)
+                self.assertEqual(["search", "--query", value], split_command(text, os_name="nt")[2:])
+
 
 class _FinishedProcess:
     pid = 4242
@@ -141,7 +160,7 @@ class _FinishedProcess:
         return 0
 
     def terminate(self):
-        """Nada a encerrar: o processo fingido já saiu."""
+        """Nothing to terminate: the fake process has already exited."""
 
 
 class ServeBackground(unittest.TestCase):
@@ -151,7 +170,7 @@ class ServeBackground(unittest.TestCase):
         (tmp / "brolls").mkdir()
         (tmp / "brolls" / "review.html").write_text("<html></html>", encoding="utf-8")
         popen = stack.enter_context(mock.patch.object(serve.subprocess, "Popen", return_value=_FinishedProcess()))
-        stack.enter_context(mock.patch.dict(os.environ, {"PYTHONPATH": "/antes"}))
+        stack.enter_context(mock.patch.dict(os.environ, {"PYTHONPATH": "/before"}))
         with self.assertRaises(ValueError):
             serve.start_background(tmp, port=0)
         return popen.call_args
@@ -163,10 +182,10 @@ class ServeBackground(unittest.TestCase):
             self.assertEqual(_paths.cli_argv(), argv[: len(_paths.cli_argv())])
             self.assertEqual("serve", argv[len(_paths.cli_argv())])
             scripts = str(ROOT / "scripts")
-            self.assertEqual(scripts + os.pathsep + "/antes", call.kwargs["env"]["PYTHONPATH"])
+            self.assertEqual(scripts + os.pathsep + "/before", call.kwargs["env"]["PYTHONPATH"])
 
     def test_serve_background_from_the_package_drops_the_inherited_pythonpath(self):
-        """No pacote, um `PYTHONPATH` herdado poria outro `getbrolls` na frente do instalado."""
+        """In the package, an inherited `PYTHONPATH` would put another `getbrolls` ahead of the installed one."""
         with ExitStack() as stack:
             as_wheel(stack, OURS)
             call = self.spawn(stack)
@@ -179,8 +198,8 @@ class PluginApiCliArgv(LoaderTestCase):
     def test_plugin_api_cli_argv_runs_this_install(self):
         api = PluginApi(read_manifest(self.install()), Registry())
         argv = api.cli_argv()
-        argv.append("lixo")
-        self.assertNotIn("lixo", api.cli_argv())
+        argv.append("junk")
+        self.assertNotIn("junk", api.cli_argv())
         done = subprocess.run(
             [*api.cli_argv(), "--version"], capture_output=True, text=True, encoding="utf-8", check=False
         )

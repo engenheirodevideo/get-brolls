@@ -1,30 +1,89 @@
-"""`entrega/`: o texto que o `deliver` escreve (`ORIGEM.md` de cada trecho e `README.md`).
+"""`entrega/`: the text that `deliver` writes (the `ORIGEM.md` of each clip and `README.md`).
 
-Só monta texto a partir do candidato e das linhas da entrega, sem tocar em disco (a
-`created` de um arquivo já gerado é a única leitura). `inert` e `evidence_line` fecham o
-Markdown de plugin: nada vindo de fora vira imagem, link ou ênfase. Também é onde `rendering`,
-`sdk.exporters` e `sdk.resolvers` buscam esses ajudantes, sem depender de `delivery`.
+It only builds text from the candidate and the delivery rows, without touching the disk (a file already
+generated is only read, for its `created` and for its mark). The `fingerprint:` in the frontmatter is the mark: the
+sha256 of the text as it was written. While it matches, nobody changed the file, and `deliver` may write it again or
+delete it (`untouched`). `inert` and `evidence_line` neutralize the
+Markdown of a plugin: nothing from outside becomes an image, a link or emphasis. It is also where
+`rendering`, `sdk.exporters` and `sdk.resolvers` get these helpers, without depending on `delivery`.
 """
 
+import hashlib
 import re
 from datetime import date
 
 from .runtime import one_line
 
-# Aviso do ORIGEM.md quando o arquivo é uma cópia independente.
+# Note in ORIGEM.md when the file is an independent copy.
 COPY_NOTE = (
-    "**Esta é uma cópia independente** (`GB_DELIVERY_COPY`, ou porque o sistema não "
-    "deixou criar link): edite à vontade, o original em `brolls/` não é afetado. Rodar "
-    "`deliver` de novo não mexe numa cópia que você editou — ele para e diz o nome dela."
+    "**This is an independent copy** (`GB_DELIVERY_COPY`, or because the system did not "
+    "allow a link). Edit it freely: the collected original does not change. Running "
+    "`deliver` again does not touch a copy that you edited: it stops and tells you its name."
 )
 
-# Aviso que vai no README.md e em cada ORIGEM.md: hardlink é o mesmo arquivo.
+# Warning that goes into README.md and into each ORIGEM.md: a hardlink is the same file.
 EDIT_WARNING = (
-    "**Editar aqui é editar o original.** Estes arquivos são o mesmo arquivo de "
-    "`brolls/` com outro nome (hardlink), e por isso vêm marcados como somente-leitura: "
-    "copie antes de mexer. Se você quiser editar dentro de `entrega/`, rode o `deliver` "
-    "com `GB_DELIVERY_COPY=1` e receba cópias independentes."
+    "**Editing here is editing the original.** These files are the collected "
+    "originals under another name (hardlinks), and that is why they are read-only: "
+    "copy a file before you change it. If you want to edit inside `entrega/`, run "
+    "`deliver` with `GB_DELIVERY_COPY=1` to get independent copies."
 )
+
+
+# `type:` in the frontmatter of each text.
+ORIGIN_TYPE = "delivery-origin"
+INDEX_TYPE = "delivery-index"
+# What the text of 2.4 to 2.6.5, which has no mark, looks like: only these lines, in this order. A line that somebody
+# added, removed or moved shows; a word changed inside a value does not.
+_OLD_HEAD = r"---\ntype: {}\nstatus: current\ncreated: .*\nupdated: .*\ntags: \[get-brolls, entrega\]\n---\n\n"
+_OLD_LABELS = (
+    "Arquivo", "Candidato", "Título na fonte", "Fonte", "Autor", "Trecho usado", "Direitos", "Licença",
+    "Licença URL", "Evidência", "Aprovado por", "sha256 do arquivo coletado", "Original canônico",
+)  # fmt: skip
+_OLD_TEXTS = {
+    ORIGIN_TYPE: re.compile(
+        _OLD_HEAD.format(ORIGIN_TYPE)
+        + r"# Origem de .*\n\n"
+        + "".join(rf"- {label}: .*\n" for label in _OLD_LABELS)
+        + r"\n\*\*.*\n\nEste arquivo é gerado por `deliver`\..*\n"
+    ),
+    INDEX_TYPE: re.compile(
+        _OLD_HEAD.format(INDEX_TYPE)
+        + r"# Seus trechos\n\n.*\n\n\*\*.*\n\n(?:\|.*\n)+"
+        + r"(?:\n## Conflitos\n(?:\n|Estes trechos .*\n|- `.*\n)+)?"
+        + r"\n## Próximo passo\n\n(?:.+\n)+"
+    ),
+}
+_MARK = "fingerprint: "
+
+
+def _fingerprint(text):
+    """sha256 of the text without the lines of the frontmatter that change on their own: the dates and the mark."""
+    head, sep, body = text.partition("\n---\n")
+    lines = [line for line in head.split("\n") if not line.startswith(("created: ", "updated: ", _MARK))]
+    return hashlib.sha256(("\n".join(lines) + sep + body).encode("utf-8")).hexdigest()
+
+
+def _marked(lines):
+    """The whole text, with its mark as the last line of the frontmatter."""
+    text = "\n".join(lines)
+    return text.replace("\n---\n", f"\n{_MARK}{_fingerprint(text)}\n---\n", 1)
+
+
+def untouched(path, kind):
+    """Is `path` still the text that `deliver` wrote there? A link, a folder and a file that cannot be read are not."""
+    try:
+        # lenient: link test; a file that cannot be read is not proved to be ours, and it is kept
+        if path.is_symlink():
+            return False
+        text = path.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeDecodeError):
+        return False
+    head = text.partition("\n---\n")[0].split("\n")
+    mark = next((line.removeprefix(_MARK) for line in head if line.startswith(_MARK)), None)
+    if mark is None:
+        return bool(_OLD_TEXTS[kind].fullmatch(text))
+    return f"type: {kind}" in head and mark.strip() == _fingerprint(text)
 
 
 def _frontmatter(kind, created, tags):
@@ -42,12 +101,12 @@ def _frontmatter(kind, created, tags):
 
 
 def created_in(path):
-    """Preserva o `created` de um arquivo já gerado: repetir não muda o histórico."""
+    """Keep the `created` of a file already generated: running again does not change the history."""
     try:
         for line in path.read_text(encoding="utf-8").splitlines()[:8]:
             if line.startswith("created:"):
                 return line.split(":", 1)[1].strip()
-    except OSError:
+    except (OSError, UnicodeDecodeError):
         pass
     return None
 
@@ -56,15 +115,15 @@ def _segment_label(c):
     start = (c.get("segment") or {}).get("start_s")
     end = (c.get("segment") or {}).get("end_s")
     if start is None or end is None:
-        return "não definido"
-    return f"{start:g}s → {end:g}s"
+        return "not set"
+    return f"{start:g} s → {end:g} s"
 
 
 def _author(c):
-    """Quem assina a fonte: `creator.name` quando existe, senão o canal/uploader bruto.
+    """Who is credited for the source: `creator.name` when it exists, otherwise the raw channel/uploader.
 
-    Provedores de vídeo costumam devolver só `channel`/`uploader`; dizer "não
-    informado" com o nome do canal na mão esconde crédito que existe.
+    Video providers often return only `channel`/`uploader`; saying "not
+    provided" with the channel name at hand hides a credit that exists.
     """
     for value in (
         (c.get("creator") or {}).get("name"),
@@ -75,14 +134,14 @@ def _author(c):
     ):
         if isinstance(value, str) and value.strip():
             return value.strip()
-    return "não informado"
+    return "not provided"
 
 
 def plugin_label(c):
-    """Id do plugin dono da fonte do candidato, ou `None` para as fontes embutidas.
+    """Id of the plugin that owns the source of the candidate, or `None` for the built-in sources.
 
-    Só lê manifesto/pin (`loader.declared_by`, nunca roda código de plugin); plugin
-    que saiu da pasta desde a busca cai no nome da fonte gravado no candidato."""
+    It only reads the manifest/pin (`loader.declared_by`, never runs plugin code); a plugin
+    that left the folder since the search falls back to the source name stored in the candidate."""
     from .providers import BUILTIN_CAPABILITIES
 
     provider = c.get("provider")
@@ -94,138 +153,161 @@ def plugin_label(c):
     return row["id"] if row else provider
 
 
-# Só os caracteres que abrem marcação dentro de uma linha: `<img>`, `[link](url)`,
-# `**ênfase**`, `` `código` ``, `|` de tabela, `%%comentário%%` e `==realce==` do
-# Obsidian, `~~riscado~~`, `#tag`, `$matemática$`, `{atributo}`. Ponto, vírgula, hífen e
-# dois-pontos ficam como estão: o texto continua legível colado numa descrição.
+# Only the characters that open markup inside a line: `<img>`, `[link](url)`,
+# `**emphasis**`, `` `code` ``, the `|` of a table, `%%comment%%` and `==highlight==` from
+# Obsidian, `~~struck~~`, `#tag`, `$math$`, `{attribute}`. Period, comma, hyphen and
+# colon stay as they are: the text is still readable when pasted into a description.
 _MARKDOWN_SIGNIFICANT = re.compile(r"([\\`*_\[\]()<>!|%~=#${}])")
-# Autolink sem `<>`: só o gatilho é quebrado (`https\://`, `www\.`).
+# In the text of a built-in source, only what opens an image, a link or a tag (and the backslash that would undo the
+# escape): an ordinary title comes out as it is. A bare address, from its `://` or `www.` to the next blank, takes a
+# backslash as part of itself: there the same characters go percent-encoded.
+_MARKDOWN_ACTIVE = re.compile(r"(?i)(?P<address>(?:://|www\.)[^ ]*)|[\\\[\]<]")
+_ADDRESS_ACTIVE = str.maketrans({char: f"%{ord(char):02X}" for char in "\\[]<"})
+# Autolink without `<>`: only the trigger is broken (`https\://`, `www\.`).
 _AUTOLINK_SCHEME = re.compile(r"://")
 _AUTOLINK_WWW = re.compile(r"(?i)\b(www)\.")
-# Prefixos que o core escreve na frente de um texto de plugin guardado como evidência.
-_PLUGIN_EVIDENCE_PREFIXES = ("Licença registrada pelo plugin ", "Condições informadas pelo plugin ")
+# Prefixes that the core writes in front of a plugin text stored as evidence (the labels of `sdk.guard`), then the ones
+# that 2.6.x wrote, read forever. What follows any of them is escaped.
+_PLUGIN_EVIDENCE_PREFIXES = (
+    "License recorded by the plugin ",
+    "Conditions reported by the plugin ",
+    "Licença registrada pelo plugin ",
+    "Condições informadas pelo plugin ",
+)
+
+
+def _escape_active(match):
+    """What `_MARKDOWN_ACTIVE` found, without effect in Markdown/HTML."""
+    return match[0].translate(_ADDRESS_ACTIVE) if match["address"] else "\\" + match[0]
 
 
 def inert(value, plugin):
-    """`value` numa linha só e, se veio de um plugin (`plugin` não é `None`), com todo
-    caractere que Markdown/HTML interpreta escapado por barra invertida: um título com
-    `<img>`, `[link](url)` ou `**negrito**` sai como texto em ORIGEM.md/credits.md, nunca
-    como imagem remota, link ou ênfase. Fonte embutida: só `one_line`, texto idêntico."""
+    """`value` on one line with its Markdown/HTML escaped by a backslash: a title with `<img>` or
+    `[link](url)` comes out as text in ORIGEM.md/credits.md, never as a remote image or a link.
+
+    From a plugin (`plugin` is not `None`), every character that Markdown/HTML interprets is escaped,
+    `**bold**` included; from a built-in source, only what opens an image, a link or a tag, and
+    its address stays a working link."""
     text = one_line(value)
     if plugin is None:
-        return text
+        return _MARKDOWN_ACTIVE.sub(_escape_active, text)
     text = _MARKDOWN_SIGNIFICANT.sub(r"\\\1", text)
     text = _AUTOLINK_SCHEME.sub(r"\\://", text)
     return _AUTOLINK_WWW.sub(r"\1\\.", text)
 
 
 def evidence_line(evidence, plugin):
-    """Itens de evidência juntos por `"; "`. Num candidato de plugin, o texto depois do
-    prefixo que o core pôs num registro do plugin (licença, condições do preset) sai
-    inerte; o que a pessoa disse sai como ela disse."""
+    """Evidence items joined by `"; "`. In a plugin candidate, the text after the
+    prefix that the core put on a plugin record (license, preset conditions) comes out
+    inert, and so does the license address that a source gave; what the person said
+    comes out as they said it. A record from before a repeated `permit` added nothing
+    may hold the same sentence twice: it comes out once."""
     items = []
     for item in evidence or []:
         text = one_line(item)
         if plugin is not None and text.startswith(_PLUGIN_EVIDENCE_PREFIXES):
             head, sep, tail = text.partition(": ")
             text = head + sep + inert(tail, plugin) if sep else inert(text, plugin)
+        elif text.lower().startswith("https://"):
+            text = inert(text, None)
         items.append(text)
-    return "; ".join(items)
+    return "; ".join(dict.fromkeys(items))
 
 
 def source_label(c, plugin):
-    """Linha "Fonte:" de ORIGEM.md/credits.md. Fonte embutida: a URL ou "original
-    local", como sempre; fonte de plugin: o plugin e a URL (ou "arquivo local") —
-    antes saía "original local" sem dizer de onde o arquivo veio.
-    `plugin` é o `plugin_label(c)` que quem chama já calculou."""
+    """The "Source:" line of ORIGEM.md/credits.md. Built-in source: the URL or "local
+    original", as always; plugin source: the plugin and the URL (or "local file").
+    Before, it said "local original" without saying where the file came from.
+    `plugin` is the `plugin_label(c)` that the caller already calculated."""
     url = c.get("source_url")
     if plugin is None:
-        return url or "original local"
-    return f"plugin {plugin} ({inert(url, plugin) if url else 'arquivo local'})"
+        return inert(url, plugin) if url else "local original"
+    return f"plugin {plugin} ({inert(url, plugin) if url else 'local file'})"
 
 
 def render_origin(c, media_name, created=None, method="hardlink", canonical=None):
-    """`ORIGEM.md` do trecho: fonte, autor, intervalo, direitos e sha256 do arquivo.
+    """`ORIGEM.md` of the clip: source, creator, range, rights and sha256 of the file.
 
-    `canonical` é onde o original está, relativo à raiz do projeto (`broll/…` no
-    layout 1); sem ele, `brolls/` + o caminho lógico do manifesto, como sempre.
+    `canonical` is where the original is, relative to the project root (`broll/…` in
+    layout 1); without it, `brolls/` + the logical path of the manifest, as always.
     """
     rights = c.get("rights") or {}
     approval = c.get("approval") or {}
     plugin = plugin_label(c)
-    lines = _frontmatter("delivery-origin", created, ["get-brolls", "entrega"])
-    # pylint: disable-next=fixme
-    # Todo valor vindo do candidato passa por `one_line`: um título/licença/evidência
-    # com quebra de linha (plugin ou ledger editado à mão) nunca forja outra linha
-    # "- Direitos:"/"- Aprovado por:" neste registro. Texto normal sai idêntico.
+    lines = _frontmatter(ORIGIN_TYPE, created, ["get-brolls", "entrega"])
+    # Every value that comes from the candidate goes through `one_line`: a title/license/evidence
+    # with a line break (a plugin, or a ledger edited by hand) never forges another
+    # "- Rights:"/"- Approved by:" line in this record. Normal text comes out identical.
     lines += [
-        f"# Origem de {one_line(media_name)}",
+        f"# Origin of {one_line(media_name)}",
         "",
-        f"- Arquivo: `{one_line(media_name)}`",
-        f"- Candidato: `{one_line(c['id'])}`",
-        f"- Título na fonte: {inert(c.get('title') or 'não informado', plugin)}",
-        f"- Fonte: {one_line(source_label(c, plugin))}",
-        f"- Autor: {inert(_author(c), plugin)}",
-        f"- Trecho usado: {_segment_label(c)}",
-        f"- Direitos: {one_line(rights.get('status') or 'unknown')}",
-        f"- Licença: {inert(rights.get('license_name') or 'ver evidência', plugin)}",
-        f"- Licença URL: {inert(rights.get('license_url') or 'não informada', plugin)}",
-        "- Evidência: " + (evidence_line(rights.get("evidence"), plugin) or "não registrada"),
-        f"- Aprovado por: {one_line(approval.get('by') or 'não registrado')}"
+        f"- File: `{one_line(media_name)}`",
+        f"- Candidate: `{one_line(c['id'])}`",
+        f"- Title at the source: {inert(c.get('title') or 'not provided', plugin)}",
+        f"- Source: {one_line(source_label(c, plugin))}",
+        f"- Creator: {inert(_author(c), plugin)}",
+        f"- Range used: {_segment_label(c)}",
+        f"- Rights: {one_line(rights.get('status') or 'unknown')}",
+        f"- License: {inert(rights.get('license_name') or 'see the evidence', plugin)}",
+        f"- License URL: {inert(rights.get('license_url') or 'not provided', plugin)}",
+        "- Evidence: " + (evidence_line(rights.get("evidence"), plugin) or "not recorded"),
+        f"- Approved by: {one_line(approval.get('by') or 'not recorded')}"
         + (f" ({one_line(approval.get('channel'))})" if approval.get("channel") else ""),
-        f"- sha256 do arquivo coletado: `{one_line((c.get('output') or {}).get('sha256') or 'não calculado')}`",
-        "- Original canônico: `"
+        f"- sha256 of the collected file: `{one_line((c.get('output') or {}).get('sha256') or 'not calculated')}`",
+        "- Canonical original: `"
         + (one_line(canonical) if canonical else f"brolls/{one_line((c.get('output') or {}).get('path'))}")
         + "`",
         "",
         EDIT_WARNING if method in ("hardlink", "symlink") else COPY_NOTE,
         "",
         (
-            "Este arquivo é gerado por `deliver`. A pasta `entrega/` inteira pode ser apagada "
-            "e refeita: o que vale é `brolls/`."
+            "This file is written by `deliver`. The whole `entrega/` folder can be deleted "
+            "and rebuilt: what counts is the collected original."
         ),
         "",
     ]
-    return "\n".join(lines)
+    return _marked(lines)
 
 
-# Numa entrega misturada (parte link, parte cópia), nenhum aviso global é verdade: um
-# diz "editar aqui é editar o original" sobre arquivos que são cópias independentes, o
-# outro diz o contrário sobre hardlinks. A resposta vira coluna, linha a linha.
+# In a mixed delivery (some links, some copies), neither global note is true: one
+# says "editing here is editing the original" about files that are independent copies, the
+# other says the opposite about hardlinks. The answer becomes a column, row by row.
 MIXED_NOTE = (
-    "**Esta entrega tem os dois casos.** Parte dos arquivos é o mesmo arquivo de "
-    "`brolls/` com outro nome (hardlink) e parte é cópia independente — o sistema não "
-    "deixou criar link para todos. A coluna **Edição** diz qual é qual: "
-    "`original compartilhado` vem somente-leitura e editar ali edita o original "
-    "(copie antes de mexer); `editável` você muda à vontade. Para receber tudo como "
-    "cópia, rode o `deliver` com `GB_DELIVERY_COPY=1`."
+    "**This delivery has both cases.** Some files are the collected "
+    "originals under another name (hardlinks), and some are independent copies, because the "
+    "system did not allow a link for all of them. The **Editing** column says which is which: "
+    "`shared original` is read-only, and editing it edits the original "
+    "(copy it before you change it); `editable` is yours to change freely. To get everything "
+    "as copies, run `deliver` with `GB_DELIVERY_COPY=1`."
 )
-# Rótulo por linha quando a entrega é misturada.
-EDIT_LABELS = {"copy": "editável", "hardlink": "original compartilhado", "symlink": "original compartilhado"}
+# Label of each row when the delivery is mixed.
+EDIT_LABELS = {"copy": "editable", "hardlink": "shared original", "symlink": "shared original"}
 
 
 def _mixed(rows):
-    """A entrega tem cópia e link ao mesmo tempo? Aí nenhum aviso global serve."""
+    """Does the delivery have a copy and a link at the same time? Then neither global note works."""
     kinds = {"copy" if row.get("method") == "copy" else "link" for row in rows if row.get("method")}
     return len(kinds) > 1
 
 
 def render_index(rows, for_human=None, created=None, conflicts=(), copies=False):
-    """`entrega/README.md`: a tabela que responde “onde estão meus arquivos”."""
+    """`entrega/README.md`: the table that answers “where are my files”."""
     mixed = _mixed(rows)
     columns = ["beat", "narration", "target", "file", "state", "rights"]
-    headers = ["Beat", "Narração", "Alvo", "Arquivo", "Estado", "Direitos"]
+    headers = ["Beat", "Narration", "Target", "File", "State", "Rights"]
     if mixed:
         columns.append("edit")
-        headers.append("Edição")
-    lines = _frontmatter("delivery-index", created, ["get-brolls", "entrega"])
+        headers.append("Editing")
+    lines = _frontmatter(INDEX_TYPE, created, ["get-brolls", "entrega"])
     lines += [
-        "# Seus trechos",
+        "# Your clips",
         "",
         (
-            "Cada pasta é um trecho do vídeo, na ordem do BRIEF.md. É só arrastar o `.mp4` "
-            "para o seu editor; o `ORIGEM.md` ao lado diz de onde ele veio e o que você me "
-            "disse sobre poder usar."
+            "Each folder is one part of the video, in the order of BRIEF.md: use it to check and to "
+            "send. In the editor, import the collected clips themselves (`broll/` in a project made "
+            "with `init`), because these folders are renumbered when the order changes. The "
+            "`ORIGEM.md` next to each clip says where it came from and what you said about being "
+            "allowed to use it."
         ),
         "",
         MIXED_NOTE if mixed else (COPY_NOTE if copies else EDIT_WARNING),
@@ -234,35 +316,36 @@ def render_index(rows, for_human=None, created=None, conflicts=(), copies=False)
         "|" + "---|" * len(headers),
     ]
     for row in rows:
-        cells = dict(row)
+        cells = {**row, "target": row.get("target") or "—"}
         if mixed:
             cells["edit"] = EDIT_LABELS.get(row.get("method") or "", "—")
-        lines.append(
-            "| " + " | ".join(str(cells.get(key) or "—").replace("|", "/").replace("\n", " ") for key in columns) + " |"
-        )
+        # `target` comes inert from the plan, which knows whether a plugin wrote it.
+        texts = [one_line(cells[key]) if key == "target" else inert(cells.get(key) or "—", None) for key in columns]
+        lines.append("| " + " | ".join(text.replace("|", "/") for text in texts) + " |")
     if not rows:
-        # A linha vazia sai das mesmas colunas do cabeçalho: contar células à mão
-        # deixava a tabela torta (5 células para 6 colunas) em todo projeto sem clipe.
+        # The empty row comes from the same columns as the header: counting cells by hand
+        # left the table crooked (5 cells for 6 columns) in every project without a clip.
         empty = dict.fromkeys(columns, "—")
-        empty["file"] = "nenhum trecho coletado ainda"
+        # "Delivered", not "collected": the clips may be there, in conflict or waiting for `verify`.
+        empty["file"] = "no clip delivered yet"
         lines.append("| " + " | ".join(empty[key] for key in columns) + " |")
     if conflicts:
-        # Texto puro é arquivo editado pela pessoa; `(arquivo, motivo)` é outro motivo.
+        # Plain text is a file edited by the person; `(file, reason)` is another reason.
         edited = [item for item in conflicts if isinstance(item, str)]
         other = [item for item in conflicts if not isinstance(item, str)]
-        lines += ["", "## Conflitos", ""]
+        lines += ["", "## Conflicts", ""]
         if edited:
             lines += [
                 (
-                    "Estes trechos não foram refeitos porque o arquivo em `entrega/` tem conteúdo "
-                    "diferente do que está em `brolls/` — parece edição sua e eu não sobrescrevo. "
-                    "Renomeie ou apague o arquivo e rode `deliver` de novo:"
+                    "These clips were not rebuilt because the file in `entrega/` differs from the "
+                    "collected original: it looks like your edit, so it was not overwritten. "
+                    "Rename or delete the file and run `deliver` again:"
                 ),
                 "",
             ]
             lines += [f"- `{item}`" for item in edited]
         if other:
-            lines += [*([""] if edited else []), "Estes trechos ficaram de fora pelo motivo dito em cada linha:", ""]
+            lines += [*([""] if edited else []), "These clips were left out for the reason given on each line:", ""]
             lines += [f"- `{path}`: {note}" for path, note in other]
-    lines += ["", "## Próximo passo", "", for_human or "Nada pendente por aqui.", ""]
-    return "\n".join(lines)
+    lines += ["", "## Next step", "", for_human or "Nothing pending here.", ""]
+    return _marked(lines)

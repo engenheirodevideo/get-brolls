@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "getbrolls Brief v1",
-  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.5/schemas/brief.schema.json",
-  "description": "Documental: a validação real é manual, em scripts/getbrolls/brief.py.",
+  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.6/schemas/brief.schema.json",
+  "description": "For documentation: the real validation is written by hand, in scripts/getbrolls/brief.py.",
   "type": "object",
   "additionalProperties": false,
   "required": ["version", "video", "rights", "defaults", "beats"],
@@ -46,7 +46,7 @@
           "items": {
             "type": "string",
             "pattern": "^[a-z][a-z0-9_]{1,31}$",
-            "description": "Nome de fonte do registro: built-in ou de plugin habilitado; o runtime confere contra o registro."
+            "description": "Name of a source in the registry: built in, or from an enabled plugin; the runtime checks it against the registry."
           }
         },
         "intent": { "enum": ["literal", "illustrative"] },
@@ -56,12 +56,12 @@
     },
     "ext": {
       "type": "object",
-      "description": "Dados de plugins, uma chave por id de plugin: reservado para versões futuras; ignorado pelo runtime atual.",
+      "description": "Plugin data, one key per plugin id: reserved for future versions; ignored by the current runtime.",
       "additionalProperties": { "type": "object" }
     },
     "beats": {
       "type": "array",
-      "description": "Pelo menos um beat; vazio só vale quando o projeto tem ROTEIRO.md (o sync do roteiro gera os beats).",
+      "description": "At least one beat; an empty list is valid only when the project has a ROTEIRO.md (the script sync creates the beats).",
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -78,7 +78,7 @@
             "items": {
               "type": "string",
               "pattern": "^[a-z][a-z0-9_]{1,31}$",
-              "description": "Nome de fonte do registro: built-in ou de plugin habilitado; o runtime confere contra o registro."
+              "description": "Name of a source in the registry: built in, or from an enabled plugin; the runtime checks it against the registry."
             }
           },
           "stock": { "type": "boolean" },
@@ -88,11 +88,11 @@
           "blocked_reason": { "type": ["string", "null"] },
           "retired": {
             "type": "boolean",
-            "description": "Gravado pelo sync do roteiro quando a cena some: o beat sai de brief e deliver, mas o id continua reservado e candidatos/clipes ficam."
+            "description": "Written by the script sync when the scene disappears: the beat is left out of brief and deliver, but the id stays reserved, and candidates and clips stay."
           },
           "ext": {
             "type": "object",
-            "description": "Dados de plugins, uma chave por id de plugin: reservado para versões futuras; ignorado pelo runtime atual.",
+            "description": "Plugin data, one key per plugin id: reserved for future versions; ignored by the current runtime.",
             "additionalProperties": { "type": "object" }
           }
         }

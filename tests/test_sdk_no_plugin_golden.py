@@ -1,9 +1,9 @@
-"""Sem plugin instalado, `providers` e `doctor` saem com os mesmos campos do 2.5.0
-(o `doctor` só ganha `ready` e `install`, do 2.6).
+"""Without an installed plugin, `providers` and `doctor` come out with the same fields as in 2.5.0
+(`doctor` only gains `ready` and `install`, from 2.6).
 
-As listas abaixo foram tiradas do código da tag 2.5.0 (`providers.capabilities()` e
-o ramo `doctor` de `commands.execute`): nenhuma chave de plugin (`plugin`, `route`,
-`plugins`) aparece para quem não instalou nada.
+The lists below were taken from the code of tag 2.5.0 (`providers.capabilities()` and
+the `doctor` branch of `commands.execute`): no plugin key (`plugin`, `route`,
+`plugins`) appears for someone who installed nothing.
 """
 
 import shutil
@@ -11,7 +11,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
 from test_sdk_install import InstallTestCase, write_plugin
 from test_sdk_loader import MANIFEST, LoaderTestCase
@@ -19,10 +19,10 @@ from test_sdk_loader import MANIFEST, LoaderTestCase
 from getbrolls.sdk import install as install_mod
 from getbrolls.sdk import loader
 
-# `providers.capabilities()` do 2.5.0: fontes nesta ordem, estes campos por fonte.
+# `providers.capabilities()` of 2.5.0: sources in this order, these fields for each source.
 V250_PROVIDERS = ["youtube", "instagram", "tiktok", "pexels", "pixabay", "commons", "nasa", "local"]
-# A 2.6.0 acrescenta, no fim e com os mesmos campos, o link direto de vídeo e o leitor de página com player embutido;
-# nenhuma das duas é de plugin.
+# 2.6.0 adds, at the end and with the same fields, the direct video link and the reader of pages with an embedded
+# player; neither of the two is from a plugin.
 V261_ADDED_PROVIDERS = ["direct_stream", "embedded_player"]
 V250_PROVIDER_FIELDS = {
     "search",
@@ -35,7 +35,7 @@ V250_PROVIDER_FIELDS = {
     "configured",
     "env_key",
 }
-# `doctor` (sem --live) do 2.5.0.
+# `doctor` (without --live) of 2.5.0.
 V250_DOCTOR_FIELDS = {
     "summary",
     "contact_sheet",
@@ -49,14 +49,14 @@ V250_DOCTOR_FIELDS = {
     "social",
 }
 V250_DOCTOR_SUMMARY_FIELDS = {"ok", "missing", "optional"}
-# O 2.6 acrescenta o veredito (`ready`) e o retrato da instalação (`install`); nenhum
-# dos dois é de plugin.
+# 2.6 adds the verdict (`ready`) and the snapshot of the installation (`install`); neither
+# of the two is from a plugin.
 V260_DOCTOR_ADDED_FIELDS = {"ready", "install"}
 
 
 class NoPluginGoldenTests(unittest.TestCase):
     def setUp(self):
-        home = Path(tempfile.mkdtemp(prefix="gb-home-vazio-"))
+        home = Path(tempfile.mkdtemp(prefix="gb-home-empty-"))
         self.addCleanup(shutil.rmtree, home, ignore_errors=True)
         self.env = {"GB_HOME": str(home)}
 
@@ -98,15 +98,15 @@ class UpdateKeepsTheIdTests(InstallTestCase):
         before = (self.home / "plugins" / "demo" / "plugin.py").read_text(encoding="utf-8")
         pinned = self.state()["enabled"]["demo"]["sha256"]
 
-        write_plugin(source, {**MANIFEST, "id": "outro"})
+        write_plugin(source, {**MANIFEST, "id": "other"})
         with self.assertRaises(ValueError) as caught:
             install_mod.update("demo", confirm=False)
-        self.assertIn("agora traz o plugin outro", str(caught.exception))
-        self.assertIn("nada foi trocado", str(caught.exception))
+        self.assertIn("now has the plugin other", str(caught.exception))
+        self.assertIn("nothing was replaced", str(caught.exception))
         self.assertEqual(before, (self.home / "plugins" / "demo" / "plugin.py").read_text(encoding="utf-8"))
         self.assertEqual(pinned, self.state()["enabled"]["demo"]["sha256"])
         self.assertEqual([], self.leftover_staging())
-        self.assertFalse((self.home / "plugins" / "outro").exists())
+        self.assertFalse((self.home / "plugins" / "other").exists())
 
 
 if __name__ == "__main__":

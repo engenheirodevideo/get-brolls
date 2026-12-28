@@ -1,0 +1,966 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GET B-ROLLS — Storyboard da coleta</title><style>:root{color-scheme:light;--bg:#fafaf8;--panel:#fff;--ink:#1b1d1a;--muted:#656a63;--line:#dedfd8;--orange:#ff6a21;--accent:#b84008;--tint:#fff0e5}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,Arial,sans-serif}button,select{font:inherit;color:inherit;cursor:pointer;background:var(--panel);border:1px solid var(--line);border-radius:6px;min-height:44px;padding:8px 14px}button:hover,select:hover{border-color:var(--accent)}button:disabled{opacity:.35;cursor:default}a{color:var(--accent);text-underline-offset:4px}button:focus-visible,select:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:4px}button[hidden],[hidden]{display:none!important}header,main{max-width:1400px;margin:auto;padding:24px 32px}header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);gap:24px}.brand{display:flex;gap:11px;align-items:center;font:700 17px/1 system-ui,Arial,sans-serif;letter-spacing:-.45px}.brand-logo{display:block;width:48px;height:48px;max-width:none;object-fit:contain;flex:none;overflow:visible}.brand strong,.brand small{display:block}.brand small{margin-top:5px;color:var(--muted);font:600 9px/1.1 ui-monospace,monospace;letter-spacing:1.1px}.wordmark{display:block;font:700 15px/1.05 system-ui,Arial,sans-serif;letter-spacing:-.4px}.wordmark span{display:block}.wordmark b{color:var(--orange)}.artifact-header{display:block;padding:26px 32px 18px;border-bottom:0}.header-shell{max-width:1120px;margin:0 auto}.header-top{display:flex;align-items:center;justify-content:space-between;gap:18px}.header-project{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px;align-items:end;margin-top:22px;padding-bottom:18px;border-bottom:1px solid var(--line)}.header-title{min-width:0}.header-title h1{font-size:38px;line-height:1;margin:6px 0 0;letter-spacing:0}.header-meta{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap;color:var(--muted);font:12px ui-monospace,monospace;text-transform:uppercase}.header-meta span{border:1px solid var(--line);border-radius:999px;padding:5px 8px;background:#f7f7f2}.intro{margin:0 0 16px}.edition{font:11px/1.4 ui-monospace,monospace;letter-spacing:1px;color:var(--muted);text-transform:uppercase}h1,h2,h3{font-family:system-ui,Arial,sans-serif;font-weight:600;letter-spacing:-.035em}h1{font-size:30px;margin:0}h2{font-size:21px;margin:0}h3{font-size:15px;margin:8px 0 0}.intro{display:flex;justify-content:space-between;align-items:end;margin:6px 0 25px;gap:20px}.sub{color:var(--muted);margin:6px 0 0}.count{color:var(--accent);font:12px ui-monospace,monospace;white-space:nowrap}.tools,.selection,.modes{display:flex;gap:8px;align-items:center}.tools{justify-content:space-between;flex-wrap:wrap;margin-bottom:20px}.selection select{width:340px;max-width:65vw}.modes button[aria-pressed=true]{color:var(--accent);background:var(--tint);border-color:var(--accent)}.viewer{display:grid;grid-template-columns:1fr 1fr;gap:20px}.viewer.single{grid-template-columns:1fr;max-width:850px;margin:auto}.pane{margin:0;min-width:0}.pane figcaption{display:flex;justify-content:space-between;gap:15px;margin-bottom:8px;font:11px ui-monospace,monospace;color:var(--muted);text-transform:uppercase}.image-box{height:clamp(260px,38vw,510px);background:#eeeFEB;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;overflow:hidden}.image-box img{width:100%;height:100%;object-fit:contain;display:block}.empty{color:var(--muted);max-width:320px;padding:30px;text-align:center}.material .media{min-height:260px}.material img{display:block;width:100%;height:clamp(260px,38vw,510px);object-fit:contain;background:#eeefeb}.material video{width:100%;max-height:510px;background:#1b1d1a}.material iframe{width:100%;height:clamp(260px,38vw,510px);border:0;background:#1b1d1a}.youtube-preview>button{display:block;width:100%;padding:0;overflow:hidden;border-radius:0;background:#eeefeb;position:relative}.youtube-preview>button>span{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);background:var(--orange);color:#1b1d1a;border-radius:5px;padding:10px 16px;font-weight:600;white-space:nowrap}.youtube-preview>button:not(:has(img)){min-height:260px}.youtube-preview [role=status]{font-size:13px;color:var(--muted);margin:8px 0}.material p{margin:8px 0;color:var(--muted);font-size:14px;overflow-wrap:anywhere}.material a{font-size:14px}.caption{padding:16px 0 18px;border-bottom:1px solid var(--line)}.caption h2{margin-bottom:8px}.caption blockquote{margin:0;padding-left:14px;border-left:3px solid var(--orange);max-width:950px;font-size:19px}.metadata{display:flex;gap:24px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-top:12px}.gallery-head{display:flex;justify-content:space-between;gap:20px;align-items:baseline;margin:32px 0 18px}.gallery-head p{margin:0;font-size:14px;color:var(--muted)}.gallery{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px 16px}.shot{padding:0;text-align:left;background:none;border:0;border-radius:0;min-width:0}.thumbs{display:grid;grid-template-columns:1fr 1fr;gap:3px;background:var(--line);border:2px solid transparent;transition:border-color 160ms ease-out}.thumbs img{width:100%;height:140px;object-fit:cover;display:block;background:#eeefeb}.thumbs .placeholder{display:grid;place-items:center;height:140px;background:#eeefeb;color:var(--muted);font-size:12px}.shot[aria-current=true] .thumbs{border-color:var(--orange)}.shot:hover .thumbs{border-color:var(--accent)}.shot small{font:11px ui-monospace,monospace;color:var(--muted)}.shot h3 span{color:var(--accent);margin-right:6px}.shot .time{font-size:12px;color:var(--muted);margin-top:4px}footer{margin-top:32px;border-top:1px solid var(--line);padding:18px 0;color:var(--muted);font-size:13px}details{margin-top:20px;color:var(--muted);font-size:14px}summary{cursor:pointer}.empty-board{padding:60px 20px;text-align:center;border:1px dashed var(--line)}
+@media(max-width:1024px){.gallery{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:768px){header,main{padding:20px}.gallery{grid-template-columns:repeat(2,minmax(0,1fr))}.viewer{gap:12px}.tools{align-items:stretch}.selection select{width:auto;flex:1}.selection{flex:1}.modes{flex-wrap:wrap}.intro{align-items:start}.gallery-head p{display:none}.thumbs img,.thumbs .placeholder{height:120px}}
+@media(max-width:860px){.artifact-header{padding:22px 20px 14px}.header-project{grid-template-columns:1fr;gap:10px;margin-top:18px}.header-title h1{font-size:31px}.header-meta{justify-content:flex-start}}
+@media(max-width:500px){header,main{padding:18px 14px}.artifact-header{padding:18px 14px 12px}.header-title h1{font-size:27px}.header-meta span{font-size:10px}.edition{font-size:9px;max-width:95px;text-align:right}h1{font-size:25px}.intro{flex-direction:column;gap:10px}.viewer{grid-template-columns:1fr}.image-box{height:280px}.material img,.material iframe{height:280px}.tools{display:block}.selection{margin-bottom:10px}.selection select{max-width:calc(100vw - 140px)}.modes button{flex:1;font-size:14px}.gallery{gap:20px 10px}.thumbs img,.thumbs .placeholder{height:95px}.caption blockquote{font-size:17px}.metadata{gap:8px 18px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+
+.source-details{display:grid;gap:4px;margin:14px 0}.source-details strong{font:600 17px system-ui,sans-serif}.source-details code{font:13px ui-monospace,monospace;overflow-wrap:anywhere}.source-details p{margin:0}.source-details [role=status]{color:var(--muted);font-size:13px;margin-top:4px}
+
+.gif-preview{position:relative;width:100%;height:100%;padding:0;border:0;border-radius:0;background:transparent}.gif-preview span{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);padding:9px 14px;background:var(--orange);color:var(--ink);border-radius:5px;white-space:nowrap;font-size:14px}.gif-preview[aria-pressed=true] span{background:var(--ink);color:white}
+
+/* The rendered case keeps its native 9:16 frame throughout the board. */
+.film-board header,.film-board main{max-width:1120px}.film-board .modes{display:none}.film-board .viewer{grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:40px;align-items:center}.film-board .presenter .image-box{height:auto;width:100%;aspect-ratio:9/16;background:#191b18}.film-board .gif-preview{display:block;aspect-ratio:9/16;height:auto;min-height:0}.film-board .gif-preview img{width:100%;height:auto;aspect-ratio:9/16;object-fit:contain}.film-board .material>img{display:none}.film-board .material .caption-content{margin-top:24px;border-left:3px solid var(--orange);padding-left:18px}.film-board .caption-content blockquote{margin:0;font-size:23px;line-height:1.5}.film-board #caption{display:none}.film-board .thumbs{display:block;aspect-ratio:9/16;background:#191b18}.film-board .thumbs img{width:100%;height:auto;aspect-ratio:9/16;object-fit:contain}.film-board .gallery{grid-template-columns:repeat(4,minmax(0,1fr))}.film-board .gif-preview span{opacity:0;transition:opacity .15s}.film-board .gif-preview:hover span,.film-board .gif-preview:focus-visible span{opacity:1}
+@media(max-width:768px){.film-board .viewer{grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:22px}.film-board .caption-content blockquote{font-size:18px}.film-board .gallery{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:580px){.film-board .viewer{grid-template-columns:1fr}.film-board .presenter{width:min(100%,340px);margin:auto}.film-board .gallery{grid-template-columns:repeat(2,minmax(0,1fr))}.film-board .gif-preview span{opacity:1}}
+
+.contact-sheet{margin:14px 0 0}.contact-sheet a{display:block}.material .contact-sheet img{width:100%;height:auto;max-height:none;object-fit:contain;background:#111;border:1px solid var(--line)}.contact-sheet figcaption{font:11px ui-monospace,monospace;color:var(--muted);text-transform:uppercase;margin-top:6px}.sheet-legend{font:12px ui-monospace,monospace;color:var(--muted);margin:4px 0 0;overflow-wrap:anywhere}.thumbs{position:relative}.preview-badge{position:absolute;top:6px;left:6px;background:#1b1d1a;color:#fff;font:600 10px/1 ui-monospace,monospace;letter-spacing:.5px;text-transform:uppercase;padding:5px 7px;border-radius:4px}
+/* Storyboard V2 — revisão. Tema claro; grafite só no balão da fala. */
+.review-toolbar{display:none}
+.artifact-header{padding-bottom:0}
+.film-board main,main{padding-top:16px}
+.intro{margin:0}
+.review-summary{position:sticky;top:0;z-index:8;display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;max-width:1120px;margin:0 auto 14px;padding:12px 16px 10px;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 18px rgba(27,29,26,.06)}
+.review-progress{flex-basis:100%;height:5px;border-radius:3px;background:#ecede7;overflow:hidden}
+.review-progress span{display:block;width:0;height:100%;border-radius:3px;background:var(--orange);transition:width .2s ease}
+.all-done .review-progress span{background:#4b7a3e}
+.review-summary [data-summary]{margin:0;color:var(--ink);font:600 13px/1.4 system-ui,Arial,sans-serif}
+.last-decision{display:flex;align-items:center;gap:8px;min-width:0;margin:0;color:var(--muted);font-size:13px}
+.last-decision span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px}
+.last-decision button{min-height:32px;padding:4px 8px;border:0;background:transparent;color:var(--accent);font-size:13px;text-decoration:underline;text-underline-offset:3px}
+.summary-actions{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+.summary-actions button{min-height:40px;font-size:13px;padding:7px 13px;white-space:nowrap}
+.all-done #export-review{background:var(--orange);border-color:var(--orange);color:#1b1d1a;font-weight:600}
+[data-storage-status]{font-size:12px;color:var(--muted);flex-basis:100%;margin:0}
+[data-storage-status]:empty{display:none}
+
+/* Viewer: prévia à esquerda, material à direita. */
+.viewer,.film-board .viewer{max-width:1120px;margin:0 auto;grid-template-columns:minmax(240px,360px) minmax(0,1fr);align-items:start;gap:36px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:18px 20px 20px;scroll-margin-top:120px}
+.viewer.wide,.film-board .viewer.wide{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+.viewer.single{grid-template-columns:1fr}
+.presenter{width:100%;min-width:0;margin:0}
+.presenter .image-box,.film-board .presenter .image-box{position:relative;aspect-ratio:auto;height:auto;background:#131510}
+.presenter img,.film-board .presenter img{display:block;width:100%;height:auto;max-height:78vh;object-fit:contain}
+
+/* Cena montada: o B-roll em cima e a pessoa embaixo, num quadro 9:16. */
+.scene{display:grid;grid-template-rows:minmax(0,1fr) minmax(0,1fr);width:100%;aspect-ratio:9/16;overflow:hidden;background:#131510}
+.scene-broll{min-width:0;min-height:0;overflow:hidden}
+.scene .gif-preview,.film-board .scene .gif-preview{width:100%;height:100%}
+.scene img,.film-board .scene img,.film-board .scene .gif-preview img{width:100%;height:100%;max-height:none;aspect-ratio:auto;object-fit:cover}
+.scene img.scene-person,.film-board .scene img.scene-person{min-height:0;object-position:50% 24%}
+.broll-only .presenter .scene{display:block;aspect-ratio:auto}
+.broll-only .presenter .scene-person{display:none}
+.broll-only .presenter .scene img{height:auto;max-height:78vh;object-fit:contain}
+.scene-views{display:grid;grid-template-columns:1fr 1fr;gap:3px;margin-top:8px;padding:3px;border:1px solid var(--line);border-radius:7px;background:#f4f5f3}
+.scene-views button{min-height:36px;padding:5px 8px;border:1px solid transparent;border-radius:5px;background:transparent;font-size:13px}
+.scene-views button[aria-pressed=true]{background:#fff;border-color:var(--line);font-weight:600}
+.gif-preview,.film-board .gif-preview{position:relative;display:block;width:100%;height:auto;min-height:0;aspect-ratio:auto;padding:0;border:0;border-radius:0;background:transparent}
+.gif-preview img,.film-board .gif-preview img{width:100%;height:auto;max-height:78vh;aspect-ratio:auto;object-fit:contain}
+.gif-preview>span{display:none}
+.presenter>figcaption,.review-source>h2{font:400 11px/normal ui-monospace,monospace;letter-spacing:normal;text-transform:uppercase;color:var(--muted);margin:0 0 8px;display:flex;justify-content:space-between;gap:12px}
+.player-status{position:absolute;left:50%;bottom:10px;z-index:3;transform:translateX(-50%);display:inline-flex;align-items:center;min-height:20px;padding:3px 8px;border:1px solid rgba(25,27,24,.12);border-radius:5px;background:rgba(247,247,242,.92);color:#656a63;font:10px ui-monospace,monospace;backdrop-filter:blur(6px);pointer-events:none}
+.player-status[data-state=approved]{background:rgba(228,237,223,.92);color:#33552a}
+.player-status[data-state=changes],.player-status[data-state=alternative]{background:rgba(255,240,229,.94);color:#a33a08}
+.player-status[data-state=rejected]{background:#fff1ee;color:#8b352c}
+.gif-control{position:absolute;left:12px;bottom:10px;z-index:4;display:grid;place-items:center;width:44px;height:44px;min-height:44px;margin:0;padding:8px;border:1px solid #555;border-radius:6px;background:#151515;color:#fff}
+.gif-control:hover{background:#303030;border-color:#aaa}
+.gif-control svg{width:20px;height:20px;fill:currentColor}
+.presenter .tools{display:grid;grid-template-columns:1fr;gap:6px;margin:8px 0 0;padding:0;border:0}
+.presenter .selection{width:100%;display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+.presenter .selection select{width:100%;max-width:none;height:44px;padding:4px 10px;font-size:13px}
+
+.presenter .image-box:has(.scene){width:min(100%,38vh);min-width:240px;margin:0 auto;background:transparent;border:0;overflow:visible}
+.broll-only .presenter .image-box:has(.scene){width:100%}
+.presenter .scene{border-radius:8px}
+/* Material: roteiro → fonte. A decisão mora na barra do pé da tela. */
+.material{min-width:0;display:flex;flex-direction:column;gap:22px;padding:0;border:0;align-self:start}
+.material>.pane{display:none}
+.review-source{min-width:0;flex:none}
+.review-source h2{font-size:14px;margin:0 0 10px;letter-spacing:0}
+.source-link-card{display:flex;align-items:stretch;gap:0;overflow:hidden;border:1px solid #daddd7;border-radius:10px;background:#f4f5f3;text-decoration:none;color:var(--ink);font-size:14px;min-height:168px;transition:border-color .15s ease}
+a.source-link-card:hover{border-color:var(--accent)}
+.material .source-thumbnail{display:block;width:132px;height:auto;min-height:168px;max-height:none;object-fit:cover;flex-shrink:0;background:#e8eae5}
+.source-thumbnail.placeholder{display:grid;place-items:center;color:var(--muted);font-size:12px}
+.source-link-info{padding:16px;min-width:0;overflow-wrap:anywhere;align-self:center;max-height:100%}
+.source-domain{display:block;font-size:12px;color:var(--muted)}
+.source-link-info .source-details{display:grid;gap:4px;margin:5px 0 8px}
+.source-link-info strong{display:block;font:600 17px/1.3 system-ui,Arial,sans-serif}
+.source-link-info code{display:block;font:11px ui-monospace,monospace;color:var(--muted);overflow-wrap:anywhere}
+.source-link-info p{font-size:12px;margin:0;color:var(--muted)}
+.source-link-label{font-size:12px;color:var(--accent)}
+.cut-position{display:block;position:relative;height:4px;margin:6px 0 2px;background:#dedfd8;border-radius:2px;overflow:hidden}.cut-position span{position:absolute;top:0;bottom:0;background:var(--orange);border-radius:2px}
+.source-note,.material p[role=status]{margin:0;font-size:12px;color:var(--muted)}
+.material .sheet-legend{margin:4px 0 0;color:var(--muted);font:12px/1.5 ui-monospace,monospace}
+.material .context-still{margin:0;max-width:150px}
+.material .context-still img{height:auto;max-height:210px;object-fit:contain}
+.material .context-still figcaption{font-size:12px;margin-top:6px}
+.material .caption-content.review-script{margin:0;padding:0;border:0;background:transparent;display:flex;flex-direction:column;align-items:flex-start;gap:10px}
+.script-label{font:400 11px/normal ui-monospace,monospace;text-transform:uppercase;color:var(--muted);margin:0}
+.review-script blockquote{background:#000;color:#fff;border:0;border-radius:18px 18px 18px 4px;padding:16px 20px;margin:0;max-width:100%;max-height:200px;overflow:auto;overscroll-behavior:contain;font:400 20px/1.45 system-ui,Arial,sans-serif;box-sizing:border-box}
+.review-script blockquote:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.decision-dock{position:sticky;bottom:0;z-index:7;max-width:1120px;margin:10px auto 0;padding-bottom:10px;pointer-events:none}
+.decision-bar{display:grid;grid-template:"prev title actions toggle next" auto "fields fields fields fields fields" auto "status status status status status" auto/64px auto minmax(0,1fr) auto 64px;align-items:center;gap:0 16px;padding:12px;border:1px solid var(--line);border-radius:10px;background:#fff;box-shadow:0 -4px 22px rgba(27,29,26,.12);pointer-events:auto}
+.decision-slot,.review-panel{display:contents}
+.decision-bar #prev,.decision-bar #next{height:56px;padding:0;border-radius:8px;font-size:22px;line-height:1}
+.decision-bar #prev{grid-area:prev}
+.decision-bar #next{grid-area:next}
+.review-actions{grid-area:actions}
+.review-panel .comment-toggle{grid-area:toggle;min-width:116px}
+.review-panel .review-fields{grid-area:fields;padding:6px 4px 0}
+.review-panel .feedback{grid-area:status;padding:0 4px}
+.review-panel h2{grid-area:title;font-size:16px;line-height:1.3;margin:0}
+.review-panel h2 .position{display:block;color:var(--muted);font:12px ui-monospace,monospace}
+.review-panel h2:focus{outline:none}
+.icon{flex:none;width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.review-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0}
+.review-actions button{display:flex;align-items:center;justify-content:center;gap:9px;min-height:56px;padding:9px 10px;font-size:15px;border-radius:8px;white-space:nowrap}
+/* Verde leve aprova, vermelho leve reprova; a decisão tomada fica com a cor cheia. */
+:is(.review-actions,.card-actions) :is([data-decision=approved],[data-card-decision=approved]){background:#e4eddf;border-color:#a9c49c;color:#33552a}
+:is(.review-actions,.card-actions) :is([data-decision=rejected],[data-card-decision=rejected]){background:#fbe7e3;border-color:#e0aea6;color:#8b352c}
+:is(.review-actions,.card-actions) :is([data-decision=approved],[data-card-decision=approved]):is(:hover,[aria-pressed=true]){border-color:#33552a}
+:is(.review-actions,.card-actions) :is([data-decision=rejected],[data-card-decision=rejected]):is(:hover,[aria-pressed=true]){border-color:#8b352c}
+:is(.review-actions,.card-actions) :is([data-decision=approved],[data-card-decision=approved])[aria-pressed=true]{background:#33552a;color:#fff}
+:is(.review-actions,.card-actions) :is([data-decision=rejected],[data-card-decision=rejected])[aria-pressed=true]{background:#8b352c;color:#fff}
+:is(.review-actions,.card-actions) :is([data-decision=changes],[data-card-decision=changes])[aria-pressed=true]{background:#fff0b8;border-color:#8a6d00;color:#6b5400}
+.review-panel .comment-toggle{min-height:32px;padding:4px 0;background:transparent;border:0;color:var(--muted);font-size:13px;text-decoration:underline;text-underline-offset:3px}
+.review-panel label{display:block;margin-top:8px;font-size:12px;color:var(--muted)}
+.review-panel textarea,.review-panel input{display:block;width:100%;box-sizing:border-box;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:8px 9px;margin-top:6px;font:13px system-ui,Arial,sans-serif}
+.review-panel textarea{min-height:60px;resize:vertical}
+.review-panel textarea:focus-visible,.review-panel input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.review-panel .confirm-review{margin:12px 0;min-height:40px}
+.review-panel .feedback{display:block;margin:8px 0 0;font-size:11px;color:var(--muted)}
+.review-panel .feedback:empty{display:none}
+.review-panel .other-url[hidden],.review-panel .review-fields[hidden],.review-panel .confirm-review[hidden]{display:none}
+.review-panel .want-other[hidden]{display:none}
+.review-panel .want-other{display:flex;align-items:center;gap:7px;margin-top:0;font-size:13px;color:var(--ink)}
+.review-panel .want-other input{width:auto;min-height:0;margin:0}
+.review-panel .confirm-review[disabled]{opacity:.55;cursor:not-allowed}
+.export-done:empty{display:none}
+.export-done{flex-basis:100%;box-sizing:border-box;margin:8px 0 0;padding:9px 11px;background:#e4eddf;border:1px solid #33552a;border-radius:6px;color:#33552a;font:13px/1.45 system-ui,Arial,sans-serif}
+
+/* Galeria. */
+.gallery-head{display:flex;justify-content:space-between;gap:20px;align-items:center;flex-wrap:wrap}
+.gallery-tools{display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.gallery-tools label{font-size:13px;color:var(--muted)}
+.gallery-tools input{accent-color:var(--accent)}
+.storyboard-modes{display:flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:7px;background:#f4f5f3;flex-wrap:wrap}
+.storyboard-modes button{min-height:32px;padding:5px 10px;border:1px solid transparent;border-radius:4px;background:transparent;font-size:12px;white-space:nowrap}
+.storyboard-modes button[aria-pressed=true]{background:#fff;border-color:var(--line);color:var(--ink)}
+.storyboard-modes button:hover{border-color:var(--accent)}
+.gallery{align-items:start}
+.thumbs,.film-board .thumbs{display:block;height:auto;aspect-ratio:auto;border-radius:6px;overflow:hidden}
+.thumbs img,.film-board .thumbs img{width:100%;height:auto;min-height:110px;max-height:520px;object-fit:contain;aspect-ratio:auto}
+.thumbs .scene img,.film-board .thumbs .scene img{height:100%;min-height:0;max-height:none;object-fit:cover}
+.card{min-width:0}
+.card .shot{width:100%}
+.card-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}
+.card-actions button{display:grid;place-items:center;min-height:44px;padding:4px;background:#fff}
+.card-actions .icon{width:20px;height:20px}
+.shot[data-state=approved] .thumbs{border-color:#4b7a3e}
+.shot[data-state=changes] .thumbs,.shot[data-state=alternative] .thumbs{border-color:#c98a00}
+.shot[data-state=rejected] .thumbs{border-color:#8b352c;opacity:.55}
+.shot[aria-current=true] .thumbs{border-color:var(--orange);opacity:1}
+.gallery-empty{grid-column:1/-1;margin:0;padding:28px;border:1px dashed var(--line);border-radius:8px;color:var(--muted);text-align:center}
+.status-tag{display:inline-flex;font:11px ui-monospace,monospace;background:#eeefeb;border-radius:4px;padding:5px 7px;margin-top:8px;color:#656a63}
+.status-tag[data-state=approved]{background:#e4eddf;color:#33552a}
+.status-tag[data-state=changes],.status-tag[data-state=alternative]{background:#fff0e5;color:#a33a08}
+.status-tag[data-state=rejected]{background:#fff1ee;color:#8b352c}
+.shot[hidden]{display:none}
+.print-notes{display:none}
+.modes{display:none}
+
+@media(max-width:650px){.viewer,.film-board .viewer{display:flex;flex-direction:column;align-items:stretch;gap:18px;scroll-margin-top:96px;padding:14px;border-radius:7px}.presenter{width:min(320px,100%);margin:0 auto}.material .source-thumbnail{width:96px;min-height:128px}.source-link-info{padding:12px}.review-script blockquote{font-size:18px;padding:14px 18px}.gallery-tools{justify-content:flex-start;width:100%}.storyboard-modes button{min-height:40px}.review-summary{padding:9px 11px;gap:5px 10px}.last-decision span{max-width:150px}#print-review{display:none}.summary-actions{margin-left:0;width:100%}.summary-actions button{flex:1}.review-summary [data-storage-status]{display:none}.all-done [data-storage-status]{display:block;font-size:12px}.presenter .image-box:has(.scene){width:min(100%,29vh);min-width:170px}.presenter img,.film-board .presenter img,.gif-preview img,.film-board .gif-preview img{max-height:46vh}}
+@media(min-width:651px) and (max-width:1024px){.gallery,.film-board .gallery{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:650px){.decision-dock{padding-bottom:0}.decision-bar{grid-template:"title title title" auto "prev actions next" auto "fields fields fields" auto "status status status" auto/48px minmax(0,1fr) 48px;gap:6px;padding:8px 10px 12px;border-radius:10px 10px 0 0}.review-panel h2{font-size:15px}.review-panel h2 .position{display:inline;margin-left:4px}.review-panel .comment-toggle{grid-area:title;justify-self:end;min-width:0;font-size:12px}.review-actions{gap:6px}.review-actions button{padding:4px;font-size:13px;line-height:1.2;white-space:normal}}
+@media(prefers-reduced-motion:reduce){.source-link-card,.review-progress span{transition:none}}
+
+@media print{
+  @page{size:A4;margin:12mm}
+  html,body{margin:0!important;padding:0!important;min-height:0!important;height:auto!important}
+  header,main{max-width:none!important;margin:0!important;padding:0!important}
+  .review-toolbar,.review-summary,.decision-dock,.tools,.viewer,.caption,.gallery-head,.gallery,footer{display:none!important}
+  body{background:white!important;color:black!important}
+  .print-notes{display:block}
+  .print-notes article{break-before:page;page-break-before:always;margin:0!important;padding:12px 0!important;border:0!important}
+  .print-notes article:first-child{break-before:auto;page-break-before:auto}
+  .print-notes h2{margin:0 0 12px}
+  .print-notes p{margin:10px 0;overflow-wrap:anywhere;line-height:1.45}
+  .print-notes img{display:inline-block;vertical-align:top;width:auto;max-width:240px;height:auto;max-height:260px;object-fit:contain;margin:0 10px 10px 0}
+  .print-notes a{color:black}
+}
+</style></head><body class="film-board"><div id="gb-file-notice" hidden style="position:sticky;top:0;z-index:9;padding:10px 16px;background:#fff3cd;color:#3d2c00;font:14px/1.4 system-ui,sans-serif;border-bottom:1px solid #e0c36b">Este Storyboard é de um projeto com <code>project.json</code> (layout 1), que guarda os clipes finais em <code>broll/</code>: aberto direto do disco, eles não aparecem. Abra pelo <code>serve</code> do getbrolls.</div><script>if (location.protocol === "file:") document.getElementById("gb-file-notice").hidden = false;</script><header class="artifact-header"><div class="header-shell"><div class="header-top"><div class="brand"><img class="brand-logo" src="data:image/png;base64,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" alt="Engenheiro de vídeo"><span class="wordmark">engenheiro<span>de vídeo<b>.</b></span></span></div><span class="edition">Get B-rolls / Storyboard</span></div><div class="header-project"><div class="header-title"><h1>Storyboard da coleta</h1><p class="sub">Veja cada trecho e diga se serve. Leva uns 2 minutos.</p></div><div class="header-meta"><span>6 quadros</span><span>Storyboard de B-rolls</span></div></div></div></header><main><div class="intro"><span class="count" id="position" hidden></span></div><div class="tools" id="tools"><div class="selection"><button id="prev" aria-label="Quadro anterior" aria-keyshortcuts="ArrowLeft">←</button><select id="select" aria-label="Escolher quadro"><option value="0">1 de 6 · Cápsulas usadas na pia</option><option value="1">2 de 6 · Xícara fumegando na cozinha</option><option value="2">3 de 6 · pia.mp4</option><option value="3">4 de 6 · Água caindo no coador de pano</option><option value="4">5 de 6 · Vídeo direto · videos.example.com</option><option value="5">6 de 6 · Como moer café em casa</option></select><button id="next" aria-label="Próximo quadro" aria-keyshortcuts="ArrowRight">→</button></div><div class="modes" role="group" aria-label="Visualização"><button data-mode="side" aria-pressed="true">Lado a lado</button><button data-mode="material" aria-pressed="false">Só material</button></div></div><div class="viewer" id="viewer"></div><div class="caption" id="caption" aria-live="polite"></div><div class="gallery-head"><h2>Storyboard</h2><div class="gallery-tools"><div class="storyboard-modes" role="group" aria-label="Animação do storyboard"><button type="button" data-storyboard-mode="static" aria-pressed="true">Estático</button><button type="button" data-storyboard-mode="hover" aria-pressed="false">GIF ao passar o mouse</button><button type="button" data-storyboard-mode="on" aria-pressed="false">GIF ligado</button></div><label><input type="checkbox" id="pending-only"> Só pendentes</label></div></div><div class="gallery"><button class="shot" data-index="0" aria-current="false"><div class="thumbs"><img loading="lazy" src="previews/82fc285e233db56b-r1-ff8e3a2b-poster.jpg" data-still="previews/82fc285e233db56b-r1-ff8e3a2b-poster.jpg" data-animated-thumb="previews/82fc285e233db56b-r1-ff8e3a2b.gif" alt="Cápsulas usadas na pia"></div><h3>Cápsulas usadas na pia</h3><div class="time">00:00.50–00:02.50</div></button><button class="shot" data-index="1" aria-current="false"><div class="thumbs"><div class="scene"><div class="scene-broll"><img loading="lazy" src="previews/82363b07637094b8-r1-ff8e3a2b-poster.jpg" data-still="previews/82363b07637094b8-r1-ff8e3a2b-poster.jpg" data-animated-thumb="previews/82363b07637094b8-r1-ff8e3a2b.gif" alt="Xícara fumegando na cozinha"></div><img class="scene-person" src="previews/82363b07637094b8-r1-ff8e3a2b-context-poster.jpg" alt="Você em cena"></div></div><h3>Xícara fumegando na cozinha</h3><div class="time">00:00.00–00:02.00</div></button><button class="shot" data-index="2" aria-current="false"><div class="thumbs"><img loading="lazy" src="previews/51913feafa77767c-r1-ff8e3a2b-poster.jpg" data-still="previews/51913feafa77767c-r1-ff8e3a2b-poster.jpg" data-animated-thumb="previews/51913feafa77767c-r1-ff8e3a2b.gif" alt="pia.mp4"></div><h3>pia.mp4</h3><div class="time">00:00.00–00:02.00</div></button><button class="shot" data-index="3" aria-current="false"><div class="thumbs"><img loading="lazy" src="previews/a9ad9bca39c45f63-r1-ff8e3a2b-poster.jpg" data-still="previews/a9ad9bca39c45f63-r1-ff8e3a2b-poster.jpg" data-animated-thumb="previews/a9ad9bca39c45f63-r1-ff8e3a2b.gif" alt="Água caindo no coador de pano"></div><h3>Água caindo no coador de pano</h3><div class="time">00:00.00–00:02.00</div></button><button class="shot" data-index="4" aria-current="false"><div class="thumbs"><span class="placeholder">só imagem</span><span class="preview-badge">só imagem</span></div><h3>Vídeo direto · videos.example.com</h3><div class="time">00:01.00–00:03.00</div></button><button class="shot" data-index="5" aria-current="false"><div class="thumbs"><span class="placeholder">só imagem</span><span class="preview-badge">só imagem</span></div><h3>Como moer café em casa</h3><div class="time">00:05.00–00:08.00</div></button></div><template data-shot id="shot-0" data-preview="1"><figure class="pane presenter"><figcaption><span>Trecho do vídeo</span><span>00:00.50–00:02.50</span></figcaption><div class="image-box"><button class="gif-preview" data-gif="previews/82fc285e233db56b-r1-ff8e3a2b.gif" data-poster="previews/82fc285e233db56b-r1-ff8e3a2b-poster.jpg" aria-label="Assistir trecho: Cápsulas usadas na pia" aria-pressed="false"><img loading="lazy" src="previews/82fc285e233db56b-r1-ff8e3a2b-poster.jpg" alt="Gravação — Cápsulas usadas na pia"><span>▶ Assistir trecho</span></button></div></figure><section class="pane material"><div class="caption-content review-script"><span class="script-label">Fala do roteiro</span><blockquote tabindex="0" role="region" aria-label="Fala do roteiro">“Cada cápsula custa caro e vira lixo em trinta segundos.”</blockquote></div><section class="review-source"><h2>Fonte coletada</h2><div class="source-link-card"><img class="source-thumbnail" src="previews/82fc285e233db56b-r1-ff8e3a2b-poster.jpg" alt="" loading="lazy"><div class="source-link-info"><div class="source-details"><strong>Cápsulas usadas na pia</strong><code title="Identificador interno deste trecho">local:bbdecd2f2fecf3f0:shot:c02</code><p>corte 0:00.5–0:02.5 de 0:03.0</p><span class="cut-position" role="img" aria-label="Posição do corte no vídeo"><span style="left:16.67%;width:66.67%"></span></span><p>Autor: Equipe do canal</p><p>Por que eu escolhi este: Mostra o lixo de verdade, sem encenação.</p><p>Pode usar? você anotou que pode — quem confere a licença da fonte é você, antes de publicar.</p></div><span class="source-link-label">Gravação própria · sem fonte externa</span></div></div><figure class="contact-sheet"><a href="previews/82fc285e233db56b-r1-ff8e3a2b-sheet.jpg" target="_blank" rel="noopener"><img src="previews/82fc285e233db56b-r1-ff8e3a2b-sheet.jpg" alt="Os quadros do trecho" loading="lazy"></a><figcaption>Os quadros do trecho (1) · grade 1×1 · corte 0:00.5–0:02.5 de 0:03.0 · abrir em tamanho real</figcaption><p class="sheet-legend">1 = 0,5 s</p></figure></section><section class="review-panel"><h2>Esse trecho serve?</h2><div class="review-actions"><button data-decision="rejected" data-key="R" aria-keyshortcuts="R" aria-pressed="false" aria-label="Reprovar" title="Reprovar: descarta o trecho. Eu não baixo ele."><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 6.5 11 11m0-11-11 11"/></svg></button><button data-decision="changes" data-key="J" aria-keyshortcuts="J" aria-pressed="false" title="Você escreve o que mudar (outro pedaço do vídeo, ou outro vídeo) e eu refaço.">Pedir ajuste</button><button data-decision="approved" data-key="A" aria-keyshortcuts="A" aria-pressed="false" aria-label="Aprovar" title="Aprovar: marca o trecho como aprovado. Depois eu baixo ele pra sua pasta."><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></button></div><button class="comment-toggle" type="button" aria-expanded="false">Comentar</button><div class="review-fields" hidden><label class="want-other" hidden><input type="checkbox" data-alternative> Não é esse vídeo: procure outro</label><label>O que mudar<textarea data-comment rows="3" placeholder="Me conta em uma linha o que você queria…"></textarea></label><label class="other-url" hidden>Achou outro vídeo? cole o link (opcional)<input data-suggestion type="url" placeholder="https://…"></label><button class="confirm-review" type="button" hidden>Confirmar pedido de ajuste</button></div><p data-review-status class="feedback" role="status"></p></section></section></template><template data-shot id="shot-1" data-preview="1"><figure class="pane presenter"><figcaption><span>Trecho do vídeo</span><span>00:00.00–00:02.00</span></figcaption><div class="image-box"><div class="scene"><div class="scene-broll"><button class="gif-preview" data-gif="previews/82363b07637094b8-r1-ff8e3a2b.gif" data-poster="previews/82363b07637094b8-r1-ff8e3a2b-poster.jpg" aria-label="Assistir trecho: Xícara fumegando na cozinha" aria-pressed="false"><img loading="lazy" src="previews/82363b07637094b8-r1-ff8e3a2b-poster.jpg" alt="Gravação — Xícara fumegando na cozinha"><span>▶ Assistir trecho</span></button></div><img class="scene-person" src="previews/82363b07637094b8-r1-ff8e3a2b-context-poster.jpg" alt="Você em cena"></div></div><div class="scene-views" role="group" aria-label="Enquadramento da prévia"><button type="button" data-scene-view="scene" aria-pressed="true">Na cena</button><button type="button" data-scene-view="broll" aria-pressed="false">Só o B-roll</button></div></figure><section class="pane material"><div class="caption-content review-script"><span class="script-label">Fala do roteiro</span><blockquote tabindex="0" role="region" aria-label="Fala do roteiro">“Você não precisa de máquina para tomar um café bom.”</blockquote></div><section class="review-source"><h2>Fonte coletada</h2><div class="source-link-card"><img class="source-thumbnail" src="previews/82363b07637094b8-r1-ff8e3a2b-poster.jpg" alt="" loading="lazy"><div class="source-link-info"><div class="source-details"><strong>Xícara fumegando na cozinha</strong><code title="Identificador interno deste trecho">local:c8c06451953218d1:shot:abertura</code><p>corte 0:00.0–0:02.0 de 0:03.0</p><span class="cut-position" role="img" aria-label="Posição do corte no vídeo"><span style="left:0.00%;width:66.67%"></span></span><p>Por que eu escolhi este: ainda não registrei</p><p>Pode usar? você anotou que pode — quem confere a licença da fonte é você, antes de publicar.</p></div><span class="source-link-label">Gravação própria · sem fonte externa</span></div></div><figure class="contact-sheet"><a href="previews/82363b07637094b8-r1-ff8e3a2b-sheet.jpg" target="_blank" rel="noopener"><img src="previews/82363b07637094b8-r1-ff8e3a2b-sheet.jpg" alt="Os quadros do trecho" loading="lazy"></a><figcaption>Os quadros do trecho (1) · grade 1×1 · corte 0:00.0–0:02.0 de 0:03.0 · abrir em tamanho real</figcaption><p class="sheet-legend">1 = 0,0 s</p></figure></section><section class="review-panel"><h2>Esse trecho serve?</h2><div class="review-actions"><button data-decision="rejected" data-key="R" aria-keyshortcuts="R" aria-pressed="false" aria-label="Reprovar" title="Reprovar: descarta o trecho. Eu não baixo ele."><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 6.5 11 11m0-11-11 11"/></svg></button><button data-decision="changes" data-key="J" aria-keyshortcuts="J" aria-pressed="false" title="Você escreve o que mudar (outro pedaço do vídeo, ou outro vídeo) e eu refaço.">Pedir ajuste</button><button data-decision="approved" data-key="A" aria-keyshortcuts="A" aria-pressed="false" aria-label="Aprovar" title="Aprovar: marca o trecho como aprovado. Depois eu baixo ele pra sua pasta."><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></button></div><button class="comment-toggle" type="button" aria-expanded="false">Comentar</button><div class="review-fields" hidden><label class="want-other" hidden><input type="checkbox" data-alternative> Não é esse vídeo: procure outro</label><label>O que mudar<textarea data-comment rows="3" placeholder="Me conta em uma linha o que você queria…"></textarea></label><label class="other-url" hidden>Achou outro vídeo? cole o link (opcional)<input data-suggestion type="url" placeholder="https://…"></label><button class="confirm-review" type="button" hidden>Confirmar pedido de ajuste</button></div><p data-review-status class="feedback" role="status"></p></section></section></template><template data-shot id="shot-2" data-preview="1"><figure class="pane presenter"><figcaption><span>Trecho do vídeo</span><span>00:00.00–00:02.00</span></figcaption><div class="image-box"><button class="gif-preview" data-gif="previews/51913feafa77767c-r1-ff8e3a2b.gif" data-poster="previews/51913feafa77767c-r1-ff8e3a2b-poster.jpg" aria-label="Assistir trecho: pia.mp4" aria-pressed="false"><img loading="lazy" src="previews/51913feafa77767c-r1-ff8e3a2b-poster.jpg" alt="Gravação — pia.mp4"><span>▶ Assistir trecho</span></button></div></figure><section class="pane material"><section class="review-source"><h2>Fonte coletada</h2><div class="source-link-card"><img class="source-thumbnail" src="previews/51913feafa77767c-r1-ff8e3a2b-poster.jpg" alt="" loading="lazy"><div class="source-link-info"><div class="source-details"><strong>pia.mp4</strong><code title="Identificador interno deste trecho">local:18a686f55b360d9b:shot:c02</code><p>corte 0:00.0–0:02.0 de 0:03.0</p><span class="cut-position" role="img" aria-label="Posição do corte no vídeo"><span style="left:0.00%;width:66.67%"></span></span><p>Por que eu escolhi este: ainda não registrei</p><p>Pode usar? ainda não conferido — quem confere a licença da fonte é você, antes de publicar.</p></div><span class="source-link-label">Gravação própria · sem fonte externa</span></div></div><figure class="contact-sheet"><a href="previews/51913feafa77767c-r1-ff8e3a2b-sheet.jpg" target="_blank" rel="noopener"><img src="previews/51913feafa77767c-r1-ff8e3a2b-sheet.jpg" alt="Os quadros do trecho" loading="lazy"></a><figcaption>Os quadros do trecho (1) · grade 1×1 · corte 0:00.0–0:02.0 de 0:03.0 · abrir em tamanho real</figcaption><p class="sheet-legend">1 = 0,0 s</p></figure></section><section class="review-panel"><h2>Esse trecho serve?</h2><div class="review-actions"><button data-decision="rejected" data-key="R" aria-keyshortcuts="R" aria-pressed="false" aria-label="Reprovar" title="Reprovar: descarta o trecho. Eu não baixo ele."><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 6.5 11 11m0-11-11 11"/></svg></button><button data-decision="changes" data-key="J" aria-keyshortcuts="J" aria-pressed="false" title="Você escreve o que mudar (outro pedaço do vídeo, ou outro vídeo) e eu refaço.">Pedir ajuste</button><button data-decision="approved" data-key="A" aria-keyshortcuts="A" aria-pressed="false" aria-label="Aprovar" title="Aprovar: marca o trecho como aprovado. Depois eu baixo ele pra sua pasta."><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></button></div><button class="comment-toggle" type="button" aria-expanded="false">Comentar</button><div class="review-fields" hidden><label class="want-other" hidden><input type="checkbox" data-alternative> Não é esse vídeo: procure outro</label><label>O que mudar<textarea data-comment rows="3" placeholder="Me conta em uma linha o que você queria…"></textarea></label><label class="other-url" hidden>Achou outro vídeo? cole o link (opcional)<input data-suggestion type="url" placeholder="https://…"></label><button class="confirm-review" type="button" hidden>Confirmar pedido de ajuste</button></div><p data-review-status class="feedback" role="status"></p></section></section></template><template data-shot id="shot-3" data-preview="1"><figure class="pane presenter"><figcaption><span>Trecho do vídeo</span><span>00:00.00–00:02.00</span></figcaption><div class="image-box"><button class="gif-preview" data-gif="previews/a9ad9bca39c45f63-r1-ff8e3a2b.gif" data-poster="previews/a9ad9bca39c45f63-r1-ff8e3a2b-poster.jpg" aria-label="Assistir trecho: Água caindo no coador de pano" aria-pressed="false"><img loading="lazy" src="previews/a9ad9bca39c45f63-r1-ff8e3a2b-poster.jpg" alt="Gravação — Água caindo no coador de pano"><span>▶ Assistir trecho</span></button></div></figure><section class="pane material"><section class="review-source"><h2>Fonte coletada</h2><div class="source-link-card"><img class="source-thumbnail" src="previews/a9ad9bca39c45f63-r1-ff8e3a2b-poster.jpg" alt="" loading="lazy"><div class="source-link-info"><div class="source-details"><strong>Água caindo no coador de pano</strong><code title="Identificador interno deste trecho">local:1c1b377f3812a279:shot:c03-a</code><p>corte 0:00.0–0:02.0 de 0:03.0</p><span class="cut-position" role="img" aria-label="Posição do corte no vídeo"><span style="left:0.00%;width:66.67%"></span></span><p>Por que eu escolhi este: ainda não registrei</p><p>Pode usar? ainda não conferido — quem confere a licença da fonte é você, antes de publicar.</p></div><span class="source-link-label">Gravação própria · sem fonte externa</span></div></div><figure class="contact-sheet"><a href="previews/a9ad9bca39c45f63-r1-ff8e3a2b-sheet.jpg" target="_blank" rel="noopener"><img src="previews/a9ad9bca39c45f63-r1-ff8e3a2b-sheet.jpg" alt="Os quadros do trecho" loading="lazy"></a><figcaption>Os quadros do trecho (1) · grade 1×1 · corte 0:00.0–0:02.0 de 0:03.0 · abrir em tamanho real</figcaption><p class="sheet-legend">1 = 0,0 s</p></figure></section><section class="review-panel"><h2>Esse trecho serve?</h2><div class="review-actions"><button data-decision="rejected" data-key="R" aria-keyshortcuts="R" aria-pressed="false" aria-label="Reprovar" title="Reprovar: descarta o trecho. Eu não baixo ele."><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 6.5 11 11m0-11-11 11"/></svg></button><button data-decision="changes" data-key="J" aria-keyshortcuts="J" aria-pressed="false" title="Você escreve o que mudar (outro pedaço do vídeo, ou outro vídeo) e eu refaço.">Pedir ajuste</button><button data-decision="approved" data-key="A" aria-keyshortcuts="A" aria-pressed="false" aria-label="Aprovar" title="Aprovar: marca o trecho como aprovado. Depois eu baixo ele pra sua pasta."><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></button></div><button class="comment-toggle" type="button" aria-expanded="false">Comentar</button><div class="review-fields" hidden><label class="want-other" hidden><input type="checkbox" data-alternative> Não é esse vídeo: procure outro</label><label>O que mudar<textarea data-comment rows="3" placeholder="Me conta em uma linha o que você queria…"></textarea></label><label class="other-url" hidden>Achou outro vídeo? cole o link (opcional)<input data-suggestion type="url" placeholder="https://…"></label><button class="confirm-review" type="button" hidden>Confirmar pedido de ajuste</button></div><p data-review-status class="feedback" role="status"></p></section></section></template><template data-shot id="shot-4" data-preview="0"><figure class="pane presenter"><figcaption><span>Imagem da fonte · sem prévia em movimento</span><span>00:01.00–00:03.00</span></figcaption><div class="image-box"><p class="empty">Sem imagem do seu vídeo aqui.</p></div></figure><section class="pane material"><section class="review-source"><h2>Fonte coletada</h2><a class="source-link-card" href="https://videos.example.com/garrafa-termica.mp4" target="_blank" rel="noopener noreferrer"><span class="source-thumbnail placeholder">Não consegui gerar o movimento — veja o original no link</span><div class="source-link-info"><span class="source-domain">videos.example.com</span><div class="source-details"><strong>Vídeo direto · videos.example.com</strong><code title="Identificador interno deste trecho">direct_stream:aed936d9896cd22e:shot:encerramento</code><p>corte 0:01.0–0:03.0</p><p>Por que eu escolhi este: ainda não registrei</p><p>Pode usar? ainda não conferido — quem confere a licença da fonte é você, antes de publicar.</p></div><span class="source-link-label">Abrir fonte original ↗</span></div></a><p role="status">Somente referência estática; o trecho animado requer original local autorizado.</p><p class="source-note">Aqui só tenho a imagem da fonte: pra gerar o movimento eu precisaria do arquivo original no seu computador.</p></section><section class="review-panel"><h2>Esse trecho serve?</h2><div class="review-actions"><button data-decision="rejected" data-key="R" aria-keyshortcuts="R" aria-pressed="false" aria-label="Reprovar" title="Reprovar: descarta o trecho. Eu não baixo ele."><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 6.5 11 11m0-11-11 11"/></svg></button><button data-decision="changes" data-key="J" aria-keyshortcuts="J" aria-pressed="false" title="Você escreve o que mudar (outro pedaço do vídeo, ou outro vídeo) e eu refaço.">Pedir ajuste</button><button data-decision="approved" data-key="A" aria-keyshortcuts="A" aria-pressed="false" aria-label="Aprovar" title="Aprovar: marca o trecho como aprovado. Depois eu baixo ele pra sua pasta."><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></button></div><button class="comment-toggle" type="button" aria-expanded="false">Comentar</button><div class="review-fields" hidden><label class="want-other" hidden><input type="checkbox" data-alternative> Não é esse vídeo: procure outro</label><label>O que mudar<textarea data-comment rows="3" placeholder="Me conta em uma linha o que você queria…"></textarea></label><label class="other-url" hidden>Achou outro vídeo? cole o link (opcional)<input data-suggestion type="url" placeholder="https://…"></label><button class="confirm-review" type="button" hidden>Confirmar pedido de ajuste</button></div><p data-review-status class="feedback" role="status"></p></section></section></template><template data-shot id="shot-5" data-preview="0"><figure class="pane presenter"><figcaption><span>Imagem da fonte · sem prévia em movimento</span><span>00:05.00–00:08.00</span></figcaption><div class="image-box"><p class="empty">Sem imagem do seu vídeo aqui.</p></div></figure><section class="pane material"><section class="review-source"><h2>Fonte coletada</h2><a class="source-link-card" href="https://www.youtube.com/watch?v=gbFixture01" target="_blank" rel="noopener noreferrer"><span class="source-thumbnail placeholder">Não consegui gerar o movimento — veja o original no link</span><div class="source-link-info"><span class="source-domain">youtube.com</span><div class="source-details"><strong>Como moer café em casa</strong><code title="Identificador interno deste trecho">youtube:gbFixture01:shot:passo-a-passo</code><p>corte 0:05.0–0:08.0 de 0:42.0</p><span class="cut-position" role="img" aria-label="Posição do corte no vídeo"><span style="left:11.90%;width:7.14%"></span></span><p>Autor: Canal de exemplo</p><p>Por que eu escolhi este: Candidato de busca: correspondência visual deve ser revisada.</p><p>Pode usar? você anotou que pode — quem confere a licença da fonte é você, antes de publicar.</p></div><span class="source-link-label">Abrir fonte original ↗</span></div></a><p role="status">Somente referência estática; o trecho animado requer original local autorizado.</p><p class="source-note">Aqui só tenho a imagem da fonte: pra gerar o movimento eu precisaria do arquivo original no seu computador.</p></section><section class="review-panel"><h2>Esse trecho serve?</h2><div class="review-actions"><button data-decision="rejected" data-key="R" aria-keyshortcuts="R" aria-pressed="false" aria-label="Reprovar" title="Reprovar: descarta o trecho. Eu não baixo ele."><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 6.5 11 11m0-11-11 11"/></svg></button><button data-decision="changes" data-key="J" aria-keyshortcuts="J" aria-pressed="false" title="Você escreve o que mudar (outro pedaço do vídeo, ou outro vídeo) e eu refaço.">Pedir ajuste</button><button data-decision="approved" data-key="A" aria-keyshortcuts="A" aria-pressed="false" aria-label="Aprovar" title="Aprovar: marca o trecho como aprovado. Depois eu baixo ele pra sua pasta."><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></button></div><button class="comment-toggle" type="button" aria-expanded="false">Comentar</button><div class="review-fields" hidden><label class="want-other" hidden><input type="checkbox" data-alternative> Não é esse vídeo: procure outro</label><label>O que mudar<textarea data-comment rows="3" placeholder="Me conta em uma linha o que você queria…"></textarea></label><label class="other-url" hidden>Achou outro vídeo? cole o link (opcional)<input data-suggestion type="url" placeholder="https://…"></label><button class="confirm-review" type="button" hidden>Confirmar pedido de ajuste</button></div><p data-review-status class="feedback" role="status"></p></section></section></template><footer>Aprovar aqui quer dizer “quero esse trecho”, não “posso publicar esse trecho”: antes de subir seu vídeo, confira a licença de cada fonte pelo link do original em cada card.</footer><noscript>Ative JavaScript para navegar entre os quadros.</noscript></main><script>(() => {
+  const templates = [...document.querySelectorAll("template[data-shot]")];
+  const select = document.getElementById("select"),
+    viewer = document.getElementById("viewer"),
+    // Held by reference: the review script moves these controls, and `replaceChildren` takes
+    // whatever lives in the viewer out of the document until it is mounted again.
+    prev = document.getElementById("prev"),
+    next = document.getElementById("next");
+  if (!templates.length) return;
+  // Open on the first frame that has a real preview (issue #16, finding 3).
+  const firstPreview = templates.findIndex((t) => t.dataset.preview === "1");
+  let index = firstPreview >= 0 ? firstPreview : 0,
+    mode = "side",
+    sceneView = "scene";
+  // The assembled scene is vertical; a landscape B-roll on its own needs a wider column.
+  function fit() {
+    const scene = viewer.querySelector(".scene"),
+      image = viewer.querySelector(".presenter .image-box img");
+    viewer.classList.toggle("broll-only", !!scene && sceneView === "broll");
+    viewer.classList.toggle(
+      "wide",
+      !!image && image.naturalWidth > image.naturalHeight && (!scene || sceneView === "broll"),
+    );
+    viewer.querySelectorAll("[data-scene-view]").forEach((button) =>
+      button.setAttribute("aria-pressed", String(button.dataset.sceneView === sceneView)),
+    );
+  }
+  function stop() {}
+  function wire() {
+    viewer.querySelectorAll("[data-gif]").forEach((button) =>
+      button.addEventListener("click", () => {
+        const playing = button.getAttribute("aria-pressed") === "true";
+        button.querySelector("img").src = playing
+          ? button.dataset.poster
+          : button.dataset.gif;
+        button.setAttribute("aria-pressed", String(!playing));
+        const label = button.querySelector("span");
+        if (label) label.textContent = playing ? "▶ Assistir trecho" : "■ Parar GIF";
+      }),
+    );
+  }
+  function render() {
+    stop();
+    const t = templates[index];
+    viewer.replaceChildren(t.content.cloneNode(true));
+    viewer.querySelector(".presenter").hidden = mode === "material";
+    viewer.classList.toggle("single", mode === "material");
+    const caption = viewer.querySelector(":scope > .caption-content");
+    const captionBox = document.getElementById("caption");
+    if (caption) {
+      const material = viewer.querySelector(".material");
+      if (document.body.classList.contains("film-board") || viewer.querySelector(".review-panel"))
+        material.insertBefore(caption, viewer.querySelector(".review-panel"));
+      else captionBox.replaceChildren(caption);
+    } else captionBox.replaceChildren();
+    viewer.querySelector(".presenter .image-box img")?.addEventListener("load", fit);
+    viewer.querySelectorAll("[data-scene-view]").forEach(
+      (button) =>
+        (button.onclick = () => {
+          sceneView = button.dataset.sceneView;
+          fit();
+        }),
+    );
+    fit();
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+      viewer.querySelectorAll("[data-gif]").forEach((button) => {
+        const img = button.querySelector("img");
+        img.loading = "eager";
+        img.src = button.dataset.gif;
+        button.setAttribute("aria-pressed", "true");
+        const label = button.querySelector("span");
+        if (label) label.textContent = "■ Parar GIF";
+      });
+    select.value = String(index);
+    prev.disabled = index === 0;
+    next.disabled = index === templates.length - 1;
+    document.getElementById("position").textContent =
+      `${String(index + 1).padStart(2, "0")} / ${String(templates.length).padStart(2, "0")}`;
+    document
+      .querySelectorAll("[data-index]")
+      .forEach((b) =>
+        b.setAttribute(
+          "aria-current",
+          String(Number(b.dataset.index) === index),
+        ),
+      );
+    wire();
+  }
+  function go(target) {
+    index = Math.max(0, Math.min(templates.length - 1, target));
+    render();
+  }
+  window.getbrollsGo = go;
+  select.addEventListener("change", () => go(Number(select.value)));
+  prev.onclick = () => go(index - 1);
+  next.onclick = () => go(index + 1);
+  document.querySelectorAll("[data-index]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        go(Number(b.dataset.index));
+        document.getElementById("viewer").scrollIntoView({ block: "start" });
+        select.focus({ preventScroll: true });
+      }),
+  );
+  document.querySelectorAll("[data-mode]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        mode = b.dataset.mode;
+        document
+          .querySelectorAll("[data-mode]")
+          .forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+        render();
+      }),
+  );
+  document.addEventListener("keydown", (e) => {
+    if (
+      /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) ||
+      e.altKey ||
+      e.ctrlKey ||
+      e.metaKey
+    )
+      return;
+    if (e.key === "ArrowRight") {
+      e.preventDefault();
+      go(index + 1);
+    } else if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      go(index - 1);
+    }
+  });
+  window.addEventListener("pagehide", stop);
+  render();
+})();
+</script><script>window.GETBROLLS_REVIEW={"type": "getbrolls-review", "templateVersion": 2, "project": "216515cc-93fc-45d2-8750-c920f68dc4c3", "items": [{"id": "local:bbdecd2f2fecf3f0:shot:c02", "signature": "9f65f5fed557999d062094657ebcae79a5600d3dca7c9fd335f090cbdcda0f05", "state": "pending", "title": "Cápsulas usadas na pia", "segment": {"start_s": 0.5, "end_s": 2.5, "revision": 1}, "asset_type": "video", "captured_at": null, "source": null, "narration": "Cada cápsula custa caro e vira lixo em trinta segundos.", "collection_reason": "Mostra o lixo de verdade, sem encenação.", "creator": "Equipe do canal", "poster": "previews/82fc285e233db56b-r1-ff8e3a2b-poster.jpg", "context_poster": null, "review": {"state": "approved", "comment": "", "suggestion": "", "by": "reviewer", "at": "2026-12-27T09:18:12.542252+00:00", "signature": "9f65f5fed557999d062094657ebcae79a5600d3dca7c9fd335f090cbdcda0f05"}, "reviewEpoch": "bb9b55c6dd552890552c87b32b59b5fe71a40dcf643725b87b79978078fef5d0"}, {"id": "local:c8c06451953218d1:shot:abertura", "signature": "5202a32b97394e51311a5a6f1ac30c66fc9d6d9635a109fb01d1c253449038aa", "state": "pending", "title": "Xícara fumegando na cozinha", "segment": {"start_s": 0.0, "end_s": 2.0, "revision": 1}, "asset_type": "video", "captured_at": null, "source": null, "narration": "Você não precisa de máquina para tomar um café bom.", "collection_reason": null, "creator": null, "poster": "previews/82363b07637094b8-r1-ff8e3a2b-poster.jpg", "context_poster": "previews/82363b07637094b8-r1-ff8e3a2b-context-poster.jpg", "review": {"state": "approved", "comment": "", "suggestion": "", "by": "reviewer", "at": "2026-12-27T09:18:12.542347+00:00", "signature": "5202a32b97394e51311a5a6f1ac30c66fc9d6d9635a109fb01d1c253449038aa"}, "reviewEpoch": "a26f466d1e07e5b7b599d097c6b5d24ef7c5ce41d405cf7f71dd36b3c67d0165"}, {"id": "local:18a686f55b360d9b:shot:c02", "signature": "4813cfd874ad75f8fc92e9115eadaccc644f629d90142b8424c0dfa135c0ec86", "state": "pending", "title": "pia.mp4", "segment": {"start_s": 0.0, "end_s": 2.0, "revision": 1}, "asset_type": "video", "captured_at": null, "source": null, "narration": null, "collection_reason": null, "creator": null, "poster": "previews/51913feafa77767c-r1-ff8e3a2b-poster.jpg", "context_poster": null, "review": {"state": "rejected", "comment": "Não parece uma cozinha de casa.", "suggestion": "", "by": "reviewer", "at": "2026-12-27T09:18:12.542398+00:00", "signature": "4813cfd874ad75f8fc92e9115eadaccc644f629d90142b8424c0dfa135c0ec86"}, "reviewEpoch": "36252585ebe65ae81e2be5921def8d95f3fb301477be07fb517ff5963074d49c"}, {"id": "local:1c1b377f3812a279:shot:c03-a", "signature": "82a861e7f351fcbb3270312570698109a3a57699cbcdca468db366dbacd438a8", "state": "pending", "title": "Água caindo no coador de pano", "segment": {"start_s": 0.0, "end_s": 2.0, "revision": 1}, "asset_type": "video", "captured_at": null, "source": null, "narration": null, "collection_reason": null, "creator": null, "poster": "previews/a9ad9bca39c45f63-r1-ff8e3a2b-poster.jpg", "context_poster": null, "review": {"state": "changes", "comment": "Começa um segundo depois, quando a água já está caindo.", "suggestion": "", "by": "reviewer", "at": "2026-12-27T09:18:12.542436+00:00", "signature": "82a861e7f351fcbb3270312570698109a3a57699cbcdca468db366dbacd438a8"}, "reviewEpoch": "ce15807e2564566b8c9e6c39fbd5a36920c5bc3a2079141ea98434dc78ae1bc0"}, {"id": "direct_stream:aed936d9896cd22e:shot:encerramento", "signature": "a5c67b0b19e4f8a3e941e4eb90058a86df0dab57d03430e58f773c1e627ee8ef", "state": "pending", "title": "Vídeo direto · videos.example.com", "segment": {"start_s": 1.0, "end_s": 3.0, "revision": 1}, "asset_type": "video", "captured_at": null, "source": "https://videos.example.com/garrafa-termica.mp4", "narration": null, "collection_reason": null, "creator": null, "poster": null, "context_poster": null, "review": {"state": "approved", "comment": "", "suggestion": "", "by": "reviewer", "at": "2026-12-27T09:18:12.542467+00:00", "signature": "a5c67b0b19e4f8a3e941e4eb90058a86df0dab57d03430e58f773c1e627ee8ef"}, "reviewEpoch": "dc1738ba80c63fde3c8d8843eb5c8ea585e40af906cb1e11dc4bf5eb94c5dfb4"}, {"id": "youtube:gbFixture01:shot:passo-a-passo", "signature": "79084a4520faa197ac7cf160413dcbcb6b9b87f34a5fbe5719c54354e1bc533f", "state": "pending", "title": "Como moer café em casa", "segment": {"start_s": 5.0, "end_s": 8.0, "revision": 1}, "asset_type": "video", "captured_at": null, "source": "https://www.youtube.com/watch?v=gbFixture01", "narration": null, "collection_reason": "Candidato de busca: correspondência visual deve ser revisada.", "creator": "Canal de exemplo", "poster": null, "context_poster": null, "review": {"state": "approved", "comment": "", "suggestion": "", "by": "reviewer", "at": "2026-12-27T09:18:12.542520+00:00", "signature": "79084a4520faa197ac7cf160413dcbcb6b9b87f34a5fbe5719c54354e1bc533f"}, "reviewEpoch": "02417737237e1751367b5f2c1f08df72457b2e9e04f7d1d0a203c41ce747d18a"}]};</script><script>(() => {
+  "use strict";
+  const data = window.GETBROLLS_REVIEW;
+  if (!data.items.length) return;
+  const key = "getbrolls-v2:" + data.project;
+  const STATES = ["pending", "approved", "changes", "rejected", "alternative"];
+  const LABELS = {
+    pending: "Pendente",
+    approved: "Aprovado",
+    changes: "Pedi ajuste",
+    rejected: "Não serve",
+    alternative: "Pedi outro vídeo",
+  };
+  let saved = {};
+  let available = true;
+  try {
+    saved = JSON.parse(localStorage.getItem(key) || "{}");
+    if (!saved || typeof saved !== "object") saved = {};
+  } catch {
+    available = false;
+  }
+  const decisions = {};
+  for (const item of data.items) {
+    const old = saved[item.id];
+    const prior =
+      old && old.signature === item.signature && old.reviewEpoch === item.reviewEpoch
+        ? old
+        : item.review;
+    decisions[item.id] = {
+      signature: item.signature,
+      reviewEpoch: item.reviewEpoch,
+      state: STATES.includes(prior?.state) ? prior.state : "pending",
+      comment: typeof prior?.comment === "string" ? prior.comment : "",
+      suggestion: typeof prior?.suggestion === "string" ? prior.suggestion : "",
+    };
+  }
+  const select = document.querySelector("#select"),
+    viewer = document.querySelector("#viewer"),
+    tools = document.querySelector("#tools"),
+    cards = [...document.querySelectorAll(".shot")];
+  const current = () => data.items[Number(select.value)];
+
+  // Summary bar: progress, counters, last decision with undo, export, print, storage status.
+  const summary = document.createElement("div");
+  summary.className = "review-summary";
+  summary.innerHTML =
+    '<div class="review-progress" role="progressbar" aria-label="Trechos decididos" aria-valuemin="0"><span></span></div><p data-summary></p><p class="last-decision"><span role="status"></span><button type="button" id="undo-decision" aria-keyshortcuts="Z" hidden>Desfazer</button></p><div class="summary-actions"><button type="button" id="next-pending">Próximo pendente →</button><button type="button" id="export-review" title="Baixa um arquivo com tudo o que você decidiu. É o que você manda de volta pro agente.">Salvar decisões</button><button type="button" id="print-review">Imprimir / PDF</button></div><span data-storage-status role="status"></span><p class="export-done" role="status" aria-live="polite"></p>';
+  document.querySelector(".review-toolbar")?.remove();
+  viewer.before(summary);
+  const lastText = summary.querySelector(".last-decision [role=status]"),
+    undoButton = summary.querySelector("#undo-decision");
+  let last = null;
+  // One bar at the bottom of the window: previous, the decision of the open shot, next.
+  // The arrows never leave it, so they keep their place and the focus while the shots pass.
+  const dock = document.createElement("div"),
+    slot = document.createElement("div");
+  dock.className = "decision-dock";
+  slot.className = "decision-slot";
+  dock.innerHTML = '<div class="decision-bar"></div>';
+  dock.firstElementChild.append(
+    ...[document.querySelector("#prev"), slot, document.querySelector("#next")].filter(Boolean),
+  );
+  viewer.after(dock);
+
+  // Gallery: status tag per card, pending filter.
+  // Each card also decides by itself, without opening the shot; an adjustment opens it, to be written.
+  cards.forEach((card, i) => {
+    const tag = document.createElement("span");
+    tag.className = "status-tag";
+    card.append(tag);
+    const box = document.createElement("div");
+    box.className = "card";
+    card.replaceWith(box);
+    const quick = document.createElement("div");
+    quick.className = "card-actions";
+    quick.setAttribute("role", "group");
+    quick.setAttribute("aria-label", `Decidir: ${data.items[i].title}`);
+    for (const [state, label, path] of [
+      ["rejected", "Reprovar", "m6.5 6.5 11 11m0-11-11 11"],
+      ["changes", "Pedir ajuste", "M5 19h3L18.5 8.5l-3-3L5 16zM13.5 7.5l3 3"],
+      ["approved", "Aprovar", "m5 12.5 4.5 4.5L19 7.5"],
+    ]) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.dataset.cardDecision = state;
+      button.title = label;
+      button.setAttribute("aria-label", label);
+      button.innerHTML = `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
+      button.onclick = () => decideCard(i, state);
+      quick.append(button);
+    }
+    box.append(card, quick);
+  });
+  const pendingOnly = document.querySelector("#pending-only");
+  const galleryEmpty = document.createElement("p");
+  galleryEmpty.className = "gallery-empty";
+  galleryEmpty.textContent = "Nenhum trecho pendente.";
+  galleryEmpty.hidden = true;
+  document.querySelector(".gallery")?.append(galleryEmpty);
+
+  // Storyboard animation modes: static / hover / on.
+  const thumbs = [...document.querySelectorAll("[data-animated-thumb]")];
+  const visible = new Set();
+  let storyboardMode = "static";
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function paintThumb(img) {
+    const shot = img.closest(".shot");
+    const playing =
+      !reduced &&
+      (storyboardMode === "on"
+        ? visible.has(img)
+        : storyboardMode === "hover" && (shot.matches(":hover") || shot === document.activeElement));
+    const src = playing ? img.dataset.animatedThumb : img.dataset.still;
+    if (img.getAttribute("src") !== src) img.setAttribute("src", src);
+  }
+  if ("IntersectionObserver" in window) {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach(({ target, isIntersecting }) => {
+          if (isIntersecting) visible.add(target);
+          else visible.delete(target);
+          paintThumb(target);
+        });
+      },
+      { threshold: 0.01 },
+    );
+    thumbs.forEach((img) => observer.observe(img));
+  }
+  thumbs.forEach((img) => {
+    const shot = img.closest(".shot");
+    ["pointerenter", "pointerleave", "focus", "blur"].forEach((event) =>
+      shot.addEventListener(event, () => paintThumb(img)),
+    );
+    paintThumb(img);
+  });
+  document.querySelectorAll("[data-storyboard-mode]").forEach((button) => {
+    button.onclick = () => {
+      storyboardMode = button.dataset.storyboardMode;
+      document
+        .querySelectorAll("[data-storyboard-mode]")
+        .forEach((b) => b.setAttribute("aria-pressed", String(b === button)));
+      thumbs.forEach(paintThumb);
+    };
+  });
+
+  // "Pedir ajuste" covers both an adjustment and the request for another video.
+  function pressed(decision, state) {
+    return decision === state || (decision === "changes" && state === "alternative");
+  }
+  function counts() {
+    const all = Object.values(decisions);
+    const n = (s) => all.filter((d) => d.state === s).length;
+    return {
+      total: all.length,
+      approved: n("approved"),
+      pending: n("pending"),
+      rejected: n("rejected"),
+      changes: n("changes") + n("alternative"),
+    };
+  }
+  function paintGallery() {
+    cards.forEach((card, i) => {
+      const d = decisions[data.items[i].id];
+      const tag = card.querySelector(".status-tag");
+      tag.textContent = LABELS[d.state];
+      tag.dataset.state = d.state;
+      card.dataset.state = d.state;
+      const box = card.parentElement;
+      box.hidden = !!pendingOnly?.checked && d.state !== "pending";
+      box.querySelectorAll("[data-card-decision]").forEach((b) =>
+        b.setAttribute("aria-pressed", String(pressed(b.dataset.cardDecision, d.state))),
+      );
+    });
+    const c = counts(),
+      done = c.total - c.pending;
+    const plural = (n, one, many) => (n ? ` · ${n} ${n === 1 ? one : many}` : "");
+    const text =
+      `${done} de ${c.total} ${c.total === 1 ? "decidido" : "decididos"}` +
+      plural(c.approved, "aprovado", "aprovados") +
+      plural(c.changes, "com ajuste", "com ajuste") +
+      plural(c.rejected, "reprovado", "reprovados");
+    galleryEmpty.hidden = !pendingOnly?.checked || c.pending > 0;
+    const bar = summary.querySelector(".review-progress");
+    bar.setAttribute("aria-valuemax", String(c.total));
+    bar.setAttribute("aria-valuenow", String(done));
+    bar.firstElementChild.style.width = `${(100 * done) / c.total}%`;
+    summary.classList.toggle("all-done", c.pending === 0);
+    document.querySelectorAll("[data-summary]").forEach((el) => (el.textContent = text));
+    const next = document.querySelector("#next-pending");
+    if (next) next.disabled = c.pending === 0;
+  }
+  function persist() {
+    try {
+      localStorage.setItem(key, JSON.stringify(decisions));
+    } catch {
+      available = false;
+    }
+    // Uma decisão nova deixa o aviso do último salvamento desatualizado.
+    summary.querySelector(".export-done").textContent = "";
+    document.querySelectorAll("[data-storage-status]").forEach(
+      (el) =>
+        (el.textContent = available
+          ? counts().pending === 0
+            ? "Tudo decidido. Clique em “Salvar decisões” e volte à conversa."
+            : "Suas escolhas ficam guardadas nesta aba. Clique em “Salvar decisões” quando terminar."
+          : "Esta aba não consegue guardar suas escolhas. Clique em “Salvar decisões” assim que terminar."),
+    );
+    paintGallery();
+    paintPlayer();
+  }
+  function open(index) {
+    window.getbrollsGo?.(index);
+    mount();
+    // Quem decidiu lá embaixo, na galeria, volta a ver o trecho que acabou de abrir.
+    const { top } = viewer.getBoundingClientRect();
+    if (top < 0 || top > innerHeight / 2) viewer.scrollIntoView({ block: "start" });
+  }
+  function nextPending() {
+    const start = Number(select.value);
+    const n = data.items.length;
+    for (let step = 1; step <= n; step++) {
+      const i = (start + step) % n;
+      if (decisions[data.items[i].id].state === "pending") {
+        open(i);
+        return true;
+      }
+    }
+    return false;
+  }
+  function remember(index, previous) {
+    // Guarda a decisão para o "Desfazer".
+    const item = data.items[index];
+    last = { index, id: item.id, previous };
+    lastText.textContent = `${LABELS[decisions[item.id].state]}: ${item.title}`;
+    undoButton.hidden = false;
+  }
+  function decideCard(index, state) {
+    const d = decisions[data.items[index].id],
+      previous = { ...d },
+      active = pressed(state, d.state);
+    if (state === "changes") {
+      open(index);
+      dock.querySelector(active ? ".comment-toggle" : '[data-decision="changes"]')?.click();
+      return;
+    }
+    d.state = active ? "pending" : state;
+    d.updatedAt = new Date().toISOString();
+    persist();
+    if (active) forget();
+    else remember(index, previous);
+    if (index === Number(select.value)) window.getbrollsGo?.(index);
+  }
+  function settled(previous) {
+    remember(Number(select.value), previous);
+    // O trecho estava pendente: abre o próximo que falta decidir.
+    if (previous.state !== "pending" || !nextPending()) return;
+    const heading = dock.querySelector("h2");
+    if (heading) {
+      heading.tabIndex = -1;
+      heading.focus({ preventScroll: true });
+    }
+  }
+  function forget() {
+    last = null;
+    lastText.textContent = "";
+    undoButton.hidden = true;
+  }
+  function undo() {
+    if (!last) return;
+    const { index, id, previous } = last;
+    decisions[id] = previous;
+    forget();
+    persist();
+    open(index);
+  }
+  undoButton.onclick = undo;
+  function paintPlayer() {
+    const box = viewer.querySelector(".presenter .image-box");
+    if (!box) return;
+    let badge = box.querySelector(".player-status");
+    if (!badge) {
+      badge = document.createElement("span");
+      badge.className = "player-status";
+      box.append(badge);
+    }
+    const d = decisions[current().id];
+    badge.textContent = LABELS[d.state];
+    badge.dataset.state = d.state;
+  }
+  function mountPlayer() {
+    const presenter = viewer.querySelector(".presenter");
+    if (!presenter) return;
+    if (tools && !presenter.contains(tools)) presenter.append(tools);
+    const gif = presenter.querySelector("[data-gif]");
+    if (gif && !presenter.querySelector(".gif-control")) {
+      const control = document.createElement("button");
+      control.type = "button";
+      control.className = "gif-control";
+      const sync = () => {
+        const playing = gif.getAttribute("aria-pressed") === "true";
+        control.innerHTML = playing
+          ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3v14H7zm7 0h3v14h-3z"/></svg>'
+          : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 11 7-11 7z"/></svg>';
+        const label = playing ? "Pausar GIF" : "Reproduzir GIF";
+        control.title = label;
+        control.setAttribute("aria-label", label);
+      };
+      control.onclick = () => {
+        gif.click();
+        sync();
+      };
+      gif.addEventListener("click", sync);
+      presenter.querySelector(".image-box").append(control);
+      sync();
+    }
+    paintPlayer();
+  }
+  function mountPanel() {
+    const panel = viewer.querySelector(".review-panel");
+    if (!panel) return;
+    slot.replaceChildren(panel);
+    const position = document.createElement("span");
+    position.className = "position";
+    position.textContent = `${Number(select.value) + 1} de ${data.items.length}`;
+    panel.querySelector("h2").append(" ", position);
+    const item = current(),
+      d = decisions[item.id];
+    const comment = panel.querySelector("[data-comment]"),
+      suggestion = panel.querySelector("[data-suggestion]"),
+      status = panel.querySelector("[data-review-status]"),
+      fields = panel.querySelector(".review-fields"),
+      toggle = panel.querySelector(".comment-toggle"),
+      wantOther = panel.querySelector(".want-other"),
+      alternative = panel.querySelector("[data-alternative]"),
+      other = panel.querySelector(".other-url"),
+      confirm = panel.querySelector(".confirm-review");
+    let pending = null;
+    comment.value = d.comment;
+    suggestion.value = d.suggestion;
+    alternative.checked = d.state === "alternative";
+    // "Outra fonte" virou esta caixinha: mesmo valor exportado, um botão a menos.
+    const wanted = () => (alternative.checked ? "alternative" : "changes");
+    function reveal(open, asking = false) {
+      fields.hidden = !open;
+      wantOther.hidden = !asking;
+      other.hidden = !(asking && alternative.checked);
+      toggle.setAttribute("aria-expanded", String(open));
+      toggle.textContent = open ? "Fechar comentário" : comment.value ? "Ver comentário" : "Comentar";
+    }
+    function checkComment() {
+      // Validação na hora: o bloqueio aparece onde a pessoa escreve, não no fim —
+      // inclusive quando ela apaga o comentário de um pedido de ajuste já confirmado.
+      if (!pending && !["changes", "alternative"].includes(d.state)) return;
+      const empty = !comment.value.trim();
+      confirm.disabled = empty;
+      confirm.textContent =
+        wanted() === "changes" ? "Confirmar pedido de ajuste" : "Confirmar: procure outro vídeo";
+      if (empty) status.textContent = "Me conta em uma linha o que você queria.";
+      else if (pending) status.textContent = "";
+      else paint();
+    }
+    function paint() {
+      panel.querySelectorAll("[data-decision]").forEach((b) =>
+        b.setAttribute("aria-pressed", String(pressed(b.dataset.decision, d.state))),
+      );
+      status.textContent = d.state === "pending" ? "" : LABELS[d.state] + (d.updatedAt ? " · guardado nesta aba" : "");
+    }
+    toggle.onclick = () => {
+      pending = null;
+      confirm.hidden = true;
+      reveal(fields.hidden, ["changes", "alternative"].includes(d.state));
+      if (!fields.hidden) comment.focus();
+    };
+    alternative.onchange = () => {
+      other.hidden = !alternative.checked;
+      checkComment();
+    };
+    panel.querySelectorAll("[data-decision]").forEach((b) => {
+      b.onclick = (event) => {
+        // O segundo clique de um clique duplo cairia no trecho seguinte, já aberto.
+        if (event.detail > 1) return;
+        const state = b.dataset.decision,
+          previous = { ...d };
+        if (pressed(state, d.state)) {
+          // Clicking the active decision undoes it.
+          d.state = "pending";
+          d.updatedAt = new Date().toISOString();
+          pending = null;
+          confirm.hidden = true;
+          reveal(false);
+          paint();
+          persist();
+          forget();
+          return;
+        }
+        if (state === "changes") {
+          pending = state;
+          reveal(true, true);
+          confirm.hidden = false;
+          checkComment();
+          comment.focus();
+          return;
+        }
+        pending = null;
+        confirm.hidden = true;
+        reveal(false);
+        d.state = state;
+        d.updatedAt = new Date().toISOString();
+        paint();
+        persist();
+        settled(previous);
+      };
+    });
+    confirm.onclick = () => {
+      if (!comment.value.trim()) {
+        status.textContent = "Me conta em uma linha o que você queria.";
+        comment.focus();
+        return;
+      }
+      const previous = { ...d };
+      d.state = wanted();
+      d.updatedAt = new Date().toISOString();
+      pending = null;
+      confirm.hidden = true;
+      reveal(false);
+      paint();
+      persist();
+      settled(previous);
+    };
+    comment.oninput = () => {
+      d.comment = comment.value;
+      checkComment();
+      persist();
+    };
+    suggestion.oninput = () => {
+      d.suggestion = suggestion.value;
+      persist();
+    };
+    reveal(false, ["changes", "alternative"].includes(d.state));
+    paint();
+    wireSummary();
+  }
+  function wireSummary() {
+    const next = document.querySelector("#next-pending");
+    if (next && !next.dataset.wired) {
+      next.dataset.wired = "1";
+      next.onclick = nextPending;
+    }
+    const exportButton = document.querySelector("#export-review");
+    if (exportButton && !exportButton.dataset.wired) {
+      exportButton.dataset.wired = "1";
+      exportButton.onclick = exportReview;
+    }
+    const printButton = document.querySelector("#print-review");
+    if (printButton && !printButton.dataset.wired) {
+      printButton.dataset.wired = "1";
+      printButton.onclick = () => {
+        buildPrintNotes();
+        window.print();
+      };
+    }
+  }
+  function mount() {
+    mountPlayer();
+    mountPanel();
+  }
+  new MutationObserver(mount).observe(viewer, { childList: true });
+  if (pendingOnly) pendingOnly.onchange = paintGallery;
+  document.addEventListener("keydown", (e) => {
+    if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName))
+      return;
+    const letter = e.key.toLowerCase();
+    if (letter === "n") nextPending();
+    else if (letter === "z") undo();
+    else {
+      const button = dock.querySelector(`[data-key="${CSS.escape(letter.toUpperCase())}"]`);
+      // O atalho só decide: desfazer a decisão ativa fica no clique ou no "Desfazer".
+      if (!button || button.getAttribute("aria-pressed") === "true") return;
+      button.click();
+    }
+    e.preventDefault();
+  });
+  mount();
+  persist();
+
+  function exportReview() {
+    const note = (text) =>
+      document.querySelectorAll("[data-storage-status]").forEach((el) => (el.textContent = text));
+    for (const d of Object.values(decisions)) {
+      if (["changes", "alternative"].includes(d.state) && !d.comment.trim()) {
+        note("Falta dizer o que mudar em um dos trechos. Abra o trecho e escreva uma linha.");
+        return;
+      }
+      if (d.suggestion) {
+        let valid = false;
+        try {
+          const u = new URL(d.suggestion);
+          valid =
+            u.protocol === "https:" &&
+            !u.username &&
+            !u.password &&
+            ![...u.searchParams.keys()].some((k) =>
+              /^(key|api_key|apikey|token|access_token|authorization|signature|sig)$|^x-amz-|^x-goog-/i.test(k),
+            ) &&
+            u.hostname.includes(".") &&
+            u.hostname !== "localhost" &&
+            !u.hostname.endsWith(".local") &&
+            !/^\d+\.\d+\.\d+\.\d+$/.test(u.hostname);
+        } catch {}
+        if (!valid) {
+          note("O link de outro vídeo precisa ser um endereço https público, sem senha nem código de acesso. Corrija ou apague o link.");
+          return;
+        }
+      }
+    }
+    const result = {
+      ...data,
+      exportedAt: new Date().toISOString(),
+      items: data.items.map((i) => ({ ...i, ...decisions[i.id] })),
+    };
+    const save = window.GETBROLLS_SAVE;
+    if (save && save.url && save.token) {
+      // Servido por `gb.py serve`: as decisões vão direto para dentro do projeto,
+      // sem passar pela pasta de Downloads nem depender de a pessoa achar o arquivo.
+      note("Salvando no projeto…");
+      fetch(save.url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", [save.header]: save.token },
+        body: JSON.stringify(result),
+      })
+        .then((response) => {
+          if (response.ok) return response.json();
+          // A recusa do servidor traz o motivo em `{"error": …}`; sem corpo legível, fica só o código.
+          return response
+            .json()
+            .catch(() => ({}))
+            .then((body) => {
+              throw Object.assign(new Error(String(response.status)), { reason: body.error });
+            });
+        })
+        .then((answer) => {
+          note("");
+          announce(
+            "Decisões salvas no projeto (" +
+              answer.name +
+              "). É só voltar à conversa e dizer “salvei”.",
+            answer.path,
+          );
+        })
+        .catch((error) => {
+          // Servidor fora do ar ou recusa: cai no download, que nunca depende dele. O aviso
+          // vem depois, porque o download limpa o aviso ao terminar; o motivo só aparece
+          // quando foi o servidor que o deu (um erro de rede do navegador não tem `reason`).
+          download(result);
+          const fallback = "Não consegui salvar no projeto; baixei o arquivo em vez disso.";
+          note(error.reason ? fallback + " Motivo: " + error.reason : fallback);
+        });
+      return;
+    }
+    download(result);
+  }
+  function download(result) {
+    const note = (text) =>
+      document.querySelectorAll("[data-storage-status]").forEach((el) => (el.textContent = text));
+    const url = URL.createObjectURL(
+      new Blob([JSON.stringify(result, null, 2)], { type: "application/json" }),
+    );
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "getbrolls-review.json";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    // O maior buraco da jornada era aqui: a página acabava e ninguém dizia pra voltar.
+    announce(
+      "Decisões salvas em getbrolls-review.json (na sua pasta de Downloads). " +
+        "Agora volte à conversa e diga onde salvou.",
+      "getbrolls-review.json",
+    );
+    note("");
+  }
+  function announce(text, path) {
+    // A região viva já nasce montada e vazia junto da barra de resumo, no load: um
+    // `role="status"` inserido no DOM já preenchido costuma não ser anunciado pelo
+    // leitor de tela. Aqui só trocamos o texto, sem `setTimeout` — o anúncio vira
+    // parte do mesmo passo do export, e o teste consegue observar o resultado.
+    const done = document.querySelector(".export-done");
+    if (!done) return;
+    done.textContent = text;
+    if (!path || !navigator.clipboard) return;
+    const copy = document.createElement("button");
+    copy.type = "button";
+    copy.className = "copy-path";
+    copy.textContent = "Copiar caminho";
+    copy.title = "Copia o caminho do arquivo de decisões para você colar na conversa.";
+    copy.onclick = () =>
+      navigator.clipboard.writeText(path).then(
+        () => (copy.textContent = "Caminho copiado"),
+        () => (copy.textContent = path),
+      );
+    done.append(" ", copy);
+  }
+  function buildPrintNotes() {
+    document.querySelector(".print-notes")?.remove();
+    const section = document.createElement("section");
+    section.className = "print-notes";
+    data.items.forEach((item) => {
+      const article = document.createElement("article"),
+        h = document.createElement("h2");
+      h.textContent = item.title;
+      article.append(h);
+      for (const source of [item.poster, item.context_poster].filter(Boolean)) {
+        const poster = document.createElement("img");
+        poster.src = source;
+        poster.alt = item.title;
+        poster.loading = "eager";
+        article.append(poster);
+      }
+      const d = decisions[item.id];
+      for (const text of [
+        item.asset_type && item.asset_type !== "video"
+          ? `Imagem estática${item.captured_at ? " · Capturada em " + item.captured_at : ""}`
+          : item.segment.start_s === null
+            ? "Intervalo a definir"
+            : `Trecho: ${item.segment.start_s}–${item.segment.end_s} s`,
+        item.source ? "Fonte: " + item.source : "Arquivo local",
+        item.creator ? "Autor: " + item.creator : "",
+        item.narration ? "Fala: “" + item.narration + "”" : "",
+        item.collection_reason ? "Coleta: " + item.collection_reason : "",
+        "Revisão: " + LABELS[d.state],
+        d.comment ? "Comentário: " + d.comment : "",
+        d.suggestion ? "Sugestão: " + d.suggestion : "",
+      ].filter(Boolean)) {
+        const p = document.createElement("p");
+        p.textContent = text;
+        article.append(p);
+      }
+      section.append(article);
+    });
+    document.querySelector("main").append(section);
+  }
+  window.addEventListener("beforeprint", buildPrintNotes);
+})();
+</script></body></html>

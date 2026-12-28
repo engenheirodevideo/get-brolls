@@ -1,24 +1,24 @@
 ---
 name: get-brolls-status
-description: Diz em que pé está a coleta de B-rolls do projeto e qual é o próximo passo, sem alterar nada.
+description: Says where the project's B-roll collection stands and what the next step is, without changing anything.
 ---
 
-# Onde está a coleta
+# Where the collection stands
 
-Use quando a pessoa perguntar "e aí, como está?", quando você retomar um projeto parado ou quando não souber qual é o próximo passo. O comando é **somente leitura**: não escreve nada no projeto.
+Use this when the person asks "how is it going?", when you pick up a project that was left idle or when you do not know what the next step is. The command is **read-only**: it writes nothing to the project.
 
-1. Descubra com o usuário a pasta do projeto (a que guarda `brolls/`).
+1. Find out from the person which folder is the project folder (the one that holds `brolls/`).
 
-2. Rode o resumo:
+2. Run the summary:
 
 ```sh
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" status --project PROJETO
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gb.py" status --project PROJECT
 ```
 
-No Windows, use `python` no lugar de `python3`.
+On Windows, use `python` instead of `python3`.
 
-3. Leia o objeto `summary` do JSON. Ele traz `line` (a etapa atual), `stages` (o que já foi feito por etapa), `brief` (beats cobertos e faltando) e `do`, que é o próximo passo já pronto.
+3. Read the `summary` object of the JSON. It has `line` (the current stage), `stages` (what has been done in each stage), `brief` (beats covered and missing) and `do`, which is the next step, ready to use.
 
-4. Responda ao usuário em poucas linhas e **repasse `summary.do.for_human` sem parafrasear**: essa frase já foi escrita na língua da pessoa e já diz o que fazer. Reescrever é como o passo se perde. Se `do.command` existir, você pode executá-lo; se `do.blocking_human` for `true`, **pare e espere a pessoa** — é revisão humana, condição de uso por item ou conflito de formato, e nenhum deles se resolve sozinho.
+4. Answer the person in a few lines and **relay `summary.do.for_human` in their language, without dropping or adding anything**: that sentence already says what to do. Rewriting it is how the step gets lost. Keep the button labels and commands it quotes as written, whatever the language of the person: the page shows them only in English. If `do.command` exists, you may run it; if `do.blocking_human` is `true`, **stop and wait for the person**: it is a human review (of the shots or of the script), the conditions of use of an item, a format conflict or a beat that needs an answer, a link, a file or an API key, and none of them resolves itself.
 
-5. Não invente estado: cite apenas o que o `status` devolveu. Se ele apontar que falta `BRIEF.md`, chame `/get-brolls:get-brolls-brief`. Se apontar ferramenta faltando, chame `/get-brolls:get-brolls-setup`.
+5. Do not invent state: mention only what `status` returned. If it says that `BRIEF.md` is missing, call `/get-brolls:get-brolls-brief`. If it says that a tool is missing, call `/get-brolls:get-brolls-setup`.

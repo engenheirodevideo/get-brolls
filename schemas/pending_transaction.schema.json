@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "getbrolls pending transaction v1",
-  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.5/schemas/pending_transaction.schema.json",
-  "description": "brolls/.pending-transaction.json: o journal de uma gravação em andamento. Sem schema_version (2.5) vale 1. `data` é o manifesto novo; `events` são as linhas do events.jsonl; `publish` guarda os clipes a publicar.",
+  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.6/schemas/pending_transaction.schema.json",
+  "description": "brolls/.pending-transaction.json: the journal of a write in progress. Without schema_version (2.5) it counts as 1. `data` is the new manifest; `events` are the lines of events.jsonl; `publish` holds the clips to publish.",
   "type": "object",
   "required": [
     "data",

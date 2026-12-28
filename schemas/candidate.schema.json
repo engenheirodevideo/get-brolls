@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "getbrolls Candidate v1",
-  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.5/schemas/candidate.schema.json",
+  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.6/schemas/candidate.schema.json",
   "additionalProperties": false,
   "type": "object",
   "required": [
@@ -29,7 +29,7 @@
     "provider": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9_]{1,31}$",
-      "description": "Nome da fonte no registro (built-in ou plugin habilitado)."
+      "description": "Name of the source in the registry (built in, or an enabled plugin)."
     },
     "source_id": {
       "type": "string"
@@ -120,6 +120,7 @@
       }
     },
     "output": {
+      "description": "The collected clip. After a rejection `path` is null, and `sha256` and `cut_from` stay: if the person approves the same range of the same file again, `fetch` uses the clip that still has these bytes.",
       "type": "object",
       "required": [
         "path",
@@ -141,11 +142,20 @@
         },
         "verified": {
           "type": "boolean"
+        },
+        "cut_from": {
+          "description": "Only after a rejection: what the clip was cut from. `fetch` uses the clip again only while the candidate has the same three values.",
+          "type": "object",
+          "properties": {
+            "local_sha256": { "type": ["string", "null"] },
+            "local_start_s": { "type": "number" },
+            "segment": { "type": "object" }
+          }
         }
       }
     },
     "delivery": {
-      "description": "Camada derivada escrita por `deliver`. `path` é relativo à RAIZ DO PROJETO (começa em `entrega/`), ao contrário de `output.path`, que é relativo a `brolls/`. `method` diz como o arquivo foi ligado ao original.",
+      "description": "Derived layer written by `deliver`. `path` is relative to the PROJECT ROOT (it starts with `entrega/`), unlike `output.path`, which is relative to `brolls/`. `method` says how the file was linked to the original; `null` when `fetch` collected the clip again after that delivery, so `deliver` has to run again.",
       "type": [
         "object",
         "null"
@@ -170,8 +180,12 @@
             null
           ]
         },
+        "sha256": {
+          "description": "sha256 of the cut that `deliver` put in `entrega/` (the `output.sha256` of that moment). When it is not the current `output.sha256`, the file in `entrega/` is an earlier cut and `deliver` has to run again. Absent when the item was delivered by a version up to 2.6.5, or has no recorded sha256.",
+          "type": "string"
+        },
         "sheet_sha256": {
-          "description": "sha256 do contact sheet que `deliver` entregou ao lado da mídia. Só um sheet de `entrega/` que ainda tem esses bytes é trocado pela prévia nova; outro conteúdo é edição da pessoa e vira conflito. Ausente quando o item não tem sheet ou foi entregue por versão anterior.",
+          "description": "sha256 of the contact sheet that `deliver` put next to the media. Only a sheet in `entrega/` that still has these bytes is replaced by the new preview; any other content is the person's edit and becomes a conflict. Absent when the item has no sheet or was delivered by an earlier version.",
           "type": "string"
         }
       }
@@ -204,6 +218,7 @@
         "width": { "type": ["integer", "null"] },
         "height": { "type": ["integer", "null"] },
         "fps": { "type": ["number", "null"] },
+        "color_transfer": { "enum": ["smpte2084", "arib-std-b67"], "description": "Only in an HDR file: its transfer function. The preview and the cut do not convert the colors." },
         "kind": { "enum": ["video", "image"] }
       }
     },
@@ -216,7 +231,7 @@
         "evidence": { "type": "array", "items": { "type": "string" } },
         "referer": {
           "type": "string",
-          "description": "Página HTTPS de onde veio o vídeo (player embutido ou `resolve --referer`), sem query nem fragmento; vai como `--referer` ao yt-dlp."
+          "description": "HTTPS page that the video came from (embedded player or `resolve --referer`), without query or fragment; it goes to yt-dlp as `--referer`."
         }
       }
     },
@@ -242,7 +257,7 @@
     "full_preview_media": { "type": "object" },
     "ext": {
       "type": "object",
-      "description": "Dados de plugins, uma chave por id de plugin: reservado para versões futuras; ignorado pelo runtime atual.",
+      "description": "Plugin data, one key per plugin id: reserved for future versions; ignored by the current runtime.",
       "additionalProperties": { "type": "object" }
     }
   }

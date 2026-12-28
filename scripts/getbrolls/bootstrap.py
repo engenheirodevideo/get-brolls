@@ -1,24 +1,24 @@
-"""`setup`: instala e confere o runtime compartilhado do getbrolls.
+"""`setup`: install and check the shared runtime of getbrolls.
 
-`check()` só lê: sonda os mesmos executáveis obrigatórios do `doctor`, pela mesma regra
-(`readiness.readiness_probe`), mais os arquivos de dados, e para o que faltar devolve os
-comandos que resolvem. `ready` do `setup --check` e do `doctor` batem. Nunca cria pasta
-nem arquivo.
+`check()` only reads: it probes the same required executables as `doctor`, by the same rule
+(`readiness.readiness_probe`), plus the data files, and for what is missing it returns the
+commands that fix it. `ready` of `setup --check` and of `doctor` match. It never creates a
+folder or a file.
 
-`install()` monta as duas partes no lugar definitivo (`_paths.runtime_target`): a `.venv`
-do yt-dlp (o console script do pip grava o caminho absoluto do Python, então a pasta não
-pode ser montada noutro lugar e renomeada) e a `.tools` do Playwright CLI (`npm ci`).
-Quem lê só aceita a parte com marcador `ready`, que é gravado por último; uma trava do
-sistema (`runtime._acquire_lock`) serializa quem monta, e o kernel a solta se o processo
-morrer. `run_step` é o único ponto que abre processo. FFmpeg, ffprobe, curl e Node são do
-sistema: só conferidos, com a dica de instalação do sistema operacional.
+`install()` builds the two parts in their final place (`_paths.runtime_target`): the `.venv`
+of yt-dlp (the console script of pip writes the absolute path of Python, so the folder cannot
+be built somewhere else and renamed) and the `.tools` of the Playwright CLI (`npm ci`).
+Readers only accept a part with the `ready` marker, which is written last; a system lock
+(`runtime._acquire_lock`) serializes the builders, and the kernel releases it if the
+process dies. `run_step` is the only point that starts a process. FFmpeg, ffprobe, curl and Node
+belong to the system: only checked, with the installation hint for the operating system.
 
-`where()` só lê: diz onde cada parte fica e qual está em uso, sem criar nada.
+`where()` only reads: it says where each part is and which one is in use, without creating anything.
 
-A `.venv` só vale com o Python dela funcionando: além dos arquivos (`_paths.part_ready`),
-`venv_health` roda `<python da venv> -I -c "import yt_dlp"` com tempo curto. `setup`
-refaz a venv que não passa; `setup --check` e `doctor` a dão como ausente, mesmo com um
-yt-dlp global no PATH (o que vale é o executável em uso, `social.ytdlp_in_use`).
+The `.venv` only counts when its Python works: besides the files (`_paths.part_ready`),
+`venv_health` runs `<venv python> -I -c "import yt_dlp"` with a short timeout. `setup`
+rebuilds a venv that does not pass; `setup --check` and `doctor` report it as missing, even with a
+global yt-dlp in PATH (what counts is the executable in use, `social.ytdlp_in_use`).
 """
 
 import contextlib
@@ -29,14 +29,13 @@ import sys
 import time
 from pathlib import Path
 
-from . import _paths, effects, logs, readiness, runtime_parts, venv_check
+from . import _paths, effects, logs, profile, readiness, runtime_parts, venv_check
 from .bootstrap_messages import (  # noqa: F401 -- reexported: importers and tests keep reading these here; pylint: disable=unused-import
     _HASHED_FLAGS,
     _NPM_ARGS,
     _NPM_SECRETS,
     _PIN_TOOLS,
     _PIP_FLAGS,
-    _TOOLS_FILES,
     _UPGRADE_SPECS,
     _VENV_PINS,
     ENSUREPIP_MISSING,
@@ -61,7 +60,7 @@ from .bootstrap_messages import (  # noqa: F401 -- reexported: importers and tes
     PIP_NETWORK_FAILED,
     PIP_VERSION_FAILED,
     PROBE_FAILED,
-    PYTHON_UNSUPPORTED,
+    PYTHON_NO_RUNTIME,
     RUNTIME_STEPS,
     STEP_IDS,
     STEP_TIMEOUT_S,
@@ -98,6 +97,7 @@ from .bootstrap_steps import (  # noqa: F401 -- reexported: importers and tests 
     _Tail,
     run_step,
 )
+from .config import venv_override
 from .errors import UsageError
 from .models import now
 from .venv_state import (  # noqa: F401 -- reexported: importers and tests keep reading these here; pylint: disable=unused-import
@@ -114,7 +114,7 @@ _log = logs.get("bootstrap")
 
 
 def system_hint(name: str, platform: str | None = None) -> str | None:
-    """Como instalar uma ferramenta do sistema aqui (`darwin`, `linux` ou `nt`); `None` se não é do sistema."""
+    """How to install a system tool here (`darwin`, `linux` or `nt`); `None` if it is not a system tool."""
     if platform is None:
         platform = "nt" if sys.platform.startswith(("win", "cygwin")) else sys.platform
     hints = SYSTEM_HINTS.get(name)
@@ -124,7 +124,7 @@ def system_hint(name: str, platform: str | None = None) -> str | None:
 
 
 def _remove_part(folder: Path) -> None:
-    """Apaga a parte só quando é uma pasta comum; link (ou arquivo) nunca é seguido nem apagado."""
+    """Delete the part only when it is a regular folder; a link (or a file) is never followed nor deleted."""
     # lenient: part absent: nothing to remove, and installing it there raises on a locked folder
     if not os.path.lexists(folder):
         return
@@ -159,12 +159,12 @@ def _ytdlp_version(folder: Path, root: Path) -> str:
 
 
 def _pip_hashed(python: str, root: Path, name: str, label: str) -> None:
-    """Instala a cópia gravada em `root` do arquivo de requisitos `name` dos dados; falha → `_StepFailedError`.
+    """Install the requirements file `name` of the data from its copy in `root`; a failure → `_StepFailedError`.
 
-    `--require-hashes`: o pip só instala o arquivo cujo sha256 está no arquivo; um hash que não confere (ou
-    falta) é a falha `pip_hash`. `--only-binary :all:`: só rodas, nunca sdist: o pip não confere hash do que
-    instala para construir um sdist, e a opção de linha de comando vence `PIP_NO_BINARY`/pip.conf. Plataforma
-    sem roda falha rápido, como falha do pip. O `--upgrade ytdlp` não usa nenhuma das duas.
+    `--require-hashes`: pip only installs a file whose sha256 is in the requirements file; a hash that does not
+    match (or is missing) is the failure `pip_hash`. `--only-binary :all:`: only wheels, never an sdist: pip does
+    not check the hash of what it installs to build an sdist, and the command line option beats
+    `PIP_NO_BINARY`/pip.conf. A platform with no wheel fails fast, as a pip failure. `--upgrade ytdlp` uses neither.
     """
     recorded = root / name
     effects.copy_file(_paths.data_path(name), recorded)
@@ -180,7 +180,7 @@ def _pip_hashed(python: str, root: Path, name: str, label: str) -> None:
 
 
 def _build_venv(root: Path) -> str:
-    """Monta a `.venv` em `root` (marcador `building` antes, `ready` por último); devolve a versão do yt-dlp."""
+    """Build the `.venv` in `root` (marker `building` before, `ready` last); return the version of yt-dlp."""
     folder = root / _paths.RUNTIME_PARTS["venv"]
     runtime_parts.write_marker("venv", root, "building")
     _remove_part(folder)
@@ -190,8 +190,8 @@ def _build_venv(root: Path) -> str:
         message = ENSUREPIP_MISSING if "ensurepip" in text else VENV_FAILED.format(code=result.returncode)
         raise _StepFailedError(message, result, code="ensurepip_missing" if "ensurepip" in text else "venv_failed")
     python = str(_paths.venv_python(folder))
-    # O pip que o `venv` traz carrega um certifi antigo: o primeiro download é o pip fixado em
-    # `requirements-bootstrap.txt`, com hash, antes do conjunto do runtime.
+    # The pip that `venv` brings carries an old certifi: the first download is the pip pinned in
+    # `requirements-bootstrap.txt`, with a hash, before the runtime set.
     _pip_hashed(python, root, "requirements-bootstrap.txt", "pip-bootstrap")
     _pip_hashed(python, root, "requirements.txt", "pip")
     result = _step([python, "-c", "import yt_dlp, yt_dlp_ejs"], cwd=root, label="probe", kind="probe")
@@ -208,17 +208,18 @@ def _last_line(result: StepResult) -> str | None:
 
 
 def _build_tools(root: Path, npm: str) -> str:
-    """Monta a `.tools` em `root` com `npm ci` (marcador `building` antes, `ready` por último).
+    """Build the `.tools` in `root` with `npm ci` (marker `building` before, `ready` last).
 
-    Devolve a versão do Playwright CLI. Os dois arquivos do npm são copiados para a pasta:
-    o `npm ci` instala exatamente o que o lock fixa, sem rodar scripts de pacote.
+    Returns the version of the Playwright CLI. The two npm files are copied to the folder:
+    `npm ci` installs exactly what the lock pins, without running package scripts.
     """
     folder = root / _paths.RUNTIME_PARTS["tools"]
     runtime_parts.write_marker("tools", root, "building")
     _remove_part(folder)
     effects.mkdir(folder)
-    for name in _TOOLS_FILES:
-        effects.copy_file(_paths.data_path(name), folder / name)
+    for name in _paths.PART_FILES["tools"]:
+        source = _paths.data_path(name)
+        effects.copy_file(source, folder / source.name)
     env = _install_env(keep=_NPM_SECRETS, npm_config_cache=str(root / NPM_CACHE), npm_config_update_notifier="false")
     result = _step([npm, *_NPM_ARGS], cwd=folder, env=env, label="npm", kind="npm")
     if result.returncode != 0:
@@ -235,7 +236,7 @@ def _build_tools(root: Path, npm: str) -> str:
 
 
 def _fail(entry: dict, root: Path, exc: _StepFailedError) -> dict:
-    """Falha limpa: nada meio montado fica para trás e o marcador some."""
+    """Clean failure: nothing half built is left behind and the marker goes away."""
     part = entry["part"]
     try:
         _remove_part(root / _paths.RUNTIME_PARTS[part])
@@ -243,12 +244,12 @@ def _fail(entry: dict, root: Path, exc: _StepFailedError) -> dict:
         _clear_marker(part, root)
     entry.update(status="failed", error=exc.message, output_tail=list(exc.result.output))
     logs.event(_log, logging.WARNING, "setup_part_failed", part=part, reason=exc.code, exit=exc.result.returncode)
-    _progress(f"falhou: {exc.message}")
+    _progress(f"failed: {exc.message}")
     return entry
 
 
 def _log_part(entry: dict, started: float) -> None:
-    """`setup_part`: como a parte (`venv` ou `tools`) ficou e quanto levou; a falha sobe a WARNING."""
+    """`setup_part`: how the part (`venv` or `tools`) ended and how long it took; a failure is logged as WARNING."""
     logs.event(
         _log,
         logging.WARNING if entry["status"] == "failed" else logging.INFO,
@@ -277,10 +278,10 @@ def _entry(part: str) -> dict:
 
 
 def _ensure(entry: dict, build) -> dict:
-    """Deixa a parte pronta (ou diz por que não); chamada com a trava da raiz já tomada.
+    """Get the part ready (or say why not); called with the lock of the root already taken.
 
-    `build(root)` monta a parte e devolve a versão; pode levantar `_SkipError` antes de
-    gravar qualquer coisa (falta um pré-requisito do sistema).
+    `build(root)` builds the part and returns the version; it may raise `_SkipError` before
+    writing anything (a system prerequisite is missing).
     """
     part = entry["part"]
     root = Path(entry["path"]).parent
@@ -296,7 +297,7 @@ def _ensure(entry: dict, build) -> dict:
     folder = root / _paths.RUNTIME_PARTS[part]
     # lenient(2): a name seen by lexists sits in a searchable folder; a link or file is refused
     if os.path.lexists(folder) and (_is_link(folder) or not folder.is_dir()):
-        # Antes de rodar qualquer passo: a parte montada por cima de um link nunca é apagada.
+        # Before any step runs: a part built on top of a link is never deleted.
         raise _refused("not_a_folder", UsageError(NOT_A_FOLDER.format(folder=folder.name)))
     warning = _free_space_warning(root)
     if warning:
@@ -316,9 +317,9 @@ def _ensure(entry: dict, build) -> dict:
 
 
 class _SkipError(Exception):
-    """A parte não pode ser montada aqui por falta de algo do sistema; nada foi gravado.
+    """The part cannot be built here because something from the system is missing; nothing was written.
 
-    `code` é o motivo estável para o log (`node_too_old`).
+    `code` is the stable reason for the log (`node_too_old`).
     """
 
     def __init__(self, message: str, hint: str | None, code: str = "system_missing"):
@@ -329,22 +330,23 @@ class _SkipError(Exception):
 
 
 def _ejs_version(folder: Path, root: Path) -> str:
-    """Consulta a versão da distribuição EJS no mesmo Python usado pelo pip."""
+    """Read the version of the EJS distribution in the same Python that pip uses."""
     probe = "from importlib.metadata import version; print(version('yt-dlp-ejs'))"
     argv = [str(_paths.venv_python(folder)), "-I", "-c", probe]
     result = _step(argv, cwd=root, label="ejs-version", kind="probe")
     version = _last_line(result)
     if result.returncode or not version:
-        raise _StepFailedError("Não foi possível conferir a versão do yt-dlp-ejs.", result, code="probe_failed")
+        raise _StepFailedError("Could not check the version of yt-dlp-ejs.", result, code="probe_failed")
     return version
 
 
 def _upgrade(entry: dict) -> dict:
-    """`--upgrade ytdlp` sob a trava: marcador `upgrading`; falhou → refaz a venv fixada.
+    """`--upgrade ytdlp` under the lock: marker `upgrading`; if it fails, rebuild the pinned venv.
 
-    `status`: `upgraded` (a versão mudou), `unchanged` (pip terminou e a versão é a mesma:
-    já era a mais nova ou o índice não respondeu; vem com aviso) ou `failed` (com a venv
-    refeita na versão fixada, ou removida quando nem isso deu: o `error` diz qual).
+    `status`: `upgraded` (the version changed), `unchanged` (pip finished and the version is the
+    same: it was already the newest one or the index did not respond; it comes with a warning) or
+    `failed` (with the venv rebuilt at the pinned version, or removed when not even that worked:
+    `error` says which).
     """
     root = Path(entry["path"]).parent
     folder = root / _paths.RUNTIME_PARTS["venv"]
@@ -371,7 +373,7 @@ def _upgrade(entry: dict) -> dict:
     except _StepFailedError as exc:
         upgrade["status"] = "failed"
         upgrade["output_tail"] = list(exc.result.output)
-        _progress("a atualização falhou; refazendo a venv na versão fixada")
+        _progress("the update failed; rebuilding the venv at the pinned version")
         try:
             entry["version"] = _build_venv(root)
             entry["status"] = "installed"
@@ -396,7 +398,7 @@ def _upgrade(entry: dict) -> dict:
 
 
 def ensure_venv(upgrade: bool = False) -> tuple[dict, dict | None]:
-    """Entrada da `.venv` para o resultado do `setup` (e o bloco `upgrade`, se pedido)."""
+    """Entry of the `.venv` for the result of `setup` (and the `upgrade` block, if asked for)."""
     entry = _entry("venv")
     started = time.monotonic()
     pinned = _pinned_key()
@@ -436,7 +438,7 @@ def ensure_venv(upgrade: bool = False) -> tuple[dict, dict | None]:
 
 
 def _node_gate(node: str, npm: str):
-    """`build` que antes confere o Node do PATH: menor que o mínimo pula a parte sem gravar nada."""
+    """A `build` that first checks the Node in PATH: below the minimum, it skips the part without writing anything."""
 
     def build(root: Path) -> str:
         result = _step([node, "--version"], cwd=root, label="node", kind="probe")
@@ -449,7 +451,7 @@ def _node_gate(node: str, npm: str):
 
 
 def ensure_tools() -> dict:
-    """Entrada da `.tools` (Playwright CLI) para o resultado do `setup`."""
+    """Entry of the `.tools` (Playwright CLI) for the result of `setup`."""
     entry = _entry("tools")
     started = time.monotonic()
     if entry["sha"] is None:
@@ -457,8 +459,8 @@ def ensure_tools() -> dict:
         logs.event(_log, logging.INFO, "setup_part_skipped", part="tools", reason="data_missing")
         _log_part(entry, started)
         return entry
-    # `which` acha o `npm.cmd` no Windows (PATHEXT); o argv dele é constante (`_NPM_ARGS`).
-    npm, node = shutil.which("npm"), shutil.which("node")
+    # `which` finds `npm.cmd` on Windows (PATHEXT); its argv is constant (`_NPM_ARGS`).
+    npm, node = _paths.which("npm"), _paths.which("node")
     if not npm or not node:
         message = (NPM_MISSING if node else NODE_MISSING).format(major=MIN_NODE_MAJOR)
         entry.update(status="skipped", error=message, hint=system_hint("node"))
@@ -479,22 +481,25 @@ def ensure_tools() -> dict:
 
 
 def _summary(steps: list[dict], notes: list[str] | tuple[str, ...] = ()) -> dict:
-    """Linha do veredito: nunca "Runtime pronto" com passo faltando ou com o setup incompleto."""
+    """Line of the verdict: never "Runtime ready" with a missing step or with an incomplete setup."""
     missing = [entry["id"] for entry in steps if not entry["ok"]]
     total = len(steps)
     if missing:
-        line = f"Faltam {len(missing)} de {total} itens do runtime: {', '.join(missing)}. Siga `commands`."
+        line = (
+            f"Missing {len(missing)} of {total} runtime items: {', '.join(missing)}. "
+            "In `steps`, each one says how to fix it (`commands`, `note` or `hint`)."
+        )
     elif notes:
-        line = f"Itens do runtime encontrados ({total} de {total}), mas o setup não concluiu tudo."
+        line = f"Found the runtime items ({total} of {total}), but setup did not finish everything."
     else:
-        line = f"Runtime pronto: {total} de {total} itens encontrados."
+        line = f"Runtime ready: found {total} of {total} items."
     if notes:
         line += " Setup: " + "; ".join(notes) + "."
     return {"line": line, "missing": missing}
 
 
 def _hold_failed(steps: list[dict], entries: list[dict]) -> None:
-    """Parte que o `setup` tentou montar e falhou reprova o passo, mesmo com o executável no PATH."""
+    """A part that `setup` tried to build and that failed makes its step fail, even with the executable in PATH."""
     fix = _paths.cli_prefix_text() + " setup"
     for entry in entries:
         if entry["status"] != "failed":
@@ -504,27 +509,26 @@ def _hold_failed(steps: list[dict], entries: list[dict]) -> None:
 
 
 def _require_supported_python() -> None:
-    """Recusa, antes de tocar no runtime, um Python fora de 3.11–3.14 (o `uv` ignora o limite superior do pacote)."""
-    major, minor = sys.version_info[:2]
-    if (3, 11) <= (major, minor) <= (3, 14):
-        return
-    message = PYTHON_UNSUPPORTED.format(version=f"{major}.{minor}", command=_paths.REINSTALL_COMMAND)
-    raise _refused("python_unsupported", UsageError(message))
+    """Refuse a Python outside 3.11–3.14 before touching the runtime."""
+    row = readiness.python_problem()
+    if row:
+        what, _, advice = row["note"].partition(").")
+        raise _refused("python_unsupported", UsageError(f"{what}).{PYTHON_NO_RUNTIME}{advice}"))
 
 
 def install(upgrade: str | None = None) -> dict:
-    """Instala as duas partes do runtime e devolve o `check()` com o que foi feito."""
+    """Install the two parts of the runtime and return the `check()` with what was done."""
     _require_supported_python()
     started = time.monotonic()
-    _progress("conferindo a venv do yt-dlp")
+    _progress("checking the yt-dlp venv")
     venv, upgraded = ensure_venv(upgrade == "ytdlp")
-    _progress("conferindo o Playwright CLI")
+    _progress("checking the Playwright CLI")
     entries = [venv, ensure_tools()]
     result = check()
     _hold_failed(result["steps"], entries)
     notes = [f"{entry['step']}: {entry['status']}" for entry in entries if entry["status"] in ("failed", "skipped")]
     if upgraded is not None and upgraded["status"] == "failed":
-        notes.append("upgrade do yt-dlp: failed")
+        notes.append("yt-dlp upgrade: failed")
     result["summary"] = _summary(result["steps"], notes)
     result["ready"] = not result["summary"]["missing"]
     logs.event(
@@ -546,17 +550,17 @@ def install(upgrade: str | None = None) -> dict:
 
 
 def _step_names():
-    """(id, executável) na ordem: runtime primeiro, depois o sistema na ordem do `doctor`."""
+    """(id, executable) in order: the runtime first, then the system in the order of `doctor`."""
     names = [(STEP_IDS.get(name, name), name) for name in readiness.REQUIRED_EXECUTABLES]
     first = sorted((pair for pair in names if pair[0] in RUNTIME_STEPS), key=lambda p: RUNTIME_STEPS.index(p[0]))
     return first + [pair for pair in names if pair[0] not in RUNTIME_STEPS]
 
 
 def _resolved():
-    """Por id de passo: `(executável absoluto ou None, nota do pin quebrado ou None)`.
+    """By step id: `(absolute executable or None, note of the broken pin or None)`.
 
-    O do yt-dlp leva um terceiro item: `{"source", "found", "problem"}` do executável em
-    uso (`social.ytdlp_in_use`), mesmo quando ele não vale.
+    The one of yt-dlp carries a third item: `{"source", "found", "problem"}` of the executable in
+    use (`social.ytdlp_in_use`), even when that executable does not count.
     """
     overrides, pin_problems, social, present, problems = readiness.readiness_probe()
     resolved = readiness.doctor_resolved(overrides)
@@ -566,10 +570,11 @@ def _resolved():
         for step, name in _step_names()
     }
     for step, name in _step_names():
-        if name in problems:  # no PATH, mas não serve (o Node abaixo do mínimo)
+        if name in problems:  # in PATH, but it does not qualify (Node below the minimum)
             found[step] = (*found[step], {"found": resolved.get(name), "problem": problems[name]})
     detail = {"source": social.get("source"), "found": resolved.get("yt-dlp"), "problem": social.get("problem")}
-    if detail["source"] == "venv" and not detail["problem"]:
+    # The rule of `doctor`: a venv of the runtime with other versions counts even when yt-dlp comes from the PATH.
+    if detail["source"] in ("venv", "path") and not detail["problem"]:
         report = venv_check.venv_report()
         if report["status"] == "stale":
             found["ytdlp"] = (None, None)
@@ -594,11 +599,30 @@ def _data_step():
     }
 
 
+def _system_fix(name, problem):
+    """How to install a system tool that is missing, or that is there and does not qualify."""
+    return {"note": problem or readiness.SYSTEM_TOOLS, "hint": system_hint(name)}
+
+
+def _blocked_steps(steps: list[dict]) -> list[dict]:
+    """`steps` with the rows that `doctor` also puts in `summary.missing`, for what stops every other command.
+
+    A Python that `setup` refuses comes first: nothing else can be built with it. A profile that cannot be used is last.
+    """
+
+    def step(name: str, found: str | None, row: dict) -> dict:
+        return {"id": name, "ok": False, "found": found, "commands": [row["fix"]], "note": row["note"]}
+
+    python = readiness.python_problem()
+    first = [step("python", sys.executable, python)] if python else []
+    return [*first, *steps, *(step("profile", None, row) for row in profile.doctor_problems(profile.current()))]
+
+
 def check() -> dict:
-    """O que falta no runtime desta instalação e como resolver; não instala nada."""
+    """What is missing in the runtime of this installation and how to fix it; it installs nothing."""
     found = _resolved()
     if _paths.origin() != "checkout" and (_paths.part_sha("venv") is None or _paths.part_sha("tools") is None):
-        # Sem requirements.txt/package-lock.json não há o que instalar: só reinstalar repõe.
+        # Without requirements.txt/package-lock.json there is nothing to install: only a reinstall puts them back.
         fix, fix_note = _paths.REINSTALL_COMMAND, _paths.REINSTALL_HINT + "."
     else:
         fix, fix_note = _paths.cli_prefix_text() + " setup", None
@@ -625,10 +649,10 @@ def check() -> dict:
                 entry["note"] = YTDLP_FROM_PATH
         else:
             entry["commands"] = []
-            entry["note"] = detail.get("problem") or readiness.SYSTEM_TOOLS
-            entry["hint"] = system_hint(name)
+            entry.update({} if path else _system_fix(name, detail.get("problem")))
         steps.append(entry)
     steps.append(_data_step())
+    steps = _blocked_steps(steps)
     summary = _summary(steps)
     return {
         "ready": not summary["missing"],
@@ -643,16 +667,16 @@ def _io_problem(exc: OSError) -> str:
 
 
 def _folder_state(path: Path) -> tuple[bool | None, str | None]:
-    """(`exists`, `problem`) de uma pasta para o diagnóstico: `None` e o motivo quando não dá
-    para ver (`sem_permissao`, ou `ilegivel` para outro erro de E/S), nunca "não existe".
+    """(`exists`, `problem`) of a folder for the diagnosis: `None` and the reason when it cannot
+    be seen (`sem_permissao`, or `ilegivel` for another I/O error), never "it does not exist".
 
-    Uma pasta que existe mas não abre (sem leitura ou sem busca) também tem `problem`: o que
-    está dentro dela (o Python da `.venv`, o `playwright-cli`) não dá para conferir."""
+    A folder that exists but does not open (no read or no search permission) also has a `problem`:
+    what is inside it (the Python of the `.venv`, the `playwright-cli`) cannot be checked."""
     try:
         exists = _paths.strict_is_dir(path)
     except OSError as exc:
         return None, _io_problem(exc)
-    # `os.access` usa o uid real e, no Windows, só o atributo somente-leitura: lá passa sempre.
+    # `os.access` uses the real uid and, on Windows, only the read-only attribute: there it always passes.
     if exists and not os.access(path, os.R_OK | os.X_OK):
         return True, "sem_permissao"
     return exists, None
@@ -662,13 +686,27 @@ _IN_USE_UNKNOWN = {"path": None, "source": None, "executable": None}
 
 
 def _in_use(part: str) -> dict:
-    """A parte que o getbrolls usaria agora, com o executável dela."""
-    found = _paths.venv_dir() if part == "venv" else _paths.tools_dir()
-    executable = _PROBES[part](found.path)
+    """The executable that getbrolls uses now for the part, by the same rule as every command and `doctor`.
+
+    `path` is the folder of the runtime it came from: `None` with a pin (`env`) or with the one of the `PATH` (`path`).
+    A broken pin raises `ValueError`, which `_where_safe` turns into `error`."""
+    if part == "venv":
+        from .social import ytdlp_in_use
+
+        found, (executable, source) = _paths.venv_dir(), ytdlp_in_use()
+        if source == "venv":
+            pinned = venv_override()
+            found, source = (
+                (found, found.source) if pinned is None else (_paths.RuntimePart(pinned, ""), "GB_VENV_PATH")
+            )
+    else:
+        found, (executable, source) = _paths.tools_dir(), readiness.playwright_in_use()
+    if executable is None:
+        return {"path": str(found.path), "source": found.source, "executable": None}
     return {
-        "path": str(found.path),
-        "source": found.source,
-        "executable": str(executable) if executable is not None else None,
+        "path": None if source in ("env", "path") else str(found.path),
+        "source": source,
+        "executable": str(executable),
     }
 
 
@@ -677,8 +715,8 @@ def _where_part(part: str) -> dict:
     root = target.path.parent
     marker = _paths.read_marker(part, root)
     exists, problem = _folder_state(target.path)
-    # Com `problem`, `managed` e `in_use` não dão para saber: o 3.11–3.13 levantaria o EACCES
-    # lá dentro, e o 3.14 diria "não pronta". Os dois respondem igual: `None`, e o motivo.
+    # With a `problem`, `managed` and `in_use` cannot be known: 3.11–3.13 would raise the EACCES
+    # in there, and 3.14 would say "not ready". Both answer the same: `None`, and the reason.
     managed, in_use = None, _IN_USE_UNKNOWN
     if problem is None:
         try:
@@ -702,18 +740,18 @@ def _where_part(part: str) -> dict:
 def _where_safe(part: str) -> dict:
     try:
         return _where_part(part)
-    except (OSError, ValueError) as exc:  # `DataRootError`/`UsageError` herdam de ValueError
+    except (OSError, ValueError) as exc:  # `DataRootError`/`UsageError` inherit from ValueError
         return {"error": str(exc)}
 
 
 def where(part: str = "all") -> dict:
-    """Onde fica cada parte do runtime (e qual está em uso), em JSON; só lê, nunca levanta.
+    """Where each part of the runtime is (and which one is in use), as JSON; only reads, never raises.
 
-    `path` é onde o `setup` instala; `in_use` é o que o getbrolls usa agora (pode ser a
-    pasta do checkout enquanto a compartilhada não está pronta). `app_log` é onde o log do app
-    da instalação grava (o arquivo só existe depois do primeiro comando que muda a instalação).
-    Sem `ready`: sai 0, salvo erro de uso do `.env` (`--env-file`/`GB_ENV_FILE` que não existe,
-    linha recusada), que a CLI lê antes de qualquer comando e sai 2.
+    `path` is where `setup` installs; `in_use` is what getbrolls uses now (it can be a pin, the `PATH` or
+    the folder of the checkout while the shared one is not ready). `app_log` is where the app log of the
+    installation is written (the file only exists after the first command that changes the installation).
+    There is no `ready` key: it exits 0, except for a usage error of the `.env` (`--env-file`/`GB_ENV_FILE` that
+    does not exist, a refused line), which the CLI reads before any command and which exits 2.
     """
     if part != "all":
         return {"part": part, **_where_safe(part)}
@@ -726,7 +764,7 @@ def where(part: str = "all") -> dict:
 
 
 def run(args) -> dict:
-    """`setup --check` só confere; `--where` só mostra as pastas; `setup` instala; `--upgrade ytdlp` também atualiza."""
+    """`setup --check` only checks; `--where` only shows folders; `setup` installs; `--upgrade ytdlp` updates too."""
     if getattr(args, "check", False):
         return check()
     if getattr(args, "where", None):

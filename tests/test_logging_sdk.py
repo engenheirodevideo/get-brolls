@@ -1,7 +1,7 @@
-"""Eventos de log do SDK novo: trava ocupada, fonte git, índice e marketplace, instalação e remoção.
+"""Log events of the new SDK: busy lock, git source, index and marketplace, install and removal.
 
-Tudo offline: repositórios git locais num temporário. Cada teste confere o evento (nome, nível e
-campos) e que nada sensível chegou à linha: caminho da máquina, URL, senha ou nome de arquivo.
+All offline: local git repositories in a temp dir. Each test checks the event (name, level and
+fields) and that nothing sensitive reached the line: machine path, URL, password or file name.
 """
 
 import hashlib
@@ -14,8 +14,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import side effect: defines GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
 from _logs import LogCase, events, home_log_lines
 from _paths import CLI_ARGV
@@ -38,13 +38,13 @@ HEX12 = r"[0-9a-f]{12}"
 
 class LockBusyTests(LogCase):
     def collide(self, tmp, wait_s=0.0):
-        """Toma a trava, tenta de novo com ela ocupada e devolve as linhas que a recusa deixou."""
+        """Take the lock, try again while it is busy and return the lines that the refusal left."""
         lock = Path(tmp) / ".demo.lock"
         with (
-            runtime.exclusive_lock(lock, "ocupado"),
+            runtime.exclusive_lock(lock, "busy"),
             self.captured() as cm,
             self.assertRaises(LockedError),
-            runtime.exclusive_lock(lock, "ocupado", wait_s=wait_s),
+            runtime.exclusive_lock(lock, "busy", wait_s=wait_s),
         ):
             pass
         return self.rows(cm)
@@ -68,7 +68,7 @@ class LockBusyTests(LogCase):
         with (
             tempfile.TemporaryDirectory() as tmp,
             self.assertNoLogs("getbrolls", level="DEBUG"),
-            runtime.exclusive_lock(Path(tmp) / ".demo.lock", "ocupado"),
+            runtime.exclusive_lock(Path(tmp) / ".demo.lock", "busy"),
         ):
             pass
 
@@ -147,28 +147,28 @@ class GitSourceLogTests(InstallTestCase, LogCase):
     def test_an_unknown_ref_is_refused_with_its_reason(self):
         repo = self.repo()
         with self.captured() as cm, self.assertRaises(ValueError):
-            self.fetch(git_source.GitSource(str(repo), None, "ramo-secreto-do-cliente"))
+            self.fetch(git_source.GitSource(str(repo), None, "secret-client-branch"))
         rows = self.rows(cm)
         self.assertEqual("INVALID_DATA", rows.one("git_source_refused", reason="ref_not_found")["error_code"])
-        self.assert_clean(rows, "ramo-secreto-do-cliente")
+        self.assert_clean(rows, "secret-client-branch")
 
     def test_a_ref_that_is_a_branch_and_a_tag_is_refused_as_ambiguous(self):
         repo = self.repo()
-        git(repo, "branch", "dupla")
-        git(repo, "tag", "dupla")
+        git(repo, "branch", "twin")
+        git(repo, "tag", "twin")
         with self.captured() as cm, self.assertRaises(ValueError):
-            self.fetch(git_source.GitSource(str(repo), None, "dupla"))
+            self.fetch(git_source.GitSource(str(repo), None, "twin"))
         self.rows(cm).one("git_source_refused", reason="ref_ambiguous")
 
     def test_a_failed_git_process_is_a_warning_with_the_exit_code_and_no_command_line(self):
         repo = self.repo()
         with self.captured() as cm, self.assertRaises(ValueError):
-            git_source.git_text(["rev-parse", "--verify", "ramo-que-nao-existe"], cwd=repo)
+            git_source.git_text(["rev-parse", "--verify", "branch-that-does-not-exist"], cwd=repo)
         rows = self.rows(cm)
         row = rows.one("subprocess", tool="git", op="rev-parse", status="error")
         self.assertEqual("128", row["exit"])
         self.assertEqual(logging.WARNING, rows.level_of("subprocess", op="rev-parse", status="error"))
-        self.assert_clean(rows, "ramo-que-nao-existe", repo)
+        self.assert_clean(rows, "branch-that-does-not-exist", repo)
 
     def test_a_git_timeout_is_logged_as_a_timeout(self):
         timeout = subprocess.TimeoutExpired(["git"], 1)
@@ -192,12 +192,12 @@ class GitSourceLogTests(InstallTestCase, LogCase):
 
     def test_refused_sources_log_their_reason_and_never_the_secret(self):
         cases = (
-            ("http://example.org/segredo/demo.git", "protocol"),
-            ("ext::sh -c touch-segredo", "protocol"),
-            ("file:///tmp/segredo", "protocol"),
-            ("https://usuario:SENHA-SECRETA@example.org/demo.git", "credentials"),
-            ("https://example.org/demo.git?token=TOKEN-SECRETO", "query_or_fragment"),
-            ("git@example.org:demo.git#REF-SECRETA", "query_or_fragment"),
+            ("http://example.org/secret/demo.git", "protocol"),
+            ("ext::sh -c touch-secret", "protocol"),
+            ("file:///tmp/secret", "protocol"),
+            ("https://user:SECRET-PASSWORD@example.org/demo.git", "credentials"),
+            ("https://example.org/demo.git?token=SECRET-TOKEN", "query_or_fragment"),
+            ("git@example.org:demo.git#SECRET-REF", "query_or_fragment"),
             ("git@-evil:demo.git", "ssh_option"),
         )
         for raw, reason in cases:
@@ -208,16 +208,16 @@ class GitSourceLogTests(InstallTestCase, LogCase):
             self.assertEqual(reason, refusal["reason"])
             self.assertEqual("INVALID_DATA", refusal["error_code"])
             self.assertEqual(logging.WARNING, rows.level_of("git_source_refused"))
-            self.assert_clean(rows, "SENHA-SECRETA", "TOKEN-SECRETO", "REF-SECRETA", "segredo", "example.org")
+            self.assert_clean(rows, "SECRET-PASSWORD", "SECRET-TOKEN", "SECRET-REF", "secret", "example.org")
 
     def test_bad_pin_flags_are_refused_with_their_reasons(self):
         url = "https://example.org/demo.git"
         cases = (
             ({"commit": "abc"}, "commit_format"),
             ({"ref": "--option"}, "ref_format"),
-            ({"subdir": "../fora"}, "repo_path_dots"),
+            ({"subdir": "../outside"}, "repo_path_dots"),
             ({"subdir": ".git/x"}, "repo_path_vcs"),
-            ({"subdir": "com espaco"}, "repo_path_format"),
+            ({"subdir": "with space"}, "repo_path_format"),
         )
         for flags, reason in cases:
             with self.subTest(flags=flags), self.captured() as cm, self.assertRaises(ValueError):
@@ -225,8 +225,8 @@ class GitSourceLogTests(InstallTestCase, LogCase):
             self.assertEqual(reason, self.rows(cm).one("git_source_refused")["reason"])
 
     def test_a_gitfile_git_does_not_confirm_is_an_invalid_worktree(self):
-        folder = write_plugin(self.work / "falsa_worktree")
-        (folder / ".git").write_text("gitdir: /nao/existe/mesmo\n", encoding="utf-8")
+        folder = write_plugin(self.work / "fake_worktree")
+        (folder / ".git").write_text("gitdir: /does/not/exist\n", encoding="utf-8")
         with self.captured() as cm, self.assertRaises(ValueError):
             git_source.parse_source(str(folder))
         rows = self.rows(cm)
@@ -234,7 +234,7 @@ class GitSourceLogTests(InstallTestCase, LogCase):
         self.assert_clean(rows, folder, self.work)
 
     def test_pin_flags_on_a_plain_folder_are_refused(self):
-        folder = write_plugin(self.work / "pasta_comum")
+        folder = write_plugin(self.work / "plain_folder")
         with self.captured() as cm, self.assertRaises(ValueError):
             git_source.parse_source(str(folder), commit="a" * 40)
         self.rows(cm).one("git_source_refused", reason="pin_flags_on_folder")
@@ -242,9 +242,9 @@ class GitSourceLogTests(InstallTestCase, LogCase):
     def test_a_tip_that_is_not_the_pinned_commit_is_a_warning_event(self):
         repo = self.repo()
         first = head(repo)
-        (repo / "novo.txt").write_text("outro\n", encoding="utf-8")
+        (repo / "new.txt").write_text("other\n", encoding="utf-8")
         git(repo, "add", ".")
-        git(repo, "commit", "--quiet", "-m", "mais um")
+        git(repo, "commit", "--quiet", "-m", "one more")
         spec = git_source.GitSource(str(repo), first, "HEAD")
         with self.captured() as cm:
             warning = git_source.tip_warning(spec, first)
@@ -253,8 +253,8 @@ class GitSourceLogTests(InstallTestCase, LogCase):
         self.assertEqual({"reason": "not_tip", "commit": first[:12]}, {key: row[key] for key in ("reason", "commit")})
 
     def test_repo_host_never_carries_a_path(self):
-        self.assertEqual("github.com", git_source.repo_host("https://github.com/acme-corp/segredo.git"))
-        self.assertEqual("gitlab.example", git_source.repo_host("git@gitlab.example:acme/segredo.git"))
+        self.assertEqual("github.com", git_source.repo_host("https://github.com/acme-corp/secret.git"))
+        self.assertEqual("gitlab.example", git_source.repo_host("git@gitlab.example:acme/secret.git"))
         self.assertEqual("local", git_source.repo_host(str(self.work)))
 
 
@@ -262,7 +262,7 @@ class MarketplaceIndexLogTests(LogCase):
     def index(self, **changes):
         doc = {
             "schema": "getbrolls.marketplace_index/1",
-            "name": "exemplo",
+            "name": "example",
             "description": "x",
             "plugins": [],
             "renames": {},
@@ -278,7 +278,7 @@ class MarketplaceIndexLogTests(LogCase):
         row = rows.one("marketplace_index")
         self.assertEqual(
             {
-                "marketplace": "exemplo",
+                "marketplace": "example",
                 "bytes": str(len(data)),
                 "plugins": "0",
                 "sha256": hashlib.sha256(data).hexdigest()[:12],
@@ -290,7 +290,7 @@ class MarketplaceIndexLogTests(LogCase):
     def test_every_way_an_index_is_refused_has_a_reason_and_the_error_code(self):
         deep = b"[" * 100 + b"]" * 100
         cases = (
-            ("not_bytes", "texto"),
+            ("not_bytes", "text"),
             ("too_large", b" " * (mi.INDEX_MAX_BYTES + 1)),
             ("not_utf8", b"\xff\xfe"),
             ("not_json", b"{"),
@@ -298,18 +298,18 @@ class MarketplaceIndexLogTests(LogCase):
             ("not_json", b'{"a": NaN}'),
             ("too_deep", deep),
             ("invalid", b"[]"),
-            ("invalid", self.index(name="Nome Secreto Inválido")),
+            ("invalid", self.index(name="Invalid Secret Name")),
             ("invalid", self.index(name="engenheirodevideo")),
         )
         for reason, data in cases:
             with self.subTest(reason=reason, data=data[:20]), self.captured() as cm, self.assertRaises(ValueError):
-                mi.parse_index(data)  # pyright: ignore[reportArgumentType]  # `not_bytes` passa texto de propósito
+                mi.parse_index(data)  # pyright: ignore[reportArgumentType]  # `not_bytes` passes text on purpose
             rows = self.rows(cm)
             row = rows.one("marketplace_index_refused")
             self.assertEqual(reason, row["reason"])
             self.assertEqual("INVALID_DATA", row["error_code"])
             self.assertEqual(logging.WARNING, rows.level_of("marketplace_index_refused"))
-            self.assert_clean(rows, "Nome Secreto")
+            self.assert_clean(rows, "Secret Name")
             if reason != "not_bytes":
                 self.assertTrue(row["bytes"].isdigit())
 
@@ -323,7 +323,7 @@ class MarketplaceLogTests(MarketplaceTestCase, LogCase):
         rows = self.rows(cm)
         row = rows.one("marketplace_added")
         self.assertEqual(
-            {"marketplace": "exemplo", "plugins": "1", "official": "False", "host": "local", "commit": head(repo)[:12]},
+            {"marketplace": "example", "plugins": "1", "official": "False", "host": "local", "commit": head(repo)[:12]},
             {key: row[key] for key in ("marketplace", "plugins", "official", "host", "commit")},
         )
         self.assertEqual(logging.INFO, rows.level_of("marketplace_added"))
@@ -332,13 +332,13 @@ class MarketplaceLogTests(MarketplaceTestCase, LogCase):
     def test_remove_logs_how_many_installed_plugins_stay(self):
         marketplace.add(str(self.index_repo()))
         state = loader.read_state()
-        state.setdefault("sources", {})["demo"] = {"source": "x", "commit": "a" * 40, "marketplace": "exemplo"}
+        state.setdefault("sources", {})["demo"] = {"source": "x", "commit": "a" * 40, "marketplace": "example"}
         loader.write_state(state)
         with self.captured() as cm:
-            marketplace.remove("exemplo")
+            marketplace.remove("example")
         row = self.rows(cm).one("marketplace_removed")
         self.assertEqual(
-            {"marketplace": "exemplo", "installed_plugins": "1"},
+            {"marketplace": "example", "installed_plugins": "1"},
             {key: row[key] for key in ("marketplace", "installed_plugins")},
         )
 
@@ -352,13 +352,13 @@ class MarketplaceLogTests(MarketplaceTestCase, LogCase):
         repo = self.index_repo()
         marketplace.add(str(repo))
         old = head(repo)
-        new = self.commit_index(repo, "exemplo", [])
+        new = self.commit_index(repo, "example", [])
         with self.captured() as cm:
-            marketplace.refresh("exemplo")
+            marketplace.refresh("example")
         row = self.rows(cm).one("marketplace_updated")
         self.assertEqual(
             {
-                "marketplace": "exemplo",
+                "marketplace": "example",
                 "from_commit": old[:12],
                 "to_commit": new[:12],
                 "changed": "True",
@@ -376,34 +376,34 @@ class MarketplaceLogTests(MarketplaceTestCase, LogCase):
         repo = self.index_repo()
         first = head(repo)
         marketplace.add(str(repo))
-        self.commit_index(repo, "exemplo", [])
-        marketplace.refresh("exemplo")
+        self.commit_index(repo, "example", [])
+        marketplace.refresh("example")
         with self.captured() as cm, self.assertRaises(UsageError):
-            marketplace.refresh("exemplo", commit=first)
+            marketplace.refresh("example", commit=first)
         refusal = self.rows(cm).one("marketplace_refused", reason="rollback")
         self.assertEqual(
-            {"action": "update", "marketplace": "exemplo", "error_code": "USAGE_ERROR"},
+            {"action": "update", "marketplace": "example", "error_code": "USAGE_ERROR"},
             {key: refusal[key] for key in ("action", "marketplace", "error_code")},
         )
         with self.captured() as cm:
-            marketplace.refresh("exemplo", commit=first, allow_rollback=True)
+            marketplace.refresh("example", commit=first, allow_rollback=True)
         self.assertEqual("True", self.rows(cm).one("marketplace_updated")["rollback"])
 
     def test_duplicate_plain_folder_and_reserved_index_are_refused_with_their_reasons(self):
-        plain = write_plugin(self.work / "pasta")
+        plain = write_plugin(self.work / "folder")
         (plain / mi.INDEX_NAME).write_text("{}", encoding="utf-8")
         with self.captured() as cm, self.assertRaises(ValueError):
             marketplace.add(str(plain))
         self.rows(cm).one("marketplace_refused", action="add", reason="source_not_git")
         marketplace.add(str(self.index_repo()))
         with self.captured() as cm, self.assertRaises(ValueError):
-            marketplace.add(str(self.index_repo(folder="outro")))
+            marketplace.add(str(self.index_repo(folder="other")))
         row = self.rows(cm).one("marketplace_refused", action="add", reason="already_exists")
         self.assertEqual(
-            {"marketplace": "exemplo", "error_code": "INVALID_DATA"},
+            {"marketplace": "example", "error_code": "INVALID_DATA"},
             {key: row[key] for key in ("marketplace", "error_code")},
         )
-        reserved = self.index_repo(folder="reservado")
+        reserved = self.index_repo(folder="reserved")
         self.commit_index(reserved, "engenheirodevideo", [])
         with self.captured() as cm, self.assertRaises(ValueError):
             marketplace.add(str(reserved))
@@ -412,18 +412,18 @@ class MarketplaceLogTests(MarketplaceTestCase, LogCase):
     def test_an_index_that_renamed_itself_is_refused(self):
         repo = self.index_repo()
         marketplace.add(str(repo))
-        self.commit_index(repo, "outro-nome", [])
+        self.commit_index(repo, "other-name", [])
         with self.captured() as cm, self.assertRaises(ValueError):
-            marketplace.refresh("exemplo")
+            marketplace.refresh("example")
         rows = self.rows(cm)
-        self.assertEqual("exemplo", rows.one("marketplace_refused", reason="name_changed")["marketplace"])
+        self.assertEqual("example", rows.one("marketplace_refused", reason="name_changed")["marketplace"])
         refusal = next(line for line in rows.lines() if "event=marketplace_refused" in line)
-        self.assertNotIn("outro-nome", refusal)
+        self.assertNotIn("other-name", refusal)
 
     def test_the_policy_refusals_name_the_action(self):
-        marketplace.add(str(self.index_repo(name="alfa", folder="a")))
+        marketplace.add(str(self.index_repo(name="alpha", folder="a")))
         marketplace.add(str(self.index_repo(name="beta", folder="b")))
-        marketplace.set_policy(frozenset({"alfa"}))
+        marketplace.set_policy(frozenset({"alpha"}))
         with self.captured() as cm, self.assertRaises(ValueError):
             marketplace.refresh("beta")
         row = self.rows(cm).one("marketplace_refused", reason="not_allowed")
@@ -432,25 +432,25 @@ class MarketplaceLogTests(MarketplaceTestCase, LogCase):
         )
         marketplace.set_policy(frozenset())
         with self.captured() as cm, self.assertRaises(ValueError):
-            marketplace.add(str(self.index_repo(name="gama", folder="g")))
+            marketplace.add(str(self.index_repo(name="gamma", folder="g")))
         self.rows(cm).one("marketplace_refused", action="add", reason="ceiling_empty")
 
     def test_a_cache_that_changed_or_vanished_is_logged_with_the_marketplace(self):
         marketplace.add(str(self.index_repo()))
-        cache = marketplace.cache_path("exemplo")
+        cache = marketplace.cache_path("example")
         cache.write_bytes(cache.read_bytes().replace(b"reviewer", b"tampered"))
         with self.captured() as cm, self.assertRaises(ValueError):
-            marketplace.load_index("exemplo")
-        self.assertEqual("exemplo", self.rows(cm).one("marketplace_refused", reason="cache_changed")["marketplace"])
+            marketplace.load_index("example")
+        self.assertEqual("example", self.rows(cm).one("marketplace_refused", reason="cache_changed")["marketplace"])
         cache.unlink()
         with self.captured() as cm, self.assertRaises(ValueError):
-            marketplace.load_index("exemplo")
+            marketplace.load_index("example")
         rows = self.rows(cm)
         rows.one("marketplace_refused", reason="cache_missing")
         self.assert_clean(rows, self.home)
 
     def test_one_failing_marketplace_in_a_batch_update_is_logged(self):
-        marketplace.add(str(self.index_repo(name="alfa", folder="a")))
+        marketplace.add(str(self.index_repo(name="alpha", folder="a")))
         marketplace.add(str(self.index_repo(name="beta", folder="b")))
         runtime.force_rmtree(self.work / "b")
         with self.captured() as cm:
@@ -458,12 +458,12 @@ class MarketplaceLogTests(MarketplaceTestCase, LogCase):
         self.assertEqual(["beta"], done["failed"])
         rows = self.rows(cm)
         self.assertEqual("ValueError", rows.one("marketplace_update_failed", marketplace="beta")["error"])
-        self.rows(cm).one("marketplace_updated", marketplace="alfa")
+        self.rows(cm).one("marketplace_updated", marketplace="alpha")
 
     def test_a_corrupt_state_file_is_refused_without_naming_its_path(self):
         path = marketplace.state_path()
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text("{nao json", encoding="utf-8")
+        path.write_text("{not json", encoding="utf-8")
         with self.captured() as cm, self.assertRaises(ValueError):
             marketplace.add(str(self.index_repo()))
         rows = self.rows(cm)
@@ -476,8 +476,8 @@ class MarketplaceLogTests(MarketplaceTestCase, LogCase):
             marketplace.search("  ")
         self.assertEqual("USAGE_ERROR", self.rows(cm).one("marketplace_refused", reason="empty_query")["error_code"])
         with self.captured() as cm, self.assertRaises(ValueError):
-            marketplace.remove("fantasma")
-        self.assertEqual("fantasma", self.rows(cm).one("marketplace_refused", reason="not_found")["marketplace"])
+            marketplace.remove("ghost")
+        self.assertEqual("ghost", self.rows(cm).one("marketplace_refused", reason="not_found")["marketplace"])
 
 
 @unittest.skipUnless(HAS_GIT, "git required")
@@ -493,7 +493,7 @@ class MarketplaceInstallLogTests(MarketInstallCase, LogCase):
                 "plugin": "demo",
                 "version": "0.1.0",
                 "source": "marketplace",
-                "marketplace": "exemplo",
+                "marketplace": "example",
                 "files": "2",
                 "warnings": "0",
             },
@@ -509,10 +509,10 @@ class MarketplaceInstallLogTests(MarketInstallCase, LogCase):
         self.assertRegex(confirmed["sha256"], HEX12)
         installed = rows.one("plugin_installed")
         self.assertEqual(
-            {"plugin": "demo", "source": "marketplace", "marketplace": "exemplo"},
+            {"plugin": "demo", "source": "marketplace", "marketplace": "example"},
             {key: installed[key] for key in ("plugin", "source", "marketplace")},
         )
-        self.assertEqual(1, len(rows.all("plugin_confirmed")), "a confirmação é anunciada uma vez só")
+        self.assertEqual(1, len(rows.all("plugin_confirmed")), "the confirmation is announced only once")
 
     def test_a_wrong_or_missing_expect_is_logged_as_a_refused_confirmation(self):
         self.market()
@@ -544,31 +544,31 @@ class MarketplaceInstallLogTests(MarketInstallCase, LogCase):
             mki.install(REF, confirm=False, expect=None)
         row = self.rows(cm).one("marketplace_plugin_refused", reason="yanked")
         self.assertEqual(
-            {"action": "install", "plugin": "demo", "marketplace": "exemplo", "error_code": "INVALID_DATA"},
+            {"action": "install", "plugin": "demo", "marketplace": "example", "error_code": "INVALID_DATA"},
             {key: row[key] for key in ("action", "plugin", "marketplace", "error_code")},
         )
-        marketplace.remove("exemplo")
-        self.market(renames={"velho": "demo"})
+        marketplace.remove("example")
+        self.market(renames={"old": "demo"})
         with self.captured() as cm, self.assertRaises(ValueError):
-            mki.install("velho@exemplo", confirm=False, expect=None)
-        self.assertEqual("velho", self.rows(cm).one("marketplace_plugin_refused", reason="renamed")["plugin"])
+            mki.install("old@example", confirm=False, expect=None)
+        self.assertEqual("old", self.rows(cm).one("marketplace_plugin_refused", reason="renamed")["plugin"])
         with self.captured() as cm, self.assertRaises(ValueError):
-            mki.install("nada@exemplo", confirm=False, expect=None)
-        self.rows(cm).one("marketplace_plugin_refused", reason="absent", plugin="nada")
-        marketplace.remove("exemplo")
+            mki.install("nothing@example", confirm=False, expect=None)
+        self.rows(cm).one("marketplace_plugin_refused", reason="absent", plugin="nothing")
+        marketplace.remove("example")
         self.market(lambda e: {**e, "requires_getbrolls": ">=99"})
         with self.no_network(), self.captured() as cm, self.assertRaises(ValueError):
             mki.install(REF, confirm=False, expect=None)
-        self.rows(cm).one("marketplace_plugin_refused", reason="incompatible", plugin="demo", marketplace="exemplo")
+        self.rows(cm).one("marketplace_plugin_refused", reason="incompatible", plugin="demo", marketplace="example")
 
     def test_content_and_manifest_that_do_not_match_the_index_are_refused(self):
         self.market(lambda e: {**e, "content_sha256": "0" * 64})
         with self.captured() as cm, self.assertRaises(ValueError):
             mki.install(REF, confirm=False, expect=None)
         rows = self.rows(cm)
-        rows.one("marketplace_plugin_refused", reason="content_mismatch", marketplace="exemplo")
+        rows.one("marketplace_plugin_refused", reason="content_mismatch", marketplace="example")
         self.assert_clean(rows, "0" * 12)
-        marketplace.remove("exemplo")
+        marketplace.remove("example")
         self.market(lambda e: {**e, "permissions": {**e["permissions"], "network": []}})
         with self.captured() as cm, self.assertRaises(ValueError):
             mki.install(REF, confirm=False, expect=None)
@@ -580,7 +580,7 @@ class MarketplaceInstallLogTests(MarketInstallCase, LogCase):
         marketplace.set_policy(frozenset())
         with self.captured() as cm, self.assertRaises(ValueError):
             mki.install(REF, confirm=False, expect=None)
-        self.rows(cm).one("marketplace_refused", action="install", reason="not_allowed", marketplace="exemplo")
+        self.rows(cm).one("marketplace_refused", action="install", reason="not_allowed", marketplace="example")
 
     def test_an_installed_plugin_with_nothing_new_is_logged_as_current(self):
         self.market()
@@ -590,7 +590,7 @@ class MarketplaceInstallLogTests(MarketInstallCase, LogCase):
         self.assertTrue(done["up_to_date"])
         row = self.rows(cm).one("marketplace_plugin_current")
         self.assertEqual(
-            {"plugin": "demo", "marketplace": "exemplo", "version": "0.1.0"},
+            {"plugin": "demo", "marketplace": "example", "version": "0.1.0"},
             {key: row[key] for key in ("plugin", "marketplace", "version")},
         )
 
@@ -626,7 +626,7 @@ class PluginInstallLogTests(InstallTestCase, LogCase):
         git(folder, "commit", "--quiet", "-m", "v0.1.0")
         return folder
 
-    def commit_file(self, repo, name, content=b"x", message="arquivo"):
+    def commit_file(self, repo, name, content=b"x", message="file"):
         (repo / name).parent.mkdir(parents=True, exist_ok=True)
         (repo / name).write_bytes(content)
         git(repo, "add", ".")
@@ -650,7 +650,7 @@ class PluginInstallLogTests(InstallTestCase, LogCase):
         self.assertEqual("git", rows.one("plugin_installed")["source"])
 
     def test_a_folder_install_is_a_folder_source(self):
-        source = write_plugin(self.work / "pasta_plugin")
+        source = write_plugin(self.work / "folder_plugin")
         with self.captured() as cm:
             install_mod.install(str(source), confirm=False)
         row = self.rows(cm).one("plugin_preview")
@@ -680,26 +680,26 @@ class PluginInstallLogTests(InstallTestCase, LogCase):
     def test_a_git_lfs_pointer_is_refused_without_naming_the_file(self):
         repo = self.repo()
         pointer = b"version https://git-lfs.github.com/spec/v1\noid sha256:" + b"a" * 64 + b"\nsize 123456\n"
-        self.commit_file(repo, "dados/modelo-secreto.bin", pointer)
+        self.commit_file(repo, "data/secret-model.bin", pointer)
         with self.captured() as cm, self.assertRaises(ValueError):
             install_mod.install(str(repo), confirm=False)
         rows = self.rows(cm)
         row = rows.one("plugin_content_refused", reason="lfs_pointer")
         self.assertEqual("INVALID_DATA", row["error_code"])
-        self.assert_clean(rows, "modelo-secreto", repo, self.work)
+        self.assert_clean(rows, "secret-model", repo, self.work)
 
     @needs_symlink
     def test_a_symlink_in_the_history_is_refused_by_reason(self):
         repo = self.repo()
-        (repo / "atalho-secreto.py").symlink_to(repo / "plugin.py")
+        (repo / "secret-shortcut.py").symlink_to(repo / "plugin.py")
         git(repo, "add", ".")
         git(repo, "commit", "--quiet", "-m", "link")
-        (repo / "atalho-secreto.py").unlink()
+        (repo / "secret-shortcut.py").unlink()
         with self.captured() as cm, self.assertRaises(ValueError):
             install_mod.install(str(repo), confirm=False)
         rows = self.rows(cm)
         rows.one("plugin_content_refused", reason="link")
-        self.assert_clean(rows, "atalho-secreto")
+        self.assert_clean(rows, "secret-shortcut")
 
     def test_bytecode_and_oversized_and_too_many_files_are_refused_by_reason(self):
         repo = self.repo()
@@ -707,11 +707,11 @@ class PluginInstallLogTests(InstallTestCase, LogCase):
         with self.captured() as cm, self.assertRaises(ValueError):
             install_mod.install(str(repo), confirm=False)
         self.rows(cm).one("plugin_content_refused", reason="bytecode")
-        clean = self.work / "limpo"
+        clean = self.work / "clean"
         clean.mkdir()
         repo2 = write_plugin(clean / "demo_repo2")
         git(repo2, "init", "--quiet")
-        self.commit_file(repo2, "grande.bin", b"x" * 50_000, "grande")
+        self.commit_file(repo2, "large.bin", b"x" * 50_000, "large")
         with patch.object(materialize, "MAX_BYTES", 10_000), self.captured() as cm, self.assertRaises(ValueError):
             install_mod.install(str(repo2), confirm=False)
         self.rows(cm).one("plugin_content_refused", reason="oversized_blob")
@@ -722,14 +722,14 @@ class PluginInstallLogTests(InstallTestCase, LogCase):
     def test_a_subdir_that_does_not_exist_is_refused(self):
         repo = self.repo()
         with self.captured() as cm, self.assertRaises(ValueError):
-            install_mod.install(str(repo), confirm=False, subdir="nao/existe")
+            install_mod.install(str(repo), confirm=False, subdir="does-not/exist")
         rows = self.rows(cm)
         rows.one("plugin_content_refused", reason="subdir_missing")
-        self.assert_clean(rows, "nao/existe")
+        self.assert_clean(rows, "does-not/exist")
 
     def test_a_name_that_is_not_nfc_is_refused_by_reason(self):
         with self.captured() as cm, self.assertRaises(ValueError):
-            materialize._refuse_non_nfc("á.py", "na pasta")
+            materialize._refuse_non_nfc("á.py", "in the folder")
         self.rows(cm).one("plugin_content_refused", reason="non_nfc")
 
     def test_an_update_logs_the_preview_the_confirmation_and_the_new_commit(self):
@@ -769,7 +769,7 @@ class PluginInstallLogTests(InstallTestCase, LogCase):
         def flaky(src, dst):
             calls["n"] += 1
             if calls["n"] == fail_on_call:
-                raise OSError("falha simulada")
+                raise OSError("simulated failure")
             return real_replace(src, dst)
 
         with (
@@ -806,8 +806,8 @@ class PluginInstallLogTests(InstallTestCase, LogCase):
         self.rows(cm).one("plugin_refused", action="update", reason="no_recorded_origin", plugin="demo")
 
     def test_an_update_whose_recorded_origin_is_gone_logs_one_refusal(self):
-        """A pasta de origem sumiu: uma linha só, a do update, sem o `git_source_refused` de um
-        `--source` que ninguém digitou."""
+        """The origin folder is gone: a single line, the one of the update, without the `git_source_refused`
+        of a `--source` that nobody typed."""
         source = write_plugin(self.work / "demo_src")
         sha = install_mod.install(str(source), confirm=False)["plugin"]["sha256"]
         install_mod.install(str(source), confirm=True, expect=sha)
@@ -835,14 +835,14 @@ class RemoveLogTests(LoaderTestCase, LogCase):
 
     def test_an_invalid_id_and_a_missing_plugin_are_refused_with_their_reasons(self):
         with self.captured() as cm, self.assertRaises(ValueError):
-            plugin_remove.remove("../segredo", confirm=False)
+            plugin_remove.remove("../secret", confirm=False)
         rows = self.rows(cm)
         self.assertEqual("INVALID_DATA", rows.one("plugin_remove_refused", reason="invalid_id")["error_code"])
-        self.assert_clean(rows, "segredo")
+        self.assert_clean(rows, "secret")
         with self.captured() as cm, self.assertRaises(ValueError):
-            plugin_remove.remove("fantasma", confirm=False)
+            plugin_remove.remove("ghost", confirm=False)
         rows = self.rows(cm)
-        self.assertEqual("fantasma", rows.one("plugin_remove_refused", reason="not_found")["plugin"])
+        self.assertEqual("ghost", rows.one("plugin_remove_refused", reason="not_found")["plugin"])
         self.assert_clean(rows, self.home)
 
     def test_a_confirmed_removal_is_logged(self):
@@ -853,7 +853,7 @@ class RemoveLogTests(LoaderTestCase, LogCase):
 
 
 class RefusalCodeMatchesTheCliTests(LogCase):
-    """A flag no formato errado é erro de uso: o `git_source_refused` diz o mesmo código do JSON de erro."""
+    """A flag in the wrong format is a usage error: `git_source_refused` gives the same code as the error JSON."""
 
     def run_refused(self, *args):
         with tempfile.TemporaryDirectory() as home:
@@ -870,7 +870,7 @@ class RefusalCodeMatchesTheCliTests(LogCase):
             (("--action", "install", "--source", source, "--commit", "zz"), "commit_format"),
             (("--action", "install", "--source", source, "--ref", "a..b"), "ref_format"),
             (("--action", "install", "--source", source, "--subdir", "../a"), "repo_path_dots"),
-            (("--action", "install", "--source", "https://usuario:SENHA@example.com/x.git"), "credentials"),
+            (("--action", "install", "--source", "https://user:PASSWORD@example.com/x.git"), "credentials"),
             (("--action", "install", "--source", source + "?x=1"), "query_or_fragment"),
             (("--action", "marketplace-add", "--source", source, "--commit", "zz"), "commit_format"),
             (("--action", "marketplace-update", "--marketplace", "m", "--commit", "zz"), "commit_format"),
@@ -884,21 +884,21 @@ class RefusalCodeMatchesTheCliTests(LogCase):
                 self.assertEqual([reason], [row["reason"] for row in refusal], mirror)
                 self.assertEqual(envelope["error_code"], refusal[0]["error_code"])
                 self.assertEqual(envelope["error_code"], events(mirror, "command_end")[-1]["error_code"])
-                self.assertNotIn("SENHA", "\n".join(mirror))
+                self.assertNotIn("PASSWORD", "\n".join(mirror))
 
     def test_usage_errors_converts_and_logs_the_usage_code(self):
         with self.captured() as cm, self.assertRaises(UsageError), runtime.usage_errors():
             git_source.validate_commit("zz")
         self.assertEqual("USAGE_ERROR", self.rows(cm).one("git_source_refused")["error_code"])
         with self.captured() as cm, self.assertRaises(ValueError) as caught:
-            git_source.validate_commit("zz")  # fora do bloco: o ValueError segue sendo erro de dados
+            git_source.validate_commit("zz")  # outside the block: the ValueError is still a data error
         self.assertNotIsInstance(caught.exception, UsageError)
         self.assertEqual("INVALID_DATA", self.rows(cm).one("git_source_refused")["error_code"])
 
     def test_refused_as_only_changes_value_errors_and_the_innermost_block_wins(self):
         log = logging.getLogger("getbrolls.probe")
         with self.captured() as cm, logs.refused_as("USAGE_ERROR"):
-            logs.refusal(log, "probe_refused", OSError("disco"), reason="io")
+            logs.refusal(log, "probe_refused", OSError("disk"), reason="io")
             with logs.handled():
                 logs.refusal(log, "probe_refused", ValueError("x"), reason="handled")
             logs.refusal(log, "probe_refused", ValueError("x"), reason="outer")
@@ -913,7 +913,7 @@ class RefusalCodeMatchesTheCliTests(LogCase):
 
 @unittest.skipUnless(HAS_GIT, "git required")
 class InstallationLogFileTests(MarketplaceTestCase):
-    """Ponta a ponta: o que o `plugins` escreve em `$GB_HOME/logs/getbrolls.log`, sem vazar nada."""
+    """End to end: what `plugins` writes to `$GB_HOME/logs/getbrolls.log`, without leaking anything."""
 
     def run_plugins(self, *args, expect=0):
         return run_cli("plugins", *args, env={**self.env(), "GB_LOG_LEVEL": "DEBUG"}, expect=expect)
@@ -925,7 +925,7 @@ class InstallationLogFileTests(MarketplaceTestCase):
         self.run_plugins("--action", "install", "--id", REF, "--yes", "--expect", preview["expect"])
         self.run_plugins("--action", "update", "--id", "demo")
         self.run_plugins("--action", "remove", "--id", "demo", "--yes")
-        self.run_plugins("--action", "marketplace-remove", "--marketplace", "exemplo")
+        self.run_plugins("--action", "marketplace-remove", "--marketplace", "example")
         lines = home_log_lines(self.home)
         names = [
             row["event"]
@@ -960,7 +960,7 @@ class InstallationLogFileTests(MarketplaceTestCase):
 
     def test_a_refused_install_is_in_the_log_and_the_envelope_points_at_it(self):
         self.run_plugins("--action", "marketplace-add", "--source", str(self.index_repo()))
-        failed = self.run_plugins("--action", "install", "--id", "nada@exemplo", expect=1)
+        failed = self.run_plugins("--action", "install", "--id", "nothing@example", expect=1)
         self.assertEqual(str(self.home / "logs" / "getbrolls.log"), failed["app_log"])
         lines = home_log_lines(self.home)
         refusal = events(lines, "marketplace_plugin_refused")[0]
@@ -968,8 +968,8 @@ class InstallationLogFileTests(MarketplaceTestCase):
             {
                 "action": "install",
                 "reason": "absent",
-                "plugin": "nada",
-                "marketplace": "exemplo",
+                "plugin": "nothing",
+                "marketplace": "example",
                 "error_code": "INVALID_DATA",
             },
             {key: refusal[key] for key in ("action", "reason", "plugin", "marketplace", "error_code")},
@@ -982,11 +982,11 @@ class InstallationLogFileTests(MarketplaceTestCase):
     def test_the_hash_of_the_index_matches_the_cache(self):
         repo = self.index_repo()
         self.run_plugins("--action", "marketplace-add", "--source", str(repo))
-        self.run_plugins("--action", "marketplace-list")  # leitura: não grava
-        digest = hashlib.sha256(marketplace.cache_path("exemplo").read_bytes()).hexdigest()[:12]
+        self.run_plugins("--action", "marketplace-list")  # a read: it does not write
+        digest = hashlib.sha256(marketplace.cache_path("example").read_bytes()).hexdigest()[:12]
         shown = [row["sha256"] for row in events(home_log_lines(self.home), "marketplace_index")]
         self.assertIn(digest, shown)
-        self.assertEqual(1, len(events(home_log_lines(self.home), "command_start")), "list não abre o log")
+        self.assertEqual(1, len(events(home_log_lines(self.home), "command_start")), "list does not open the log")
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-"""Onde a instalação mora: dados, CLI, runtime e `.env`, por sentinela e sem chute."""
+"""Where the installation lives: data, CLI, runtime and `.env`, by sentinel and without guessing."""
 
 import hashlib
 import os
@@ -7,12 +7,13 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+from types import SimpleNamespace
 from unittest.mock import patch
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-from _paths import ROOT, command_text, split_command
+# The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+from _paths import ROOT, command_text, split_command, suggested_argv
 
 from getbrolls import _paths as paths
 from getbrolls import install_report, runtime_parts
@@ -23,22 +24,22 @@ GB = ROOT / "scripts" / "gb.py"
 
 def _touch(path, text=""):
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8", newline="")  # bytes exatos, também no Windows
+    path.write_text(text, encoding="utf-8", newline="")  # exact bytes, on Windows too
     return path
 
 
 def _fake_wheel(base, entries=paths.REQUIRED_DATA):
-    """Pacote instalado com `_data/MANIFEST` e os arquivos pedidos."""
+    """An installed package with `_data/MANIFEST` and the files asked for."""
     pkg = base / "site" / "getbrolls"
     data = pkg / "_data"
-    _touch(data / "MANIFEST", "# cabeçalho\n" + "".join(f"{entry}\n" for entry in paths.REQUIRED_DATA))
+    _touch(data / "MANIFEST", "# header\n" + "".join(f"{entry}\n" for entry in paths.REQUIRED_DATA))
     for entry in entries:
         _touch(data / entry, entry)
     return paths.detect(pkg)
 
 
 def _fake_checkout(base):
-    """Checkout mínimo: só as sentinelas do repositório."""
+    """A minimal checkout: only the sentinels of the repository."""
     root = base / "repo"
     for sentinel in ("scripts/gb.py", "docs/RULES.md", "assets/brand-logo.png"):
         _touch(root / sentinel)
@@ -48,7 +49,7 @@ def _fake_checkout(base):
 
 
 def _dir(path):
-    """Pasta que a instalação falsa sempre tem (o pyright não sabe disso)."""
+    """A folder that the fake installation always has (pyright does not know that)."""
     assert path is not None
     return path
 
@@ -96,7 +97,7 @@ class DetectTests(unittest.TestCase):
                     paths.data_root()
                 self.assertIsInstance(caught.exception, PrerequisiteError)
                 message = str(caught.exception)
-                self.assertIn("Reinstale", message)
+                self.assertIn("Reinstall", message)
                 self.assertNotIn(tmp, message)
                 self.assertNotIn(str(Path.home()), message)
                 with self.assertRaises(DataRootError):
@@ -138,8 +139,8 @@ class DetectTests(unittest.TestCase):
                 self.assertEqual(_dir(inst.data_root) / "docs" / "RULES.md", paths.data_path("docs", "RULES.md"))
 
     def test_one_missing_data_file_is_a_prerequisite_error_without_the_path(self):
-        # Um arquivo só apagado do `_data` instalado: erro de pré-requisito (exit 4) que
-        # nomeia a entrada e manda reinstalar, nunca `FileNotFoundError` com o caminho.
+        # A single file deleted from the installed `_data`: a prerequisite error (exit 4) that
+        # names the entry and says to reinstall, never `FileNotFoundError` with the path.
         with tempfile.TemporaryDirectory() as tmp:
             present = [entry for entry in paths.REQUIRED_DATA if entry != "docs/RULES.md"]
             inst = _fake_wheel(Path(tmp), present)
@@ -147,7 +148,7 @@ class DetectTests(unittest.TestCase):
                 paths.data_path("docs", "RULES.md")
         message = str(caught.exception)
         self.assertIn("docs/RULES.md", message)
-        self.assertIn("Reinstale", message)
+        self.assertIn("Reinstall", message)
         self.assertNotIn(tmp, message)
 
 
@@ -175,7 +176,7 @@ class HomeAndRuntimeTests(unittest.TestCase):
         environ = {
             "GETBROLLS_GIF_WIDTH": "400",
             "GETBROLLS_CACHE_DIR": "/c",
-            "GETBROLLS_SEM_PAR": "x",
+            "GETBROLLS_NO_PAIR": "x",
             "GB_HOME": "/h",
         }
         self.assertEqual(["GETBROLLS_GIF_WIDTH"], install_report.old_env_names(environ))
@@ -190,8 +191,8 @@ class HomeAndRuntimeTests(unittest.TestCase):
             self.assertTrue(paths.runtime_info()["explicit"])
 
     def test_part_sha_ignores_crlf_line_endings(self):
-        # Um checkout do Windows (`text=auto`) traz requirements.txt com CRLF: a mesma
-        # versão do runtime tem que dar a mesma chave em qualquer sistema.
+        # A Windows checkout (`text=auto`) brings requirements.txt with CRLF: the same
+        # version of the runtime has to give the same key on any system.
         with tempfile.TemporaryDirectory() as tmp:
             inst = _fake_wheel(Path(tmp))
             with patch.object(paths, "install", return_value=inst):
@@ -199,9 +200,9 @@ class HomeAndRuntimeTests(unittest.TestCase):
                 requirements.write_bytes(b"yt-dlp==1\n")
                 lf = paths.part_sha("venv")
                 requirements.write_bytes(b"yt-dlp==1\r\n")
-                os.utime(requirements, ns=(1, 1))  # cache por mtime/tamanho: força a releitura
+                os.utime(requirements, ns=(1, 1))  # cache by mtime/size: forces a new read
                 self.assertEqual(lf, paths.part_sha("venv"))
-                # A chave junta os dois arquivos da venv, o do pip primeiro (o falso guarda o próprio nome).
+                # The key joins the two files of the venv, the one for pip first (the fake one holds its own name).
                 expected = hashlib.sha256(b"requirements-bootstrap.txt" + b"\0" + b"yt-dlp==1\n").hexdigest()[:16]
                 self.assertEqual(expected, lf)
 
@@ -215,12 +216,12 @@ class HomeAndRuntimeTests(unittest.TestCase):
                 patch.dict(os.environ, _clean_env(GB_HOME=str(home)), clear=True),
             ):
                 _touch(_dir(inst.data_root) / "requirements.txt", "yt-dlp==1\n")
-                _touch(_dir(inst.data_root) / "package-lock.json", "{}\n")
+                _touch(_dir(inst.data_root) / "assets/playwright/package-lock.json", "{}\n")
                 first = paths.part_sha("venv")
                 expected = hashlib.sha256(b"requirements-bootstrap.txt" + b"\0" + b"yt-dlp==1\n").hexdigest()[:16]
                 self.assertEqual(expected, first)
                 tools = paths.part_sha("tools")
-                expected = hashlib.sha256(b"package.json" + b"\0" + b"{}\n").hexdigest()[:16]
+                expected = hashlib.sha256(b"assets/playwright/package.json" + b"\0" + b"{}\n").hexdigest()[:16]
                 self.assertEqual(expected, tools)
                 assert tools is not None
                 _touch(_dir(inst.data_root) / "requirements.txt", "yt-dlp==22\n")
@@ -272,7 +273,7 @@ class HomeAndRuntimeTests(unittest.TestCase):
             checkout = _fake_checkout(base)
             _touch(_dir(checkout.checkout_root) / "requirements-bootstrap.txt", "pip==1\n")
             _touch(_dir(checkout.checkout_root) / "requirements.txt", "yt-dlp\n")
-            _touch(_dir(checkout.checkout_root) / "package-lock.json", "{}\n")
+            _touch(_dir(checkout.checkout_root) / "assets/playwright/package-lock.json", "{}\n")
             (_dir(checkout.checkout_root) / ".venv").mkdir()
             home = base / "home"
             with (
@@ -291,7 +292,7 @@ class HomeAndRuntimeTests(unittest.TestCase):
 
 class EnvFileOrderTests(unittest.TestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with  # limpo no addCleanup
+        tmp = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with  # cleaned up by addCleanup
         self.addCleanup(tmp.cleanup)
         self.base = Path(tmp.name)
         self.checkout = _fake_checkout(self.base)
@@ -332,19 +333,26 @@ class EnvFileOrderTests(unittest.TestCase):
         self.assertEqual((), choice.ignored)
 
     def test_missing_gb_env_file_is_a_usage_error(self):
-        os.environ["GB_ENV_FILE"] = str(self.base / "nada.env")
+        os.environ["GB_ENV_FILE"] = str(self.base / "missing.env")
         with self.assertRaises(UsageError) as caught:
             paths.env_file()
         self.assertEqual(
-            "GB_ENV_FILE aponta para um arquivo que não existe. Confira o caminho ou remova a variável.",
+            "GB_ENV_FILE points to a file that does not exist. Check the path or remove the variable.",
             str(caught.exception),
         )
 
     def test_missing_flag_is_a_usage_error_with_the_2_5_text(self):
         with self.assertRaises(UsageError) as caught:
-            paths.env_file(str(self.base / "nada.env"))
+            paths.env_file(str(self.base / "missing.env"))
         self.assertIsInstance(caught.exception, ValueError)
-        self.assertEqual("--env-file não existe. Confira o caminho.", str(caught.exception))
+        self.assertEqual("The file given in --env-file does not exist. Check the path.", str(caught.exception))
+
+    def test_a_folder_is_not_reported_as_a_missing_file(self):
+        with self.assertRaisesRegex(UsageError, "^--env-file points to a folder, not to a file"):
+            paths.env_file(str(self.base))
+        os.environ["GB_ENV_FILE"] = str(self.base)
+        with self.assertRaisesRegex(UsageError, "^GB_ENV_FILE points to a folder, not to a file"):
+            paths.env_file()
 
     def test_nothing_found_is_reported_not_silent(self):
         self.checkout_env.unlink()
@@ -357,7 +365,7 @@ class EnvFileOrderTests(unittest.TestCase):
         self.assertIn(self.home_env, choice.searched)
 
     def test_install_report_never_raises_on_a_bad_env_file(self):
-        os.environ["GB_ENV_FILE"] = str(self.base / "nada.env")
+        os.environ["GB_ENV_FILE"] = str(self.base / "missing.env")
         report = install_report.install_report()
         self.assertIn("error", report["env_file"])
         self.assertEqual("checkout", report["origin"])
@@ -370,7 +378,7 @@ class CliInvocationTests(unittest.TestCase):
         self.addCleanup(paths.install.cache_clear)
 
     def _wheel(self):
-        tmp = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with  # limpo no addCleanup
+        tmp = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with  # cleaned up by addCleanup
         self.addCleanup(tmp.cleanup)
         return _fake_wheel(Path(tmp.name))
 
@@ -392,8 +400,10 @@ class CliInvocationTests(unittest.TestCase):
         self.assertNotIn("x", paths.cli_argv())
 
     def test_checkout_prefix_is_byte_identical_on_posix(self):
-        self.assertEqual(f'python3 "{GB}"', paths.cli_prefix_text("posix"))
-        self.assertEqual(["python3", str(GB)], paths.cli_command("posix"))
+        script = PurePosixPath("/opt/my skills/get-brolls/scripts/gb.py")  # the same text on every system
+        with patch.object(paths, "_gb_script", return_value=script):
+            self.assertEqual(f'python3 "{script}"', paths.cli_prefix_text("posix"))
+            self.assertEqual(["python3", str(script)], paths.cli_command("posix"))
 
     def test_windows_prefix_uses_python(self):
         self.assertEqual(f'python "{GB}"', paths.cli_prefix_text("nt"))
@@ -416,7 +426,7 @@ class CliInvocationTests(unittest.TestCase):
                 self.assertEqual(
                     " ".join(paths.quote_arg(a, "posix") for a in fallback), paths.cli_prefix_text("posix")
                 )
-            # Outro `getbrolls` no PATH (outra instalação) não é o deste interpretador.
+            # Another `getbrolls` on PATH (another installation) is not the one of this interpreter.
             with (
                 tempfile.TemporaryDirectory() as tmp,
                 patch.object(paths.shutil, "which", return_value=str(Path(tmp) / "getbrolls")),
@@ -425,8 +435,8 @@ class CliInvocationTests(unittest.TestCase):
 
 
 class WindowsConsoleScriptTests(unittest.TestCase):
-    """No Windows o `getbrolls.exe` do PATH pode morar longe do python (`uv tool`, por exemplo):
-    vale quando é o arquivo que iniciou este processo."""
+    """On Windows the `getbrolls.exe` on PATH may live far from the python (`uv tool`, for example):
+    it counts when it is the file that started this process."""
 
     def setUp(self):
         paths.install.cache_clear()
@@ -450,7 +460,7 @@ class WindowsConsoleScriptTests(unittest.TestCase):
         self.assertEqual(["getbrolls"], self.command(exe, self.bin / "getbrolls"))
 
     def test_nt_refuses_a_console_script_that_did_not_start_this_process(self):
-        other = self.bin / "outro" / "getbrolls.exe"
+        other = self.bin / "other" / "getbrolls.exe"
         self.assertEqual([sys.executable, "-P", "-m", "getbrolls"], self.command(other, self.bin / "getbrolls.exe"))
 
     def test_posix_keeps_the_same_folder_rule(self):
@@ -459,7 +469,7 @@ class WindowsConsoleScriptTests(unittest.TestCase):
 
 
 class QuotingTests(unittest.TestCase):
-    CASES = ("a b", r"C:\Program Files\x y\gb.py", "it's", 'say "hi"', "", "ação", "tail\\", r"C:\a\b")
+    CASES = ("a b", r"C:\Program Files\x y\gb.py", "it's", "", "ação", "tail\\", r"C:\a\b")
 
     def setUp(self):
         paths.install.cache_clear()
@@ -476,25 +486,47 @@ class QuotingTests(unittest.TestCase):
                 text = command_text(*self.CASES, os_name=os_name)
                 self.assertEqual(list(self.CASES), split_command(text, os_name)[len(prefix) :])
 
+    def test_a_double_quote_only_goes_where_a_terminal_keeps_it(self):
+        text = command_text('say "hi"', os_name="posix")
+        self.assertEqual('say "hi"', split_command(text, "posix")[-1])
+
     def test_nt_quotes_any_backslash_for_bash(self):
         self.assertEqual('"C:\\a\\b"', paths.quote_arg(r"C:\a\b", "nt"))
         self.assertEqual("plain-name_1.txt", paths.quote_arg("plain-name_1.txt", "nt"))
         self.assertEqual('""', paths.quote_arg("", "nt"))
         self.assertEqual('"tail\\\\"', paths.quote_arg("tail\\", "nt"))
-        self.assertEqual('"say \\"hi\\""', paths.quote_arg('say "hi"', "nt"))
+        self.assertEqual('"say ?hi?"', paths.quote_arg('say "hi"', "nt"))
 
-    def test_hint_is_path_free(self):
-        self.assertEqual("python3 scripts/gb.py doctor", paths.cli_hint("doctor"))
+    def test_hint_runs_from_any_folder_with_its_arguments_quoted(self):
+        self.assertEqual(command_text("doctor"), paths.cli_hint("doctor"))
+        self.assertEqual(
+            ["check", "--path", "/a b/it's"], suggested_argv(paths.cli_hint("check", "--path", "/a b/it's"))
+        )
         with tempfile.TemporaryDirectory() as tmp, patch.object(paths, "install", return_value=_fake_wheel(Path(tmp))):
-            self.assertEqual("getbrolls doctor", paths.cli_hint("doctor"))
+            self.assertEqual(paths.cli_prefix_text() + " doctor", paths.cli_hint("doctor"))
+            self.assertTrue(paths.cli_hint("doctor").endswith("getbrolls doctor"))
 
     def test_installer_hint_by_origin(self):
-        hint = paths.installer_hint()
-        self.assertIn(str(ROOT / "scripts" / "install.sh"), hint)
-        self.assertIn("install.ps1", hint)
-        self.assertIn("no Windows", hint)
+        for system, script, start in (
+            ("posix", "install.sh", "bash "),
+            ("nt", "install.ps1", "powershell -ExecutionPolicy RemoteSigned -File "),
+        ):
+            with self.subTest(system=system), patch.object(paths, "_os_name", return_value=system):
+                self.assertEqual(start + paths.quote_arg(str(ROOT / "scripts" / script)), paths.installer_hint())
         with tempfile.TemporaryDirectory() as tmp, patch.object(paths, "install", return_value=_fake_wheel(Path(tmp))):
             self.assertIn("getbrolls setup", paths.installer_hint())
+
+    @unittest.skipIf(os.name == "nt", "a POSIX shell reads the command")
+    def test_the_folder_name_of_the_checkout_is_never_read_as_a_command(self):
+        root = Path("/a b/$(echo x)/`echo y`/it's")
+        found = SimpleNamespace(origin="checkout", checkout_root=root)
+        with patch.object(paths, "install", return_value=found):
+            hint = paths.installer_hint()
+        self.assertTrue(hint.startswith("bash "), hint)
+        read = subprocess.run(
+            ["/bin/sh", "-c", "printf %s " + hint.removeprefix("bash ")], capture_output=True, text=True, check=True
+        )
+        self.assertEqual(str(root / "scripts" / "install.sh"), read.stdout)
 
 
 class BuildInfoTests(unittest.TestCase):
@@ -520,38 +552,38 @@ class BuildInfoTests(unittest.TestCase):
         self.assertEqual({"venv": None, "tools": None}, report["runtime"]["shas"])
 
 
-# Único dono de "onde a instalação mora". Fora dele, cada ocorrência abaixo é uma linha
-# exata, com o motivo; uma linha nova que ache dados ou a CLI por conta própria quebra
-# o wheel (o pacote instalado não tem `scripts/gb.py` nem pastas acima dele).
+# The only owner of "where the installation lives". Outside it, each occurrence below is an exact
+# line, with the reason; a new line that finds data or the CLI on its own breaks
+# the wheel (the installed package has no `scripts/gb.py` and no folders above it).
 LOCATOR_OWNER = "_paths.py"
 LOCATOR_PATTERNS = ("parents[", "gb.py", "__file__")
 LOCATOR_ALLOWLIST = {
     (
         "instagram_pairs.py",
         "_package_dir = Path(__file__).resolve().parent",
-    ): "fallback do modo script (`python3 scripts/getbrolls/instagram_pairs.py`): tira a pasta "
-    "do pacote de sys.path e importa o próprio pacote; não localiza dados",
+    ): "fallback of the script mode (`python3 scripts/getbrolls/instagram_pairs.py`): takes the folder "
+    "of the package out of sys.path and imports the package itself; it does not locate data",
     (
         "sdk/api.py",
-        '`[python, caminho/gb.py]` num checkout ou `[python, "-P", "-m", "getbrolls"]` no pacote',
-    ): "docstring de `PluginApi.cli_argv`, que delega a `_paths.cli_argv`",
+        '`[python, path/gb.py]` in a checkout or `[python, "-P", "-m", "getbrolls"]` in the installed',
+    ): "docstring of `PluginApi.cli_argv`, which delegates to `_paths.cli_argv`",
     (
         "sdk/scaffold.py",
         "FOLDER = Path(__file__).resolve().parent.parent",
-    ): "texto do teste gerado para o plugin novo: aponta para a pasta do plugin, não do getbrolls",
+    ): "text of the test generated for the new plugin: it points to the folder of the plugin, not of getbrolls",
     (
         "sdk/plugin_digest.py",
-        "# lado do `__file__`) não pode custar a memória/tempo dele a cada comando: passou do",
-    ): "comentário sobre o plugin carregado",
+        "# to its `__file__`) must not cost its memory/time on every command: past the",
+    ): "comment about the loaded plugin",
     (
         "sdk/loader.py",
         "module.__file__ = str(entry_path)",
-    ): "define o `__file__` do módulo do plugin, não lê o do getbrolls",
+    ): "sets the `__file__` of the plugin module, does not read the one of getbrolls",
 }
 
 
 class LocatorGuardTests(unittest.TestCase):
-    """Guarda estática: `parents[`, `gb.py` e `__file__` só em `_paths.py` ou na allowlist."""
+    """Static guard: `parents[`, `gb.py` and `__file__` only in `_paths.py` or in the allowlist."""
 
     def test_only_paths_locates_the_install(self):
         package = ROOT / "scripts" / "getbrolls"
@@ -568,8 +600,8 @@ class LocatorGuardTests(unittest.TestCase):
                     seen.add(key)
                 else:
                     problems.append(f"{rel}:{number}: {line.strip()}")
-        self.assertEqual([], problems, "use getbrolls._paths (ou justifique na LOCATOR_ALLOWLIST)")
-        self.assertEqual(set(LOCATOR_ALLOWLIST), seen, "entrada da allowlist que não existe mais: tire-a")
+        self.assertEqual([], problems, "use getbrolls._paths (or give the reason in LOCATOR_ALLOWLIST)")
+        self.assertEqual(set(LOCATOR_ALLOWLIST), seen, "allowlist entry that no longer exists: remove it")
 
     def test_guard_catches_a_new_parents_lookup(self):
         line = 'ROOT = Path(__file__).resolve().parents[2] / "docs"'

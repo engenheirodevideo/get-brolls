@@ -1,9 +1,9 @@
-"""instagram_pairs roda como script (por caminho e com -m) e grava a fila nos dois modos (sem rede).
+"""instagram_pairs runs as a script (by path and with -m) and writes the queue in both modes (no network).
 
-O script tem dois modos de importar o pacote: `python3 scripts/getbrolls/instagram_pairs.py` (sem pacote)
-e `python -m getbrolls.instagram_pairs`. Os três pontos que dependem de `__package__` são o gravador da
-recusa, o do cooldown e a leitura da fila antes do primeiro pedido; aqui cada um roda de verdade em cada modo,
-com um `curl` de mentira no PATH. A URL é um IP público literal: nenhum DNS é consultado.
+The script has two ways to import the package: `python3 scripts/getbrolls/instagram_pairs.py` (no package)
+and `python -m getbrolls.instagram_pairs`. The three points that depend on `__package__` are the one that writes the
+refusal, the one that writes the cooldown and the one that reads the queue before the first request; here each one
+really runs in each mode, with a fake `curl` on PATH. The URL is a literal public IP: no DNS is queried.
 """
 
 import json
@@ -15,7 +15,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _paths import ROOT
 
 from getbrolls import queue
@@ -34,7 +34,7 @@ FAKE_OK = "#!/bin/sh\nexit 0\n"
 MODES = ("path", "module")
 
 
-@unittest.skipIf(os.name == "nt", "os curl/ffmpeg de mentira são scripts sh")
+@unittest.skipIf(os.name == "nt", "the fake curl/ffmpeg are sh scripts")
 class ScriptModeTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp(prefix="gb-igscript-")).resolve()
@@ -101,7 +101,7 @@ class ScriptModeTests(unittest.TestCase):
                 done = self.run_script(mode, 403)
                 self.assertEqual(1, done.returncode, done.stderr)
                 self.assertIn("stopped", self.saved())
-                self.assertIn("parada registrada em queue.json", done.stderr)
+                self.assertIn("stop recorded in queue.json", done.stderr)
                 self.assertNotIn(URL, done.stderr + done.stdout)
 
     def test_a_rate_limit_is_recorded_as_a_cooldown_in_both_modes(self):
@@ -122,13 +122,13 @@ class ScriptModeTests(unittest.TestCase):
                 self.calls.unlink(missing_ok=True)
                 done = self.run_script(mode, 403)
                 self.assertNotEqual(0, done.returncode)
-                self.assertIn("fila do instagram parada", done.stderr)
-                self.assertFalse(self.calls.exists(), "nenhum pedido sai com a fila parada")
+                self.assertIn("the instagram queue stopped", done.stderr)
+                self.assertFalse(self.calls.exists(), "no request goes out while the queue is stopped")
                 summary = json.loads((self.root / "work" / "summary.json").read_text(encoding="utf-8"))
                 self.assertEqual(["skipped"], [item["status"] for item in summary["results"]])
 
     def test_a_script_run_loads_the_package_modules_only_under_the_package_name(self):
-        """A pasta do módulo sai do `sys.path` no modo script: `queue` e `http` são os da stdlib."""
+        """The folder of the module leaves `sys.path` in script mode: `queue` and `http` are the stdlib ones."""
         probe = (
             "import json, runpy, sys\n"
             "try:\n"

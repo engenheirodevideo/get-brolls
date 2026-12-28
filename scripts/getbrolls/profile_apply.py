@@ -1,4 +1,4 @@
-"""Perfil `getbrolls.toml`, a aplicação: o que o perfil confiável põe no ambiente, os tetos e `activate`."""
+"""`getbrolls.toml` profile, applied: what the trusted profile puts in the environment, the ceilings and `activate`."""
 
 from __future__ import annotations
 
@@ -11,7 +11,6 @@ from .errors import PrerequisiteError, UsageError
 from .profile_load import (
     _PRE_HOME,
     APPLIED_TRUST,
-    MESSAGES,
     TOLERANT_COMMANDS,
     TOLERANT_SETUP_FLAGS,
     Active,
@@ -21,6 +20,7 @@ from .profile_load import (
     load,
     locate,
     requires_problem,
+    trust_message,
 )
 from .profile_trust import _home_from, trust_state
 
@@ -29,18 +29,18 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Collection, Mapping, MutableMapping
     from pathlib import Path
 
-# O que os `apply_*` puseram no ambiente mora num registro só, em `_paths`
-# (`note_profile_env`/`profile_env`), que o `runtime_info` também lê. Aqui fica o
-# GB_HOME de antes de o perfil trocar o dele, o que esta ativação escreveu no ambiente
-# (para desfazer na próxima) e a própria ativação.
-_WRITTEN: dict[str, str | None] = {}  # chave → valor que escrevemos (None = removemos)
-_ORIGINAL: dict[str, str | None] = {}  # chave → valor de antes da primeira escrita (None = ausente)
-# A ativação em vigor e o `args` que a pediu (comparado por identidade); vazio antes de `activate`.
+# What the `apply_*` functions put in the environment lives in a single registry, in `_paths`
+# (`note_profile_env`/`profile_env`), which `runtime_info` also reads. Here are the
+# GB_HOME from before the profile changed it, what this activation wrote to the environment
+# (to undo it in the next one) and the activation itself.
+_WRITTEN: dict[str, str | None] = {}  # key → value that we wrote (None = we removed it)
+_ORIGINAL: dict[str, str | None] = {}  # key → value from before the first write (None = absent)
+# The activation in effect and the `args` that asked for it (compared by identity); empty before `activate`.
 _ACTIVATION: list[tuple[Active, object]] = []
 
 
 def reset_state() -> None:
-    """Esquece o que um perfil anterior aplicou (nova ativação, ou testes); não mexe no ambiente."""
+    """Forget what an earlier profile applied (a new activation, or tests); it does not touch the environment."""
     _paths.forget_profile_env()
     _PRE_HOME.clear()
     _WRITTEN.clear()
@@ -49,15 +49,15 @@ def reset_state() -> None:
 
 
 def from_profile() -> dict[str, str]:
-    """Chaves `GB_*` que o perfil pôs no ambiente, com o valor que pôs."""
+    """`GB_*` keys that the profile put in the environment, with the value that it put."""
     return _paths.profile_env()
 
 
-# --- aplicação -----------------------------------------------------------------------
+# --- application ---------------------------------------------------------------------
 
 
 def _write(environ: MutableMapping[str, str], key: str, value: str | None) -> None:
-    """Escreve (ou remove, com `None`) guardando o valor de antes, para `_undo`."""
+    """Write (or remove, with `None`), keeping the earlier value for `_undo`."""
     if key not in _ORIGINAL:
         _ORIGINAL[key] = environ.get(key)
     _WRITTEN[key] = value
@@ -74,9 +74,9 @@ def _set(environ: MutableMapping[str, str], key: str, value: str, applied: dict[
 
 
 def apply_home(profile: Profile, environ: MutableMapping[str, str] | None = None) -> dict[str, str]:
-    """Só `GB_HOME`, e só quando o ambiente não tem um (vazio conta como não definido).
+    """Only `GB_HOME`, and only when the environment does not have one (empty counts as not set).
 
-    Guarda o `GB_HOME` de antes, que `trust_home` usa para achar o store.
+    It keeps the earlier `GB_HOME`, which `trust_home` uses to find the store.
     """
     environ = os.environ if environ is None else environ
     applied: dict[str, str] = {}
@@ -91,7 +91,7 @@ def apply_home(profile: Profile, environ: MutableMapping[str, str] | None = None
 
 
 def _plugins_ceiling(profile: Profile, selected: str | None) -> str | None:
-    """Novo `GB_PLUGINS` com o teto do perfil, ou `None` se nada muda."""
+    """New `GB_PLUGINS` with the ceiling of the profile, or `None` if nothing changes."""
     ceiling = profile.values["GB_PLUGINS"]
     if not selected or not selected.strip():
         return ceiling
@@ -104,10 +104,10 @@ def _plugins_ceiling(profile: Profile, selected: str | None) -> str | None:
 
 
 def apply_rest(profile: Profile, environ: MutableMapping[str, str] | None = None) -> dict[str, str]:
-    """Todo campo menos `home`, quando o ambiente não o define; `GB_PLUGINS` vira teto.
+    """Every field except `home`, when the environment does not set it; `GB_PLUGINS` becomes a ceiling.
 
-    Com `GB_PLUGINS` no ambiente, fica a interseção com a lista do perfil (na ordem do
-    ambiente); interseção vazia vira `off`, e `off` continua `off`.
+    With `GB_PLUGINS` in the environment, what stays is the intersection with the list of the profile (in
+    the order of the environment); an empty intersection becomes `off`, and `off` stays `off`.
     """
     environ = os.environ if environ is None else environ
     applied: dict[str, str] = {}
@@ -125,7 +125,7 @@ def apply_rest(profile: Profile, environ: MutableMapping[str, str] | None = None
 
 
 class _Current(enum.Enum):
-    """Marca "o perfil em vigor nesta execução" nos tetos."""
+    """Marks "the profile in effect in this run" in the ceilings."""
 
     ACTIVE = "active"
 
@@ -134,7 +134,7 @@ CURRENT = _Current.ACTIVE
 
 
 def applied_profile() -> Profile | None:
-    """O perfil que vale nesta execução (confiável e aplicado), ou `None`."""
+    """The profile that counts in this run (trusted and applied), or `None`."""
     active = current()
     if active is None or active.trust not in APPLIED_TRUST:
         return None
@@ -144,7 +144,7 @@ def applied_profile() -> Profile | None:
 def _ceiling(
     profile: Profile | _Current | None, pick: Callable[[Profile], Collection[str] | None]
 ) -> frozenset[str] | None:
-    """O conjunto que `pick` tira do perfil (em vigor quando `CURRENT`); `None` quando ele não restringe."""
+    """The set `pick` takes from the profile (the one in effect with `CURRENT`); `None` when it does not restrict."""
     if profile is CURRENT:
         profile = applied_profile()
     if not isinstance(profile, Profile):
@@ -154,30 +154,30 @@ def _ceiling(
 
 
 def plugin_ceiling(profile: Profile | _Current | None = CURRENT) -> frozenset[str] | None:
-    """Ids de plugin que o perfil permite; `None` quando ele não restringe plugins.
+    """Plugin ids that the profile allows; `None` when it does not restrict plugins.
 
-    Sem argumento, vale o perfil em vigor (`applied_profile`).
+    Without an argument, the profile in effect counts (`applied_profile`).
     """
     return _ceiling(profile, lambda found: found.plugins)
 
 
 def marketplace_ceiling(profile: Profile | _Current | None = CURRENT) -> frozenset[str] | None:
-    """Marketplaces que o perfil permite; `None` quando ele não restringe marketplaces.
+    """Marketplaces that the profile allows; `None` when it does not restrict marketplaces.
 
-    Contrato com `getbrolls.sdk.marketplace`: por padrão, ele chama
-    `marketplace_ceiling()` sem argumento a cada checagem — isto é, com o perfil já
-    ativado por `env_loader.load_environment` — e trata o resultado como teto: `None` não
-    restringe; um conjunto (mesmo vazio) limita os marketplaces aceitos a ele. O perfil
-    só estreita, nunca acrescenta um marketplace que a pessoa não configurou.
+    Contract with `getbrolls.sdk.marketplace`: by default, it calls
+    `marketplace_ceiling()` without an argument at each check, that is, with the profile already
+    activated by `env_loader.load_environment`, and treats the result as a ceiling: `None` does not
+    restrict; a set (even an empty one) limits the accepted marketplaces to it. The profile
+    only narrows, it never adds a marketplace that the person did not configure.
     """
     return _ceiling(profile, lambda found: found.marketplaces)
 
 
-# --- ativação (CLI) ------------------------------------------------------------------
+# --- activation (CLI) ----------------------------------------------------------------
 
 
 def tolerant(args: Namespace) -> bool:
-    """O comando relata o problema do perfil em vez de parar?"""
+    """Does the command report the problem of the profile instead of stopping?"""
     command = getattr(args, "command", None)
     if command == "setup":
         # lenient: dynamic getattr over argparse flag names, not an existence check on a path
@@ -186,7 +186,7 @@ def tolerant(args: Namespace) -> bool:
 
 
 def _flag(args: Namespace) -> str | None:
-    """`--profile`, ou o `--path` de `profile --action show|trust|untrust`."""
+    """`--profile`, or the `--path` of `profile --action show|trust|untrust`."""
     flag = getattr(args, "profile", None)
     if flag:
         return flag
@@ -200,10 +200,10 @@ def _exports_intact(environ: Mapping[str, str]) -> bool:
 
 
 def _undo(environ: MutableMapping[str, str]) -> None:
-    """Desfaz o que uma ativação anterior deste processo escreveu e ninguém trocou depois.
+    """Undo what an earlier activation of this process wrote and nobody changed afterwards.
 
-    Assim o `GB_PROFILE` que o próprio processo exportou nunca volta como "veio do
-    ambiente" (e portanto confiável) numa nova ativação.
+    This way the `GB_PROFILE` that the process itself exported never comes back as "it came from the
+    environment" (and therefore trusted) in a new activation.
     """
     for key, written in _WRITTEN.items():
         if environ.get(key) != written:
@@ -217,7 +217,7 @@ def _undo(environ: MutableMapping[str, str]) -> None:
 
 
 def _evaluate(located: Located, pre_home: Path, environ: Mapping[str, str]) -> Active:
-    """Carrega e classifica o perfil localizado, sem aplicar nada."""
+    """Load and classify the located profile, without applying anything."""
     if located.disabled:
         return Active(located, None, "disabled", None, None, pre_home, {})
     if located.path is None:
@@ -228,7 +228,7 @@ def _evaluate(located: Located, pre_home: Path, environ: Mapping[str, str]) -> A
 
 
 def _export(active: Active, environ: MutableMapping[str, str]) -> None:
-    """Passa aos filhos o perfil já conferido (com o sha) ou `off`, nunca a busca de novo."""
+    """Pass to the children the profile already checked (with its sha) or `off`, never the search again."""
     if active.profile is not None and active.trust in APPLIED_TRUST:
         _write(environ, "GB_PROFILE", str(active.profile.path))
         _write(environ, "GB_PROFILE_SHA256", active.profile.sha256)
@@ -238,15 +238,15 @@ def _export(active: Active, environ: MutableMapping[str, str]) -> None:
 
 
 def activate(args: Namespace, environ: MutableMapping[str, str] | None = None) -> Active:
-    """Acha, confere e aplica o `home` do perfil; o resto vem em `finish`, depois do `.env`.
+    """Find, check and apply the `home` of the profile; the rest comes in `finish`, after the `.env`.
 
-    A segunda chamada com o mesmo `args` (a de `execute()`, depois da de `main()`)
-    reaproveita a ativação enquanto o `GB_PROFILE` exportado estiver intacto. Qualquer
-    outra começa do zero, desfazendo a anterior.
+    The second call with the same `args` (the one of `execute()`, after the one of `main()`)
+    reuses the activation while the exported `GB_PROFILE` is intact. Any
+    other call starts from zero and undoes the earlier one.
 
-    Comando estrito: perfil inválido, não confiável ou mudado é `UsageError`; `requires`
-    que não bate é `PrerequisiteError`. Comando tolerante (`tolerant`): o problema fica
-    registrado na ativação e só o perfil confiável é aplicado.
+    Strict command: an invalid, untrusted or changed profile is a `UsageError`; a `requires`
+    that does not match is a `PrerequisiteError`. Tolerant command (`tolerant`): the problem is
+    recorded in the activation and only the trusted profile is applied.
     """
     environ = os.environ if environ is None else environ
     if _ACTIVATION and _ACTIVATION[0][1] is args and _exports_intact(environ):
@@ -262,9 +262,9 @@ def activate(args: Namespace, environ: MutableMapping[str, str] | None = None) -
         if strict:
             raise ProfileRefusedError(str(exc), "invalid") from exc
         active = Active(located, None, "invalid", str(exc), None, pre_home, {})
-    if active.trust in MESSAGES:
+    if (refusal := trust_message(active.trust, active.located.path)) is not None:
         if strict:
-            raise ProfileRefusedError(MESSAGES[active.trust], active.trust)
+            raise ProfileRefusedError(refusal, active.trust)
     elif active.profile is not None and active.trust in APPLIED_TRUST:
         if strict and active.requires_problem:
             raise PrerequisiteError(active.requires_problem)
@@ -275,12 +275,12 @@ def activate(args: Namespace, environ: MutableMapping[str, str] | None = None) -
 
 
 def finish(active: Active, environ: MutableMapping[str, str] | None = None) -> None:
-    """Aplica o resto do perfil confiável, depois do `.env` (que vence o perfil)."""
+    """Apply the rest of the trusted profile, after the `.env` (which wins over the profile)."""
     if active.profile is None or active.trust not in APPLIED_TRUST:
         return
     active.applied.update(apply_rest(active.profile, environ))
 
 
 def current() -> Active | None:
-    """A ativação desta execução, ou `None` antes de `activate`."""
+    """The activation of this run, or `None` before `activate`."""
     return _ACTIVATION[0][0] if _ACTIVATION else None

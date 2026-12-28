@@ -1,54 +1,57 @@
-# Banco HTTP (exemplo)
+# HTTP stock library (example)
 
-Plugin de exemplo do SDK do getbrolls: um banco de vídeos com API
-autenticada. Mostra o caminho completo de um arquivo que **consome licença**:
-a busca devolve metadados, e o original só é baixado no `fetch`, depois da
-aprovação humana e do `permit`, pela rota `banco_http` (`stage="fetch"`).
+Example plugin for the getbrolls SDK: a video stock library with an
+authenticated API. It shows the complete path of a file that **consumes a
+license**: the search returns metadata, and the original is downloaded only in
+`fetch`, after the human approval and `permit`, through the route `banco_http`
+(`stage="fetch"`).
 
-`api.banco.example` é um host de exemplo: para usar de verdade, troque a URL em
-`plugin.py` e o host em `permissions.network` pelos da API do seu banco.
+`api.banco.example` is an example host: to use it for real, replace the URL in
+`plugin.py` and the host in `permissions.network` with those of your stock
+library's API.
 
-## O que faz
+## What it does
 
-- `search` chama `GET /v1/search` com `Authorization: Bearer $BANCO_HTTP_TOKEN`
-  e devolve um candidato por item (título, página pública, duração, miniatura
-  `thumb_url` e player `embed_url`). Sem miniatura nem player, não há o que
-  mostrar à pessoa e o `approve` recusa o candidato.
-- A rota `banco_http` chama `GET /v1/videos/<id>/license` e registra o texto
-  devolvido como licença; depois baixa `GET /v1/videos/<id>/file` com
-  `api.download`, que grava o arquivo na pasta de trabalho criada pelo core.
-- O core confere o arquivo (dentro da pasta de trabalho, até 512 MB, legível
-  pelo `ffprobe`), corta o trecho aprovado e grava em `broll/` (num projeto da
-  2.5, `brolls/clips/`). A licença entra em `rights.evidence` como
-  `Licença registrada pelo plugin banco_http: …`,
-  **depois** do permit humano.
-- O token vai só no header: nunca aparece na URL, no log nem em mensagem de erro.
+- `search` calls `GET /v1/search` with `Authorization: Bearer $BANCO_HTTP_TOKEN`
+  and returns one candidate per item (title, public page, duration, thumbnail
+  `thumb_url` and player `embed_url`). With no thumbnail and no player, there is
+  nothing to show the person, and `approve` refuses the candidate.
+- The route `banco_http` calls `GET /v1/videos/<id>/license` and records the text
+  that comes back as the license; then it downloads `GET /v1/videos/<id>/file` with
+  `api.download`, which writes the file to the work folder that the core created.
+- The core checks the file (inside the work folder, up to 512 MB, readable by
+  `ffprobe`), cuts the approved range and writes it to `broll/` (in a 2.5 project,
+  `brolls/clips/`). The license goes into `rights.evidence` as
+  `License recorded by the plugin banco_http: …`,
+  **after** the human permit.
+- The token goes only in the header: it never appears in the URL, in the log or in an error message.
 
-## Fluxo
+## Workflow
 
 ```sh
-getbrolls search --provider banco_http --query "praia" --project <projeto>
-getbrolls preview --candidate banco_http:<id> --start 0 --end 4 --reference-only --project <projeto>
-getbrolls approve --candidate banco_http:<id> --by NOME --channel chat --statement "frase exata" --project <projeto>
-getbrolls permit --candidate banco_http:<id> --evidence "condições reais do plano" --project <projeto>
-getbrolls fetch --candidate banco_http:<id> --project <projeto>
+getbrolls search --provider banco_http --query "beach" --project <project>
+getbrolls preview --candidate banco_http:<id> --start 0 --end 4 --reference-only --project <project>
+getbrolls approve --candidate banco_http:<id> --by NAME --channel chat --statement "exact words" --project <project>
+getbrolls permit --candidate banco_http:<id> --evidence "real conditions of the plan" --project <project>
+getbrolls fetch --candidate banco_http:<id> --project <project>
 ```
 
-`preview` sem `--reference-only` é recusado com uma mensagem que diz isso:
-baixar a prévia gastaria a licença antes da decisão humana.
+`preview` without `--reference-only` is refused with a message that says so:
+downloading the preview would spend the license before the human decision.
 
-## Instalação
+## Installation
 
-O exemplo vem dentro da instalação do getbrolls: `<install.data_root>` é a
-pasta de dados que o `doctor` mostra em `install.data_root` (num clone ou no
-plugin, a raiz da instalação; no pacote, a pasta `_data` dele). Com o caminho
-absoluto, o comando vale de qualquer pasta.
+The example ships inside the getbrolls installation: `<install.data_root>` is the
+data folder that `doctor` shows in `install.data_root` (in a clone or in the
+plugin, the root of the installation; in the package, its `_data` folder). With the
+absolute path, the command works from any folder.
 
 ```sh
 getbrolls plugins --action install --source <install.data_root>/plugins/examples/banco_http
-getbrolls plugins --action install --source <install.data_root>/plugins/examples/banco_http --yes --expect <sha256 da prévia>
+getbrolls plugins --action install --source <install.data_root>/plugins/examples/banco_http --yes --expect <sha256 from the preview>
 ```
 
-O primeiro só mostra o manifesto, as permissões, a origem e o `sha256` do conteúdo. Depois de ler o código e
-as permissões, o segundo instala e habilita. Antes, troque o host de exemplo (veja o
-começo deste README): o `sha256` cobre o manifesto. Configure `BANCO_HTTP_TOKEN` no `.env` ou no ambiente.
+The first one only shows the manifest, the permissions, the origin and the content `sha256`. After you read
+the code and the permissions, the second one installs and enables the plugin. Before you run them, replace the
+example host (see the start of this README): the `sha256` covers the manifest. Set `BANCO_HTTP_TOKEN` in
+`.env` or in the environment.

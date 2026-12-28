@@ -1,7 +1,7 @@
-"""`project.json`, o layout do projeto (0 inferido, 1 declarado) e a identidade única.
+"""`project.json`, the project layout (0 inferred, 1 declared) and the single identity.
 
-O layout 0 nunca é gravado: é a ausência do arquivo. O `id` do `project.json` é o
-mesmo `project_id` do `brolls/manifest.json`, então um projeto tem uma identidade só.
+Layout 0 is never written: it is the absence of the file. The `id` of `project.json` is the
+same `project_id` of `brolls/manifest.json`, so a project has only one identity.
 """
 
 import copy
@@ -12,7 +12,7 @@ import unittest
 import uuid
 from pathlib import Path
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import side effect: defines GB_HOME)  # pylint: disable=unused-import
 from _paths import ROOT
 from _schemas import _close
 
@@ -21,7 +21,7 @@ from getbrolls.ledger import Ledger, existing_project_id
 from getbrolls.sdk import schemas
 from getbrolls.sdk.jsonschema import check_schema, errors
 
-NEWER = "versão mais nova do getbrolls"
+NEWER = "newer version of getbrolls"
 PROJECT_SCHEMA = ROOT / "schemas" / "project.schema.json"
 
 
@@ -49,8 +49,8 @@ class ReadSchemaTests(unittest.TestCase):
         with self.assertRaises(ValueError) as ctx:
             versioning.read_schema({"schema": "getbrolls.project/2"}, "project", 1, label="project.json")
         self.assertEqual(
-            "project.json foi gravado por uma versão mais nova do getbrolls (schema getbrolls.project/2); "
-            "atualize antes de continuar.",
+            "project.json was written by a newer version of getbrolls (schema getbrolls.project/2); "
+            "update before you continue.",
             str(ctx.exception),
         )
 
@@ -58,7 +58,7 @@ class ReadSchemaTests(unittest.TestCase):
         for bad in ("getbrolls.client/1", "getbrolls.project/0", "getbrolls.project/01", "project/1", 1, None, True):
             with self.subTest(value=bad), self.assertRaises(ValueError) as ctx:
                 versioning.read_schema({"schema": bad}, "project", 1, label="project.json")
-            self.assertIn("project.json é incompatível", str(ctx.exception))
+            self.assertIn("project.json is not compatible", str(ctx.exception))
             self.assertNotIn(NEWER, str(ctx.exception))
 
     def test_invalid_hook_replaces_only_the_invalid_case(self):
@@ -66,8 +66,8 @@ class ReadSchemaTests(unittest.TestCase):
             pass
 
         with self.assertRaises(ValueError) as ctx:
-            versioning.read_schema({"schema": "getbrolls.client/1"}, "project", 1, invalid="mensagem própria")
-        self.assertEqual("mensagem própria", str(ctx.exception))
+            versioning.read_schema({"schema": "getbrolls.client/1"}, "project", 1, invalid="own message")
+        self.assertEqual("own message", str(ctx.exception))
         with self.assertRaises(OwnError):
             versioning.read_schema({"schema": "getbrolls.client/1"}, "project", 1, invalid=lambda: OwnError("x"))
         with self.assertRaises(ValueError) as ctx:
@@ -76,11 +76,11 @@ class ReadSchemaTests(unittest.TestCase):
         self.assertIn(NEWER, str(ctx.exception))
 
     def test_stamp_schema_puts_the_field_first_and_copies(self):
-        data = {"id": "x", "schema": "velho"}
+        data = {"id": "x", "schema": "old"}
         stamped = versioning.stamp_schema(data, "project", 1)
         self.assertEqual(["schema", "id"], list(stamped))
         self.assertEqual("getbrolls.project/1", stamped["schema"])
-        self.assertEqual("velho", data["schema"])
+        self.assertEqual("old", data["schema"])
         self.assertEqual("getbrolls.project/3", versioning.stamp_schema({}, "project", 3)["schema"])
 
 
@@ -141,7 +141,7 @@ class InfoTests(TempProject):
                     layout.validate_project(doc)
 
     def test_bad_id_is_refused(self):
-        for bad in ("não-é-uuid", str(uuid.uuid4()).upper(), ""):
+        for bad in ("not-a-uuid", str(uuid.uuid4()).upper(), ""):
             with self.subTest(value=bad):
                 doc = layout.new_project_doc()
                 doc["id"] = bad
@@ -156,13 +156,13 @@ class InfoTests(TempProject):
         self.assertFalse((self.project / layout.PROJECT_FILE).exists())
 
     def test_symlinked_project_file_is_a_problem(self):
-        target = self.project / "outro.json"
+        target = self.project / "other.json"
         layout.write_project(self.project, layout.new_project_doc())
         (self.project / layout.PROJECT_FILE).rename(target)
         try:
             (self.project / layout.PROJECT_FILE).symlink_to(target)
         except OSError:
-            self.skipTest("sem permissão para criar link simbólico")
+            self.skipTest("no permission to create a symbolic link")
         with self.assertRaisesRegex(ValueError, "link"):
             layout.load_project(self.project)
         self.assertEqual(0, layout.info(self.project).version)
@@ -173,7 +173,7 @@ class WriteTests(TempProject):
         first = layout.new_project_doc()
         layout.write_project(self.project, first)
         before = (self.project / layout.PROJECT_FILE).read_bytes()
-        with self.assertRaisesRegex(ValueError, "já existe"):
+        with self.assertRaisesRegex(ValueError, "already exists"):
             layout.write_project(self.project, layout.new_project_doc())
         self.assertEqual(before, (self.project / layout.PROJECT_FILE).read_bytes())
 
@@ -295,8 +295,8 @@ class SchemaFileTests(unittest.TestCase):
     def test_closed_schema_catches_a_stray_field(self):
         closed = copy.deepcopy(schemas.load("project"))
         _close(closed)
-        doc = {**layout.new_project_doc(), "solto": 1}
-        self.assertIn("$.solto: campo não previsto no schema", errors(doc, closed))
+        doc = {**layout.new_project_doc(), "stray": 1}
+        self.assertIn("$.stray: field not defined in the schema", errors(doc, closed))
 
 
 if __name__ == "__main__":

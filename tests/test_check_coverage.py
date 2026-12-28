@@ -1,7 +1,7 @@
-"""`scripts/check_coverage.py`: as metas saem do pyproject.toml, e o gate falha nomeando a lacuna.
+"""`scripts/check_coverage.py`: the targets come from pyproject.toml, and the gate fails naming the gap.
 
-A rodada de verdade (a suíte inteira sob coverage) é o próprio gate do CI; aqui o `runner`
-é um falso que grava o que a rodada gravaria, para conferir a orquestração sem recursão.
+The real run (the whole suite under coverage) is the CI gate itself; here the `runner` is a
+fake that writes what the run would write, to check the orchestration without recursion.
 """
 
 import contextlib
@@ -14,8 +14,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-import _paths  # efeito de import: põe scripts/ no sys.path, antes do check_coverage
+import _isolation  # noqa: F401  (import side effect: defines GB_HOME)  # pylint: disable=unused-import
+import _paths  # import side effect: puts scripts/ on sys.path, before check_coverage
 import check_coverage as gate
 
 TARGETS = """
@@ -115,10 +115,10 @@ class LoadTargetsTests(unittest.TestCase):
         with self.assertRaisesRegex(gate.ConfigError, r"\[tool.getbrolls.coverage\]"):
             gate.load_targets(self.pyproject)
         self.pyproject.write_text("[tool\n", encoding="utf-8")
-        with self.assertRaisesRegex(gate.ConfigError, "Não consegui ler"):
+        with self.assertRaisesRegex(gate.ConfigError, "Could not read"):
             gate.load_targets(self.pyproject)
-        with self.assertRaisesRegex(gate.ConfigError, "Não consegui ler"):
-            gate.load_targets(self.tmp / "ausente.toml")
+        with self.assertRaisesRegex(gate.ConfigError, "Could not read"):
+            gate.load_targets(self.tmp / "missing.toml")
 
 
 class EvaluateTests(unittest.TestCase):
@@ -148,8 +148,8 @@ class EvaluateTests(unittest.TestCase):
         gaps = gate.evaluate(files, self.targets)
         self.assertEqual(
             [
-                "scripts/getbrolls/cli.py: linhas 99.60% < 100% (contrato); faltam: 7-9, 12",
-                "scripts/getbrolls/cli.py: ramos 97.50% < 100% (contrato); faltam: 3->exit",
+                "scripts/getbrolls/cli.py: lines 99.60% < 100% (contract); missing: 7-9, 12",
+                "scripts/getbrolls/cli.py: branches 97.50% < 100% (contract); missing: 3->exit",
             ],
             gaps,
         )
@@ -165,8 +165,8 @@ class EvaluateTests(unittest.TestCase):
         )
         self.assertEqual(
             [
-                "scripts/getbrolls/sdk/y.py: linhas 80.00% < 90% (por arquivo); faltam: 4-5",
-                "scripts/getbrolls/sdk/y.py: ramos 80.00% < 85% (por arquivo); faltam: 4->5, 6->9",
+                "scripts/getbrolls/sdk/y.py: lines 80.00% < 90% (per file); missing: 4-5",
+                "scripts/getbrolls/sdk/y.py: branches 80.00% < 85% (per file); missing: 4->5, 6->9",
             ],
             gate.evaluate(files, self.targets),
         )
@@ -179,13 +179,13 @@ class EvaluateTests(unittest.TestCase):
             }
         )
         self.assertEqual(
-            ["total (scripts): linhas 93.64% < 95%", "total (scripts): ramos 75.00% < 90%"],
+            ["total (scripts): lines 93.64% < 95%", "total (scripts): branches 75.00% < 90%"],
             gate.evaluate(files, self.targets),
         )
 
     def test_an_unmeasured_contract_file_is_a_gap(self):
         self.assertEqual(
-            ["scripts/getbrolls/cli.py: arquivo de contrato sem medição (não foi importado pela suíte?)"],
+            ["scripts/getbrolls/cli.py: contract file with no measurement (did the suite not import it?)"],
             gate.evaluate(self.files({"scripts/getbrolls/x.py": _entry(5)}), self.targets),
         )
 
@@ -206,7 +206,10 @@ class EvaluateTests(unittest.TestCase):
         )
         lines = gate.summarize(files, self.targets, lowest=1).splitlines()
         self.assertEqual(
-            ["total (scripts): linhas 56.67%, ramos 100.00%", "  scripts/getbrolls/b.py: linhas 80.00%, ramos 100.00%"],
+            [
+                "total (scripts): lines 56.67%, branches 100.00%",
+                "  scripts/getbrolls/b.py: lines 80.00%, branches 100.00%",
+            ],
             lines,
         )
 
@@ -248,13 +251,13 @@ class FakeRun:
             if self.options["data"]:
                 (rcfile.parent / "data" / ".coverage.host.1.x").write_text("", encoding="utf-8")
             if self.options["unusable"]:
-                (rcfile.parent / "data" / ".coverage.host.2.cortado").write_text("", encoding="utf-8")
+                (rcfile.parent / "data" / ".coverage.host.2.truncated").write_text("", encoding="utf-8")
             return subprocess.CompletedProcess(argv, self.options["suite_exit"])
         if "combine" in argv:
             # Like coverage: every file it could read is merged and deleted; an unreadable one stays.
             data = Path(argv[argv.index("--rcfile") + 1]).parent / "data"
             for part in data.glob(".coverage.*"):
-                if not part.name.endswith(".cortado"):
+                if not part.name.endswith(".truncated"):
                     part.unlink()
             (data / ".coverage").write_text("", encoding="utf-8")
         if "json" in argv:
@@ -282,10 +285,10 @@ class MainTests(unittest.TestCase):
         keep = self.root / "keep"
         (keep / "data").mkdir(parents=True)
         # Left by an earlier run, and unreadable: combined with this run it would end the gate.
-        (keep / "data" / ".coverage.anterior.cortado").write_text("", encoding="utf-8")
+        (keep / "data" / ".coverage.earlier.truncated").write_text("", encoding="utf-8")
         code, out, _ = self.main("--keep", str(keep), "--python", "py", runner=runner)
         self.assertEqual(gate.EXIT_OK, code)
-        self.assertIn("Cobertura OK", out)
+        self.assertIn("Coverage OK", out)
         probe, suite, combine, export = (argv for argv, _ in runner.calls)
         self.assertEqual(["py", "-c", "import coverage"], probe)
         self.assertEqual(["py", "-m", "unittest", "discover", "-s", "tests"], suite)
@@ -295,7 +298,7 @@ class MainTests(unittest.TestCase):
         self.assertNotIn("GB_HOME", options["env"])
         self.assertEqual(["py", "-m", "coverage", "combine", "--rcfile", str(keep / "coveragerc"), "-q"], combine)
         self.assertEqual(str(keep / "coverage.json"), export[-1])
-        self.assertFalse((keep / "data" / ".coverage.anterior.cortado").exists())
+        self.assertFalse((keep / "data" / ".coverage.earlier.truncated").exists())
         self.assertIn(f"data_file = {keep / 'data' / '.coverage'}", (keep / "coveragerc").read_text(encoding="utf-8"))
 
     def test_without_keep_the_run_uses_a_temporary_folder(self):
@@ -311,15 +314,15 @@ class MainTests(unittest.TestCase):
         code, _, err = self.main("--python", "py", runner=runner)
         self.assertEqual(gate.EXIT_USAGE, code)
         self.assertEqual([["py", "-c", "import coverage"]], [argv for argv, _ in runner.calls])
-        self.assertIn("o Python py não tem o pacote `coverage`", err)
+        self.assertIn("the Python py does not have the `coverage` package", err)
 
     def test_a_data_file_coverage_could_not_combine_is_an_environment_error(self):
         runner = FakeRun(self.root, self.good, unusable=True)
         code, out, err = self.main("--keep", str(self.root / "keep"), runner=runner)
         self.assertEqual(gate.EXIT_USAGE, code)
-        self.assertIn(".coverage.host.2.cortado", err)
-        self.assertIn("não conseguiu ler (cortados ou corrompidos)", err)
-        self.assertNotIn("Cobertura OK", out)
+        self.assertIn(".coverage.host.2.truncated", err)
+        self.assertIn("could not read (cut short or corrupted)", err)
+        self.assertNotIn("Coverage OK", out)
         self.assertFalse(any("json" in argv for argv, _ in runner.calls))
 
     def test_a_config_path_that_matches_no_file_is_refused_before_running(self):
@@ -351,20 +354,20 @@ class MainTests(unittest.TestCase):
             TARGETS.replace('strict_files = ["scripts/getbrolls/cli.py"]', 'strict_files = ["scripts/cli.py"]'),
             encoding="utf-8",
         )
-        code, _, err = self.main("--from-json", str(self.root / "nada.json"))
+        code, _, err = self.main("--from-json", str(self.root / "missing.json"))
         self.assertEqual(gate.EXIT_USAGE, code)
         self.assertIn("file_prefix", err)
 
     def test_a_missed_target_fails_and_names_the_gap(self):
         code, _, err = self.main(runner=FakeRun(self.root, self.bad))
         self.assertEqual(gate.EXIT_FAILED, code)
-        self.assertIn("- scripts/getbrolls/cli.py: linhas 90.00% < 100% (contrato); faltam: 3", err)
+        self.assertIn("- scripts/getbrolls/cli.py: lines 90.00% < 100% (contract); missing: 3", err)
 
     def test_a_failing_suite_fails_the_gate_even_with_coverage_met(self):
         code, out, err = self.main(runner=FakeRun(self.root, self.good, suite_exit=1))
         self.assertEqual(gate.EXIT_FAILED, code)
-        self.assertIn("Cobertura OK", out)
-        self.assertIn("A suíte falhou (saída 1)", err)
+        self.assertIn("Coverage OK", out)
+        self.assertIn("The suite failed (exit 1)", err)
 
     def test_no_data_means_the_subprocess_hook_is_missing(self):
         code, _, err = self.main(runner=FakeRun(self.root, self.good, data=False))
@@ -382,14 +385,14 @@ class MainTests(unittest.TestCase):
         runner = FakeRun(self.root, self.good)
         code, out, _ = self.main("--from-json", str(report), runner=runner)
         self.assertEqual((gate.EXIT_FAILED, []), (code, runner.calls))
-        self.assertIn("total (scripts): linhas 90.00%", out)
+        self.assertIn("total (scripts): lines 90.00%", out)
 
     def test_unreadable_or_empty_reports_are_environment_errors(self):
         broken = self.root / "broken.json"
         broken.write_text("{", encoding="utf-8")
         empty = self.root / "empty.json"
         empty.write_text(json.dumps({"files": {}}), encoding="utf-8")
-        for path, message in ((broken, "Não consegui ler o relatório"), (empty, "não mede nenhum arquivo")):
+        for path, message in ((broken, "Could not read the report"), (empty, "does not measure any file")):
             with self.subTest(path=path.name):
                 code, _, err = self.main("--from-json", str(path))
                 self.assertEqual(gate.EXIT_USAGE, code)
@@ -421,8 +424,8 @@ class ScriptTests(unittest.TestCase):
                 check=False,
             )
         self.assertEqual(gate.EXIT_FAILED, done.returncode, done.stderr)
-        self.assertIn("scripts/getbrolls/cli.py: linhas 75.00% < 100% (contrato); faltam: 2", done.stderr)
-        self.assertIn("scripts/getbrolls/runtime.py: arquivo de contrato sem medição", done.stderr)
+        self.assertIn("scripts/getbrolls/cli.py: lines 75.00% < 100% (contract); missing: 2", done.stderr)
+        self.assertIn("scripts/getbrolls/runtime.py: contract file with no measurement", done.stderr)
 
 
 class RangesTests(unittest.TestCase):

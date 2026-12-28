@@ -1,0 +1,104 @@
+{
+  "schema_version": 1,
+  "id": "local:1c1b377f3812a279:shot:c03-a",
+  "provider": "local",
+  "source_id": "1c1b377f3812a279",
+  "source_url": null,
+  "title": "Água caindo no coador de pano",
+  "creator": {
+    "name": null,
+    "url": null
+  },
+  "query": null,
+  "collected_at": "2026-12-27T09:18:07.186997+00:00",
+  "match": {
+    "kind": "literal",
+    "reason": null
+  },
+  "media": {
+    "duration_s": 3.0,
+    "width": 90,
+    "height": 160,
+    "fps": 10.0,
+    "kind": "video"
+  },
+  "preview": {
+    "embed_url": null,
+    "seek_mode": "local",
+    "poster_path": "previews/a9ad9bca39c45f63-r1-ff8e3a2b-poster.jpg",
+    "contact_sheet_path": "previews/a9ad9bca39c45f63-r1-ff8e3a2b-sheet.jpg",
+    "gif_path": "previews/a9ad9bca39c45f63-r1-ff8e3a2b.gif",
+    "frame_times_s": [
+      0.0
+    ],
+    "sheet_grid": [
+      1,
+      1
+    ],
+    "sheet_labels": false,
+    "config": {
+      "scope": "broll",
+      "mode": "gif",
+      "width": 360,
+      "fps": 4,
+      "colors": 32,
+      "max_mb": 5,
+      "max_seconds": 10,
+      "frames": 1,
+      "scan_max_seconds": 900
+    },
+    "warning": null,
+    "gif_bytes": 2802,
+    "scope": "broll"
+  },
+  "segment": {
+    "start_s": 0.0,
+    "end_s": 2.0,
+    "revision": 1
+  },
+  "rights": {
+    "status": "unknown",
+    "license_name": null,
+    "license_url": null,
+    "evidence": [],
+    "attribution": null
+  },
+  "acquisition": {
+    "status": "available",
+    "method": "local",
+    "evidence": []
+  },
+  "approval": {
+    "status": "pending",
+    "by": null,
+    "at": null,
+    "revision": null
+  },
+  "output": {
+    "path": null,
+    "sha256": null,
+    "verified": false
+  },
+  "state": "awaiting_approval",
+  "errors": [],
+  "local_path": "<PROJECT>/material/coador.mp4",
+  "local_sha256": "1c1b377f3812a279053d72bd94b0ebb2205cf57f9c240d26a15a47237f41a42f",
+  "asset_type": "video",
+  "shot": "c03-a",
+  "format": {
+    "target": "reels",
+    "source_width": 90,
+    "source_height": 160,
+    "fit": "matches",
+    "transform": "preserve_native"
+  },
+  "preview_scope": "broll",
+  "review": {
+    "state": "changes",
+    "comment": "Começa um segundo depois, quando a água já está caindo.",
+    "suggestion": "",
+    "by": "reviewer",
+    "at": "2026-12-27T09:18:12.542436+00:00",
+    "signature": "82a861e7f351fcbb3270312570698109a3a57699cbcdca468db366dbacd438a8"
+  }
+}

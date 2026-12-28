@@ -1,0 +1,124 @@
+{
+  "schema_version": 1,
+  "id": "local:bbdecd2f2fecf3f0:shot:c02",
+  "provider": "local",
+  "source_id": "bbdecd2f2fecf3f0",
+  "source_url": null,
+  "title": "Cápsulas usadas na pia",
+  "creator": {
+    "name": "Equipe do canal",
+    "url": null
+  },
+  "query": null,
+  "collected_at": "2026-12-27T09:18:05.480047+00:00",
+  "match": {
+    "kind": "literal",
+    "reason": "Mostra o lixo de verdade, sem encenação."
+  },
+  "media": {
+    "duration_s": 3.0,
+    "width": 90,
+    "height": 160,
+    "fps": 10.0,
+    "kind": "video"
+  },
+  "preview": {
+    "embed_url": null,
+    "seek_mode": "local",
+    "poster_path": "previews/82fc285e233db56b-r1-ff8e3a2b-poster.jpg",
+    "contact_sheet_path": "previews/82fc285e233db56b-r1-ff8e3a2b-sheet.jpg",
+    "gif_path": "previews/82fc285e233db56b-r1-ff8e3a2b.gif",
+    "frame_times_s": [
+      0.5
+    ],
+    "sheet_grid": [
+      1,
+      1
+    ],
+    "sheet_labels": false,
+    "config": {
+      "scope": "broll",
+      "mode": "gif",
+      "width": 360,
+      "fps": 4,
+      "colors": 32,
+      "max_mb": 5,
+      "max_seconds": 10,
+      "frames": 1,
+      "scan_max_seconds": 900
+    },
+    "warning": null,
+    "gif_bytes": 2880,
+    "scope": "broll"
+  },
+  "segment": {
+    "start_s": 0.5,
+    "end_s": 2.5,
+    "revision": 1
+  },
+  "rights": {
+    "status": "permitted",
+    "license_name": null,
+    "license_url": null,
+    "evidence": [
+      "Declaração do usuário reviewer A: Gravei este material e autorizo o uso neste vídeo."
+    ],
+    "attribution": null,
+    "basis": "user_declaration",
+    "responsible_person": "reviewer A",
+    "declaration_channel": "chat"
+  },
+  "acquisition": {
+    "status": "available",
+    "method": "local",
+    "evidence": []
+  },
+  "approval": {
+    "status": "approved",
+    "by": "reviewer",
+    "at": "2026-12-27T09:18:12.542295+00:00",
+    "revision": 1,
+    "channel": "storyboard",
+    "statement": null,
+    "signature": "9f65f5fed557999d062094657ebcae79a5600d3dca7c9fd335f090cbdcda0f05"
+  },
+  "output": {
+    "path": "clips/82fc285e233db56b-r1.mp4",
+    "sha256": "ca16e7c713a29d6ae7f9bac824a0860ede37a955cf7cba20e8c0a798cfad73f0",
+    "verified": true
+  },
+  "state": "verified",
+  "errors": [],
+  "local_path": "<PROJECT>/material/capsulas.mp4",
+  "local_sha256": "bbdecd2f2fecf3f0a01e6238d060da146190be45369cafe70482901d4f54f181",
+  "asset_type": "video",
+  "shot": "c02",
+  "format": {
+    "target": "reels",
+    "source_width": 90,
+    "source_height": 160,
+    "fit": "matches",
+    "transform": "preserve_native"
+  },
+  "preview_scope": "broll",
+  "narration": "Cada cápsula custa caro e vira lixo em trinta segundos.",
+  "review": {
+    "state": "approved",
+    "comment": "",
+    "suggestion": "",
+    "by": "reviewer",
+    "at": "2026-12-27T09:18:12.542252+00:00",
+    "signature": "9f65f5fed557999d062094657ebcae79a5600d3dca7c9fd335f090cbdcda0f05"
+  },
+  "output_media": {
+    "duration_s": 2.0,
+    "width": 90,
+    "height": 160,
+    "fps": 10.0
+  },
+  "delivery": {
+    "path": "entrega/01-c02-capsulas-de-cafe-usadas-numa-pia/01-c02-capsulas-de-cafe-usadas-numa-pia.mp4",
+    "method": "hardlink",
+    "sheet_sha256": "92eb696b12fa7b340e403bc621eba97464fa1dde10a5c4b411f2e50c9712b0d8"
+  }
+}

@@ -8,8 +8,8 @@ tags: [get-brolls]
 
 # GET B-ROLLS — Claude Code
 
-- **Comece pelo índice**: [AGENTS.md](AGENTS.md) é o hub central do repositório — mapa dos arquivos, instalação por agente e regras de manutenção.
-- **Dados privados e relato técnico** (o que não entra no repositório, em issues ou em PRs): [AGENTS.md](AGENTS.md#dependências-e-arquivos-privados).
-- **Operar a skill** (coletar B-rolls, prévias, revisão, entrega): o contrato de operação é [SKILL.md](SKILL.md). Instalado como plugin do Claude Code, a skill descoberta é o espelho [skills/get-brolls/SKILL.md](skills/get-brolls/SKILL.md).
+- **Start with the index**: [AGENTS.md](AGENTS.md) is the central hub of the repository: file map, installation per agent and maintenance rules.
+- **Private data and technical reports** (what does not go into the repository, issues or PRs): [AGENTS.md](AGENTS.md#dependencies-and-private-files).
+- **Operating the skill** (collecting B-roll, previews, review, delivery): the operating contract is [SKILL.md](SKILL.md). Installed as a Claude Code plugin, the skill it discovers is the mirror [skills/get-brolls/SKILL.md](skills/get-brolls/SKILL.md).
 
-Não duplique instruções aqui: este arquivo apenas roteia. Guia operacional ([GUIDE.md](docs/GUIDE.md)), qualidade ([QUALITY.md](docs/QUALITY.md)) e os demais destinos estão indexados no hub.
+Do not duplicate instructions here: this file only routes. The operational guide ([GUIDE.md](docs/GUIDE.md)), quality ([QUALITY.md](docs/QUALITY.md)) and the other destinations are indexed in the hub.

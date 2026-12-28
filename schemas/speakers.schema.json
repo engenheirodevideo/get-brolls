@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "getbrolls analysis speakers v1",
-  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.5/schemas/speakers.schema.json",
-  "description": "analysis/media/<media_id>/speakers.json: quem fala quando. Todo turns[].speaker existe em speakers[].id (conferido em código). Schema mínimo, sem producer. Objetos abertos: campo novo opcional entra fora de required e o leitor ignora chave desconhecida; remover, renomear ou mudar o significado de um campo sobe o N de schema. Leitor recusa N maior do que conhece.",
+  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.6/schemas/speakers.schema.json",
+  "description": "analysis/media/<media_id>/speakers.json: who speaks when. Every turns[].speaker exists in speakers[].id (checked in code). Minimal schema, without producer. Open objects: a new optional field goes outside required and the reader ignores an unknown key; removing, renaming or changing the meaning of a field raises the N of schema. A reader refuses an N higher than the one it knows.",
   "type": "object",
   "required": [
     "schema",
@@ -21,7 +21,7 @@
     "media_id": {
       "type": "string",
       "pattern": "^[0-9a-f]{16}$",
-      "description": "Primeiros 16 hex do sha256 dos bytes da mídia (o asset_id do contrato de ingest externo tem a mesma derivação)."
+      "description": "First 16 hex digits of the sha256 of the media bytes (the asset_id of the external ingestion contract is derived in the same way)."
     },
     "status": {
       "enum": [
@@ -33,7 +33,7 @@
         "not_run_by_this_script",
         "no_speech"
       ],
-      "description": "Estado do componente. unavailable, failed, blocked e not_run_by_this_script exigem reason (conferido em código)."
+      "description": "State of the component. unavailable, failed, blocked and not_run_by_this_script require reason (checked in code)."
     },
     "reason": {
       "type": [
@@ -68,7 +68,7 @@
               "null"
             ],
             "maxLength": 200,
-            "description": "Rótulo dado por uma pessoa; nunca um nome real inferido."
+            "description": "Label given by a person; never an inferred real name."
           }
         }
       }
@@ -90,12 +90,12 @@
           "start": {
             "type": "number",
             "minimum": 0,
-            "description": "Segundos (time_unit s), número finito (NaN e infinito recusados em código)."
+            "description": "Seconds (time_unit s), a finite number (NaN and infinity are refused in code)."
           },
           "end": {
             "type": "number",
             "minimum": 0,
-            "description": "Segundos (time_unit s), número finito (NaN e infinito recusados em código)."
+            "description": "Seconds (time_unit s), a finite number (NaN and infinity are refused in code)."
           }
         }
       }

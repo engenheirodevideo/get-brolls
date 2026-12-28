@@ -1,5 +1,7 @@
-# getbrolls data manifest, formato 1: um arquivo por linha, relativo a _data/
+# getbrolls data manifest, format 1: one file per line, relative to _data/
 assets/brand-logo.png
+assets/playwright/package-lock.json
+assets/playwright/package.json
 assets/review.css
 assets/review.js
 assets/storyboard.css
@@ -7,8 +9,6 @@ assets/storyboard.js
 docs/BRIEF.md
 docs/RULES.md
 examples/plans/reels.plan.json
-package-lock.json
-package.json
 plugins/bridges/hyperframes/README.md
 plugins/bridges/hyperframes/getbrolls-plugin.json
 plugins/bridges/hyperframes/plugin.py

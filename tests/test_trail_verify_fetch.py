@@ -32,15 +32,16 @@ from _media import skip_unless_ffmpeg, synth_image, synth_video
 
 # import side effect: inserts scripts/ into sys.path
 from _paths import ROOT  # noqa: F401  # pylint: disable=unused-import
+from _posix import skip_unless_modes
 
 from getbrolls import cli, fetch_commands, http, providers
 from getbrolls.errors import PrerequisiteError
-from getbrolls.ledger import Ledger
+from getbrolls.ledger import Ledger, digest
 from getbrolls.models import approve, candidate, id_stem, set_segment
 from getbrolls.runtime import OperationError, exit_code_for
 
-EVIDENCE = "Material próprio de teste sintético."
-APPROVAL_STATEMENT = "Aprovo este trecho para o vídeo."
+EVIDENCE = "Own synthetic test material."
+APPROVAL_STATEMENT = "I approve this shot for the video."
 
 
 def _project(tmp, duration=3):
@@ -96,8 +97,9 @@ class VerifyTamperTests(unittest.TestCase):
 
             error = run_cli("verify", project=root, expect=1)
             self.assertEqual(error["error_code"], "INVALID_DATA")
-            self.assertIn("Arquivo alterado após coleta", error["message"])
-            self.assertIn(cid, error["message"])
+            self.assertIn(f"File changed after collection: {cid}", error["message"])
+            log = (root / "brolls" / "getbrolls.log").read_text(encoding="utf-8")
+            self.assertRegex(log, r"event=verify candidate=\S+ result=mismatch")
 
             # A failed re-check clears the stale `verified: True` before raising, so a
             # later `deliver` cannot ship the tampered clip claiming it is still good.
@@ -109,16 +111,18 @@ class VerifyTamperTests(unittest.TestCase):
     def test_a_deleted_output_file_fails_distinctly_from_a_byte_tamper(self):
         with tempfile.TemporaryDirectory() as tmp:
             root, src = _project(tmp)
-            cid, _base, out = _collected_candidate(root, src)
+            cid, base, out = _collected_candidate(root, src)
             clip = root / "brolls" / out["output"]["path"]
             clip.unlink()
 
             error = run_cli("verify", project=root, expect=1)
             self.assertEqual(error["error_code"], "INVALID_DATA")
-            # A missing file fails inside ffprobe (probe() runs before the sha comparison),
-            # so the message names the tool and the path, not the tamper wording.
-            self.assertNotIn("Arquivo alterado após coleta", error["message"])
-            self.assertIn("ffprobe", error["message"])
+            # A missing file is noticed before any tool runs: the message says so and names the
+            # step that brings the clip back, not the tamper wording and not the text of ffprobe.
+            self.assertNotIn("File changed after collection", error["message"])
+            self.assertIn("is missing", error["message"])
+            self.assertNotIn("ffprobe", error["message"])
+            self.assertIn(f"`fetch --candidate {cid}`", error["message"])
             # Compare by file name: on Windows `tempfile` may hand out the 8.3 short form of the
             # folder while the tool reports the long one, so the full path text can differ.
             self.assertIn(clip.name, error["message"])
@@ -126,6 +130,43 @@ class VerifyTamperTests(unittest.TestCase):
             # Same reset as the byte-tamper case: a missing file cannot stay verified=True.
             item = _item(root, cid)
             self.assertFalse(item["output"]["verified"])
+            # The message offers `fetch`: it collects the same cut again.
+            self.assertTrue(run_cli("fetch", *base)["output"]["verified"])
+            self.assertTrue(clip.is_file())
+
+    def test_a_clip_that_does_not_play_is_named_and_can_be_collected_again(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root, src = _project(tmp)
+            cid, base, out = _collected_candidate(root, src)
+            clip = root / "brolls" / out["output"]["path"]
+            clip.chmod(0o600)
+            clip.write_bytes(clip.read_bytes()[:900])
+            manifest = root / "brolls/manifest.json"
+            text = manifest.read_text(encoding="utf-8")
+            manifest.write_text(text.replace(out["output"]["sha256"], digest(clip)), encoding="utf-8")
+
+            error = run_cli("verify", project=root, expect=1)
+            self.assertIn("does not play to its end", error["message"])
+            self.assertIn(clip.name, error["message"])
+            self.assertIn(cid, error["message"])
+            for word in ("stderr", "doctor", "moov"):
+                self.assertNotIn(word, error["message"])
+            clip.rename(root / "broken.mp4")
+            self.assertTrue(run_cli("fetch", *base)["output"]["verified"])
+
+    @skip_unless_modes
+    def test_a_clip_that_nobody_can_read_stays_verified(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root, src = _project(tmp)
+            cid, _base, out = _collected_candidate(root, src)
+            clip = root / "brolls" / out["output"]["path"]
+            clip.chmod(0)
+            error = run_cli("verify", project=root, expect=1)
+            clip.chmod(0o400)
+            self.assertEqual("IO_ERROR", error["error_code"])
+            self.assertIn("permission denied", error["message"])
+            self.assertTrue(_item(root, cid)["output"]["verified"])
+            self.assertEqual(1, run_cli("verify", project=root)["count"])
 
     def test_verify_with_nothing_collected_yet_reports_zero_and_does_not_fail(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -134,16 +175,18 @@ class VerifyTamperTests(unittest.TestCase):
             result = run_cli("verify", project=root)
             self.assertEqual(result["count"], 0)
             self.assertEqual(result["verified"], [])
+            self.assertIn("Nothing was collected yet", result["summary"]["line"])
+            self.assertNotIn("intact", result["summary"]["line"])
 
     def test_verify_without_ffprobe_keeps_every_clip_verified(self):
-        """Faltar a ferramenta não é defeito do clipe; nada do manifesto muda."""
+        """A missing tool is not a defect of the clip; nothing in the manifest changes."""
         with tempfile.TemporaryDirectory() as tmp:
             root, src = _project(tmp)
             cid, _base, out = _collected_candidate(root, src)
             self.assertTrue(out["output"]["verified"])
             events = (root / "brolls" / "events.jsonl").read_bytes()
             with (
-                patch.object(fetch_commands, "probe", side_effect=PrerequisiteError("ffprobe não encontrado.")),
+                patch.object(fetch_commands, "probe", side_effect=PrerequisiteError("ffprobe not found.")),
                 self.assertRaises(OperationError) as ctx,
             ):
                 cli.main(["verify", "--project", str(root)])
@@ -187,7 +230,7 @@ class StaleApprovalTests(unittest.TestCase):
 
             refused = run_cli("fetch", *base, expect=1)
             self.assertEqual(refused["error_code"], "INVALID_DATA")
-            self.assertIn("Aprovação humana ausente ou inválida", refused["message"])
+            self.assertIn("There is no valid human approval", refused["message"])
             still_nothing = _item(root, cid)
             self.assertIsNone(still_nothing["output"]["path"])
 
@@ -220,7 +263,7 @@ class StaleApprovalTests(unittest.TestCase):
 
             refused = run_cli("fetch", *base, expect=1)
             self.assertEqual(refused["error_code"], "INVALID_DATA")
-            self.assertIn("Aprovação humana ausente ou inválida", refused["message"])
+            self.assertIn("There is no valid human approval", refused["message"])
 
 
 class FetchSizeCapTests(unittest.TestCase):
@@ -274,7 +317,7 @@ class FetchSizeCapTests(unittest.TestCase):
                 cli.main(["fetch", "--candidate", c["id"], "--project", str(root)])
 
             self.assertEqual(ctx.exception.payload["error_code"], "INVALID_DATA")
-            self.assertIn("excede limite de download", ctx.exception.payload["message"])
+            self.assertIn("over the download limit", ctx.exception.payload["message"])
             self.assertIn("700.0 MB", ctx.exception.payload["message"])
 
             item = _item(root, c["id"])
@@ -283,7 +326,7 @@ class FetchSizeCapTests(unittest.TestCase):
 
 
 class _BytesResponse:
-    """Resposta HTTP falsa que entrega `data` inteiro, com Content-Length certo."""
+    """Fake HTTP response that returns the whole `data`, with the right Content-Length."""
 
     def __init__(self, data):
         self.headers = {"Content-Length": str(len(data))}
@@ -310,7 +353,7 @@ class _BytesOpener:
 
 
 def _remote_approved(root, duration=3.0):
-    """Candidato remoto (`https`) aprovado e liberado, pronto para `fetch`."""
+    """Remote candidate (`https`), approved and permitted, ready for `fetch`."""
     ledger = Ledger(root)
     c = candidate("commons", "12345", "Synthetic remote", "https://commons.wikimedia.org/wiki/File:x.mp4")
     c["media_url"] = "https://commons.wikimedia.org/x.mp4"
@@ -327,7 +370,7 @@ def _remote_approved(root, duration=3.0):
 
 @contextlib.contextmanager
 def _fail_after_fetch_journal(failure):
-    """Levanta `failure` no meio dos snapshots do save do `fetch`, com o journal já no disco."""
+    """Raise `failure` in the middle of the snapshots of the `fetch` save, with the journal already on disk."""
     real_save_many, real_finish = Ledger.save_many, Ledger._finish_transaction
     armed = []
 
@@ -346,15 +389,15 @@ def _fail_after_fetch_journal(failure):
 
 @skip_unless_ffmpeg
 class FetchDownloadLeftoverTests(unittest.TestCase):
-    """O que um `fetch` morto no meio deixa para trás não pode travar o seguinte."""
+    """What a `fetch` killed halfway leaves behind must not block the next one."""
 
     def test_fetch_ignores_a_stale_part_from_a_killed_download(self):
         with tempfile.TemporaryDirectory() as tmp:
             root, src = _project(tmp)
             c = _remote_approved(root)
-            # SIGTERM no meio do download: o `.part` fica em previews/.
+            # SIGTERM in the middle of the download: the `.part` stays in previews/.
             stale = root / "brolls" / "previews" / ("download-" + id_stem(c["id"]) + ".part")
-            stale.write_bytes(b"metade de um download")
+            stale.write_bytes(b"half of a download")
             with (
                 patch.object(providers, "refresh", return_value={**c, "media_url": c["media_url"]}),
                 patch.object(http, "_opener", return_value=_BytesOpener(src.read_bytes())),
@@ -366,7 +409,7 @@ class FetchDownloadLeftoverTests(unittest.TestCase):
             self.assertFalse(stale.exists())
 
     def test_interrupted_fetch_leaves_no_orphan_clip(self):
-        """Ctrl+C entre o corte e o journal não deixa clipe que o manifesto não conhece."""
+        """Ctrl+C between the cut and the journal leaves no clip that the manifest does not know."""
         with tempfile.TemporaryDirectory() as tmp:
             root, src = _project(tmp, duration=4)
             cid = run_cli("resolve", "--file", src, project=root)["id"]
@@ -395,7 +438,7 @@ class FetchDownloadLeftoverTests(unittest.TestCase):
     def test_interrupted_image_fetch_leaves_no_orphan_clip(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            src = root / "imagem.png"
+            src = root / "image.png"
             synth_image(src)
             cid = run_cli("resolve", "--file", src, project=root)["id"]
             base = ["--candidate", cid, "--project", str(root)]
@@ -418,7 +461,7 @@ class FetchDownloadLeftoverTests(unittest.TestCase):
             self.assertEqual([Path(out["output"]["path"]).name], sorted(path.name for path in clips.iterdir()))
 
     def test_fetch_interrupted_after_the_journal_keeps_the_clip(self):
-        """Journal já no disco: a recuperação registra o corte, então o corte fica com o nome final."""
+        """Journal already on disk: the recovery records the cut, so the cut keeps its final name."""
         failures = {
             "ctrl_c": KeyboardInterrupt,
             "disk_full": OSError(errno.ENOSPC, "No space left on device"),
@@ -433,7 +476,7 @@ class FetchDownloadLeftoverTests(unittest.TestCase):
                 with _fail_after_fetch_journal(failure), self.assertRaises(OperationError):
                     cli.main(["fetch", *base])
                 self.assertTrue((root / "brolls" / ".pending-transaction.json").exists())
-                Ledger(root)  # o próximo comando que grava conclui o journal
+                Ledger(root)  # the next command that writes completes the journal
                 item = _item(root, cid)
                 self.assertTrue(item["output"]["verified"])
                 self.assertTrue((root / "brolls" / item["output"]["path"]).is_file())
@@ -444,7 +487,7 @@ class FetchDownloadLeftoverTests(unittest.TestCase):
                 self.assertEqual(1, run_cli("verify", project=root)["count"])
 
     def test_fetch_drops_the_staged_leftover_of_a_killed_fetch(self):
-        """SIGKILL entre o corte e o journal: o provisório fica, e o `fetch` seguinte o descarta."""
+        """SIGKILL between the cut and the journal: the staged file stays, and the next `fetch` drops it."""
         with tempfile.TemporaryDirectory() as tmp:
             root, src = _project(tmp)
             cid = run_cli("resolve", "--file", src, project=root)["id"]
@@ -454,7 +497,7 @@ class FetchDownloadLeftoverTests(unittest.TestCase):
             c = _item(root, cid)
             clips = root / "brolls" / "clips"
             leftover = clips / f"{id_stem(cid)}-r{c['segment']['revision']}.staged.mp4"
-            leftover.write_bytes(b"corte pela metade")
+            leftover.write_bytes(b"half of a cut")
             out = run_cli("fetch", *base)
             self.assertEqual([Path(out["output"]["path"]).name], sorted(path.name for path in clips.iterdir()))
             self.assertEqual(1, run_cli("verify", project=root)["count"])

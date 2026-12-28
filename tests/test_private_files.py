@@ -1,14 +1,14 @@
-"""Arquivos e pastas "privados" (0600/0700 no POSIX) ganham a ACL equivalente no Windows.
+"""Files and folders that are "private" (0600/0700 on POSIX) get the equivalent ACL on Windows.
 
-`private_files.make_private(path)` roda `%SystemRoot%\\System32\\icacls.exe <caminho> /grant:r *S-1-3-4:(F)
-*S-1-5-18:(F) *S-1-5-32-544:(F) /inheritance:r /L` (pasta: `(OI)(CI)(F)`) e, depois dela, `icacls <pasta>
-/restore <arquivo> /L`, que grava a DACL inteira em SDDL: só o dono (OWNER RIGHTS), SYSTEM e Administradores,
-o mesmo que o CPython dá a `os.mkdir(caminho, 0o700)`, por SID e nunca por nome, sem a entrada explícita de
-quem criou o arquivo. Listas de argumentos, sem shell, e nada no POSIX, onde o `chmod` já rodou. O ramo do
-Windows roda aqui em qualquer sistema com `private_files._is_windows` ligado e `private_files._run_icacls` trocado
-por um gravador: o argv é conferido letra por letra. Uma falha vira uma linha `event=op` com `outcome=error` (o
-esquema de sempre, sem código novo) e nunca derruba o comando. O teste de verdade (`RealWindowsAclTests`) só
-roda no Windows e lê a ACL de volta em SDDL com `icacls /save`.
+`private_files.make_private(path)` runs `%SystemRoot%\\System32\\icacls.exe <path> /grant:r *S-1-3-4:(F)
+*S-1-5-18:(F) *S-1-5-32-544:(F) /inheritance:r /L` (folder: `(OI)(CI)(F)`) and, after it, `icacls <folder>
+/restore <file> /L`, which writes the whole DACL in SDDL: only the owner (OWNER RIGHTS), SYSTEM and Administrators,
+the same as CPython gives `os.mkdir(path, 0o700)`, by SID and never by name, without the explicit entry of
+whoever created the file. Lists of arguments, no shell, and nothing on POSIX, where `chmod` already ran. The Windows
+branch runs here on any system with `private_files._is_windows` turned on and `private_files._run_icacls` replaced
+with a recorder: the argv is checked letter by letter. A failure becomes one `event=op` line with `outcome=error`
+(the usual schema, with no new code) and never breaks the command. The real test (`RealWindowsAclTests`) only
+runs on Windows and reads the ACL back in SDDL with `icacls /save`.
 """
 
 import ast
@@ -28,10 +28,22 @@ import uuid
 from pathlib import Path
 from unittest import mock
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
-import _paths as _test_paths  # noqa: F401  (efeito de import: põe scripts/ no sys.path)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+import _paths as _test_paths  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
-from getbrolls import acquisition, effects, effects_salt, http, library, logs, private_files, profile, queue, serve
+from getbrolls import (
+    acquisition,
+    effects,
+    effects_salt,
+    http,
+    library,
+    logs,
+    private_files,
+    profile,
+    queue,
+    saved_decisions,
+    serve,
+)
 from getbrolls.sdk import safe_copy
 
 # pylint: disable=protected-access
@@ -41,7 +53,7 @@ PACKAGE = ROOT / "scripts" / "getbrolls"
 
 
 def expected_argv(exe, path, rights="(F)"):
-    """O argv inteiro, escrito à mão: os três SIDs bem conhecidos, a concessão antes de `/inheritance:r`, `/L`."""
+    """The whole argv, written by hand: the three well-known SIDs, the grant before `/inheritance:r`, `/L`."""
     return [
         exe,
         str(path),
@@ -55,7 +67,7 @@ def expected_argv(exe, path, rights="(F)"):
 
 
 class Recorder:
-    """Faz as vezes de `logs.event`: guarda os campos de cada chamada."""
+    """Stands in for `logs.event`: keeps the fields of each call."""
 
     def __init__(self):
         self.calls = []
@@ -72,7 +84,7 @@ def _finished(returncode=0):
 
 
 class WindowsCase(unittest.TestCase):
-    """O Windows simulado: `_is_windows` ligado, `_run_icacls` gravado, um `SystemRoot` com `icacls.exe`."""
+    """The simulated Windows: `_is_windows` on, `_run_icacls` recorded, a `SystemRoot` with `icacls.exe`."""
 
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="gb-private-")).resolve()
@@ -82,9 +94,9 @@ class WindowsCase(unittest.TestCase):
         self.exe = str(Path(system_root, "System32", "icacls.exe"))
         Path(self.exe).write_bytes(b"")
         self.recorder = Recorder()
-        # O tamanho de cada caminho na hora do `icacls`: a ACL chega antes do primeiro byte.
+        # The size of each path at the time of `icacls`: the ACL comes before the first byte.
         self.sizes = {}
-        # `(argv, bytes do arquivo que /restore lê)`, guardados na hora da chamada: o arquivo some depois dela.
+        # `(argv, bytes of the file that /restore reads)`, kept at the time of the call: the file is gone after it.
         self.restored = []
         self.icacls = mock.MagicMock(side_effect=self._icacls)
         stack = contextlib.ExitStack()
@@ -94,7 +106,7 @@ class WindowsCase(unittest.TestCase):
         stack.enter_context(mock.patch.object(logs, "event", self.recorder))
         stack.enter_context(mock.patch.object(effects._logger, "isEnabledFor", return_value=True))
         stack.enter_context(mock.patch.dict(logs._state, {"project": None, "command": None}))
-        # A pasta temporária do perfil, onde nasce o texto do `/restore` (nunca a do `TEMP`).
+        # The temporary folder of the profile, where the text of `/restore` is created (never the one in `TEMP`).
         (self.local / "Temp").mkdir(parents=True)
         self.environ = stack.enter_context(
             mock.patch.dict(os.environ, {"SYSTEMROOT": str(system_root), "LOCALAPPDATA": str(self.local)})
@@ -102,7 +114,7 @@ class WindowsCase(unittest.TestCase):
 
     @property
     def local(self):
-        """`%LOCALAPPDATA%` do Windows simulado."""
+        """`%LOCALAPPDATA%` of the simulated Windows."""
         return self.tmp / "AppData" / "Local"
 
     def _icacls(self, argv, **_kwargs):
@@ -117,15 +129,15 @@ class WindowsCase(unittest.TestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def calls(self):
-        """Todo argv pedido ao `icacls`, na ordem: a concessão e o `/restore` de cada objeto."""
+        """Every argv asked of `icacls`, in order: the grant and the `/restore` of each object."""
         return [call.args[0] for call in self.icacls.call_args_list]
 
     def argvs(self):
-        """Só as concessões (`/grant:r`), na ordem."""
+        """Only the grants (`/grant:r`), in order."""
         return [argv for argv in self.calls() if "/grant:r" in argv]
 
     def granted(self, path):
-        """Quantas vezes o `icacls` foi pedido para exatamente `path`."""
+        """How many times `icacls` was asked for exactly `path`."""
         return sum(1 for argv in self.argvs() if argv[1] == str(path))
 
     def assert_one_grant(self, path, rights="(F)"):
@@ -133,7 +145,7 @@ class WindowsCase(unittest.TestCase):
         self.assertEqual(found, [expected_argv(self.exe, path, rights)])
 
     def assert_empty_when_granted(self, path):
-        """O arquivo ainda estava vazio quando a ACL chegou: nenhum conteúdo antes dela."""
+        """The file was still empty when the ACL came: no content before it."""
         self.assertEqual(self.sizes[str(path)], 0)
 
 
@@ -173,7 +185,7 @@ class ArgvTests(WindowsCase):
     def test_the_account_never_comes_from_the_environment(self):
         path = self.tmp / "a"
         path.write_text("", encoding="utf-8")
-        for env in ({}, {"USERNAME": "/deny", "USERDOMAIN": "x(y)"}, {"USERNAME": "reviewer", "USERDOMAIN": "CASA"}):
+        for env in ({}, {"USERNAME": "/deny", "USERDOMAIN": "x(y)"}, {"USERNAME": "reviewer", "USERDOMAIN": "HOME"}):
             with self.subTest(env=env), mock.patch.dict(os.environ, env):
                 for name in ("USERNAME", "USERDOMAIN"):
                     if name not in env:
@@ -202,14 +214,14 @@ class ArgvTests(WindowsCase):
         self.assertEqual(self.argvs(), [expected_argv(default, path)])
 
     def test_a_path_with_spaces_stays_one_argument(self):
-        folder = self.tmp / "Pasta com espaço"
+        folder = self.tmp / "Folder with spaces"
         folder.mkdir()
         private_files.make_private(folder)
         self.assertEqual(self.argvs()[0][1], str(folder))
 
     def test_a_mock_of_subprocess_run_never_sees_the_call(self):
-        """`make_private` não chama `subprocess.run` nem `effects.run` pelo atributo: um mock deles, que conta
-        as chamadas, não vê o `icacls` (o `Popen` fica com `BoundRunTests`, que roda o executor de verdade)."""
+        """`make_private` does not call `subprocess.run` or `effects.run` through the attribute: a mock of them, which
+        counts the calls, does not see `icacls` (`Popen` is left to `BoundRunTests`, which runs the real runner)."""
         path = self.tmp / "a"
         path.write_text("", encoding="utf-8")
         with (
@@ -325,7 +337,7 @@ class LoggingTests(WindowsCase):
 
 
 class PosixTests(unittest.TestCase):
-    """Onde o `chmod` já rodou, o helper não faz nada: nem processo, nem linha de log."""
+    """Where `chmod` already ran, the helper does nothing: no process and no log line."""
 
     def test_it_is_a_true_no_op_off_windows(self):
         folder = Path(tempfile.mkdtemp(prefix="gb-private-"))
@@ -401,7 +413,7 @@ class BoundRunTests(unittest.TestCase):
 
 
 class SitesTests(WindowsCase):
-    """Cada lugar que pede 0600/0700 passa pelo helper, na criação, no Windows simulado."""
+    """Each place that asks for 0600/0700 goes through the helper, on creation, on the simulated Windows."""
 
     def test_ensure_private_file_applies_it_to_a_new_file_only(self):
         path = self.tmp / "diagnostics.jsonl"
@@ -490,7 +502,7 @@ class SitesTests(WindowsCase):
         self.icacls.side_effect = KeyboardInterrupt
         with self.assertRaises(KeyboardInterrupt):
             serve.save_review(self.tmp, {"decisions": []})
-        self.assertEqual(list((self.tmp / serve.REVIEWS_DIR).iterdir()), [])
+        self.assertEqual(list((self.tmp / saved_decisions.REVIEWS_DIR).iterdir()), [])
 
     def test_a_copy_that_asks_for_a_private_mode_is_covered_and_a_public_one_is_not(self):
         source = self.tmp / "source.bin"
@@ -610,8 +622,8 @@ class SitesTests(WindowsCase):
         self.assertEqual(self.granted(home), 0)
 
 
-# Funções que pedem um modo restrito sem terem nada a proteger: arquivo de prova apagado na hora ou trava
-# sem conteúdo.
+# Functions that ask for a restricted mode with nothing to protect: a probe file removed at once or a lock
+# with no content.
 EXEMPT = {
     ("effects.py", "_accepts_a_file"): "probe file removed at once",
     ("library.py", "_create_lock"): "empty O_EXCL lock file with no content",
@@ -621,7 +633,7 @@ PRIVATE = (0o600, 0o700)
 
 
 class EveryPrivateSiteTests(unittest.TestCase):
-    """Quem pede 0600/0700 no código do pacote tem de passar pelo helper (ou dizer por que não)."""
+    """Whatever asks for 0600/0700 in the code of the package must go through the helper (or say why not)."""
 
     def _functions(self, tree):
         for node in ast.walk(tree):
@@ -629,7 +641,7 @@ class EveryPrivateSiteTests(unittest.TestCase):
                 yield node
 
     def _calls(self, function):
-        """As chamadas do corpo da função, sem entrar nas funções aninhadas."""
+        """The calls in the body of the function, without going into nested functions."""
         stack = list(function.body)
         while stack:
             node = stack.pop()
@@ -652,12 +664,12 @@ class EveryPrivateSiteTests(unittest.TestCase):
         return isinstance(func, ast.Attribute) and func.attr == "mkdir" and getattr(func.value, "id", "") == "effects"
 
     def _asks_for_a_private_mode(self, call):
-        """`os.open(..., 0o600)`, `x.chmod(0o600|0o700)`, `touch`, `mkstemp` ou um `mkdir(..., mode=0o700)`."""
+        """`os.open(..., 0o600)`, `x.chmod(0o600|0o700)`, `touch`, `mkstemp` or a `mkdir(..., mode=0o700)`."""
         names = {"open", "chmod", "fchmod", "mkstemp", "touch", "mkdir"}
         return self._has_private_literal(call) and self._name(call) in names
 
     def _covers(self, call):
-        """`make_private` e amigos, ou o `effects.mkdir` com modo restrito (ele aplica a ACL na criação)."""
+        """`make_private` and its kin, or `effects.mkdir` with a restricted mode (it applies the ACL on creation)."""
         if self._is_effects_mkdir(call):
             return self._has_private_literal(call)
         return self._name(call) in COVERED_BY
@@ -674,7 +686,7 @@ class EveryPrivateSiteTests(unittest.TestCase):
                     continue
                 if not any(self._covers(call) for call in calls):
                     problems.append(f"{path.relative_to(PACKAGE)}:{function.lineno} {function.name}")
-        self.assertEqual(problems, [], "pede 0600/0700 sem chamar `make_private`")
+        self.assertEqual(problems, [], "asks for 0600/0700 without calling `make_private`")
 
     def test_the_exemptions_still_name_a_function_that_asks_for_a_private_mode(self):
         for (name, function_name), reason in EXEMPT.items():

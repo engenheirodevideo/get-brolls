@@ -14,7 +14,7 @@
  "files": {},
  "stderr": {
   "json": {
-   "error": "argumento --limit: valor int inválido: 'abc'",
+   "error": "argument --limit: invalid int value: 'abc'",
    "error_code": "USAGE_ERROR",
    "error_en": "argument --limit: invalid int value: 'abc'",
    "prog": "getbrolls library",

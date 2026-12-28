@@ -1,25 +1,25 @@
-"""`analysis/`: índice das mídias do projeto por conteúdo e os arquivos de análise de cada uma.
+"""`analysis/`: index of the project media by content, and the analysis files of each one.
 
-Cada mídia registrada ganha um `media_id` (os 16 primeiros hex do sha256 de TODOS os
-bytes) e uma pasta `analysis/media/<media_id>/` com `media.json` (do core) e os
-componentes (`transcript`, `scenes`, ...), gravados pelo core ou por plugins com
-permissão. O `analysis/index.json` liga caminho, papel, `media_id` e uma chave rápida
-(`quick_key`: tamanho, mtime em ns e sha256 de uma amostra de 1 MiB do início + 1 MiB
-do fim). A chave rápida é só cache: tamanho E mtime iguais pulam o hash completo;
-qualquer mudança em um dos dois refaz o sha256 inteiro (a amostra nunca prova que o
-conteúdo é o mesmo — uma edição no meio do arquivo fica fora dela). Quando o conteúdo
-mudou, a pasta `media/<media_id antigo>/` fica onde está e o `check` a aponta como
-órfã (`ORPHAN_MEDIA`); nada é apagado.
+Each registered media file gets a `media_id` (the first 16 hex digits of the sha256 of ALL the
+bytes) and a folder `analysis/media/<media_id>/` with `media.json` (from the core) and the
+components (`transcript`, `scenes`, ...), written by the core or by plugins with
+permission. `analysis/index.json` links path, role, `media_id` and a quick key
+(`quick_key`: size, mtime in ns and sha256 of a sample of 1 MiB from the start + 1 MiB
+from the end). The quick key is only a cache: equal size AND mtime skip the full hash;
+a change in either one calculates the whole sha256 again (the sample never proves that the
+content is the same: an edit in the middle of the file is outside it). When the content
+changed, the folder `media/<old media_id>/` stays where it is and `check` reports it as an
+orphan (`ORPHAN_MEDIA`); nothing is deleted.
 
-Regras de integridade:
+Integrity rules:
 
-- Gravação nunca segue link: desce `analysis/`, `media/` e `<media_id>/` componente
-  por componente sem seguir link (o mesmo cuidado do leitor, `analysis_contract`) e
-  troca o arquivo de uma vez (temporário + `replace`). Pasta que é link é recusada.
-- Toda gravação passa pelo validador (`analysis_contract.check_doc`) e pela trava
-  própria `analysis/.lock`, nunca pela trava do projeto: o hash completo de uma mídia
-  grande roda fora de qualquer trava, e só a troca dos arquivos fica dentro dela.
-- `media.json` é do core: só `ensure_media` o grava.
+- Writing never follows a link: it goes down `analysis/`, `media/` and `<media_id>/` part
+  by part without following a link (the same care as the reader, `analysis_contract`) and
+  replaces the file in one step (temporary file + `replace`). A folder that is a link is refused.
+- Every write goes through the validator (`analysis_contract.check_doc`) and through the
+  separate lock `analysis/.lock`, never the project lock: the full hash of a large media
+  file runs outside any lock, and only the replacement of the files happens inside it.
+- `media.json` belongs to the core: only `ensure_media` writes it.
 """
 
 import contextlib
@@ -51,12 +51,12 @@ MEDIA_DIR = "media"
 LOCK_FILE = ".lock"
 SAMPLE_BYTES = 1024 * 1024
 LOCK_WAIT_S = 2.0
-# Abaixo disso o hash é rápido e o registro não escreve progresso no stderr.
+# Below this the hash is fast and the registration writes no progress to stderr.
 PROGRESS_MIN_BYTES = 64 * 1024 * 1024
 CORE_PRODUCER = "getbrolls"
-BUSY_MESSAGE = "Outra gravação em analysis/ está em andamento; repita em instantes."
+BUSY_MESSAGE = "Another write to analysis/ is in progress. Try again in a moment."
 MEDIA_ID_RE = re.compile(r"[0-9a-f]{16}")
-# Papel inferido pela pasta; fora delas, o papel vem de `--role`.
+# Role inferred from the folder; outside these folders, the role comes from `--role`.
 ROLE_BY_FOLDER = (
     ("aroll/", "aroll"),
     ("broll/", "broll"),
@@ -64,7 +64,7 @@ ROLE_BY_FOLDER = (
     ("assets/musica/", "music"),
     ("assets/sfx/", "sfx"),
 )
-# Extensões que o `register` aceita como mídia; um `.txt` ou `.json` é recusado antes do hash.
+# Extensions that `register` accepts as media; a `.txt` or a `.json` is refused before the hash.
 MEDIA_EXTENSIONS = frozenset(
     (
         *vocab.VIDEO_EXTENSIONS,
@@ -79,7 +79,7 @@ MEDIA_EXTENSIONS = frozenset(
         ".gif",
     )
 )
-# Campos do cabeçalho que o core sempre define ao gravar um componente.
+# Header fields that the core always sets when it writes a component.
 _FORCED = ("schema", "media_id", "producer", "created", "time_unit")
 _NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
 _BINARY = getattr(os, "O_BINARY", 0)
@@ -99,9 +99,9 @@ def _version():
 
 
 def _refused(reason: str, exc: ValueError, **fields) -> ValueError:
-    """Registra a recusa (`analysis_refused`: motivo e `error_code`) e devolve `exc` para levantar.
+    """Log the refusal (`analysis_refused`: reason and `error_code`) and return `exc` to raise.
 
-    Nunca o caminho da mídia, o texto do erro nem uma chave do documento: só o motivo e contagens.
+    Never the path of the media, the text of the error or a key of the document: only the reason and counts.
     """
     logs.refusal(_log, "analysis_refused", exc, reason=reason, **fields)
     return exc
@@ -110,18 +110,20 @@ def _refused(reason: str, exc: ValueError, **fields) -> ValueError:
 def _link_refusal(rel: str) -> ValueError:
     return _refused(
         "link",
-        ValueError(f"{rel} é um link ou não é uma pasta comum; analysis/ só grava em pastas comuns do projeto."),
+        ValueError(
+            f"{rel} is a link or is not a regular folder; analysis/ only writes to regular folders of the project."
+        ),
     )
 
 
 def _contract_refusal(rel: str, problems: list[dict]) -> ValueError:
-    """O documento que ia ser gravado não passou no contrato: o código do primeiro problema vai para o log."""
+    """The document about to be written did not match the contract: the code of the first problem goes to the log."""
     return _refused(
         "contract", ValueError(_problem_text(rel, problems)), code=problems[0]["code"], problems=len(problems)
     )
 
 
-# -- gravação sem seguir link --------------------------------------------------
+# -- writing without following a link ------------------------------------------
 
 
 def _dir_fd_available() -> bool:
@@ -167,7 +169,7 @@ def _write_with_dir_fd(root: Path, parts: tuple[str, ...], data: bytes) -> None:
             finally:
                 os.close(out)
             try:
-                # `rename` do POSIX troca o destino de uma vez (e troca um link, sem segui-lo).
+                # The POSIX `rename` replaces the target in one step (and replaces a link, without following it).
                 os.rename(temp, parts[-1], src_dir_fd=fd, dst_dir_fd=fd)
             except OSError:
                 with contextlib.suppress(OSError):
@@ -188,7 +190,7 @@ def _checked_dir(path: Path, rel: str, create: bool) -> tuple[int, int]:
 
 
 def _write_by_lstat(root: Path, parts: tuple[str, ...], data: bytes) -> None:
-    """Sem `dir_fd` (Windows): `lstat` de cada pasta, gravação e conferência de identidade."""
+    """Without `dir_fd` (Windows): `lstat` of each folder, the write and an identity check."""
     with effects.op("fs.write", root.joinpath(*parts)):
         seen = []
         current = root
@@ -216,13 +218,15 @@ def _write_by_lstat(root: Path, parts: tuple[str, ...], data: bytes) -> None:
 
 
 def _write_json(project: Path, rel: str, doc: dict) -> Path:
-    """Grava `doc` em `project/rel` de uma vez, sem seguir link em nenhuma pasta do caminho."""
+    """Write `doc` to `project/rel` in one step, without following a link in any folder of the path."""
     parts = contract.relative(rel)
     data = (json.dumps(doc, ensure_ascii=False, indent=2, allow_nan=False) + "\n").encode("utf-8")
     if len(data) > contract.MAX_FILE:
         raise _refused(
             "too_large",
-            ValueError(f"{rel} passaria de {contract.MAX_FILE // (1024 * 1024)} MiB; nada foi gravado."),
+            ValueError(
+                f"{rel} would be over the limit of {contract.MAX_FILE // (1024 * 1024)} MiB; nothing was written."
+            ),
         )
     writer = _write_with_dir_fd if _dir_fd_available() else _write_by_lstat
     writer(project, parts, data)
@@ -237,7 +241,7 @@ def _ensure_analysis_dir(project: Path) -> Path:
 
 @contextlib.contextmanager
 def analysis_lock(project):
-    """Trava exclusiva `analysis/.lock` (cria `analysis/` se faltar); ocupada vira `ValueError`."""
+    """Exclusive lock `analysis/.lock` (creates `analysis/` if it is missing); a held lock becomes `ValueError`."""
     folder = _ensure_analysis_dir(_root(project))
     lock = folder / LOCK_FILE
     if files.is_link(lock):
@@ -246,16 +250,16 @@ def analysis_lock(project):
         yield
 
 
-# -- leitura -----------------------------------------------------------------
+# -- reading -----------------------------------------------------------------
 
 
 def _problem_text(rel: str, problems: list[dict]) -> str:
-    listed = "; ".join(f"{p['code']} em {p['where']}" for p in problems[:5])
-    return f"{rel} fora do contrato ({listed})"
+    listed = "; ".join(f"{p['code']} at {p['where']}" for p in problems[:5])
+    return f"{rel} does not match the contract ({listed})"
 
 
 def _read_doc(project: Path, rel: str, name: str) -> dict | None:
-    """O documento validado em `rel`, ou `None` quando o arquivo não existe; `contract.Invalid` quando não serve."""
+    """The validated document at `rel`, or `None` when the file does not exist; `contract.Invalid` when unusable."""
     try:
         doc = contract.read_json(project, rel)
     except contract.Invalid as exc:
@@ -277,9 +281,7 @@ def _read_index(project: Path) -> dict | None:
             raise _link_refusal(ANALYSIS_DIR) from None
         raise _refused(
             "index_unusable",
-            ValueError(
-                f"{rel} não dá para usar ({labels.reason(exc)}); restaure uma cópia válida ou apague o arquivo."
-            ),
+            ValueError(f"{rel} cannot be used ({labels.reason(exc)}). Restore a valid copy or delete the file."),
             code=exc.code,
         ) from None
 
@@ -296,17 +298,19 @@ def _write_index(project: Path, index: dict) -> None:
     _write_json(project, f"{ANALYSIS_DIR}/{INDEX_FILE}", index)
 
 
-# -- a mídia no disco ----------------------------------------------------------
+# -- the media on disk ---------------------------------------------------------
 
 
 def _media_file(project: Path, rel: str) -> tuple[Path, os.stat_result]:
-    """Caminho e `lstat` da mídia `rel`: relativa, dentro do projeto, arquivo comum, sem link no caminho."""
+    """Path and `lstat` of the media `rel`: relative, inside the project, a regular file, no link in the path."""
     try:
         parts = contract.relative(rel)
     except contract.Invalid:
         raise _refused(
             "bad_path",
-            ValueError(f"--path {rel!r} tem que ser relativo ao projeto, com /, sem . nem .. (ex.: aroll/c01.mp4)."),
+            ValueError(
+                f"--path {rel!r} must be relative to the project, with /, without . or .. (example: aroll/c01.mp4)."
+            ),
         ) from None
     current = project
     for name in parts:
@@ -314,20 +318,20 @@ def _media_file(project: Path, rel: str) -> tuple[Path, os.stat_result]:
         try:
             info = os.lstat(current)
         except OSError:
-            raise _refused("media_missing", ValueError(f"{rel} não existe no projeto.")) from None
+            raise _refused("media_missing", ValueError(f"{rel} does not exist in the project.")) from None
         if files.is_link(current):
             raise _refused(
                 "media_link",
-                ValueError(f"{rel} passa por um link; registre a mídia pelo caminho real, dentro do projeto."),
+                ValueError(f"{rel} goes through a link. Register the media by its real path, inside the project."),
             )
     if not stat.S_ISREG(info.st_mode):
-        raise _refused("not_regular", ValueError(f"{rel} não é um arquivo comum."))
+        raise _refused("not_regular", ValueError(f"{rel} is not a regular file."))
     if current.suffix.lower() not in MEDIA_EXTENSIONS:
         raise _refused(
             "not_media",
             ValueError(
-                f"{rel} não é um arquivo de mídia (vídeo, áudio ou imagem); analysis/ só registra mídia. "
-                f"Extensões aceitas: {', '.join(sorted(MEDIA_EXTENSIONS))}."
+                f"{rel} is not a media file (video, audio or image); analysis/ only registers media. "
+                f"Accepted extensions: {', '.join(sorted(MEDIA_EXTENSIONS))}."
             ),
         )
     return current, info
@@ -346,21 +350,21 @@ def _read_at(fd: int, offset: int, count: int) -> bytes:
 
 
 def quick_key(path: Path, info: os.stat_result, rel: str) -> dict:
-    """`{size, mtime_ns, sample_sha256}` do arquivo, lendo só a amostra (início + fim)."""
+    """`{size, mtime_ns, sample_sha256}` of the file, reading only the sample (start + end)."""
     try:
         fd = os.open(path, _READ_FLAGS)
     except OSError:
-        raise _refused("unreadable", ValueError(f"Não consegui ler {rel}.")) from None
+        raise _refused("unreadable", ValueError(f"Could not read {rel}.")) from None
     try:
         now_info = os.fstat(fd)
         if (now_info.st_dev, now_info.st_ino) != (info.st_dev, info.st_ino) or not stat.S_ISREG(now_info.st_mode):
-            raise _refused("changed_while_reading", ValueError(f"{rel} mudou durante a leitura; repita."))
+            raise _refused("changed_while_reading", ValueError(f"{rel} changed while it was being read. Try again."))
         size = now_info.st_size
         head = _read_at(fd, 0, min(size, SAMPLE_BYTES))
         tail_start = max(len(head), size - SAMPLE_BYTES)
         tail = _read_at(fd, tail_start, size - tail_start)
     except OSError:
-        raise _refused("unreadable", ValueError(f"Não consegui ler {rel}.")) from None
+        raise _refused("unreadable", ValueError(f"Could not read {rel}.")) from None
     finally:
         os.close(fd)
     return {
@@ -371,12 +375,12 @@ def quick_key(path: Path, info: os.stat_result, rel: str) -> dict:
 
 
 def media_id_for_bytes(path) -> str:
-    """Os 16 primeiros hex do sha256 de todos os bytes (a derivação do `asset_id` do contrato de ingest externo)."""
+    """The first 16 hex digits of the sha256 of all the bytes (how the external ingest contract derives `asset_id`)."""
     return ledger.digest(path)[:16]
 
 
 def _unchanged(info: os.stat_result, saved: dict) -> bool:
-    """Tamanho E mtime iguais aos do registro: o único caso em que o hash completo é pulado."""
+    """Size AND mtime equal to the registered ones: the only case in which the full hash is skipped."""
     return (info.st_size, info.st_mtime_ns) == (saved["size"], saved["mtime_ns"])
 
 
@@ -421,12 +425,12 @@ _EMPTY_FACTS = {
 }
 
 
-# `status` e `reason` de uma mídia registrada com `probe=False`: o ffprobe não rodou aqui.
-_UNPROBED = ("not_run_by_this_script", "registrado sem ffprobe.")
+# `status` and `reason` of a media file registered with `probe=False`: ffprobe did not run here.
+_UNPROBED = ("not_run_by_this_script", "registered without ffprobe.")
 
 
 def _probe(path: Path) -> tuple[str, str | None, dict]:
-    """(status, reason, dados técnicos) pelo ffprobe; sem ffprobe, `unavailable` com o motivo."""
+    """(status, reason, technical data) from ffprobe; without ffprobe, `unavailable` with the reason."""
     try:
         raw = media.run(
             ["ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", str(path)], op="analysis_probe"
@@ -434,16 +438,17 @@ def _probe(path: Path) -> tuple[str, str | None, dict]:
         data = json.loads(raw)
         streams = [s for s in data.get("streams") or [] if isinstance(s, dict)]
     except PrerequisiteError:
-        return "unavailable", "ffprobe não encontrado; instale o FFmpeg e registre de novo.", dict(_EMPTY_FACTS)
+        return "unavailable", "ffprobe not found; install FFmpeg and register it again.", dict(_EMPTY_FACTS)
     except (ValueError, AttributeError, TypeError):
-        return "failed", "o arquivo não tem áudio nem vídeo legível.", dict(_EMPTY_FACTS)
+        return "failed", "the file has no readable audio or video.", dict(_EMPTY_FACTS)
     video = next((s for s in streams if s.get("codec_type") == "video"), None)
     audio = next((s for s in streams if s.get("codec_type") == "audio"), None)
+    width, height = media.displayed_size(video or {})
     facts = {
         "duration_s": _duration(data, video),
         "fps": _fps((video or {}).get("avg_frame_rate")),
-        "width": _positive((video or {}).get("width")),
-        "height": _positive((video or {}).get("height")),
+        "width": _positive(width),
+        "height": _positive(height),
         "has_audio": audio is not None,
         "video_codec": _codec(video),
         "audio_codec": _codec(audio),
@@ -452,7 +457,7 @@ def _probe(path: Path) -> tuple[str, str | None, dict]:
 
 
 def _media_doc(rel, sha, key, role, probed) -> dict:
-    """O `media.json` validado da mídia (o core é o único produtor dele)."""
+    """The validated `media.json` of the media (the core is its only producer)."""
     status, reason, facts = probed
     doc = versioning.stamp_schema(
         {
@@ -486,7 +491,7 @@ def _check_media_id(media_id) -> str:
     if not isinstance(media_id, str) or not MEDIA_ID_RE.fullmatch(media_id):
         raise _refused(
             "bad_media_id",
-            ValueError("media_id tem que ter 16 caracteres hexadecimais minúsculos (ex.: 9f86d081884c7d65)."),
+            ValueError("media_id must be 16 lowercase hexadecimal characters (example: 9f86d081884c7d65)."),
         )
     return media_id
 
@@ -499,7 +504,7 @@ def _entry(index: dict | None, *, path=None, media_id=None) -> dict | None:
 
 
 def _set_role(project: Path, rel: str, role: str) -> dict:
-    """Mídia sem mudança (tamanho e mtime iguais) com papel novo: troca só o papel, sem hash completo."""
+    """Unchanged media (equal size and mtime) with a new role: replaces only the role, without a full hash."""
     with analysis_lock(project):
         index = _read_index(project) or _new_index()
         entry = _entry(index, path=rel)
@@ -522,7 +527,7 @@ def _full_hash(path: Path, info: os.stat_result, rel: str, progress) -> str:
     try:
         sha = ledger.digest(path)
     except OSError:
-        raise _refused("unreadable", ValueError(f"Não consegui ler {rel}.")) from None
+        raise _refused("unreadable", ValueError(f"Could not read {rel}.")) from None
     after = os.lstat(path)
     if (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns) != (
         info.st_dev,
@@ -532,16 +537,16 @@ def _full_hash(path: Path, info: os.stat_result, rel: str, progress) -> str:
     ):
         raise _refused(
             "changed_while_reading",
-            ValueError(f"{rel} mudou enquanto era lido; repita o registro quando a cópia terminar."),
+            ValueError(f"{rel} changed while it was being read. Register it again when the copy is finished."),
         )
     return sha
 
 
 def _place(project: Path, index: dict, doc: dict) -> dict:
-    """Entrada do índice para o `media.json` novo; mesma mídia viva em outro caminho é recusada.
+    """Index entry for the new `media.json`; the same media still present at another path is refused.
 
-    Os componentes já gravados para o mesmo `media_id` continuam valendo (a mídia é a
-    mesma, só o caminho mudou); a entrada antiga do caminho, se era outra mídia, sai.
+    The components already written for the same `media_id` are still valid (the media is the
+    same, only the path changed); the old entry of the path, if it was other media, goes away.
     """
     rel, media_id = doc["path"], doc["media_id"]
     twin = _entry(index, media_id=media_id)
@@ -549,7 +554,8 @@ def _place(project: Path, index: dict, doc: dict) -> dict:
         raise _refused(
             "twin_exists",
             ValueError(
-                f"{rel} tem os mesmos bytes de {twin['path']}, já registrada; registre um arquivo só ou apague a cópia."
+                f"{rel} has the same bytes as {twin['path']}, which is already registered. "
+                "Register only one of the files, or delete the copy."
             ),
         )
     components = dict(twin["components"]) if twin else {}
@@ -562,7 +568,7 @@ def _place(project: Path, index: dict, doc: dict) -> dict:
 
 
 def _log_media(entry: dict, started: float, hashed: bool) -> None:
-    """`analysis_media` (INFO): a mídia ficou registrada, em id, papel, estado e tamanho; nunca o caminho."""
+    """`analysis_media` (INFO): the media was registered, as id, role, status and size; never the path."""
     logs.event(
         _log,
         logging.INFO,
@@ -577,28 +583,28 @@ def _log_media(entry: dict, started: float, hashed: bool) -> None:
 
 
 def ensure_media(project, rel, role=None, *, probe=True, progress=None) -> dict:
-    """Registra a mídia `rel` no índice (hash só quando a chave rápida não bate) e devolve a entrada.
+    """Register the media `rel` in the index (hash only when the quick key does not match) and return the entry.
 
-    A entrada devolvida traz `hashed` (se o sha256 inteiro foi calculado agora). O hash
-    completo e o ffprobe rodam fora da trava; `progress(rel, bytes)` é chamado antes do hash.
+    The returned entry has `hashed` (whether the whole sha256 was calculated now). The full
+    hash and ffprobe run outside the lock; `progress(rel, bytes)` is called before the hash.
     """
     started = time.monotonic()
     project = _root(project)
     path, info = _media_file(project, rel)
     index = _read_index(project)
     known = _entry(index, path=rel)
-    # O papel gravado (um `--role` de antes) vale mais que o inferido pela pasta.
+    # The stored role (an earlier `--role`) wins over the one inferred from the folder.
     role = role or (known["role"] if known else None) or _inferred_role(rel)
     if role is not None and role not in vocab.MEDIA_ROLES:
         raise _refused(
-            "unknown_role", ValueError(f"Papel {role!r} desconhecido; use um de: {', '.join(vocab.MEDIA_ROLES)}.")
+            "unknown_role", ValueError(f"Unknown role {role!r}; use one of: {', '.join(vocab.MEDIA_ROLES)}.")
         )
     if role is None:
         raise _refused(
             "no_role",
             ValueError(
-                f"Não sei o papel de {rel} pela pasta; passe --role (aroll, broll, footage, music, sfx, narration, "
-                "title, animation ou unknown)."
+                f"The folder of {rel} does not say its role. Pass --role (aroll, broll, footage, music, sfx, "
+                "narration, title, animation or unknown)."
             ),
         )
     if known is not None and _unchanged(info, known["quick_key"]):
@@ -622,9 +628,9 @@ def ensure_media(project, rel, role=None, *, probe=True, progress=None) -> dict:
 
 
 def match(project, rel) -> tuple[str, dict | None]:
-    """(`"fresh"` | `"stale"` | `"absent"`, entrada) de `rel`, sem nunca hashear o arquivo inteiro.
+    """(`"fresh"` | `"stale"` | `"absent"`, entry) of `rel`, without ever hashing the whole file.
 
-    `stale`: há entrada, mas o arquivo mudou (ou sumiu) desde o registro.
+    `stale`: there is an entry, but the file changed (or is gone) since it was registered.
     """
     project = _root(project)
     try:
@@ -638,20 +644,20 @@ def match(project, rel) -> tuple[str, dict | None]:
         path, info = _media_file(project, rel)
     except ValueError:
         return "stale", entry
-    del path  # só o `lstat` importa: tamanho ou mtime diferente é `stale`, sem ler a amostra
+    del path  # only the `lstat` matters: a different size or mtime is `stale`, without reading the sample
     return ("fresh" if _unchanged(info, entry["quick_key"]) else "stale"), entry
 
 
 def lookup(project, rel) -> dict | None:
-    """A entrada do índice de `rel` quando a chave rápida ainda confere; nunca hashea o arquivo inteiro."""
+    """The index entry of `rel` when the quick key still matches; it never hashes the whole file."""
     state, entry = match(project, rel)
     return entry if state == "fresh" else None
 
 
 def read_component(project, media_id, name) -> dict | None:
-    """O componente `name` da mídia, validado; `None` sem arquivo; `contract.Invalid` quando não serve."""
+    """The component `name` of the media, validated; `None` without a file; `contract.Invalid` when unusable."""
     if name not in contract.COMPONENTS:
-        raise ValueError(f"Componente de análise desconhecido: {name}.")
+        raise ValueError(f"Unknown analysis component: {name}.")
     rel = _media_rel(_check_media_id(media_id), name)
     doc = _read_doc(_root(project), rel, name)
     if doc is not None and doc["media_id"] != media_id:
@@ -660,37 +666,38 @@ def read_component(project, media_id, name) -> dict | None:
 
 
 def _plain(doc, label: str):
-    """Cópia só com tipos de JSON, pelas regras do leitor (NaN, segredo, caminho absoluto recusados)."""
+    """Copy with JSON types only, by the rules of the reader (NaN, a secret and an absolute path are refused)."""
     try:
         text = json.dumps(doc, allow_nan=True)
         return contract.parse(('{"value":' + text + "}").encode("utf-8"), label)["value"]
     except contract.Invalid as exc:
-        raise ValueError(f"{label} recusado ({exc}).") from None
+        raise ValueError(f"{label} was refused ({exc}).") from None
     except (TypeError, ValueError, RecursionError):
-        raise ValueError(f"{label} tem que ser um objeto JSON.") from None
+        raise ValueError(f"{label} must be a JSON object.") from None
 
 
 def write_component(project, media_id, name, doc, *, producer) -> Path:
-    """Grava `analysis/media/<media_id>/<name>.json`: cabeçalho forçado, validado, troca atômica.
+    """Write `analysis/media/<media_id>/<name>.json`: header set by the core, validated, atomic replacement.
 
-    O core define `schema`, `media_id`, `producer`, `created` e `time_unit`. A mídia tem
-    que estar no índice, e `media.json` não passa por aqui (só `ensure_media` o grava).
+    The core sets `schema`, `media_id`, `producer`, `created` and `time_unit`. The media must
+    be in the index, and `media.json` does not go through here (only `ensure_media` writes it).
 
     Raises:
-        ValueError: toda recusa, inclusive `doc` que não é objeto JSON (tipo errado), nunca
-            `TypeError`: `AnalysisAccess.write` (`ctx.analysis.write`) converte `ValueError` em
-            `ApiError` para o plugin, e um `TypeError` sairia como INTERNAL_ERROR.
+        ValueError: every refusal, including a `doc` that is not a JSON object (wrong type), never
+            `TypeError`: `AnalysisAccess.write` (`ctx.analysis.write`) turns `ValueError` into
+            `ApiError` for the plugin, and a `TypeError` would come out as INTERNAL_ERROR.
     """
     if name == "media":
         raise _refused(
-            "core_component", ValueError("media.json é do core: registre a mídia com analysis --action register.")
+            "core_component",
+            ValueError("media.json belongs to the core: register the media with analysis --action register."),
         )
     if name not in contract.COMPONENTS:
-        raise _refused("unknown_component", ValueError(f"Componente de análise desconhecido: {name}."))
+        raise _refused("unknown_component", ValueError(f"Unknown analysis component: {name}."))
     rel = _media_rel(_check_media_id(media_id), name)
     body = _plain(doc, rel)
     if not isinstance(body, dict):
-        raise _refused("not_an_object", ValueError(f"{rel} tem que ser um objeto JSON."))
+        raise _refused("not_an_object", ValueError(f"{rel} must be a JSON object."))
     header = {"media_id": media_id, "producer": dict(producer), "created": now(), "time_unit": "s"}
     full = versioning.stamp_schema(
         {**{k: v for k, v in body.items() if k not in _FORCED}, **header}, name, schemas.version(name)
@@ -706,8 +713,8 @@ def write_component(project, media_id, name, doc, *, producer) -> Path:
             raise _refused(
                 "media_not_indexed",
                 ValueError(
-                    f"media_id {media_id} não está em analysis/index.json; rode analysis --action register --path "
-                    "MIDIA antes."
+                    f"media_id {media_id} is not in analysis/index.json. First run analysis --action register --path "
+                    "MEDIA."
                 ),
             )
         written = _write_json(project, rel, full)
@@ -730,11 +737,11 @@ def _marker_order(item):
 
 
 def write_markers(project, producer, markers) -> Path:
-    """Troca os marcadores de `producer["tool"]` em `analysis/markers.json`, mantendo os dos outros."""
+    """Replace the markers of `producer["tool"]` in `analysis/markers.json`, keeping those of the others."""
     rel = f"{ANALYSIS_DIR}/{MARKERS_FILE}"
     items = _plain(markers, rel)
     if not isinstance(items, list) or any(not isinstance(m, dict) for m in items):
-        raise _refused("not_a_list", ValueError(f"{rel}: os marcadores têm que ser uma lista de objetos."))
+        raise _refused("not_a_list", ValueError(f"{rel}: the markers must be a list of objects."))
     tool = producer["tool"]
     fresh = [{**item, "producer": dict(producer)} for item in items]
     project = _root(project)
@@ -745,8 +752,8 @@ def write_markers(project, producer, markers) -> Path:
                 raise _refused(
                     "media_not_indexed",
                     ValueError(
-                        f"{rel}: media_id {item.get('media_id')!r} não está em analysis/index.json; rode analysis "
-                        "--action register --path MIDIA antes."
+                        f"{rel}: media_id {item.get('media_id')!r} is not in analysis/index.json. First run analysis "
+                        "--action register --path MEDIA."
                     ),
                 )
         try:
@@ -754,9 +761,7 @@ def write_markers(project, producer, markers) -> Path:
         except contract.Invalid as exc:
             raise _refused(
                 "index_unusable",
-                ValueError(
-                    f"{rel} não dá para usar ({labels.reason(exc)}); restaure uma cópia válida ou apague o arquivo."
-                ),
+                ValueError(f"{rel} cannot be used ({labels.reason(exc)}). Restore a valid copy or delete the file."),
                 code=exc.code,
             ) from None
         kept = [m for m in (current or {}).get("markers", []) if m["producer"]["tool"] != tool]
@@ -773,7 +778,7 @@ def write_markers(project, producer, markers) -> Path:
     return written
 
 
-# -- conferência e listagem ----------------------------------------------------
+# -- checking and listing ------------------------------------------------------
 
 
 def _check_file(project: Path, rel: str, name: str, problems: list, media_id=None) -> dict | None:
@@ -790,7 +795,7 @@ def _check_file(project: Path, rel: str, name: str, problems: list, media_id=Non
 
 
 def _scan(folder: Path, rel: str, problems: list) -> list[os.DirEntry]:
-    """Entradas de `folder` sem seguir link; link e item fora do lugar viram problema."""
+    """Entries of `folder` without following a link; a link or an item out of place becomes a problem."""
     with os.scandir(folder) as found:
         entries = sorted(found, key=lambda e: e.name)
     kept = []
@@ -805,7 +810,7 @@ def _scan(folder: Path, rel: str, problems: list) -> list[os.DirEntry]:
 
 
 def _check_media_dir(project: Path, folder: Path, problems: list) -> tuple[list[str], list[str]]:
-    """(arquivos conferidos, `media_id` de cada pasta em `media/`)."""
+    """(checked files, `media_id` of each folder in `media/`)."""
     checked, seen = [], []
     base = f"{ANALYSIS_DIR}/{MEDIA_DIR}"
     for entry in _scan(folder, base, problems):
@@ -827,7 +832,7 @@ def _check_media_dir(project: Path, folder: Path, problems: list) -> tuple[list[
 
 
 def check_all(project) -> dict:
-    """Confere todo arquivo de `analysis/` sem gravar nada: `{"ok", "files", "problems"}`."""
+    """Check every file of `analysis/` without writing anything: `{"ok", "files", "problems"}`."""
     project = _root(project)
     folder = project / ANALYSIS_DIR
     problems: list[dict] = []
@@ -859,8 +864,8 @@ def check_all(project) -> dict:
         if _media_rel(item["media_id"], name) not in checked
     )
     if index is not None:
-        # Pasta de uma mídia que saiu do índice (o conteúdo mudou e ganhou outro
-        # `media_id`): fica no disco, mas é apontada; quem apaga é a pessoa.
+        # Folder of media that left the index (the content changed and got another
+        # `media_id`): it stays on disk, but it is reported; only the person deletes it.
         known = {item["media_id"] for item in index["media"]}
         problems.extend(
             {"path": f"{ANALYSIS_DIR}/{MEDIA_DIR}/{media_id}", "code": "ORPHAN_MEDIA", "where": "$"}
@@ -871,7 +876,7 @@ def check_all(project) -> dict:
 
 
 def listing(project) -> list[dict]:
-    """As mídias do índice com o estado de cada uma (`fresh`, `stale`), sem hashear nem gravar."""
+    """The media of the index with the state of each one (`fresh`, `stale`), without hashing or writing."""
     project = _root(project)
     index = _read_index(project)
     rows = []
@@ -889,44 +894,45 @@ def listing(project) -> list[dict]:
     return rows
 
 
-# -- comando -------------------------------------------------------------------
+# -- command -------------------------------------------------------------------
 
 
 def _progress(rel: str, size: int) -> None:
-    """Uma linha JSON no stderr antes do hash de uma mídia grande (o stdout fica só com o resultado)."""
+    """One JSON line on stderr before the hash of a large media file (stdout has only the result)."""
     if size < PROGRESS_MIN_BYTES:
         return
     line = {
         "progress": "analysis_register",
         "path": rel,
         "size_bytes": size,
-        "message": f"Calculando o sha256 de {rel} ({size / (1024 * 1024):.0f} MiB); pode levar alguns minutos.",
+        "message": f"Calculating the sha256 of {rel} ({size / (1024 * 1024):.0f} MiB). This can take a few minutes.",
     }
-    sys.stderr.write(json.dumps(line, ensure_ascii=False) + "\n")
-    sys.stderr.flush()
+    with contextlib.suppress(OSError):  # nobody reads the progress (`2>&1 | head`): the work goes on
+        sys.stderr.write(json.dumps(line, ensure_ascii=False) + "\n")
+        sys.stderr.flush()
 
 
 def _refuse_unreadable(project: Path, entry: dict) -> None:
-    """Sai com erro quando o ffprobe não leu a mídia: a entrada fica no índice (`failed`), mas a
-    pessoa e o agente não podem tomar um `registrada como ...` por sucesso."""
+    """Exit with an error when ffprobe did not read the media: the entry stays in the index (`failed`), but
+    the person and the agent must not take a `was registered as ...` for success."""
     if (entry.get("components") or {}).get("media") != "failed":
         return
     doc = _read_doc(project, _media_rel(entry["media_id"], "media"), "media") or {}
-    reason = str(doc.get("reason") or "motivo não informado").rstrip(".")
-    message = f"a mídia foi registrada, mas o ffprobe não conseguiu ler: {reason}; confira o arquivo."
+    reason = str(doc.get("reason") or "no reason given").rstrip(".")
+    message = f"The media was registered, but ffprobe could not read it: {reason}. Check the file."
     runtime.record_warning("MEDIA_PROBE_FAILED", message)
     raise _refused("probe_failed", ValueError(message), media_id=entry["media_id"])
 
 
 def run(args) -> dict:
-    """`analysis --action list|check|register`: nenhuma saída traz caminho absoluto."""
+    """`analysis --action list|check|register`: no output has an absolute path."""
     project = _root(args.project)
     if args.action == "list":
         rows = listing(project)
         line = (
-            f"{len(rows)} mídia(s) em analysis/index.json."
+            f"{len(rows)} media file(s) in analysis/index.json."
             if rows
-            else "Nenhuma mídia registrada; rode analysis --action register --path aroll/c01.mp4."
+            else "No media registered; run analysis --action register --path aroll/c01.mp4."
         )
         return {"media": rows, "summary": {"line": line}}
     if args.action == "check":
@@ -941,19 +947,19 @@ def run(args) -> dict:
             codes=",".join(sorted({row["code"] for row in report["problems"]})) or None,
         )
         line = (
-            f"analysis/ confere: {len(report['files'])} arquivo(s)."
+            f"analysis/ passed the check: {len(report['files'])} file(s)."
             if report["ok"]
-            else f"analysis/ tem {len(report['problems'])} problema(s); veja problems."
+            else f"analysis/ has {len(report['problems'])} problem(s); see problems."
         )
         return {**report, "summary": {"line": line}}
     if not getattr(args, "path", None):
         from .errors import UsageError
 
-        raise UsageError("analysis --action register precisa de --path com a mídia, relativo ao projeto.")
+        raise UsageError("analysis --action register needs --path with the media, relative to the project.")
     entry = ensure_media(project, args.path, getattr(args, "role", None), progress=_progress)
     _refuse_unreadable(project, entry)
-    verb = "registrada" if entry["hashed"] else "já estava registrada"
+    verb = "was registered" if entry["hashed"] else "was already registered"
     return {
         **entry,
-        "summary": {"line": f"{entry['path']} {verb} como {entry['media_id']} ({entry['role']})."},
+        "summary": {"line": f"{entry['path']} {verb} as {entry['media_id']} ({entry['role']})."},
     }

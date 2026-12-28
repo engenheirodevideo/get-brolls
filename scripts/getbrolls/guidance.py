@@ -1,17 +1,27 @@
-"""Próximo passo humano: um degrau da escada vira comando pronto, sem adivinhação.
+"""Next human step: one step of the ladder becomes a ready-to-run command, with no guessing.
 
-`status`, `brief` e `deliver` leem a mesma escada, então a pessoa ouve a
-mesma frase em qualquer comando. Nada aqui grava: a função recebe o estado já lido e
-devolve texto e comando. Quando só o humano tem o valor (nome de quem aprova, frase
-dita, evidência real), o comando traz o lugar em MAIÚSCULAS para ele preencher.
+`status`, `brief` and `deliver` read the same ladder, so the person hears the
+same sentence in any command. Nothing here writes: the function gets the state already read and
+returns text and a command. When only the person has the value (the name of the person who approves,
+the words they said, the real evidence), the command has a place in UPPERCASE for them to fill in.
 """
 
 # pylint: disable=too-many-arguments,too-many-positional-arguments
-# Legado: ocorrências pré-existentes em `_action` (corpo idêntico ao código anterior à 2.6.0).
+# Legacy: occurrences that already existed in `_action` (body identical to the code before 2.6.0).
 
 from . import _paths, labels
+from .guidance_shots import (
+    deliver_texts,
+    link_for_command,
+    nothing_left_texts,
+    request_how,
+    same_footage,
+    shot_name,
+    stopped_texts,
+)
+from .runtime import one_line
 
-# Degraus com comando próprio, do topo da escada para a base.
+# Steps with a command of their own, from the top of the ladder to the bottom.
 STEPS = (
     "init-brief",
     "brief-invalid",
@@ -28,69 +38,91 @@ STEPS = (
     "deliver",
 )
 
-# Um comando por degrau; `{project}` e `{candidate}` entram já citados.
+# One command per step. `command_for` puts every value in at once, each one already quoted: to replace a word of a
+# ready command would also find that word inside a value, and open its quotes.
 TEMPLATES = {
     "init-brief": "init-brief --project {project}",
     "brief-invalid": "brief --validate --project {project}",
     "format": "review --project {project}",
-    "search": "search --project {project} --query TERMOS_DA_BUSCA --intent literal",
-    "inspect": ("inspect --project {project} --candidate {candidate} --query NARRACAO_OU_ALVO"),
-    "preview": ("preview --project {project} --candidate {candidate} --start 0 --end 5"),
-    # Fonte de plugin que só entrega o arquivo no `fetch` (rota `stage="fetch"`):
-    # a prévia é só referência; o arquivo vem depois de approve e permit.
-    "preview-reference": ("preview --project {project} --candidate {candidate} --start 0 --end 5 --reference-only"),
-    # A mesma prévia de referência para foto: imagem não tem trecho.
-    "preview-image-reference": "preview --project {project} --candidate {candidate} --reference-only",
-    # Foto não tem trecho: a prévia estática sai sem intervalo nenhum.
-    "preview-image": "preview --project {project} --candidate {candidate}",
-    # IDs explícitos, nunca `--all`: "aprovei todos" quer dizer "os que você me
-    # mostrou", e só quem mostrou sabe quais foram. Repita `--candidate` por item.
-    "approve": (
-        "approve --project {project} --candidate {candidate} --by NOME --channel chat "
-        '--statement "FRASE EXATA DITA POR ELE"'
+    # The same step when approvals would be lost: without the flag, the command stops and names them. The step is a
+    # question to the person, and this is what runs after their yes.
+    "format-confirmed": "review --project {project} --confirm-format-change",
+    "search": "search --project {project} --query SEARCH_TERMS --intent literal",
+    "inspect": ("inspect --project {project} --candidate {candidate} {query}"),
+    # The range is where to start looking: the first seconds, or the one that this video really has.
+    "preview": ("preview --project {project} --candidate {candidate} --start {start} --end {end}"),
+    # A source with no file for the preview (a plugin route that delivers it only in `fetch`, or view only):
+    # the preview is for reference only.
+    "preview-reference": (
+        "preview --project {project} --candidate {candidate} --start {start} --end {end} --reference-only"
     ),
-    # Rota do board: sobe o servidor sozinho e devolve a URL; a importação depois
-    # não precisa de caminho de arquivo, porque a página grava dentro do projeto.
+    # The same reference preview for a photo: an image has no range.
+    "preview-image-reference": "preview --project {project} --candidate {candidate} --reference-only",
+    # A photo has no range: the still preview takes none.
+    "preview-image": "preview --project {project} --candidate {candidate}",
+    # Explicit ids, never `--all`: "I approved them all" means "the ones you showed
+    # me", and only whoever showed them knows which ones. Repeat `--candidate` for each shot.
+    "approve": (
+        'approve --project {project} --candidate {candidate} --by NAME --channel chat --statement "THEIR EXACT WORDS"'
+    ),
+    # Board route: it starts the server by itself and returns the URL; the import that follows
+    # needs no file path, because the page writes inside the project.
     "serve-board": "serve --project {project} --background",
-    "import-review": "import-review --project {project} --by NOME",
-    "permit": "permit --project {project} --candidate {candidate} --evidence EVIDENCIA_REAL",
+    "import-review": "import-review --project {project} --by NAME",
+    "permit": "permit --project {project} --candidate {candidate} --evidence REAL_EVIDENCE",
+    # The same step when RULES.md already has the declaration of the person who answers for the use.
+    "permit-declaration": "permit --project {project} --candidate {candidate} --declaration",
     "fetch": "fetch --project {project} --candidate {candidate}",
     "verify": "verify --project {project}",
     "deliver": "deliver --project {project}",
-    # Fora de STEPS: só aparece com ROTEIRO.md do getbrolls fora de sincronia com o BRIEF.md.
+    # Outside STEPS: it only shows while BRIEF.md still has the example text of the template.
+    "brief-template": "brief --validate --project {project}",
+    # Outside STEPS: it only shows when a getbrolls ROTEIRO.md is out of sync with BRIEF.md.
     "roteiro-sync": "roteiro --action sync --project {project}",
-    # Roteiro sem revisão válida: o check mostra o review.sha256 que o `review` pede.
+    # Script without a valid review: the check shows the review.sha256 that `review` asks for.
     "roteiro-check": "roteiro --action check --project {project}",
+    # Outside STEPS: the shot whose replacement, asked for in the Storyboard, is already on record with a preview.
+    "reject": "reject --project {project} --candidate {candidate}",
+    # The other video that the person asked for in the Storyboard, by the link that they gave.
+    "resolve": "resolve --project {project} --url {url}",
 }
 
 
-def command_for(step, project, candidate=None):
-    """Comando absoluto deste degrau: CLI da skill e o mesmo `--project` que o chamador usa.
+# What a command shows where nobody gave the value: the word to replace, or the first seconds of the video.
+PLACES = {"query": "--query NARRATION_OR_TARGET", "url": "PUBLIC_URL", "start": "0", "end": "5"}
 
-    O caminho vai como veio (já absoluto em `status`), sem `resolve()`: assim
-    `do.command` e `payload["project"]` combinam mesmo com link simbólico no meio.
+
+def command_for(  # noqa: PLR0913 - one argument per value that a template takes
+    step, project, candidate=None, *, query=None, url=None, span=None
+):
+    """Absolute command of this step: the CLI of the skill and the same `--project` that the caller uses.
+
+    The path goes as it came (already absolute in `status`), without `resolve()`: that way
+    `do.command` and `payload["project"]` match even with a symbolic link in between. `span` is `(start, end)`.
     """
     template = TEMPLATES.get(step)
     if template is None:
         return None
-    return (
-        _paths.cli_prefix_text()
-        + " "
-        + template.format(
-            project=_paths.quote_arg(str(project)),
-            candidate=_paths.quote_arg(candidate) if candidate else "ID",
-        )
-    )
+    values = dict(PLACES)
+    if query:
+        values["query"] = _paths.option_arg("--query", query, words=True)
+    if url:
+        values["url"] = _paths.quote_arg(url)
+    if span:
+        values["start"], values["end"] = (_paths.quote_arg(str(second)) for second in span)
+    values["project"] = _paths.quote_arg(str(project))
+    values["candidate"] = _paths.quote_arg(candidate) if candidate else "ID"
+    return _paths.cli_prefix_text() + " " + template.format(**values)
 
 
 def roteiro_check_step(project):
-    """`summary.do` de quem acabou de criar o roteiro (`roteiro --action new`, `init --recipe`): o `check`."""
+    """`summary.do` for whoever just created the script (`roteiro --action new`, `init --recipe`): the `check`."""
     return {
         "step": "roteiro-check",
-        "why": "O roteiro acabou de nascer: o check confere as cenas e mostra o hash da revisão.",
+        "why": "The script was just created: the check goes through the scenes and shows the review hash.",
         "command": command_for("roteiro-check", project),
         "url": None,
-        "for_human": "Escreva a fala de cada cena no ROTEIRO.md; depois eu confiro o roteiro e te mostro.",
+        "for_human": "Write the line of each scene in ROTEIRO.md. Then I will check the script and show it to you.",
         "blocking_human": False,
     }
 
@@ -109,31 +141,42 @@ def _counts(state):
     return {key: (state.get("counts") or {}).get(key, 0) for key in keys}
 
 
-def flow_complete(state, counts):
-    """Todo item aprovado virou arquivo conferido e já está em `entrega/`?
+def _lacking(state, counts):
+    """`{permit, fetch, verify}`: how many approved shots wait for each step.
 
-    É o estado que a pessoa chama de "acabou". Candidato sem prévia que ninguém
-    decidiu não conta: ele é rascunho do agente, não pendência do humano. Já item
-    **com prévia** e sem decisão conta, e trava: a pessoa viu aquele quadro e ainda
-    não disse nada sobre ele. Chamar isso de "fluxo completo" apagaria a parada
-    obrigatória da revisão humana, que é a guarda central desta skill.
+    Whoever reads the state counts them one by one. Without that (an old state), only the totals are left, and
+    they cannot tell the permit of a rejected shot from the one that an approved shot needs.
     """
-    approved = counts["approved"]
-    if not approved or counts["pending"]:
-        return False
-    return (
-        counts["permitted"] >= approved
-        and counts["delivered"] >= approved
-        and counts["verified"] >= counts["delivered"]
-        and not state.get("undelivered")
-    )
+    given = state.get("lacking")
+    if given is not None:
+        return given
+    approved, permitted, delivered = counts["approved"], counts["permitted"], counts["delivered"]
+    if not approved:
+        return {"permit": 0, "fetch": 0, "verify": 0}
+    return {
+        "permit": max(0, approved - permitted),
+        "fetch": max(0, min(approved, permitted) - delivered),
+        "verify": max(0, delivered - counts["verified"]),
+    }
+
+
+def flow_complete(state, counts):
+    """Did every approved shot become a checked file, and is it already in `entrega/`?
+
+    This is the state that the person calls "finished". A candidate without a preview that nobody
+    decided does not count: it is the agent's draft, not an open item for the person. A shot
+    **with a preview** and without a decision does count, and it blocks: the person saw that frame and
+    has not said anything about it yet. Calling that "all done" would erase the mandatory stop
+    of the human review, which is the central guard of this skill.
+    """
+    return bool(counts["approved"]) and not counts["pending"] and not _approved_work(state, counts)
 
 
 def leftovers(state, counts):
-    """Candidatos sem prévia e sem decisão: viram aparte, nunca próximo passo.
+    """Candidates without a preview and without a decision: they become an aside, never a next step.
 
-    Quem tem prévia e ainda não foi decidido fica **fora** desta conta: aquilo é
-    decisão humana pendente, e vira degrau próprio — nunca um "ignore se quiser".
+    A candidate with a preview that is not decided yet stays **out** of this count: that is a
+    pending human decision, and it gets a step of its own, never an "ignore it if you want".
     """
     val = state.get("undecided")
     if val is None:
@@ -142,19 +185,19 @@ def leftovers(state, counts):
 
 
 def leftover_aside(count):
-    """Frase do aparte: quem sobrou não vira tarefa, só nota de rodapé."""
+    """Sentence of the aside: what was left over does not become a task, only a footnote."""
     if not count:
         return ""
-    noun = "candidato" if count == 1 else "candidatos"
-    verb = "Sobrou" if count == 1 else "Sobraram"
+    noun = "candidate" if count == 1 else "candidates"
+    verb = "was" if count == 1 else "were"
     return (
-        f" {verb} {count} {noun} sem decisão; se não vai usá-los, rejeite com "
-        "`reject` — ou ignore, que eles não travam nada."
+        f" {count} {noun} {verb} left without a decision. Use `reject` on what you will not use, "
+        "or ignore it: it does not block anything."
     )
 
 
 def _pending_preview(state, counts):
-    """Quantos itens ainda em jogo estão sem quadro; o rejeitado não conta."""
+    """How many shots still in play have no frame; a rejected one does not count."""
     val = state.get("pending_preview")
     if val is None:
         return counts["candidates"] - counts["previews"]
@@ -162,13 +205,13 @@ def _pending_preview(state, counts):
 
 
 def step_candidate(state, step):
-    """Item que este degrau pode nomear — nunca um de outra etapa, nunca um rejeitado.
+    """The shot that this step may name: never one from another stage, never a rejected one.
 
-    Quem lê o estado entrega `candidates` com um id por degrau. Sem esse mapa (estado
-    antigo), cai no `candidate` único de antes.
+    Whoever reads the state gives `candidates` with one id per step, or None when no shot is at it. Only
+    without that map (an old state) does the single `candidate` of before count.
     """
-    chosen = (state.get("candidates") or {}).get(step)
-    return chosen or state.get("candidate")
+    chosen = state.get("candidates")
+    return state.get("candidate") if chosen is None else chosen.get(step)
 
 
 def _action(  # noqa: PLR0913, PLR0917 - existing size; one field per key of the returned guidance-step dict
@@ -191,181 +234,232 @@ def _action(  # noqa: PLR0913, PLR0917 - existing size; one field per key of the
 
 
 def _inspect_command(state):
-    """`inspect` do degrau; com o beat conhecido, a `--query` já sai com a fala dele."""
-    command = command_for(
+    """`inspect` of the step; when the beat is known, `--query` already comes with its line."""
+    return command_for(
         "inspect",
         state["project"],
         state.get("inspect_candidate") or step_candidate(state, "inspect"),
+        query=state.get("inspect_query"),
     )
-    query = state.get("inspect_query")
-    if command and query:
-        command = command.replace("--query NARRACAO_OU_ALVO", "--query " + _paths.quote_arg(query))
-    return command
 
 
 def _library_hint():
-    """Lembrete da biblioteca só quando ela existe de fato; nunca altera o comando."""
+    """Reminder of the library only when it really exists; it never changes the command."""
     from . import library
 
     try:
         # lenient: hint text only, inside try/except OSError
         if library.enabled() and library.index_path().exists():
-            return " Vou conferir na biblioteca (`library --search`) o que já funcionou em outros vídeos."
+            return " I will check the library (`library --search`) for what already worked in other videos."
     except OSError:
         pass
     return ""
 
 
 def _missing_beat_phrase(beat):
-    """O que dizer sobre um beat sem candidato — sem prometer o que a guarda proíbe.
+    """What to say about a beat without a candidate, without promising what the guard forbids.
 
-    Beat literal tem alvo nomeado: buscar é o passo certo. Beat ilustrativo não tem
-    fonte literal nenhuma, e oferecer "vou buscar material" ali empurra para o
-    preenchimento — a skill inteira existe para não fazer isso. Nesse caso o passo
-    real é humano: falta o fato (entidade, data, link) ou o material da própria pessoa.
+    A literal beat has a named target: searching is the right step. An illustrative beat has
+    no literal source at all, and offering "I will search for footage" there pushes toward
+    filling the gap; the whole skill exists so that this does not happen. In that case the real
+    step is human: a fact is missing (entity, date, link), or the person's own footage is.
     """
     name = beat["id"]
     unavailable = list(beat.get("unavailable") or [])
     if unavailable and beat.get("unavailable_note"):
-        # As fontes sem chave são as únicas que sobraram depois das buscas vazias.
-        return f'O beat "{name}" está parado por configuração. ' + beat["unavailable_note"]
+        # The sources without a key are the only ones left after the empty searches.
+        return f'The beat "{name}" is on hold because of the configuration. ' + beat["unavailable_note"]
     if unavailable:
-        # Nada aqui é dúvida sobre o trecho: falta chave de API nesta máquina. Pedir
-        # "a empresa, a data" mandaria a pessoa responder uma pergunta que não é a dela.
+        # Nothing here is a doubt about the shot: an API key is missing on this machine. Asking for
+        # "the company, the date" would make the person answer a question that is not theirs.
         from .brief import unavailable_phrase
 
-        return f'O beat "{name}" está parado por configuração, não por falta de informação. ' + unavailable_phrase(
-            unavailable
+        return (
+            f'The beat "{name}" is on hold because of the configuration, not because information is missing. '
+            + unavailable_phrase(unavailable)
         )
     if (beat.get("intent") or "literal") == "literal":
-        return f'O beat "{name}" ainda está sem material: vou buscar por ele agora e te mostrar as opções.'
+        return f'The beat "{name}" has no footage yet. I will search for it now and show you the options.'
     return (
-        f'O beat "{name}" não nomeia nada que eu possa procurar numa fonte real, e eu '
-        "não vou pegar imagem aproximada para tapar buraco. Me diga o que falta — a "
-        "empresa, a data, o link, a pessoa — ou me mande seu próprio material para "
-        "esse trecho. Se não existir nada disso, este beat fica registrado como sem fonte."
+        f'The beat "{name}" does not name anything that I can look for in a real source, and I '
+        "will not use an approximate image to fill the gap. Tell me what is missing (the "
+        "company, the date, the link, the person), or send me your own footage for this "
+        "shot. If none of that exists, this beat stays on record as having no source."
     )
 
 
-# Quantos beats travados entram na lista antes de virar "(+N)". O resto do texto
-# ocupa três linhas, então este teto mantém a mensagem inteira em oito linhas.
+# How many blocked beats go into the list before it becomes "(+N)". The rest of the text
+# takes three lines, so this limit keeps the whole message within eight lines.
 MAX_BLOCKED_LISTED = 5
 
 
 def _blocked_closing(many):
-    fact = "esses fatos" if many else "qual é esse fato"
-    files = "os seus próprios arquivos para esses trechos" if many else "o seu próprio arquivo para esse trecho"
-    them = "eles" if many else "ele"
+    fact = "those facts" if many else "that fact"
+    files = "your own files for those shots" if many else "your own file for that shot"
+    them = "those shots" if many else "that shot"
     return (
-        f"Me diga {fact} — o nome, a data, a empresa, o link da página — ou me mande "
-        f"{files}. Enquanto isso não vier eu não busco nada para {them}, porque qualquer "
-        "imagem que eu escolhesse seria aproximação minha, não o que você quis dizer."
+        f"Tell me {fact} (the name, the date, the company, the link to the page), or send me "
+        f"{files}. Until then I will not search for footage for {them}, because any image that I "
+        "chose would be my own approximation, not what you meant."
     )
 
 
 def blocked_beats_question(beats):
-    """Todos os beats travados numa pergunta só, nunca promessa de busca.
+    """All the blocked beats in a single question, never a promise to search.
 
-    `blocked_reason` existe justamente porque falta um fato que a skill não pode
-    inventar. Responder "vou buscar" ali é o preenchimento que esta skill não faz.
-    E citar só o primeiro travado faz a pessoa responder uma pergunta, voltar, e
-    descobrir a próxima: a lista inteira vem de uma vez, para ela resolver de uma vez.
+    `blocked_reason` exists exactly because a fact is missing that the skill cannot
+    make up. Answering "I will search" there is the gap filling that this skill does not do.
+    And naming only the first blocked one makes the person answer one question, come back, and
+    find out about the next: the whole list comes at once, so that they can solve it at once.
     """
     listed = list(beats)[:MAX_BLOCKED_LISTED]
     rest = len(beats) - len(listed)
     lines = [f'- "{beat["id"]}": {beat["reason"]}'.rstrip() for beat in listed]
     if rest:
-        lines.append(f"- (+{rest} outro(s) beat(s) travado(s) no BRIEF.md)")
+        lines.append(f"- (+{rest} more blocked beat(s) in BRIEF.md)")
     head = (
-        f'O beat "{listed[0]["id"]}" está parado esperando você:'
+        f'The beat "{listed[0]["id"]}" is blocked, waiting for you:'
         if len(beats) == 1
-        else f"{len(beats)} beats do brief estão parados esperando você:"
+        else f"{len(beats)} beats of the brief are blocked, waiting for you:"
     )
     if len(beats) == 1:
-        # Um só não vira lista: a frase corrida lê melhor e diz a mesma coisa.
+        # A single one does not become a list: the running sentence reads better and says the same thing.
         return f"{head} {listed[0]['reason']} {_blocked_closing(False)}"
     return "\n".join([head, *lines, _blocked_closing(True)])
 
 
 def blocked_beats_reason(beats):
-    """`why` do degrau: quantos travaram e quais são, sem repetir os motivos."""
+    """`why` of the step: how many are blocked and which ones, without repeating the reasons."""
     names = ", ".join(f'"{beat["id"]}"' for beat in list(beats)[:MAX_BLOCKED_LISTED])
     rest = len(beats) - min(len(beats), MAX_BLOCKED_LISTED)
     if len(beats) == 1:
-        return f"O beat {names} está travado esperando um fato que só você tem: {beats[0]['reason']}"
+        return f"The beat {names} is blocked, waiting for a fact that only you have: {beats[0]['reason']}"
     return (
-        f"{len(beats)} beats do brief estão travados esperando um fato que só você tem: "
+        f"{len(beats)} beats of the brief are blocked, waiting for facts that only you have: "
         + names
-        + (f" e mais {rest}." if rest else ".")
+        + (f" and {rest} more." if rest else ".")
     )
 
 
 def board_url(state):
-    """Endereço real do Storyboard, e só quando o servidor desta sessão está no ar.
+    """Real address of the Storyboard, and only when the server of this session is up.
 
-    `serve --background` cai numa porta livre quando a padrão está ocupada, então
-    endereço fixo mentiria. Sem servidor no ar não há porta para prometer: quem
-    imprime o endereço certo é o próprio `serve`. Quem lê o estado é quem preenche
-    `board_url`; aqui nada é consultado nem gravado.
+    `serve --background` falls back to a free port when the default one is busy, so
+    a fixed address would lie. Without a server up there is no port to promise: `serve`
+    itself prints the right address. Whoever reads the state fills in
+    `board_url`; nothing is queried or written here.
     """
     url = state.get("board_url")
     return url if isinstance(url, str) and url else None
 
 
 def _board_phrase(url):
-    """Como falar do board: com o endereço vivo, ou prometendo o que `serve` imprimir."""
+    """How to speak of the board: with the live address, or promising the one that `serve` prints."""
     if url:
-        return f"o Storyboard já está no ar em {url}"
+        return f"the Storyboard is already up at {url}"
     return (
-        "vou subir o Storyboard com `serve --background` e te mandar o endereço que "
-        "esse comando imprimir (a porta muda quando a padrão está ocupada)"
+        "I will start the Storyboard with `serve --background` and send you the address that "
+        "this command prints (the port changes when the default one is busy)"
+    )
+
+
+def change_request_text(row):
+    """What the person asked for in the Storyboard about one shot, in their own words and on one line."""
+    link = f", with the link {one_line(row['suggestion'])}" if row.get("suggestion") else ""
+    return f"“{one_line(row['comment'])}”{link}"
+
+
+def _request_line(row):
+    kind = ", another video" if row["state"] == "alternative" else ""
+    return f"{shot_name(row)}{kind}: {change_request_text(row)}"
+
+
+def _preview_of(state, row):
+    """The `preview` command of one shot, with its range; a photo has none."""
+    step = ("preview-image" if row.get("image") else "preview") + ("-reference" if row.get("fetch_only") else "")
+    span = None if row.get("start_s") is None else (row["start_s"], row["end_s"])
+    return command_for(step, state["project"], row["id"], span=span) or ""
+
+
+def _change_request_command(state, row):
+    """The command that starts the work on this request; the agent changes in it what the person asked for."""
+    if same_footage(row):
+        return _preview_of(state, row)
+    answer = row.get("answer")
+    if answer:
+        ready = command_for("reject", state["project"], row["id"]) or ""
+        return ready if answer["preview"] else _preview_of(state, answer)
+    link = link_for_command(row["suggestion"]) if row.get("suggestion") else None
+    url = link if link and _paths.quotes_keep(link) else None
+    command = command_for("resolve" if row.get("suggestion") else "search", state["project"], url=url) or ""
+    return command + (f" --shot {_paths.quote_arg(row['shot'])}" if row.get("shot") and not row.get("retired") else "")
+
+
+def _change_request_action(state, requests, waiting):
+    """Step of the shots that the person sent back: the work is of the agent, and it comes before any new question."""
+    first, listed = requests[0], requests[:MAX_BLOCKED_LISTED]
+    rest = len(requests) - len(listed)
+    if len(requests) == 1:
+        asked = f"You asked for a change in the shot {_request_line(first)}. I will do it and show you the result."
+    else:
+        asked = "\n".join(
+            [
+                f"You asked for changes in {len(requests)} shots:",
+                *(f"- {_request_line(row)}" for row in listed),
+                *([f"- (+{rest} more, in `change_requests` of `status`)"] if rest else []),
+                "I will do them and show you the result.",
+            ]
+        )
+    return _action(
+        "change-request",
+        f"The person asked for a change in {len(requests)} shot(s), and that comes before any new question to them. "
+        f"For {first['id']}, {change_request_text(first)}: {request_how(first)}.",
+        asked + (f" {waiting} more shot(s) still wait for your decision." if waiting else ""),
+        state,
+        command=_change_request_command(state, first),
     )
 
 
 def _approve_action(state, pending=0):
-    """Degrau da decisão humana: board quando a página existe, chat sempre."""
+    """Step of the human decision: the board when the page exists, the chat always."""
     board = bool(state.get("review_page"))
     url = board_url(state) if board else None
     return _action(
         "approve",
         (
-            f"Há {pending} item(ns) com prévia esperando a decisão de uma pessoa."
+            f"{pending} shot(s) with a preview are waiting for a person's decision."
             if pending
-            else "Nenhum item aprovado: falta a decisão explícita de uma pessoa."
+            else "No shot is approved: a person's explicit decision is missing."
         ),
         (
-            f"Agora é com você: {_board_phrase(url)}. Decida lá e clique em “Salvar "
-            "decisões” — elas ficam dentro do projeto, é só voltar aqui e dizer "
-            "“salvei” que eu rodo `import-review --by SEU NOME`. Se preferir resolver "
-            "pelo chat, me diga quem aprova e a frase exata. Sem isso eu não coleto nada."
+            f"Now it is your turn: {_board_phrase(url)}. Decide there and click “Save "
+            "decisions”. Your decisions stay inside the project: come back here, say “saved”, "
+            "and I will run `import-review --by YOUR NAME`. If you prefer the chat, tell me who "
+            "approves and the exact words. Without that I will not collect anything."
             if board
-            else "Agora é com você: abra o Storyboard e salve as decisões, ou me "
-            "diga aqui no chat quem aprova e a frase exata da aprovação. Sem isso "
-            "eu não coleto nada."
+            else "Now it is your turn: open the Storyboard and save the decisions, or tell "
+            "me here in the chat who approves and the exact words of the approval. Without "
+            "that I will not collect anything."
         ),
         state,
         url=url,
         blocking_human=True,
-        # O comando tem que fazer o que o degrau diz. Entregar `serve` sob o degrau
-        # `approve` fazia o agente subir servidor achando que estava aprovando; a rota
-        # do board continua na frase e na `url`, que é onde ela de fato acontece.
+        # The command has to do what the step says. Handing out `serve` under the step
+        # `approve` made the agent start a server thinking that it was approving; the route
+        # of the board stays in the sentence and in `url`, which is where it really happens.
         command=None,
     )
 
 
 def _approved_work(state, counts):
-    """Há item aprovado ainda a caminho de `entrega/` (permit, fetch, verify, deliver)?"""
-    approved = counts["approved"]
-    return bool(approved) and (
-        counts["permitted"] < approved
-        or counts["delivered"] < counts["permitted"]
-        or counts["verified"] < counts["delivered"]
-        or bool(state.get("undelivered"))
+    """Does an approved shot still miss something on its way to `entrega/` (permit, fetch, verify, deliver)?"""
+    return any(_lacking(state, counts).values()) or any(
+        state.get(key) for key in ("undelivered", "outdated", "broken_clip", "stopped")
     )
 
 
 def _exhausted_action(state, beat):
-    """Beat com todas as fontes pesquisáveis e buscas vazias: pergunta para a pessoa, sem comando."""
+    """Beat with every searchable source searched and empty: a question for the person, without a command."""
     from .brief import exhausted_phrase
 
     sources = list(beat["exhausted"])
@@ -376,8 +470,8 @@ def _exhausted_action(state, beat):
     )
     return _action(
         "brief-exhausted",
-        f'O beat "{beat["id"]}" já foi buscado em todas as fontes pesquisáveis '
-        f"({', '.join(sources)}) sem nenhum resultado.",
+        f'The beat "{beat["id"]}" was already searched for in every source that can be searched '
+        f"({', '.join(sources)}), with no result.",
         phrase,
         state,
         blocking_human=True,
@@ -386,15 +480,15 @@ def _exhausted_action(state, beat):
 
 
 def _resolve_action(state, beat):
-    """Beat sem fonte com busca por API: a pessoa traz o link ou o arquivo, e eu registro."""
+    """Beat with no source that has an API search: the person brings the link or the file, and I record it."""
     from .brief import WAY_OUT, resolve_routes
 
     sources = ", ".join(beat.get("allowed_sources") or [])
     routes = resolve_routes(beat["id"], beat.get("allowed_sources") or [])
-    ask = f'O beat "{beat["id"]}" só aceita material que eu não consigo pesquisar ({sources}). {routes}'
+    ask = f'The beat "{beat["id"]}" only accepts footage that I cannot search for ({sources}). {routes}'
     return _action(
         "brief-resolve",
-        f'O beat "{beat["id"]}" não tem fonte com busca por API; o material entra por link ou arquivo.',
+        f'The beat "{beat["id"]}" has no source with an API search; the footage comes in by link or file.',
         f"{ask} {WAY_OUT}",
         state,
         blocking_human=True,
@@ -403,13 +497,13 @@ def _resolve_action(state, beat):
 
 
 def _unavailable_action(state, beat):
-    """Beat que só sobra em fonte sem chave de API: diz qual chave, sem comando que falharia."""
+    """Beat left only with sources that have no API key: it says which key, without a command that would fail."""
     from .brief import WAY_OUT
 
     keys = ", ".join(dict.fromkeys(entry["env_key"] for entry in beat["unavailable"]))
     return _action(
         "brief-unavailable",
-        f'O beat "{beat["id"]}" só pode ser buscado agora em fonte que falta chave de API: {keys}.',
+        f'The beat "{beat["id"]}" can only be searched for now in a source whose API key is missing: {keys}.',
         f"{_missing_beat_phrase(beat)} {WAY_OUT}",
         state,
         blocking_human=True,
@@ -418,99 +512,156 @@ def _unavailable_action(state, beat):
 
 
 def _done_action(state, counts):
-    """Fim de fluxo: o que sobrou sem decisão entra como aparte, nunca como tarefa."""
-    aside = leftover_aside(leftovers(state, counts))
+    """End of the flow: what was left without a decision goes in as an aside, never as a task."""
+    beats = state.get("open_beats") or []
+    names = ", ".join(f"`{labels.text(beat)}`" for beat in beats)
+    aside = f" No shot was approved for {names} of BRIEF.md." if beats else ""
+    aside += leftover_aside(leftovers(state, counts))
     return _action(
         "done",
-        "Todo item aprovado está coletado, permitido e verificado." + aside,
-        "Fluxo completo: todos os trechos aprovados estão coletados, permitidos, "
-        "conferidos e organizados em `entrega/`." + aside,
+        "Every approved shot is collected, permitted and checked." + aside,
+        "All done: every approved shot is collected, permitted, checked and organized in `entrega/`." + aside,
         state,
         command=None,
     )
 
 
 def _brief_still_helps(counts):
-    """Sem BRIEF.md, o plano só é o próximo passo antes da primeira prévia.
+    """Without BRIEF.md, the plan is the next step only before the first preview.
 
-    Até ali o brief muda o que buscar. Com prévia na mesa, vale a regra do resto da
-    escada: a decisão humana pendente ganha, e depois dela o fluxo real (aprovar,
-    permitir, coletar) segue sem exigir um plano que não muda mais a escolha.
+    Until then the brief changes what to search for. With a preview on the table, the rule of the
+    rest of the ladder applies: the pending human decision wins, and after it the real flow (approve,
+    permit, collect) goes on without asking for a plan that no longer changes the choice.
     """
     return not counts["previews"] and not counts["approved"]
 
 
 def _init_brief_action(state, counts):
-    """Degrau do brief ausente, com a frase certa para projeto vazio ou já em curso."""
+    """Step of the missing brief, with the right sentence for an empty project or one already under way."""
     if not counts["candidates"]:
         for_human = (
-            "Antes de buscar qualquer coisa, precisamos do plano do vídeo: rode "
-            "`/get-brolls:get-brolls-brief` para eu te fazer as perguntas, ou `init-brief` para "
-            "criar o modelo e preencher à mão."
+            "Before I search for anything, we need the plan of the video. Run "
+            "`/get-brolls:get-brolls-brief` and I will ask you the questions, or run `init-brief` to "
+            "create the template and fill it in by hand."
         )
     else:
         for_human = (
-            "O projeto já tem candidatos, mas ainda não tem o plano do vídeo (BRIEF.md) "
-            "dizendo o que cada trecho precisa mostrar: rode `/get-brolls:get-brolls-brief` para eu "
-            "te fazer as perguntas, ou `init-brief` para criar o modelo e preencher à mão."
+            "The project already has candidates, but it does not have the plan of the video "
+            "(BRIEF.md) yet, which says what each shot must show. Run `/get-brolls:get-brolls-brief` and "
+            "I will ask you the questions, or run `init-brief` to create the template and fill it in by hand."
         )
     return _action(
         "init-brief",
-        "O projeto ainda não tem BRIEF.md, então nada define o que buscar.",
+        "The project does not have a BRIEF.md yet, so nothing defines what to search for.",
         for_human,
         state,
     )
 
 
+def _rules_error_action(state):
+    """An unreadable RULES.md comes before everything: every command that works on the shots refuses the project."""
+    return _action(
+        "rules-invalid",
+        f"RULES.md did not pass validation, and no command goes on without it: {labels.text(state['rules_error'])}",
+        "The project's RULES.md has a problem that has to be solved before I go on: "
+        f"{one_line(labels.text(state['rules_error']))}",
+        state,
+        blocking_human=True,
+    )
+
+
 def _brief_status(state, counts):
-    """Resolve o brief do estado: devolve (brief, conflicts, ação antecipada ou None)."""
+    """Resolve the brief of the state: return (brief, conflicts, early action or None)."""
     brief = state.get("brief")
     conflicts = list((brief or {}).get("conflicts") or [])
     if brief is None:
-        if _brief_still_helps(counts):
+        # What the person asked for in the Storyboard comes before the plan too: they already chose the shots.
+        if _brief_still_helps(counts) and not state.get("change_requests"):
             return {}, conflicts, _init_brief_action(state, counts)
-        # Sem brief e com a escolha já feita: o plano não muda mais nada, e repetir
-        # "antes de buscar" depois da entrega diria à pessoa que nada aconteceu.
-        # A escada segue pelo estado real, sem beats a cobrir.
+        # No brief and the choice already made: the plan no longer changes anything, and repeating
+        # "Before I search for anything" after the delivery would tell the person that nothing happened.
+        # The ladder goes on from the real state, with no beats to cover.
         return {}, conflicts, None
     if brief.get("error"):
-        # Arquivo existe e está errado: corrigir é diferente de começar do zero.
+        # The file exists and is wrong: fixing it is different from starting from zero.
         action = _action(
             "brief-invalid",
-            f"O BRIEF.md existe mas não passou na validação: {labels.text(brief['error'])}",
-            "O BRIEF.md do projeto tem um problema que preciso que você resolva antes "
-            "de eu buscar: vou rodar a validação e te dizer exatamente qual linha "
-            "corrigir.",
+            f"BRIEF.md exists but did not pass validation: {labels.text(brief['error'])}",
+            "The project's BRIEF.md has a problem that I need you to solve before I search. "
+            "I will run the validation and tell you exactly what to fix.",
             state,
         )
         return brief, conflicts, action
     return brief, conflicts, None
 
 
+def approvals_lost(state, counts):
+    """How many approvals the change of format takes away; an old state has only the totals."""
+    lost = state.get("approvals_lost")
+    return min(state.get("format_pending") or 0, counts["approved"]) if lost is None else lost
+
+
 def _format_pending_action(state, counts, conflicts):
-    """Degrau `format`: regras/brief mudaram o formato-alvo de itens já decididos."""
-    # `review` só faz sentido quando existe algo decidido para revisar de novo; num
-    # projeto vazio o conflito de formato vira um aviso colado no degrau de busca.
+    """`format` step: the target format of the shots changed, or a conflict of the brief waits with shots approved.
+
+    Only a change of format takes an approval away, and only from who has one: the text says which case it is.
+    """
+    # `review` only makes sense when something already decided can be reviewed again; in an
+    # empty project the format conflict becomes a warning attached to the search step.
     if not (state.get("format_pending") or (conflicts and counts["approved"])):
         return None
-    detail = f" Além disso: {conflicts[0]}" if conflicts else ""
+    detail = f" Also: {conflicts[0]}" if conflicts else ""
+    lost = approvals_lost(state, counts)
+    if not state.get("format_pending"):
+        why = "BRIEF.md has a conflict to settle, inside it or with RULES.md, and there are shots already approved."
+        for_human = (
+            "The approvals already given are still valid, but the brief has a conflict to settle before I collect "
+            f"anything: {conflicts[0]}"
+        )
+    elif lost:
+        why = "The editorial rules (or the brief) changed the target format of shots that were already decided."
+        for_human = (
+            "The target format changed, so the old approvals are no longer valid for the new cut: if I go on, these "
+            "shots go back to you for a new decision. Shall I generate the Storyboard again in the new format? If "
+            "not, put back the old `video_format` in RULES.md, and the approvals stay as they are." + detail
+        )
+    else:
+        why = "The editorial rules (or the brief) changed the target format of shots that nobody approved yet."
+        for_human = (
+            "The target format changed. None of these shots was approved, so no approval is lost. The Storyboard has "
+            "to be generated again in the new format before you decide: shall I go ahead?" + detail
+        )
     return _action(
         "format",
-        "As regras editoriais (ou o brief) mudaram o formato-alvo dos itens já decididos.",
-        "O formato-alvo mudou, então as aprovações antigas não valem mais para o "
-        "corte novo: gere a prévia e o Storyboard de novo e me diga a decisão antes "
-        "de coletar." + detail,
+        why,
+        for_human,
+        state,
+        blocking_human=True,
+        command=command_for("format-confirmed" if lost else "format", state["project"]),
+    )
+
+
+def _brief_template_action(state, count):
+    """The brief still has text of the template: a search with it looks for the example, not for the video."""
+    points = "1 field" if count == 1 else f"{count} fields"
+    return _action(
+        "brief-template",
+        f"BRIEF.md still has the example text of the template in {points}: fill it in before you search, "
+        "because a search with it looks for the example.",
+        f"The plan of the video still has the example text of the template in {points} of BRIEF.md, so I do not know "
+        "what to search for yet. Run `/get-brolls:get-brolls-brief` and I will ask you the questions, or replace that "
+        "text by hand. Then I will check the brief.",
         state,
         blocking_human=True,
     )
 
 
 def _missing_beat_action(state, missing, busy):
-    """Primeiro beat do brief ainda sem candidato (pulando esgotado/dependente-de-pessoa ocupado)."""
+    """First beat of the brief without a candidate (skips the exhausted and, while busy, those that need the person)."""
     for entry in missing:
-        # Na ordem do brief: o beat esgotado espera a cadeia dos aprovados, e o beat que
-        # depende da pessoa (chave de API, link ou arquivo) só passa na frente enquanto
-        # nenhum aprovado estiver a caminho da entrega.
+        # In the order of the brief: an exhausted beat waits for the chain of the approved shots, and a beat
+        # that depends on the person (API key, link or file) only goes first while
+        # no approved shot is on its way to the delivery.
         waits_for_person = entry.get("unavailable") or entry.get("resolve")
         if entry.get("exhausted") or (waits_for_person and busy):
             continue
@@ -520,7 +671,7 @@ def _missing_beat_action(state, missing, busy):
             return _resolve_action(state, entry)
         return _action(
             "brief-search",
-            f'O beat "{entry["id"]}" do brief ainda não tem candidato registrado.',
+            f'The beat "{entry["id"]}" of the brief has no recorded candidate yet.',
             _missing_beat_phrase(entry),
             state,
             command=entry.get("search") or command_for("search", state["project"]),
@@ -528,45 +679,57 @@ def _missing_beat_action(state, missing, busy):
     return None
 
 
+def _person_action(state, counts):
+    """Steps `change-request`/`approve`: what the person asked for first, and only then a question to them.
+
+    A shot that they sent back already has their answer: the next move there is of the agent.
+    """
+    requests = list(state.get("change_requests") or [])
+    if requests:
+        return _change_request_action(state, requests, counts["pending"] - sum(1 for row in requests if row["preview"]))
+    return _approve_action(state, counts["pending"]) if counts["pending"] > 0 else None
+
+
 def _pending_or_blocked_action(state, counts, brief):
-    """Degraus `approve`/`roteiro-sync`/`brief-blocked`, na ordem em que ganham dos demais."""
-    # Decisão humana pendente ganha de todo degrau de trabalho do agente — inclusive
-    # de "beat sem candidato". Com prévia na mesa esperando alguém decidir, mandar
-    # buscar mais material empurra a pessoa para uma pilha maior em vez da parada
-    # obrigatória da revisão, que é a guarda central desta skill. Só o conflito de
-    # formato passa na frente, porque ele invalida a própria decisão que seria tomada.
-    if counts["pending"] > 0:
-        return _approve_action(state, counts["pending"])
+    """Steps `approve`/`roteiro-sync`/`brief-blocked`, in the order in which they win over the others."""
+    # A pending human decision wins over every work step of the agent, including
+    # "beat without a candidate". With a preview on the table waiting for someone to decide,
+    # searching for more footage pushes the person toward a bigger pile instead of the mandatory
+    # stop of the review, which is the central guard of this skill. Only the format
+    # conflict goes first, because it invalidates the very decision that would be made.
+    action = _person_action(state, counts)
+    if action is not None:
+        return action
     if brief.get("roteiro_sync") and brief.get("roteiro_skeleton"):
-        # O roteiro ainda tem o texto do `roteiro new`: review e sync recusam, e buscar com ele não tem alvo.
+        # The script still has the text of `roteiro new`: review and sync refuse it, and a search with it has no target.
         scenes = ", ".join(brief["roteiro_skeleton"])
         return _action(
             "roteiro-check",
-            f"O ROTEIRO.md ainda tem texto de esqueleto do `roteiro --action new` nas cenas {scenes}: "
-            "review e sync recusam até ele ser trocado.",
-            "Edite o ROTEIRO.md: troque o texto entre chaves pelo alvo do b-roll e pela fala reais de cada cena, "
-            "depois rode `roteiro --action check`.",
+            f"ROTEIRO.md still has the starter text of `roteiro --action new` (scenes: {scenes}): "
+            "review and sync refuse it until it is replaced.",
+            "Edit ROTEIRO.md: replace the text in braces with the real B-roll target and the real line of each "
+            "scene, then run `roteiro --action check`.",
             state,
         )
     if brief.get("roteiro_sync") and brief.get("roteiro_unreviewed"):
-        # O sync recusa roteiro sem revisão: primeiro o check (que mostra o hash) e o review.
+        # Sync refuses a script without a review: first the check (which shows the hash) and the review.
         return _action(
             "roteiro-check",
-            "O BRIEF.md ainda não reflete o ROTEIRO.md e o roteiro atual ainda não tem revisão da pessoa: "
-            "o sync recusaria.",
-            "Antes de buscar, vou conferir o ROTEIRO.md e te mostrar o texto: com a sua aprovação eu "
-            "registro a revisão e rodo o sync que cria os beats.",
+            "BRIEF.md does not reflect ROTEIRO.md yet, and the person has not reviewed the current script: "
+            "sync would refuse it.",
+            "Before I search, I will check ROTEIRO.md and show you the text. With your approval, I will "
+            "record the review and run the sync that creates the beats.",
             state,
             blocking_human=True,
         )
     if brief.get("roteiro_sync"):
-        # Com ROTEIRO.md, quem cria os beats é o sync: buscar beat velho (ou nenhum) não tem alvo.
+        # With ROTEIRO.md, sync creates the beats: a search for an old beat (or for none) has no target.
         return _action(
             "roteiro-sync",
-            "O BRIEF.md ainda não reflete o ROTEIRO.md (nunca houve sync, ou o roteiro mudou depois dele): "
-            "os beats nascem do sync do roteiro.",
-            "O roteiro ainda não virou os beats do brief: revise o ROTEIRO.md comigo e, com a sua "
-            "aprovação, eu rodo o sync que atualiza os beats antes de buscar qualquer coisa.",
+            "BRIEF.md does not reflect ROTEIRO.md yet (it was never synced, or the script changed after the sync): "
+            "the beats come from the sync of the script.",
+            "The beats of the brief do not follow the current script yet. Review ROTEIRO.md with me and, with "
+            "your approval, I will run the sync that updates the beats before I search for anything.",
             state,
             blocking_human=True,
         )
@@ -584,7 +747,7 @@ def _pending_or_blocked_action(state, counts, brief):
 
 
 def _ladder_before_candidates(state, counts, brief, conflicts):
-    """Degraus que antecedem qualquer prévia: brief, aprovação pendente, busca de beats."""
+    """Steps that come before any preview: brief, pending approval, search for beats."""
     action = _format_pending_action(state, counts, conflicts)
     if action is not None:
         return action
@@ -592,163 +755,218 @@ def _ladder_before_candidates(state, counts, brief, conflicts):
     action = _pending_or_blocked_action(state, counts, brief)
     if action is not None:
         return action
-    # Beat com todas as fontes já vazias sai da fila de busca: sugerir de novo o mesmo
-    # comando é o laço que prendia o `status` num beat sem resultado. A pergunta que
-    # ele vira só entra depois da cadeia dos aprovados (ver `_exhausted_action`).
-    # O mesmo vale para o beat cujas fontes restantes só respondem com chave de API:
-    # o `search` genérico que sobraria ali volta com erro e prende a escada do mesmo jeito.
+    # A beat whose sources all came back empty leaves the search queue: suggesting the same
+    # command again is the loop that trapped `status` on a beat without a result. The question
+    # that it becomes only comes in after the chain of the approved shots (see `_exhausted_action`).
+    # The same goes for a beat whose remaining sources only answer with an API key:
+    # the generic `search` left there comes back with an error and traps the ladder in the same way.
     busy = _approved_work(state, counts)
-    action = _missing_beat_action(state, missing, busy)
+    unfilled = len(brief.get("template") or []) if missing else 0
+    if not unfilled:
+        action = _missing_beat_action(state, missing, busy)
+    elif not busy:  # approved shots on their way go first, and nothing searches for the example text
+        action = _brief_template_action(state, unfilled)
     if action is not None:
         return action
     exhausted = [entry for entry in missing if entry.get("exhausted")]
     if exhausted and not busy:
         return _exhausted_action(state, exhausted[0])
     if not counts["candidates"]:
-        warning = f" Antes disso, resolva: {conflicts[0]}" if conflicts else ""
+        warning = f" Before that, solve this: {conflicts[0]}" if conflicts else ""
         return _action(
             "search",
-            "Nenhum candidato registrado no projeto ainda."
-            + (f" Conflito pendente: {conflicts[0]}" if conflicts else ""),
-            "Ainda não há nenhum candidato no projeto: vou buscar as fontes e te "
-            "mostrar o que apareceu." + _library_hint() + warning,
+            "No candidate is recorded in the project yet."
+            + (f" Pending conflict: {conflicts[0]}" if conflicts else ""),
+            "There is no candidate in the project yet. I will search the sources and "
+            "show you what comes up." + _library_hint() + warning,
             state,
         )
     return None
+
+
+def _check_action(state):
+    """Step for the collected clips: `verify`, or `fetch` for one that is missing or that `verify` found changed."""
+    broken = state.get("broken_clip")
+    if not broken:
+        return _action(
+            "verify",
+            "Some collected files have not been checked for integrity yet.",
+            "I collected the cuts. Now I will check that every file opens and is intact.",
+            state,
+        )
+    # `verify` has already said it, or would say it, and has nothing else to offer: `fetch` brings the clip back.
+    name, changed = broken["file"], broken["state"] == "changed"
+    return _action(
+        "fetch",
+        (
+            f"The collected clip `{name}` changed after it was collected: `fetch` collects it again and keeps the "
+            "changed file next to it, under another name."
+            if changed
+            else f"The collected clip `{name}` is missing from the project: `fetch` brings it back."
+        ),
+        (
+            f"The clip `{name}` changed after I collected it: it may be your edit. Shall I bring the collected clip "
+            "back? Your file stays next to it, under another name."
+            if changed
+            else f"The clip `{name}` is no longer in the project. I will bring it back now. If you have the file "
+            "somewhere else and prefer it, put it back in its place first."
+        ),
+        state,
+        command=command_for("fetch", state["project"], broken["id"]),
+        # A changed file may be the person's work: the choice is theirs.
+        blocking_human=changed,
+    )
 
 
 def _approved_chain_action(state, counts):
-    """Degraus permit/fetch/verify/deliver para quem já tem itens aprovados."""
-    if not counts["approved"]:
-        return None
-    if counts["permitted"] < counts["approved"]:
+    """Steps permit/fetch/verify/deliver for a project that already has approved shots."""
+    lacking = _lacking(state, counts)
+    if lacking["permit"]:
         per_item = state.get("rights_mode", "per_item_evidence") == "per_item_evidence"
         return _action(
             "permit",
-            "Itens aprovados ainda sem as condições reais de uso registradas.",
+            "Some approved shots do not have their real conditions of use on record yet.",
             (
-                "Falta registrar de onde vem o direito de usar cada trecho aprovado: me "
-                "diga a condição real da fonte (licença, autorização, contato) que eu "
-                "gravo."
+                "The right to use each approved shot is not on record yet. Tell me the real "
+                "condition of the source (license, authorization, contact) and I will record it."
                 if per_item
-                else "Vou registrar as condições de uso dos aprovados com a declaração que já está no RULES.md."
+                else "I will record the conditions of use of the approved shots with the declaration that "
+                "is already in RULES.md."
             ),
             state,
+            command=command_for(
+                "permit" if per_item else "permit-declaration", state["project"], step_candidate(state, "permit")
+            ),
             blocking_human=per_item,
         )
-    if counts["delivered"] < counts["permitted"]:
+    if lacking["fetch"]:
         return _action(
             "fetch",
-            "Itens aprovados e permitidos ainda sem o corte final coletado.",
-            "Está tudo decidido e permitido: vou coletar os cortes finais agora.",
+            "Some approved and permitted shots do not have their final cut collected yet.",
+            "Everything is decided and permitted. I will collect the final cuts now.",
             state,
         )
-    if counts["verified"] < counts["delivered"]:
-        return _action(
-            "verify",
-            "Arquivos coletados ainda sem conferência de integridade.",
-            "Coletei os cortes; vou conferir se todos os arquivos abrem e estão íntegros.",
-            state,
-        )
-    if state.get("undelivered"):
-        # `brolls/` guarda por hash; quem abre a pasta precisa de nome de gente.
-        return _action(
-            "deliver",
-            "Há arquivo conferido que ainda não aparece em entrega/, a pasta que a pessoa abre.",
-            "Vou organizar os trechos conferidos em `entrega/`, uma pasta por beat, com "
-            "o contact sheet e a origem de cada um do lado — é essa pasta que você "
-            "arrasta para o editor.",
-            state,
-        )
+    if state.get("broken_clip") or lacking["verify"]:
+        return _check_action(state)
+    if state.get("undelivered") or state.get("outdated"):
+        why, for_human = deliver_texts(state.get("undelivered"), state.get("outdated"))
+        return _action("deliver", why, for_human, state)
+    if state.get("stopped"):
+        # Only after what can go on: nothing here is ready to run, the shot waits for an answer.
+        why, for_human = stopped_texts(list(state["stopped"]), MAX_BLOCKED_LISTED)
+        return _action("approved-stopped", why, for_human, state, blocking_human=True)
     return None
 
 
+def _preview_command(step, state):
+    """`preview` of the step, with the range that fits the video when whoever reads the state gave it."""
+    return command_for(step, state["project"], step_candidate(state, "preview"), span=state.get("preview_range"))
+
+
 def _pending_preview_action(state):
-    """Degrau `preview` (ou `inspect` antes dele) para quem ainda tem candidato sem prévia."""
+    """`preview` step (or `inspect` before it) for a project that still has a candidate without a preview."""
     if state.get("duration_unknown"):
-        # Sem saber a duração, qualquer intervalo é chute — e baixar trecho errado
-        # custa pedido à fonte. `inspect` responde isso de graça, antes da prévia.
+        # Without knowing the duration, any range is a guess, and downloading the wrong range
+        # costs a request to the source. `inspect` answers this for free, before the preview.
         return _action(
             "inspect",
-            "Há candidato sem duração conhecida: analisar a fonte (capítulos, "
-            "legendas, tempos da descrição) diz onde olhar antes de pedir mídia.",
-            "Antes de gerar prévia, vou analisar a fonte para saber a duração e em "
-            "que minuto está o que você pediu — assim o trecho não sai de palpite.",
+            "A candidate has no known duration: analyzing the source (chapters, captions, "
+            "times in the description) shows where to look before asking for media.",
+            "Before I generate a preview, I will analyze the source to find the duration and "
+            "the minute that shows what you asked for, so that the shot does not come from a guess.",
             state,
             command=_inspect_command(state),
         )
     preview_candidate = step_candidate(state, "preview")
     if preview_candidate and preview_candidate in (state.get("reference_only") or ()):
+        still = state.get("preview_still")
         return _action(
             "preview",
-            "Há candidato sem prévia cuja fonte só entrega o arquivo no `fetch` (baixar "
-            "consome licença ou cota): a prévia dele é só de referência, e `inspect` ou "
-            "prévia com mídia são recusados.",
-            "Essa fonte só libera o arquivo depois da sua aprovação e das condições de "
-            "uso: vou registrar a prévia de referência (miniatura e intervalo) para você "
-            "decidir; depois é approve, permit e fetch.",
+            "A candidate that nobody can decide on yet gives no file for a preview (its source is view only, or gave "
+            "only a still picture): its preview is for reference only, now with the range."
+            if still
+            else "A candidate without a preview comes from a source that delivers the file only in "
+            "`fetch` (downloading uses a license or quota): its preview is for reference only, "
+            "and `inspect` and a preview with media are refused.",
+            "This source gives me only a still picture of the shot, with no movement. I will record it with the range, "
+            "so that you can decide."
+            if still
+            else "This source delivers the file only after your approval and the conditions of use. "
+            "I will record the reference preview (thumbnail and range) so that you can decide; "
+            "then approve, permit and fetch.",
             state,
-            command=command_for(
-                "preview-image-reference" if state.get("preview_image") else "preview-reference",
-                state["project"],
-                preview_candidate,
+            command=_preview_command(
+                "preview-image-reference" if state.get("preview_image") else "preview-reference", state
             ),
         )
     if state.get("preview_image"):
-        # Foto não tem duração nem trecho: nem `inspect` nem `--start/--end`
-        # valem aqui, e mandar para eles deixava o fluxo andando em círculo.
+        # A photo has no duration and no range: neither `inspect` nor `--start/--end`
+        # applies here, and sending people to them kept the flow walking in circles.
         return _action(
             "preview",
-            "Há foto sem prévia gerada; sem prévia ninguém decide. Imagem estática "
-            "não tem trecho: a prévia sai sem --start/--end e é o cartaz da própria foto.",
-            "Vou gerar a prévia da foto que ainda não tem quadro — é a própria "
-            "imagem, parada — para você ver antes de decidir.",
+            "A photo has no preview yet, and without a preview nobody can decide. A still image "
+            "has no range: the preview takes no --start/--end and is the poster of the photo itself.",
+            "I will generate the preview of the photo that has no frame yet (it is the image "
+            "itself, still), so that you can see it before you decide.",
             state,
-            command=command_for("preview-image", state["project"], step_candidate(state, "preview")),
+            command=_preview_command("preview-image", state),
         )
     return _action(
         "preview",
-        "Há candidatos sem prévia gerada; sem prévia ninguém decide. O intervalo "
-        "do comando só vale depois de `inspect`: o real sai do que a fonte diz "
-        "(capítulos/legendas) e do que se vê no contact sheet, nunca de um palpite.",
-        "Vou gerar a prévia dos candidatos que ainda não têm quadro, para você ver "
-        "antes de decidir. Rode `inspect` antes se ainda não souber onde está o "
-        "trecho: o `--start`/`--end` daqui é só um ponto de partida, confirmado no "
-        "contact sheet da fonte antes de aprovar.",
+        "Some candidates have no preview yet, and without a preview nobody can decide. The range "
+        "in the command is valid only after `inspect`: the real one comes from what the source says "
+        "(chapters/captions) and from what the contact sheet shows, never from a guess.",
+        "I will generate the preview of the candidates that have no frame yet, so that you can see "
+        "them before you decide. Run `inspect` first if you do not know yet where the shot is: the "
+        "`--start`/`--end` here is only a starting point, confirmed in the contact sheet of the "
+        "source before you approve.",
         state,
+        command=_preview_command("preview", state),
     )
 
 
+def _nothing_left_action(state, counts):
+    """Candidates exist, and none of them can still be decided: the step is to look for others, never to approve."""
+    why, for_human = nothing_left_texts(counts["rejected"], counts["candidates"] - counts["rejected"])
+    return _action("search", why, for_human + _library_hint(), state)
+
+
 def _ladder_after_candidates(state, counts):
-    """Degraus que seguem à existência de candidatos: entrega completa, cadeia do aprovado, prévia."""
+    """Steps that follow once candidates exist: complete delivery, chain of the approved shots, preview."""
     if flow_complete(state, counts):
-        # O estado humano vem antes do rascunho do agente: com a entrega pronta e
-        # conferida, mandar inspecionar um candidato descartado diria à pessoa que o
-        # vídeo dela não acabou quando acabou.
-        return _done_action(state, counts)
-    # Item aprovado segue para permit/fetch/verify/deliver antes de qualquer prévia
-    # nova: quem sobrou sem quadro é rascunho do agente (ver `flow_complete`), e
-    # pedir prévia dele deixava o aprovado parado no meio do caminho.
+        # The human state comes before the agent's draft: with the delivery ready and
+        # checked, telling the person to inspect a discarded candidate would say that their
+        # video is not finished when it is. A beat with no shot is not finished: the person has not seen what it has.
+        return _pending_preview_action(state) if state.get("unseen_beats") else _done_action(state, counts)
+    # An approved shot goes on to permit/fetch/verify/deliver before any new
+    # preview: what was left without a frame is the agent's draft (see `flow_complete`), and
+    # asking for its preview left the approved shot stuck halfway.
     action = _approved_chain_action(state, counts)
     if action is not None:
         return action
     if _pending_preview(state, counts) > 0:
         return _pending_preview_action(state)
-    if not counts["approved"]:
-        return _approve_action(state)
-    return _done_action(state, counts)
+    if counts["approved"]:
+        return _done_action(state, counts)
+    # A state with the shots of each step has already answered: with a decision pending, it never gets here. An old
+    # state has only the totals, and there what was not rejected still waits for someone.
+    waiting = state.get("candidates") is None and counts["candidates"] > counts["rejected"]
+    return _approve_action(state) if waiting else _nothing_left_action(state, counts)
 
 
 def next_action(state):
-    """Único passo que faz sentido agora, com a frase para repassar sem parafrasear.
+    """The only step that makes sense now, with the sentence to pass on without paraphrasing.
 
-    `state` = {project, counts, format_pending, brief, review_page, board_url,
-    rights_mode, candidate, duration_unknown, inspect_candidate}. `board_url` só
-    vem preenchido quando o servidor do Storyboard está no ar. `brief` é None
-    quando o arquivo nem existe, `{"error": "..."}` quando existe mas não passa
-    na validação, e {beats, covered, missing[{id, search}], conflicts[]} quando
-    está válido.
+    `state` = {project, counts, lacking, candidates, stopped, format_pending, brief, review_page, board_url,
+    rights_mode, rules_error, duration_unknown, inspect_candidate, preview_range}, as `status` reads it
+    (`status_report._flow_state`). `board_url` only
+    comes filled in when the Storyboard server is up. `brief` is None
+    when the file does not even exist, `{"error": "..."}` when it exists but does not pass
+    validation, and {beats, covered, missing[{id, search}], conflicts[], template[]} when
+    it is valid.
     """
+    if state.get("rules_error"):
+        return _rules_error_action(state)
     counts = _counts(state)
     brief, conflicts, early = _brief_status(state, counts)
     if early is not None:

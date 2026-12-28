@@ -1,3 +1,3 @@
-"""getbrolls: coleta multiorigem com revisão humana."""
+"""getbrolls: multi-source collection with human review."""
 
-__version__ = "2.6.5"
+__version__ = "2.6.6"

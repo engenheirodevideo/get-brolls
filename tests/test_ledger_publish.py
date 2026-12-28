@@ -1,7 +1,7 @@
-"""O journal do `fetch` leva o nome final do clipe: um SIGKILL, em qualquer ponto, deixa o projeto recuperável.
+"""The `fetch` journal carries the final name of the clip: after a SIGKILL at any point, the project can be recovered.
 
-O processo filho morre com `os._exit` (sem `finally` nem `except`, como um SIGKILL) num ponto do
-`save_many`; o teste abre o projeto de novo e confere o que sobrou.
+The child process dies with `os._exit` (without `finally` or `except`, like a SIGKILL) at one point of
+`save_many`; the test opens the project again and checks what was left.
 """
 
 import json
@@ -12,8 +12,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
 from _media import skip_unless_ffmpeg, synth_video
 from _paths import ROOT
@@ -22,11 +22,11 @@ from getbrolls.ledger import Ledger
 from getbrolls.models import id_stem
 
 KILLED = 137
-STATEMENT = "Aprovo este trecho para o vídeo."
-EVIDENCE = "Material próprio de teste sintético."
+STATEMENT = "I approve this shot for the video."
+EVIDENCE = "Our own synthetic test material."
 
-# Roda o `fetch` e mata o processo num ponto: `after_journal` (journal no disco, nada mais) ou
-# `after_rename` (clipe com o nome final, manifesto ainda sem gravar).
+# Runs `fetch` and kills the process at one point: `after_journal` (journal on disk, nothing else) or
+# `after_rename` (clip with the final name, manifest not written yet).
 CHILD = """
 import os
 import sys
@@ -57,12 +57,14 @@ cli.main(sys.argv[3:])
 """
 
 
-def _prepared(tmp):
-    """Projeto com um corte aprovado e liberado, pronto para `fetch`: (pasta, id, argumentos)."""
+def _prepared(tmp, *options):
+    """Project with a cut approved and permitted, ready for `fetch`: (folder, id, arguments).
+
+    `options` go to `resolve`, which imports the original."""
     root = Path(tmp)
     src = root / "original.mp4"
     synth_video(src, size="160x90", duration=3, rate=10)
-    cid = run_cli("resolve", "--file", src, project=root)["id"]
+    cid = run_cli("resolve", "--file", src, *options, project=root)["id"]
     base = ["--candidate", cid, "--project", str(root)]
     run_cli("preview", *base, "--start", "0", "--end", "1")
     run_cli("approve", *base, "--start", "0", "--end", "1", "--by", "reviewer", "--statement", STATEMENT)
@@ -91,9 +93,43 @@ def _clip_names(root):
 
 
 @skip_unless_ffmpeg
+class MovedOriginalTests(unittest.TestCase):
+    def test_a_renamed_project_folder_is_reconnected_by_resolve_and_keeps_the_approval(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            old = Path(tmp) / "first"
+            old.mkdir()
+            _, cid, _ = _prepared(old)
+            new = old.rename(Path(tmp) / "second")
+            refused = run_cli("fetch", "--candidate", cid, project=new, expect=1)
+            self.assertEqual("IO_ERROR", refused["error_code"])
+            self.assertIn("`resolve --file`", refused["message"])
+            again = run_cli("preview", "--candidate", cid, "--start", "0", "--end", "1", project=new, expect=1)
+            self.assertEqual(("IO_ERROR", refused["message"]), (again["error_code"], again["message"]))
+            found = run_cli("resolve", "--file", new / "original.mp4", project=new)
+            self.assertEqual(cid, found["id"])
+            self.assertEqual(str((new / "original.mp4").resolve()), found["local_path"])
+            self.assertEqual("approved", found["state"])
+            run_cli("fetch", "--candidate", cid, project=new)
+            self.assertTrue(_item(new, cid)["output"]["verified"])
+
+    def test_the_advice_of_fetch_reconnects_a_renamed_file_imported_with_options(self):
+        options = ("--shot", "c01", "--source-url", "https://example.org/video")
+        with tempfile.TemporaryDirectory() as tmp:
+            root, cid, base = _prepared(tmp, *options)
+            renamed = (root / "original.mp4").rename(root / "renamed.mp4")
+            message = run_cli("fetch", *base, expect=1)["message"]
+            self.assertIn("same options as the first time", message)
+            self.assertIn("--title", message)
+            found = run_cli("resolve", "--file", renamed, *options, "--title", "original.mp4", project=root)
+            self.assertEqual((cid, "approved"), (found["id"], found["state"]))
+            run_cli("fetch", *base)
+            self.assertTrue(_item(root, cid)["output"]["verified"])
+
+
+@skip_unless_ffmpeg
 class KilledFetchTests(unittest.TestCase):
     def test_a_kill_after_the_rename_only_writes_the_manifest(self):
-        """O corte já tem o nome final quando o manifesto é gravado: nenhum manifesto nomeia um clipe ausente."""
+        """The cut has its final name when the manifest is written: no manifest ever names a missing clip."""
         with tempfile.TemporaryDirectory() as tmp:
             root, cid, base = _prepared(tmp)
             stem = f"{id_stem(cid)}-r{_item(root, cid)['segment']['revision']}"
@@ -105,18 +141,54 @@ class KilledFetchTests(unittest.TestCase):
             self.assertEqual(1, run_cli("verify", project=root)["count"])
 
     def test_a_kill_after_the_journal_is_finished_by_the_next_open(self):
-        """Journal no disco e o corte ainda provisório: abrir o projeto dá o nome final e grava o manifesto."""
+        """Journal on disk, cut still provisional: opening the project gives the final name and writes the manifest."""
         with tempfile.TemporaryDirectory() as tmp:
             root, cid, base = _prepared(tmp)
             stem = f"{id_stem(cid)}-r{_item(root, cid)['segment']['revision']}"
             _fetch_killed_at(base, "after_journal")
             self.assertTrue((root / "brolls" / ".pending-transaction.json").exists())
             self.assertEqual([f"{stem}.staged.mp4"], _clip_names(root))
-            Ledger(root)  # o próximo comando que grava conclui o journal
+            Ledger(root)  # the next command that writes finishes the journal
             item = _item(root, cid)
             self.assertTrue(item["output"]["verified"])
             self.assertEqual([f"{stem}.mp4"], _clip_names(root))
             self.assertEqual(f"clips/{stem}.mp4", item["output"]["path"])
+            self.assertEqual(1, run_cli("verify", project=root)["count"])
+
+    def test_a_file_put_in_the_place_of_the_cut_is_not_overwritten_by_the_recovery(self):
+        """The file, the cut and the journal all stay until the person moves the file; then the write is finished."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root, cid, base = _prepared(tmp)
+            _fetch_killed_at(base, "after_journal")
+            clips = root / "brolls" / "clips"
+            stem = f"{id_stem(cid)}-r{_item(root, cid)['segment']['revision']}"
+            staged, final = clips / f"{stem}.staged.mp4", clips / f"{stem}.mp4"
+            cut = staged.read_bytes()
+            final.write_bytes(b"a file of the person")
+            for _ in range(2):
+                refused = run_cli("review", project=root, expect=1)
+                self.assertEqual("INVALID_DATA", refused["error_code"])
+                self.assertIn(f"`brolls/clips/{stem}.mp4`", refused["message"])
+                self.assertNotIn(tmp, refused["message"])
+                self.assertEqual(b"a file of the person", final.read_bytes())
+                self.assertEqual(cut, staged.read_bytes())
+                self.assertTrue((root / "brolls" / ".pending-transaction.json").exists())
+            final.rename(root / "mine.mp4")
+            run_cli("review", project=root)
+            self.assertEqual(cut, final.read_bytes())
+            self.assertEqual([f"{stem}.mp4"], _clip_names(root))
+            self.assertEqual(1, run_cli("verify", project=root)["count"])
+
+    def test_the_cut_already_in_its_place_finishes_the_recovery(self):
+        """A kill between the new name and the end of the provisional one leaves both, with the same bytes."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root, cid, base = _prepared(tmp)
+            _fetch_killed_at(base, "after_journal")
+            stem = f"{id_stem(cid)}-r{_item(root, cid)['segment']['revision']}"
+            clips = root / "brolls" / "clips"
+            (clips / f"{stem}.mp4").write_bytes((clips / f"{stem}.staged.mp4").read_bytes())
+            run_cli("review", project=root)
+            self.assertEqual([f"{stem}.mp4"], _clip_names(root))
             self.assertEqual(1, run_cli("verify", project=root)["count"])
 
 
@@ -128,43 +200,43 @@ class PublishJournalTests(unittest.TestCase):
 
     def test_a_journal_that_names_something_else_than_a_clip_is_refused_and_kept(self):
         for bad in (
-            "../fora.mp4", "clips/../fora.mp4", "clips/..", "clips/a/b.mp4", "clips/a\\b.mp4", "clips/x.staged.mp4",
-            "clips/", "fora.mp4", 3,
+            "../outside.mp4", "clips/../outside.mp4", "clips/..", "clips/a/b.mp4", "clips/a\\b.mp4",
+            "clips/x.staged.mp4", "clips/", "outside.mp4", 3,
         ):  # fmt: skip
             with self.subTest(bad=bad), tempfile.TemporaryDirectory() as tmp:
                 root = Path(tmp)
                 self._journal(root, [bad])
-                with self.assertRaisesRegex(ValueError, "Journal de recuperação inválido"):
+                with self.assertRaisesRegex(ValueError, "The recovery journal is not valid"):
                     Ledger(root)
                 self.assertTrue((root / "brolls" / ".pending-transaction.json").exists())
 
     def test_a_clip_that_is_neither_provisional_nor_final_does_not_block_the_recovery(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            self._journal(root, ["clips/sumiu.mp4"])
+            self._journal(root, ["clips/gone.mp4"])
             Ledger(root)
             self.assertFalse((root / "brolls" / ".pending-transaction.json").exists())
             self.assertEqual([], _clip_names(root))
 
     def test_a_provisional_clip_swapped_for_a_link_is_refused_and_the_journal_kept(self):
-        """Link vivo ou quebrado no lugar do provisório: nada é renomeado, o journal fica, sem caminho na mensagem."""
+        """Live or broken link in place of the provisional clip: no rename, journal kept, no path in the message."""
         for dangling in (False, True):
             with self.subTest(dangling=dangling), tempfile.TemporaryDirectory() as tmp:
                 root = Path(tmp)
                 self._journal(root, ["clips/c.mp4"])
                 clips = root / "brolls" / "clips"
                 clips.mkdir()
-                target = clips / "alvo.bin"
+                target = clips / "target.bin"
                 if not dangling:
                     target.write_bytes(b"x")
                 link = clips / "c.staged.mp4"
                 try:
                     link.symlink_to(target)
                 except (OSError, NotImplementedError):
-                    self.skipTest("sem suporte a links simbólicos")
+                    self.skipTest("no support for symbolic links")
                 with self.assertRaises(ValueError) as caught:
                     Ledger(root)
-                self.assertIn("não é um arquivo comum", str(caught.exception))
+                self.assertIn("is not a regular file", str(caught.exception))
                 self.assertNotIn(tmp, str(caught.exception))
                 self.assertTrue((root / "brolls" / ".pending-transaction.json").exists())
                 self.assertTrue(link.is_symlink())
@@ -176,7 +248,7 @@ class PublishJournalTests(unittest.TestCase):
             root = Path(tmp)
             self._journal(root, ["clips/c.mp4"])
             (root / "brolls" / "clips" / "c.staged.mp4").mkdir(parents=True)
-            with self.assertRaisesRegex(ValueError, "não é um arquivo comum"):
+            with self.assertRaisesRegex(ValueError, "is not a regular file"):
                 Ledger(root)
             self.assertTrue((root / "brolls" / ".pending-transaction.json").exists())
 

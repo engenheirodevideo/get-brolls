@@ -6,47 +6,47 @@ updated: 2026-12-15
 tags: [get-brolls]
 ---
 
-# Avisos de terceiros
+# Third-party notices
 
-O processo editorial, os utilitários Bash e o coletor Instagram fazem parte do **GET B-ROLLS — ENGENHEIRO DE VÍDEO**. O código da skill usa AGPL-3.0-only conforme `LICENSE` e `NOTICE`. As dependências externas mantêm suas próprias licenças.
+The editorial process, the Bash utilities and the Instagram collector are part of **GET B-ROLLS — ENGENHEIRO DE VÍDEO**. The skill's code uses AGPL-3.0-only as stated in `LICENSE` and `NOTICE`. The external dependencies keep their own licenses.
 
-A distribuição contém instruções, comandos, scripts customizados e interface própria. Não inclui bibliotecas, executáveis ou fontes tipográficas de terceiros; o HTML usa as fontes do sistema.
+The distribution contains instructions, commands, custom scripts and its own interface. It does not include third-party libraries, executables or typefaces; the HTML uses the system fonts.
 
-- Python e FFmpeg são dependências externas, não distribuídas com a skill. Suas licenças continuam aplicáveis às respectivas distribuições.
-- Nenhum vídeo, poster ou material de coleta real integra o repositório. Novas coletas retêm condições dos provedores e precisam de créditos/evidências no projeto.
+- Python and FFmpeg are external dependencies, not distributed with the skill. Their licenses still apply to their respective distributions.
+- No video, poster or material from a real collection is part of the repository. New collections keep the conditions of their sources and need credits/evidence in the project.
 
-- yt-dlp e EJS são dependências externas, instaladas pelo instalador via PyPI; licenças próprias.
-- Os utilitários Bash e o coletor Instagram são código próprio do projeto. Não são cópias das bibliotecas yt-dlp, Playwright ou FFmpeg.
-- Playwright/navegador, Node/Deno e curl são dependências externas, não incluídas como binários.
-- O plugin oficial `hyperframes` (`plugins/bridges/`) é código próprio do projeto e só faz a ponte: não inclui o HyperFrames nem nenhuma dependência dele. O HyperFrames é instalado e executado pela pessoa, sob a licença dele; o getbrolls não o distribui nem baixa nada em nome dele.
+- yt-dlp and EJS are external dependencies, installed by the installer from PyPI, under their own licenses.
+- The Bash utilities and the Instagram collector are the project's own code. They are not copies of the yt-dlp, Playwright or FFmpeg libraries.
+- Playwright/browser, Node/Deno and curl are external dependencies, not included as binaries.
+- The official `hyperframes` plugin (`plugins/bridges/`) is the project's own code and is only a bridge: it does not include HyperFrames or any of its dependencies. HyperFrames is installed and run by the person, under its own license; getbrolls does not distribute it or download anything on its behalf.
 
-## Pacotes Python instalados pelo `setup`
+## Python packages installed by `setup`
 
-O `requirements.txt` fixa, com hash, os pacotes abaixo, e o `requirements-bootstrap.txt` fixa o `pip` da venv. Nenhum deles é distribuído com o repositório: o `setup` os instala a partir do PyPI. A coluna de licença reproduz o que o próprio pacote declara no `METADATA` da versão fixada (`License-Expression`, `License` ou classificador `License ::`); o texto completo vem com cada pacote instalado.
+`requirements.txt` pins the packages below, with hashes, and `requirements-bootstrap.txt` pins the venv's `pip`. None of them is distributed with the repository: `setup` installs them from PyPI. The license column repeats what the package itself declares in the `METADATA` of the pinned version (`License-Expression`, `License` or a `License ::` classifier); the full text comes with each installed package.
 
-| Pacote | Versão | Licença declarada |
+| Package | Version | Declared license |
 |---|---|---|
 | brotli | 1.2.1 | MIT |
-| brotlicffi (só fora do CPython) | 1.2.1.0 | MIT |
+| brotlicffi (only outside CPython) | 1.2.1.0 | MIT |
 | certifi | 2026.11.20 | MPL-2.0 |
 | cffi | 2.1.1 | MIT-0 |
 | charset-normalizer | 3.5.3 | MIT |
-| idna | 3.21 | BSD-3-Clause |
+| idna | 3.22 | BSD-3-Clause |
 | mutagen | 1.48.1 | GPL-2.0-or-later |
-| pip | 26.3 | MIT |
+| pip | 26.3.1 | MIT |
 | pycparser | 3.12 | BSD-3-Clause |
-| pycryptodomex | 3.24.2 | BSD e domínio público (classificadores `BSD License` e `Public Domain`) |
+| pycryptodomex | 3.24.2 | BSD and public domain (classifiers `BSD License` and `Public Domain`) |
 | requests | 2.34.2 | Apache-2.0 |
-| urllib3 | 2.8.0 | MIT |
+| urllib3 | 2.8.1 | MIT |
 | websockets | 17.4 | BSD-3-Clause |
-| yt-dlp | 2026.10.26 | Unlicense |
-| yt-dlp-ejs | 0.8.0 | Unlicense AND MIT AND ISC |
+| yt-dlp | 2026.12.12 | Unlicense |
+| yt-dlp-ejs | 0.9.0 | Unlicense AND MIT AND ISC |
 
-## Pacotes npm instalados pelo `setup`
+## npm packages installed by `setup`
 
-O `package-lock.json` fixa, com hash de integridade, os pacotes abaixo. Nenhum deles é distribuído com o repositório: o `setup` os instala a partir do registro npm com `npm ci`. A coluna de licença reproduz o campo `license` que o lock registra para cada pacote.
+`assets/playwright/package-lock.json` pins the packages below, with an integrity hash. None of them is distributed with the repository: `setup` installs them from the npm registry with `npm ci`. The license column repeats the `license` field that the lock records for each package.
 
-| Pacote | Versão | Licença declarada |
+| Package | Version | Declared license |
 |---|---|---|
 | @playwright/cli | 0.1.21 | Apache-2.0 |
 | playwright | 1.64.0-alpha-1789764292000 | Apache-2.0 |

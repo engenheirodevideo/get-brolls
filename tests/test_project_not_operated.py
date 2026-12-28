@@ -1,4 +1,4 @@
-"""`--project` que o comando não opera (`doctor`, `profile`, `x --list`) não passa pela leitura do layout."""
+"""A `--project` the command does not operate on (`doctor`, `profile`, `x --list`) skips the layout reading."""
 
 import json
 import shutil
@@ -6,9 +6,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
-from _paths import ROOT  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 
 class ProjectNotOperatedTests(unittest.TestCase):
@@ -17,7 +17,7 @@ class ProjectNotOperatedTests(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.base, ignore_errors=True)
         self.file = self.base / "video.mp4"
         self.file.write_text("x", encoding="utf-8")
-        self.old = self.base / "velho"
+        self.old = self.base / "old"
         self.old.mkdir()
         (self.old / "project.json").write_text(json.dumps({"template": "x"}), encoding="utf-8")
 
@@ -33,4 +33,4 @@ class ProjectNotOperatedTests(unittest.TestCase):
 
     def test_a_command_that_operates_on_the_project_still_refuses_a_file(self):
         refused = run_cli("assets", "--action", "list", project=self.file, expect=1)
-        self.assertIn("não é uma pasta", refused["error"])
+        self.assertIn("is not a folder", refused["error"])

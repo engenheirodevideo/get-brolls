@@ -1,4 +1,4 @@
-"""`doctor` diz se está pronto (`ready`, saída 4) e `setup --check` confere o runtime sem instalar."""
+"""`doctor` says whether it is ready (`ready`, exit 4) and `setup --check` checks the runtime without installing."""
 
 import contextlib
 import json
@@ -12,8 +12,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import ready_exit, run_cli
 from _paths import CLI_ARGV, WHEEL_MODE
 
@@ -37,7 +37,7 @@ def _run(*args, env=None):
 class DoctorReadyTests(unittest.TestCase):
     def test_doctor_exits_4_iff_something_required_is_missing(self):
         with tempfile.TemporaryDirectory() as tmp:
-            done = _run("doctor", env={"GB_FFMPEG_PATH": str(Path(tmp) / "sem-ffmpeg")})
+            done = _run("doctor", env={"GB_FFMPEG_PATH": str(Path(tmp) / "no-ffmpeg")})
         self.assertEqual(4, done.returncode, done.stderr)
         payload = json.loads(done.stdout)
         self.assertTrue(payload["summary"]["missing"])
@@ -54,9 +54,11 @@ class DoctorReadyTests(unittest.TestCase):
         old = [row["message"] for row in payload.get("warnings", []) if row["code"] == "OLD_SHAPE"]
         self.assertEqual(1, len(old), payload.get("warnings"))
         self.assertIn("GETBROLLS_GIF_WIDTH", old[0])
-        self.assertTrue(old[0].startswith("o conjunto de variáveis GETBROLLS_GIF_WIDTH do ambiente é da forma antiga"))
-        # A frase de correção cita GETBROLLS_CACHE_DIR; ele só não pode entrar na lista de nomes ignorados.
-        self.assertNotIn("GETBROLLS_CACHE_DIR", old[0].split(" do ambiente")[0])
+        self.assertTrue(
+            old[0].startswith("The set of variables GETBROLLS_GIF_WIDTH in the environment is in an old shape")
+        )
+        # The sentence with the fix names GETBROLLS_CACHE_DIR; it only must not be in the list of ignored names.
+        self.assertNotIn("GETBROLLS_CACHE_DIR", old[0].split(" in the environment")[0])
         clean = run_cli("doctor")
         self.assertEqual([], [row for row in clean.get("warnings", []) if row["code"] == "OLD_SHAPE"])
 
@@ -71,7 +73,7 @@ class DoctorReadyTests(unittest.TestCase):
 
     def test_doctor_env_file_flag_is_reported(self):
         with tempfile.TemporaryDirectory() as tmp:
-            env_file = Path(tmp) / "neutro.env"
+            env_file = Path(tmp) / "neutral.env"
             env_file.write_text("", encoding="utf-8")
             done = _run("--env-file", env_file, "doctor")
         self.assertIn(done.returncode, (0, 4), done.stderr)
@@ -90,14 +92,14 @@ class DoctorReadyTests(unittest.TestCase):
     def test_missing_data_becomes_a_missing_entry(self):
         with patch.object(_paths, "data_inventory", return_value=(["docs/RULES.md"], [])), patch.dict(os.environ):
             result = cli.main(["doctor"])
-        entry = next(e for e in result["summary"]["missing"] if e["item"] == "dados da instalação")
+        entry = next(e for e in result["summary"]["missing"] if e["item"] == "installation data")
         self.assertIn("docs/RULES.md", entry["note"])
         self.assertTrue(entry["fix"])
         self.assertIs(False, result["ready"])
         self.assertEqual(4, cli.result_exit("doctor", result))
 
     def test_missing_data_fix_in_a_checkout_restores_the_tag_not_the_installer(self):
-        # O instalador de dependências não repõe um arquivo do repositório: o conserto é a cópia da tag.
+        # The dependency installer does not put back a file of the repository: the fix is a copy of the tag.
         fake = _paths.Install("checkout", Path("repo/scripts/getbrolls"), Path("repo"), Path("repo"))
         with (
             patch.object(_paths, "install", return_value=fake),
@@ -105,36 +107,36 @@ class DoctorReadyTests(unittest.TestCase):
         ):
             summary = commands.doctor_summary({}, (), ["assets/storyboard.js"])
             data = next(s for s in bootstrap.check()["steps"] if s["id"] == "data")
-        entry = next(e for e in summary["missing"] if e["item"] == "dados da instalação")
+        entry = next(e for e in summary["missing"] if e["item"] == "installation data")
         for fix in (entry["fix"], data["note"]):
             self.assertNotIn("install.sh", fix)
             self.assertIn(f"git clone --branch v{__version__} https://github.com/engenheirodevideo/get-brolls", fix)
             self.assertIn("plugin", fix)
-        # Clonar de novo ou reinstalar o plugin: escolha da pessoa, não um comando só para executar.
+        # Clone again or reinstall the plugin: that is the person's choice, not one command to just run.
         self.assertEqual([], data["commands"])
-        self.assertEqual("Faltam: assets/storyboard.js", entry["note"])
+        self.assertEqual("Missing: assets/storyboard.js", entry["note"])
 
     def test_missing_data_fix_in_a_wheel_is_the_reinstall(self):
         fake = _paths.Install("wheel", Path("pkg"), Path("pkg/_data"), None)
         with patch.object(_paths, "install", return_value=fake):
             summary = commands.doctor_summary({}, (), ["docs/RULES.md"])
-        entry = next(e for e in summary["missing"] if e["item"] == "dados da instalação")
+        entry = next(e for e in summary["missing"] if e["item"] == "installation data")
         source = "getbrolls"
-        # O pacote pode ter vindo do `uv tool` ou do `pipx`: o conserto traz os dois, cada um executável como está.
+        # The package may have come from `uv tool` or from `pipx`: the fix gives both, each one runnable as it is.
         self.assertIn(f"`uv tool install --reinstall --python 3.13 {source}`", entry["fix"])
         self.assertIn(f"`pipx install --force --python python3 {source}`", entry["fix"])
-        self.assertNotIn("(ou", entry["fix"])
+        self.assertNotIn("(or", entry["fix"])
         self.assertTrue(_paths.DATA_REINSTALL.startswith(_paths.REINSTALL_HINT + ", "), _paths.DATA_REINSTALL)
         self.assertEqual(_paths.REINSTALL_HINT + ".", entry["fix"])
-        self.assertEqual("Faltam: docs/RULES.md", entry["note"])
+        self.assertEqual("Missing: docs/RULES.md", entry["note"])
 
 
 class RunnableCommandsTests(unittest.TestCase):
-    """Cada item de `commands` é um comando só, colável no terminal como está; alternativas vão no texto."""
+    """Each item of `commands` is one single command, ready to paste in the terminal; alternatives go in the text."""
 
     def _assert_runnable(self, command):
         words = shlex.split(command)
-        self.assertNotIn("(ou", command)
+        self.assertNotIn("(or", command)
         self.assertNotIn("`", command)
         allowed = {"uv", shlex.split(_paths.cli_prefix_text())[0]}
         self.assertIn(words[0], allowed, command)
@@ -165,7 +167,7 @@ class RunnableCommandsTests(unittest.TestCase):
                 self._assert_runnable(command)
 
     def test_the_reinstall_command_pins_the_python_the_docs_use(self):
-        # Sem versão fixa: o `uv tool` guarda a fixação e o `uv tool upgrade` não sairia mais dela.
+        # No fixed version: `uv tool` keeps the pin and `uv tool upgrade` would never leave it.
         self.assertEqual("getbrolls", _paths.INSTALL_SOURCE)
         self.assertEqual(f"uv tool install --reinstall --python 3.13 {_paths.INSTALL_SOURCE}", _paths.REINSTALL_COMMAND)
         self.assertEqual(f"pipx install --force --python python3 {_paths.INSTALL_SOURCE}", _paths.REINSTALL_PIPX)
@@ -220,6 +222,7 @@ class SetupCheckTests(unittest.TestCase):
         ffmpeg = next(s for s in result["steps"] if s["id"] == "ffmpeg")
         self.assertEqual([], ffmpeg["commands"])
         self.assertEqual(commands.SYSTEM_TOOLS, ffmpeg["note"])
+        self.assertTrue(ffmpeg["note"].endswith("docs/GUIDE.md#installation"), ffmpeg["note"])
 
     def test_setup_check_in_a_wheel_install_points_at_the_shared_runtime(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -280,10 +283,10 @@ class SetupCheckTests(unittest.TestCase):
             self.assertIn(_paths.REINSTALL_PIPX, step["note"], step)
 
     def test_setup_check_ready_agrees_with_doctor_ready(self):
-        """Tudo no PATH e um único item quebrado por vez: os dois vereditos sempre batem."""
+        """Everything on PATH and a single broken item at a time: the two verdicts always agree."""
 
         def node_stub(folder, version):
-            # O `node --version` de verdade: o Node do PATH também é conferido pela versão.
+            # The real `node --version`: the Node on PATH is also checked by its version.
             if os.name == "nt":
                 stub = Path(folder) / f"node-{version}.cmd"
                 stub.write_text(f"@echo {version}\r\n", encoding="utf-8")
@@ -305,7 +308,7 @@ class SetupCheckTests(unittest.TestCase):
             cases = {
                 "ready": (),
                 "old-node": (patch.object(shutil, "which", side_effect=which(node=old_node)),),
-                "broken-pin": (patch.dict(os.environ, {"GB_FFMPEG_PATH": str(Path(tmp) / "sem-ffmpeg")}),),
+                "broken-pin": (patch.dict(os.environ, {"GB_FFMPEG_PATH": str(Path(tmp) / "no-ffmpeg")}),),
                 "no-curl": (patch.object(shutil, "which", side_effect=which("curl", node)),),
                 "no-npx": (patch.object(shutil, "which", side_effect=which("npx", node)),),
                 "no-data": (patch.object(_paths, "data_inventory", return_value=(["docs/RULES.md"], [])),),
@@ -320,6 +323,20 @@ class SetupCheckTests(unittest.TestCase):
                     setup = bootstrap.check()
                     self.assertEqual(doctor["ready"], setup["ready"], (doctor["summary"], setup["summary"]))
                     self.assertIs(label == "ready", setup["ready"], setup["summary"])
+
+    def test_a_tool_that_is_present_has_no_install_step(self):
+        steps_in_place = ("ytdlp", "playwright", "ffmpeg", "curl", "node", "npx")
+        present: dict = dict.fromkeys(steps_in_place, ("/usr/bin/tool", None))
+        present["ffprobe"] = (None, None)
+        with patch.object(bootstrap, "_resolved", return_value=present):
+            steps = {step["id"]: step for step in bootstrap.check()["steps"]}
+        for name in ("ffmpeg", "curl", "node", "npx"):
+            self.assertTrue(steps[name]["ok"])
+            self.assertEqual(
+                ([], None, None), tuple(steps[name].get(key) for key in ("commands", "note", "hint")), name
+            )
+        self.assertEqual(readiness.SYSTEM_TOOLS, steps["ffprobe"]["note"])
+        self.assertTrue(steps["ffprobe"]["hint"])
 
     def test_setup_is_read_only_and_a_prerequisite_command(self):
         self.assertIn("setup", READ_ONLY_COMMANDS)

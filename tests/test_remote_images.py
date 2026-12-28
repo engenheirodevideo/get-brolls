@@ -1,11 +1,11 @@
-"""Imagem estática remota (NASA e Commons) do começo ao fim, sem rede.
+"""Remote still image (NASA and Commons) from start to end, with no network.
 
-A busca por `--media image` nas duas fontes devolvia candidatos que o resto do
-fluxo não sabia tratar: `preview` sem intervalo morria em `TypeError`, a imagem do
-Commons não passava do `refresh` (só aceitava `video/*`), a coleta saía com
-extensão `.part` em `clips/` e em `entrega/`, e o `status` mandava rodar `inspect`
-num item que não tem duração nenhuma para descobrir. Aqui a API e o download são
-dublados; o arquivo servido é uma imagem de verdade gerada pelo FFmpeg.
+A search with `--media image` in the two sources returned candidates that the rest of the
+flow could not handle: `preview` without a range died with a `TypeError`, the Commons image
+did not get past `refresh` (it accepted only `video/*`), the collected file came out with a
+`.part` extension in `clips/` and in `entrega/`, and `status` said to run `inspect` on an item
+that has no duration to find. Here the API and the download are faked; the file served is a
+real image made by FFmpeg.
 """
 
 import hashlib
@@ -20,10 +20,10 @@ from pathlib import Path
 from typing import ClassVar
 from unittest.mock import patch
 
-# A pasta pessoal da skill vai para um temporário: nenhum teste toca ~/.getbrolls.
-import _isolation  # noqa: F401  (efeito de import: define GB_HOME)  # pylint: disable=unused-import
+# The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
+import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _media import skip_unless_ffmpeg, synth_image
-from _paths import (  # noqa: F401  (efeito de import: insere scripts/ em sys.path)  # pylint: disable=unused-import
+from _paths import (  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
     ROOT,
     suggested_argv,
 )
@@ -33,6 +33,7 @@ from getbrolls.commands import _flow_state
 from getbrolls.guidance import next_action
 from getbrolls.ledger import Ledger
 from getbrolls.models import id_stem
+from getbrolls.runtime import OperationError
 
 NASA_ID = "as11-40-5903"
 NASA_MEDIA = f"https://images-assets.nasa.gov/image/{NASA_ID}/{NASA_ID}~medium.jpg"
@@ -95,7 +96,7 @@ def fake_api(url, params=None, headers=None, cache_ttl=0):
         return _nasa_asset()
     if url.startswith("https://commons.wikimedia.org/w/api.php"):
         return _commons()
-    raise AssertionError(f"pedido inesperado à API: {url}")
+    raise AssertionError(f"unexpected API request: {url}")
 
 
 class _Response(io.BytesIO):
@@ -113,13 +114,13 @@ class _Response(io.BytesIO):
 
 
 def opener_for(files):
-    """`http._opener` dublado: cada URL devolve os bytes do arquivo que ela nomeia."""
+    """A fake `http._opener`: each URL returns the bytes of the file it names."""
 
     class _Opener:
         def open(self, request, timeout=None):
             url = request.full_url
             if url not in files:
-                raise AssertionError(f"download inesperado: {url}")
+                raise AssertionError(f"unexpected download: {url}")
             return _Response(files[url])
 
     return _Opener
@@ -129,7 +130,7 @@ def opener_for(files):
 class RemoteImageFlowBase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        # Ciclo de vida cobre o teste (ou a classe) inteiro; a limpeza já é feita via addCleanup/tearDownClass.
+        # The life cycle covers the whole test (or class); addCleanup/tearDownClass already does the cleanup.
         cls._tmp = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with
         root = Path(cls._tmp.name)
         synth_image(root / "photo.jpg", color="blue", size="64x48")
@@ -169,12 +170,12 @@ class RemoteImageFlowBase(unittest.TestCase):
         return items[0]
 
     def approve_and_permit(self, cid, preset):
-        self.gb("approve", "--candidate", cid, "--by", "reviewer", "--channel", "chat", "--statement", "aprovo")
+        self.gb("approve", "--candidate", cid, "--by", "reviewer", "--channel", "chat", "--statement", "I approve it")
         self.gb("permit", "--candidate", cid, "--preset", preset)
 
 
 class CommonsImageRefreshTests(unittest.TestCase):
-    """O `refresh` do Commons só aceitava `video/*`, e a foto nunca era coletada."""
+    """The Commons `refresh` accepted only `video/*`, and the photo was never collected."""
 
     def _item(self, kind):
         item = providers.candidate("commons", "11901243", "File:FullMoon2010.jpg", "https://commons.wikimedia.org/x")
@@ -201,6 +202,48 @@ class CommonsImageRefreshTests(unittest.TestCase):
             providers.refresh(self._item("image"))
 
 
+class CommonsRefusalTests(unittest.TestCase):
+    """Commons refuses with HTTP 200 and an `error` in the body: that is not a search without results."""
+
+    BUSY: ClassVar = {"error": {"code": "cirrussearch-too-busy-error", "info": "Search is currently too busy."}}
+
+    def test_a_busy_source_is_an_error_in_the_search_the_page_and_the_refresh(self):
+        item = providers.candidate("commons", "11901243", "File:FullMoon2010.jpg", "https://commons.wikimedia.org/x")
+        page = "https://commons.wikimedia.org/wiki/File:FullMoon2010.jpg"
+        for name, call in (
+            ("search", lambda: providers.search("commons", "street market", 3)),
+            ("page", lambda: providers.resolve(page)),
+            ("refresh", lambda: providers.refresh(item)),
+        ):
+            with (
+                self.subTest(name=name),
+                patch.object(providers, "get_json", return_value=self.BUSY),
+                self.assertRaisesRegex(providers.ProviderError, "refused the request: Search is currently too busy"),
+            ):
+                call()
+
+    def test_an_error_without_a_text_still_gives_a_reason(self):
+        for body, expected in (({"code": "maxlag"}, "maxlag"), ("down", "down"), ({"x": 1}, "no reason given")):
+            with (
+                self.subTest(body=body),
+                patch.object(providers, "get_json", return_value={"error": body}),
+                self.assertRaisesRegex(providers.ProviderError, expected),
+            ):
+                providers.search("commons", "street market", 3)
+
+    def test_a_refused_search_is_not_recorded_as_an_empty_one(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp) / "project"
+            cli.main(["init", "--project", str(project)])
+            search = ["search", "--project", str(project), "--provider", "commons", "--query", "street market"]
+            with (
+                patch.object(providers, "get_json", return_value=self.BUSY),
+                self.assertRaisesRegex(OperationError, "too busy"),
+            ):
+                cli.main(search)
+            self.assertFalse(Ledger(project / "brolls").data.get("empty_searches"))
+
+
 class CommonsImageFetchTests(RemoteImageFlowBase):
     def test_a_commons_image_is_collected_after_approval_and_permit(self):
         item = self.found("commons")
@@ -212,7 +255,7 @@ class CommonsImageFetchTests(RemoteImageFlowBase):
 
 
 class RemoteImagePreviewTests(RemoteImageFlowBase):
-    """`preview` de imagem remota sem intervalo morria em `TypeError`."""
+    """`preview` of a remote image without a range died with a `TypeError`."""
 
     def assert_static_preview(self, provider, preset):
         item = self.found(provider)
@@ -220,10 +263,10 @@ class RemoteImagePreviewTests(RemoteImageFlowBase):
         self.assertEqual("awaiting_approval", shown["state"])
         poster = shown["files"]["poster"]
         self.assertTrue(poster and Path(poster).is_file(), shown["files"])
-        # A mídia de trabalho é a própria foto, no cache privado, com a extensão dela.
+        # The working media is the photo itself, in the private cache, with its own extension.
         self.assertTrue(shown["local_path"].endswith(".jpg"), shown["local_path"])
         self.assertEqual(64, shown["media"]["width"])
-        # Aprovar o que foi visto e coletar entrega exatamente esses bytes.
+        # To approve what was seen and collect it delivers exactly those bytes.
         self.approve_and_permit(item["id"], preset)
         fetched = self.gb("fetch", "--candidate", item["id"])
         self.assertTrue(fetched["output"]["path"].endswith(".jpg"), fetched["output"])
@@ -239,11 +282,11 @@ class RemoteImagePreviewTests(RemoteImageFlowBase):
         item = self.found("nasa")
         with self.assertRaises(Exception) as caught:
             self.gb("preview", "--candidate", item["id"], "--start", "0", "--end", "1")
-        self.assertIn("Imagem estática não precisa de intervalo", str(caught.exception))
+        self.assertIn("A still image does not need a source range", str(caught.exception))
 
 
 class RemoteImageExtensionTests(RemoteImageFlowBase):
-    """A foto coletada sem prévia local saía como `.part` em `clips/` e `entrega/`."""
+    """The photo collected without a local preview came out as `.part` in `clips/` and `entrega/`."""
 
     def collect_reference_only(self, provider="nasa"):
         item = self.found(provider)
@@ -256,7 +299,7 @@ class RemoteImageExtensionTests(RemoteImageFlowBase):
         rel = fetched["output"]["path"]
         self.assertTrue(rel.endswith(".jpg"), rel)
         self.assertEqual(self.jpeg, (self.project / "brolls" / rel).read_bytes())
-        # O arquivo temporário do download não fica para trás em `previews/`.
+        # The temporary file of the download does not stay behind in `previews/`.
         self.assertEqual([], list((self.project / "brolls" / "previews").glob("*.part")))
         self.gb("verify")
         self.gb("deliver")
@@ -265,16 +308,16 @@ class RemoteImageExtensionTests(RemoteImageFlowBase):
         self.assertFalse(any(name.endswith(".part") for name in delivered), delivered)
 
     def test_the_extension_follows_the_content_not_the_url(self):
-        # A URL diz `.jpg`, mas o servidor entregou PNG: o arquivo é o que ele é.
+        # The URL says `.jpg`, but the server sent PNG: the file is what it is.
         self.files[NASA_MEDIA] = self.png
         fetched = self.collect_reference_only()
         self.assertTrue(fetched["output"]["path"].endswith(".png"), fetched["output"])
 
 
 class UnknownImageFormatTests(RemoteImageFlowBase):
-    """Extensão de foto só sai de assinatura conhecida; conteúdo estranho não herda a da URL."""
+    """A photo extension comes only from a known signature; odd content does not inherit the one in the URL."""
 
-    UNKNOWN = "Formato de imagem não reconhecido"
+    UNKNOWN = "Unknown image format"
 
     def serve_ppm(self):
         ppm = self.project.parent / (self.project.name + ".ppm")
@@ -283,7 +326,7 @@ class UnknownImageFormatTests(RemoteImageFlowBase):
         self.files[NASA_MEDIA] = ppm.read_bytes()
 
     def test_a_static_preview_of_unrecognized_content_is_refused(self):
-        # PPM decodifica no FFmpeg, mas não tem assinatura conhecida: antes virava `.jpg`.
+        # FFmpeg decodes PPM, but it has no known signature: before, it became `.jpg`.
         self.serve_ppm()
         item = self.found("nasa")
         with self.assertRaises(Exception) as caught:
@@ -293,7 +336,7 @@ class UnknownImageFormatTests(RemoteImageFlowBase):
         self.assertEqual([], [p.name for p in cache.glob("*") if p.suffix in (".jpg", ".bin", ".mp4")])
 
     def test_a_fetch_of_an_image_that_sniffs_as_a_video_container_is_refused(self):
-        # AVIF/HEIC também começam com `ftyp`: nunca podem sair como `.mp4`.
+        # AVIF/HEIC also start with `ftyp`: they must never come out as `.mp4`.
         self.files[NASA_MEDIA] = b"\x00\x00\x00\x1cftypavif" + b"\x00" * 64
         item = self.found("nasa")
         self.gb("preview", "--candidate", item["id"], "--reference-only")
@@ -307,7 +350,7 @@ class UnknownImageFormatTests(RemoteImageFlowBase):
 
 
 class ApprovedPhotoBytesTests(RemoteImageFlowBase):
-    """O que o GUIDE descreve: `fetch` copia os mesmos bytes da prévia aprovada, e só eles."""
+    """What the GUIDE describes: `fetch` copies the same bytes as the approved preview, and only them."""
 
     def previewed_and_permitted(self):
         item = self.found("nasa")
@@ -318,7 +361,7 @@ class ApprovedPhotoBytesTests(RemoteImageFlowBase):
     def test_fetch_copies_the_approved_bytes_without_network_even_if_the_remote_changed(self):
         cid, _cached = self.previewed_and_permitted()
         self.files[NASA_MEDIA] = self.png
-        with patch.object(http, "_opener", side_effect=AssertionError("fetch não pode ir à rede")):
+        with patch.object(http, "_opener", side_effect=AssertionError("fetch must not use the network")):
             fetched = self.gb("fetch", "--candidate", cid)
         self.assertTrue(fetched["output"]["path"].endswith(".jpg"), fetched["output"])
         self.assertEqual(self.jpeg, (self.project / "brolls" / fetched["output"]["path"]).read_bytes())
@@ -328,7 +371,7 @@ class ApprovedPhotoBytesTests(RemoteImageFlowBase):
         cached.write_bytes(self.png)
         with self.assertRaises(Exception) as caught:
             self.gb("fetch", "--candidate", cid)
-        self.assertIn("Original local mudou", str(caught.exception))
+        self.assertIn("The local original changed", str(caught.exception))
 
     def test_a_photo_cached_as_mp4_by_2_5_0_is_collected_as_jpg(self):
         item = self.found("nasa")
@@ -339,7 +382,7 @@ class ApprovedPhotoBytesTests(RemoteImageFlowBase):
         legacy.write_bytes(self.jpeg)
         entry = {"path": str(legacy.resolve()), "sha": sha, "start": 0, "duration": 0.0}
         (cache / "index.json").write_text(json.dumps({item["id"]: [entry]}), encoding="utf-8")
-        with patch.object(http, "_opener", side_effect=AssertionError("cópia do cache basta")):
+        with patch.object(http, "_opener", side_effect=AssertionError("the cached copy is enough")):
             shown = self.gb("preview", "--candidate", item["id"])
         self.assertEqual(str(legacy.resolve()), shown["local_path"])
         self.approve_and_permit(item["id"], "nasa")
@@ -349,7 +392,7 @@ class ApprovedPhotoBytesTests(RemoteImageFlowBase):
 
 
 class RemoteImageGuidanceTests(RemoteImageFlowBase):
-    """`status` mandava inspecionar a foto para sempre; `inspect` e `--scan` não saíam do lugar."""
+    """`status` said to inspect the photo forever; `inspect` and `--scan` never got anywhere."""
 
     COVERED: ClassVar[dict] = {"beats": 1, "covered": 1, "missing": [], "blocked": [], "conflicts": []}
 
@@ -365,17 +408,17 @@ class RemoteImageGuidanceTests(RemoteImageFlowBase):
         self.assertNotIn("--start", step["command"])
         self.assertNotIn("--end", step["command"])
         self.assertNotIn("inspect", step["for_human"])
-        # O comando sugerido funciona de verdade, e o passo seguinte já é a decisão humana.
+        # The suggested command really works, and the next step is already the human decision.
         cli.main(suggested_argv(step["command"]))
         self.assertEqual("approve", self.next_step()["step"])
 
     def test_inspect_on_a_photo_points_to_the_static_preview(self):
         item = self.found("commons")
         with self.assertRaises(Exception) as caught:
-            self.gb("inspect", "--candidate", item["id"], "--query", "lua")
+            self.gb("inspect", "--candidate", item["id"], "--query", "moon")
         msg = str(caught.exception)
         self.assertIn("preview --candidate", msg)
-        self.assertIn("sem `--start` e `--end`", msg)
+        self.assertIn("without `--start` and `--end`", msg)
 
     def test_scan_on_a_photo_points_to_the_static_preview(self):
         item = self.found("nasa")
@@ -383,7 +426,7 @@ class RemoteImageGuidanceTests(RemoteImageFlowBase):
             self.gb("preview", "--candidate", item["id"], "--scan")
         msg = str(caught.exception)
         self.assertIn("preview --candidate", msg)
-        self.assertIn("sem `--start` e `--end`", msg)
+        self.assertIn("without `--start` and `--end`", msg)
 
 
 def _vp8_available():
@@ -393,9 +436,9 @@ def _vp8_available():
     return "libvpx" in listed.stdout
 
 
-@unittest.skipUnless(_vp8_available(), "FFmpeg com libvpx necessário")
+@unittest.skipUnless(_vp8_available(), "needs FFmpeg with libvpx")
 class CommonsWebmCacheSuffixTests(RemoteImageFlowBase):
-    """Cosmético: o webm do Commons ficava no cache privado como `.mp4`."""
+    """Cosmetic: the Commons webm stayed in the private cache as `.mp4`."""
 
     WEBM = "https://upload.wikimedia.org/wikipedia/commons/f/f0/Moon.webm"
 
