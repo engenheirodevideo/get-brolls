@@ -2,16 +2,17 @@
 
 `brolls/` stays canonical: nothing here deletes, renames or moves what is there. This
 layer is derived and can be rebuilt: each file of `clips/` appears in `entrega/` by
-hardlink (or symlink, or copy, in that order), with the contact sheet next to it and an
-`ORIGEM.md` saying where it came from. What goes in is the file that `fetch` collected, with the
-recorded sha256, of a shot that an approval covers now.
+hardlink (or symlink, or copy, in that order), with the contact sheet next to it and
+an `ORIGEM.md` saying where it came from. What goes in is the file that `fetch` collected, with
+the recorded sha256, of a shot that an approval covers now.
 
 Running it again breaks nothing, and what the person edited by hand is never overwritten. The
 three files of a clip are checked first, only reading, and then change together or not at all: with
 an edited media or contact sheet, the earlier set stays, the command finishes the other clips and
 then fails, naming every file in conflict. The contact sheet is ours while it still has the bytes
-that `deliver` delivered (the sha256 is in `c["delivery"]["sheet_sha256"]`). `ORIGEM.md` and
-`README.md` are written again on every run; one that the person changed gets another name first.
+that `deliver` delivered (the sha256 is in `c["delivery"]["sheet_sha256"]`). A file that the person
+swapped, or replaced by a link, stays too (`delivery_left`). `ORIGEM.md` and `README.md` are written
+again on every run; one that the person changed gets another name first.
 
 Hardlink is the default because video is heavy and two copies of each cut double the project,
 but a hardlink is the *same* file with two names: editing in `entrega/` would edit the
@@ -32,6 +33,7 @@ from pathlib import Path
 
 from . import delivery_files, delivery_plan, delivery_render, delivery_slot, delivery_sweep, effects, labels, logs
 from ._paths import strict_exists, strict_is_file
+from .delivery_left import Left
 from .delivery_slot import (
     ClipChangedError,
     ClipMissingError,
@@ -108,6 +110,8 @@ class _DeliverCtx:  # pylint: disable=too-few-public-methods,too-many-instance-a
         # And the names that they have in `entrega/`.
         self.sheets_at = {left for left in map(_delivered_sheet, items) if left}
         self.previews = Pristine([path for path in (_sheet_file(ledger, c) for c in items) if path])
+        # Which of the files that are there now are not as `deliver` left them, whatever their bytes.
+        self.left = Left(root, self.link_roots, items, functools.partial(_sheet_file, ledger))
 
 
 class _Entry:  # pylint: disable=too-few-public-methods,too-many-instance-attributes
@@ -238,12 +242,13 @@ def _old_media(ctx, path):
 
     The name in `entrega/` does not change between revisions of the same item, and a clip that leaves a beat gives
     its name to the next one. The clip itself stays in `brolls/`. A link counts by where it leads: one to another
-    place is the person's, even if the file there has the same bytes.
+    place is the person's, even if the file there has the same bytes. So is a clip that `deliver` did not put there.
     """
     # lenient: link test of a file that the check above already compared
     if path.is_symlink():
-        return delivery_sweep.targets_brolls(path, ctx.link_roots)
-    return ctx.pristine(path)
+        return ctx.left.link(path)
+    clip, _same_inode = ctx.pristine.match(path) or (None, False)
+    return clip is not None and not ctx.left.foreign(path, clip)
 
 
 def _known_sheet(ctx, path):
@@ -256,8 +261,8 @@ def _known_sheet(ctx, path):
 
     # lenient: link test; the digest below raises for a file that cannot be read
     if path.is_symlink():
-        return delivery_sweep.targets_brolls(path, ctx.link_roots)
-    return ctx.previews(path) or digest(path) in ctx.sheets_left
+        return ctx.left.link(path)
+    return (ctx.previews(path) or digest(path) in ctx.sheets_left) and not ctx.left.foreign(path)
 
 
 def _old_sheet(ctx, path):
@@ -284,8 +289,13 @@ def _there(ctx, src, dest, ours):
         if _inside_delivery(ctx, dest) and ours(ctx, dest):
             return False
         raise
-    # lenient: link test of a file that was just compared; `GB_DELIVERY_COPY` puts a copy in the place of a link
-    return there and not (copies_forced() and dest.is_symlink())
+    # lenient: link test of a file that was just compared
+    if not there or not dest.is_symlink():
+        return there
+    if ctx.left.never_linked(dest):
+        # A link to the very clip that goes there is the person's too, unless `deliver` makes links here.
+        raise delivery_files.LinkInPlaceError(dest)
+    return not copies_forced()  # `GB_DELIVERY_COPY` puts a copy in the place of a link
 
 
 def _check_media(ctx, entry):
@@ -330,7 +340,9 @@ def _check(ctx, entry):
         try:
             _there(ctx, entry.sheet, dest, _old_sheet)
         except ValueError as exc:
-            raise _NeighborError(str(exc), None, None, entry.sheet_to) from exc
+            raise _NeighborError(
+                str(exc), getattr(exc, "note", None), getattr(exc, "kind", None), entry.sheet_to
+            ) from exc
 
 
 def _inside_delivery(ctx, dest):
@@ -843,11 +855,11 @@ def _orphan(ctx, rel, c):
         return str(good), good.note, good.kind
     return (
         (
-            f"{(ctx.root / rel).as_posix()} is no longer in the delivery plan and does not match any "
-            "collected clip (it may be your edit), so it was not deleted. Move this file out of `entrega/` and run "
+            f"{(ctx.root / rel).as_posix()} is no longer in the delivery plan and is not the clip that `deliver` "
+            "left there (it may be your edit), so it was not deleted. Move this file out of `entrega/` and run "
             "`deliver` again."
         ),
-        "no longer in the plan, and it does not match any collected clip (it may be your edit), so it was not deleted",
+        "no longer in the plan, and it is not the clip delivered (it may be your edit), so it was not deleted",
         "foreign_file",
     )
 
@@ -867,6 +879,7 @@ def _deliver_sweep(ctx, items, acc):
         sources=_mirrored_sources(ctx.ledger, items),
         edited=edited,
         known_sheet=functools.partial(_known_sheet, ctx),
+        left=ctx.left,
     )
     for rel in edited:
         conflict, note = _edited_orphan(ctx, rel, ctx.delivered.get(rel))

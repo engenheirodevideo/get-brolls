@@ -1,0 +1,106 @@
+"""`entrega/`: what `deliver` left under each name, to tell it from what the person put there.
+
+The bytes alone do not say it: two clips swapped, one copied over another and a link in the place of a file all hold a
+collected clip, and yet somebody chose to put it there. The `ORIGEM.md` of a slot says which clip `deliver` left in it,
+and the record of that clip says how it was delivered and with which contact sheet. Only a text that still has its mark
+counts: next to one from before the mark, or changed since, nothing is known here, and the bytes decide.
+
+It only reads, once per slot and before the first change, so the answer is about the files as the run found them.
+"""
+
+import re
+
+from . import delivery_render, delivery_sweep
+from .runtime import one_line
+
+# The changed clip that `fetch` moved out of the way when it collected the clip again (`effects.move_aside`).
+_KEPT_ASIDE = re.compile(r"-changed(-\d+)?$")
+
+
+def _digest(path):
+    """sha256 of `path`, or `None` when it cannot be read (a link to a file that is gone, a permission)."""
+    from .ledger import digest
+
+    try:
+        return digest(path)
+    except OSError:
+        return None
+
+
+class Left:
+    """The files that `deliver` left in `root`, by the `ORIGEM.md` of each slot and the records as they were."""
+
+    def __init__(self, root, link_roots, items, sheet_of):
+        self._root, self._link_roots, self._sheet_of = root, link_roots, sheet_of
+        # Each item with the record that it had before this run.
+        self._items = {one_line(c["id"]): (c, c.get("delivery") or {}) for c in items}
+        self._origins = {}
+
+    def _origin(self, path):
+        """What the `ORIGEM.md` next to `path` says; `{}` when there is none, or it is not as `deliver` wrote it."""
+        slot = delivery_sweep.slot_of(f"{path.parent.name}/{path.name.removesuffix(delivery_sweep.OLD_SUFFIX)}")
+        if slot not in self._origins:
+            origin = self._root / slot[0] / f"ORIGEM{slot[1]}.md" if slot else None
+            self._origins[slot] = delivery_render.origin_facts(origin) if origin else {}
+        return self._origins[slot]
+
+    def _owner(self, path):
+        """(item, its record) of the clip that `deliver` left under this name; `(None, {})` when nothing proves it."""
+        said = self._origin(path)
+        return self._items.get(said.get("candidate"), (None, {})) if said.get("marked") else (None, {})
+
+    def never_linked(self, path):
+        """Was the clip under this name delivered as a hardlink or a copy? A link there now is not from `deliver`."""
+        return self._owner(path)[1].get("method") in ("hardlink", "copy")
+
+    def foreign(self, path, clip=None):
+        """Did the person put `path` there? It is not what `deliver` left, also when its bytes are of the project.
+
+        `clip` is the file of `brolls/` that it still is, for a media file. An `OSError` means that it could not be
+        compared.
+        """
+        c, record = self._owner(path)
+        if c is None:
+            return False
+        # lenient: link test of a file that the caller found there
+        if path.is_symlink():
+            linked = record.get("method") == "symlink"
+            return not self._made(path, c, record) if linked else self.never_linked(path)
+        if path.name.endswith(delivery_sweep.OLD_SUFFIX):
+            return False  # on its way out: it was checked under its own name
+        if delivery_sweep.is_sheet(f"{path.parent.name}/{path.name}"):
+            return self._another_sheet(path, record.get("sheet_sha256"), self._sheet_of(c))
+        if clip and _KEPT_ASIDE.search(clip.stem):
+            return False  # the change is safe in that file, and the clip was collected again
+        return _digest(path) not in (None, self._origin(path).get("sha256"))
+
+    @staticmethod
+    def _another_sheet(path, left, preview):
+        """Neither the contact sheet that was delivered (`left`) nor the preview as it is now.
+
+        Up to 2.6.6 the sheet was a hardlink of the preview, and a change made in it is in both.
+        """
+        from .ledger import digest
+
+        if not left or digest(path) == left:
+            return False
+        return not preview or path.samefile(preview) or digest(path) != digest(preview)
+
+    def _made(self, path, c, record):
+        """Does the link lead to the file that `deliver` linked there? By the end of the path: the project may move."""
+        sheet = delivery_sweep.is_sheet(f"{path.parent.name}/{path.name.removesuffix(delivery_sweep.OLD_SUFFIX)}")
+        preview = f"brolls/{(c.get('preview') or {}).get('contact_sheet_path')}"
+        rel = preview if sheet else self._origin(path).get("original")
+        if rel and path.readlink().as_posix().endswith(f"/{rel}"):
+            return True
+        # The preview may have another name now: the earlier one is still the sheet of the record, or it is gone.
+        in_project = sheet and delivery_sweep.targets_brolls(path, self._link_roots)
+        return in_project and _digest(path) in (None, record.get("sheet_sha256"))
+
+    def link(self, path):
+        """Is the link `path` one that `deliver` made? It leads to a file of the project, or of where it was before."""
+        if self.foreign(path):
+            return False
+        c, record = self._owner(path)
+        moved = c is not None and record.get("method") == "symlink" and self._made(path, c, record)
+        return moved or delivery_sweep.targets_brolls(path, self._link_roots)

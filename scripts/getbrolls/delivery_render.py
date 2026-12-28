@@ -86,6 +86,30 @@ def untouched(path, kind):
     return f"type: {kind}" in head and mark.strip() == _fingerprint(text)
 
 
+# What `Left` reads back from an `ORIGEM.md`, under the labels of today and the ones of 2.4 to 2.6.5.
+_FACTS = {
+    "candidate": re.compile(r"^- (?:Candidate|Candidato): `(.*)`$", re.MULTILINE),
+    "sha256": re.compile(r"^- sha256 (?:of the collected file|do arquivo coletado): `([0-9a-f]{64})`$", re.MULTILINE),
+    "original": re.compile(r"^- (?:Canonical original|Original canônico): `(.*)`$", re.MULTILINE),
+}
+
+
+def origin_facts(path):
+    """What an `ORIGEM.md` says of its clip, when it is still as `deliver` wrote it; otherwise `{}`.
+
+    `marked` tells whether its own mark proves that: the text of an earlier version has none.
+    """
+    if not untouched(path, ORIGIN_TYPE):
+        return {}
+    try:
+        text = path.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeDecodeError):
+        return {}
+    found = {name: label.search(text) for name, label in _FACTS.items()}
+    marked = f"\n{_MARK}" in text.partition("\n---\n")[0]
+    return {name: match[1] for name, match in found.items() if match} | {"marked": marked}
+
+
 def _frontmatter(kind, created, tags):
     today = date.today().isoformat()  # noqa: DTZ011 - local date; tz-aware would shift day near midnight
     return [

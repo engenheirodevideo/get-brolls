@@ -295,6 +295,19 @@ def edited(dest):
     )
 
 
+class LinkInPlaceError(EditedError):
+    """`dest` is a link that `deliver` did not make: the person put it in the place of the delivered file."""
+
+    kind = "foreign_file"
+
+    def __init__(self, dest):
+        self.note = "it is a link that `deliver` did not make: rename or delete it and run `deliver` again"
+        super().__init__(
+            f"{labels.shown(dest)} is a link that `deliver` did not make, so it was not replaced. Rename or delete it "
+            "and run `deliver` again."
+        )
+
+
 def refuse_if_edited(src, dest):
     """The verdict of `link_or_copy` on `dest`, only reading: is `src` already there (`True`) or is the name free?
 

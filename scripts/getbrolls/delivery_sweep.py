@@ -2,10 +2,10 @@
 
 Separate from `delivery` so that one module alone holds what decides "this is ours". The place comes first: a name
 of the generator, one level down, in a beat folder (`slot_of`); the same name anywhere else is the person's. Then
-the proof that nobody changed the file: media is still a clip of `brolls/` (same inode or same bytes), a contact
-sheet is one that `deliver` left, an `ORIGEM.md` still has the mark of its own text, and a link leads into the clip
-folders. A file that fails the proof is never deleted, and the other files of its clip stay with it. Last, the
-physical place inside `entrega/` is checked before any `unlink`/`rmdir`.
+the proof that nobody changed the file: media is still a clip of `brolls/` (same inode or same bytes) and the one that
+`deliver` left there, a contact sheet is one that `deliver` left, an `ORIGEM.md` still has the mark of its own text, and
+a link is one that `deliver` made. A file that fails the proof is never deleted, and the other files of its clip stay
+with it. Last, the physical place inside `entrega/` is checked before any `unlink`/`rmdir`.
 """
 
 import logging
@@ -240,9 +240,10 @@ class Pristine:
 
 # `owned`: what the manifest says that was delivered, media and contact sheets.
 # `known_sheet(path)`: is it a contact sheet that `deliver` left there?
+# `left`: which files are not the ones that `deliver` left there (`delivery_left.Left`), or `None`.
 # `linked`: {path: clip} of the media outside the plan that is still a hardlink of a clip in `brolls/`.
 _SweepContext = namedtuple(
-    "_SweepContext", "expected dry_run owned brolls_root real_root pristine known_sheet linked gone"
+    "_SweepContext", "expected dry_run owned brolls_root real_root pristine known_sheet left linked gone"
 )
 
 
@@ -294,6 +295,13 @@ def _known(path, ctx):
         return False
 
 
+def _our_link(path, whole, ctx):
+    """Did `deliver` make this link? Never one in the place of a text, which it always writes as a file."""
+    if is_origin(whole):
+        return False
+    return ctx.left.link(path) if ctx.left else targets_brolls(path, ctx.brolls_root)
+
+
 def _verdict(path, rel, ctx):
     """A file outside the plan, reading only: `"remove"`, `"kept"` (the person's) or `"edited"` (ours, but changed)."""
     whole = rel.removesuffix(OLD_SUFFIX)
@@ -304,7 +312,7 @@ def _verdict(path, rel, ctx):
     changed = "edited" if rel in ctx.owned else "kept"
     # lenient: link test of a swept entry, which the sweep already stat'ed with strict_is_dir
     if path.is_symlink():
-        ours = targets_brolls(path, ctx.brolls_root)
+        ours = _our_link(path, whole, ctx)
     elif copying:
         # A copy that did not finish: deleting loses nothing.
         ours = True
@@ -315,7 +323,8 @@ def _verdict(path, rel, ctx):
         ours = _known(path, ctx)
     else:
         clip, same_inode = ctx.pristine.match(path) or (None, False)
-        ours, changed = clip is not None, "edited" if whole == rel else "kept"
+        ours = clip is not None and not (ctx.left and ctx.left.foreign(path, clip))
+        changed = "edited" if whole == rel else "kept"
         if same_inode:
             # Deleting this name must not unlock the clip that shares the inode.
             ctx.linked[rel] = clip
@@ -378,7 +387,7 @@ def _in_other_letters(root, paths, expected):
 
 
 def sweep(  # noqa: PLR0913 - one input per rule the sweep applies
-    root, expected, dry_run, owned=(), brolls_root=None, *, sources=(), edited=None, known_sheet=None
+    root, expected, dry_run, owned=(), brolls_root=None, *, sources=(), edited=None, known_sheet=None, left=None
 ):  # pylint: disable=too-many-arguments,too-many-locals
     """Delete only what this generator wrote and is no longer in the plan.
 
@@ -386,7 +395,8 @@ def sweep(  # noqa: PLR0913 - one input per rule the sweep applies
     with a name of the generator only goes if it is still one of them, by inode or by bytes; the one
     that the person edited stays in `kept`, with the other files of its clip, and, if `edited` is a
     list, goes into it too, so that the caller can treat it as a conflict. `known_sheet` says whether a
-    contact sheet is one that `deliver` left; `owned` is what the manifest says that was delivered.
+    contact sheet is one that `deliver` left; `owned` is what the manifest says that was delivered, and `left`, what
+    `deliver` left under each name.
     """
     removed, kept = [], []
     if not strict_is_dir(root):
@@ -394,7 +404,7 @@ def sweep(  # noqa: PLR0913 - one input per rule the sweep applies
     paths = [(path, path.relative_to(root).as_posix()) for path in sorted(root.rglob("*"), reverse=True)]
     expected = {*expected, *_in_other_letters(root, paths, expected)}
     ctx = _SweepContext(
-        expected, dry_run, set(owned), brolls_root, root.resolve(), Pristine(sources), known_sheet, {}, set()
+        expected, dry_run, set(owned), brolls_root, root.resolve(), Pristine(sources), known_sheet, left, {}, set()
     )
     verdicts = _verdicts(paths, ctx)
     _delete(paths, verdicts, ctx)

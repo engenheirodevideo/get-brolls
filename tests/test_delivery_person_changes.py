@@ -7,10 +7,12 @@ gives works. What `deliver` did leave still gives way without a question, also i
 
 import contextlib
 import os
+import shutil
 import unittest
+from pathlib import Path
 
 import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
-from _delivery_modes import COPY, MODES, SYMLINK, delivery_mode
+from _delivery_modes import COPY, HARDLINK, MODES, SYMLINK, delivery_mode
 from _portable import unlink_frozen
 from _symlink import needs_symlink
 from test_delivery_right_file import DeliveryCase, clip
@@ -157,9 +159,156 @@ class PersonCase(DeliveryCase):
                 (sheet.symlink_to if mode == SYMLINK else sheet.hardlink_to)(preview)
 
 
+class SwappedFilesTests(PersonCase):
+    CHANGES = ("nothing", "other beat", "rejected")
+
+    def swap(self, first, second):
+        """Two files change names; a link moves as a link."""
+        first, second = self.path(first), self.path(second)
+        between = first.with_name("between")
+        first.rename(between)
+        second.rename(first)
+        between.rename(second)
+
+    def stay(self, change, *paths):
+        """After `change`, a run names each of `paths`, and they are as the person left them after another run too."""
+        before = {path: path.read_bytes() for path in paths}
+        self.after(change)
+        message = self.all_refused()
+        for path in paths:
+            self.assertIn(path.relative_to(self.tmp).as_posix(), message)
+        with contextlib.suppress(ValueError):
+            delivery.build_delivery(self.tmp)
+        self.assertEqual(before, {path: path.read_bytes() for path in paths})
+
+    def test_two_clips_that_changed_places_stay_where_the_person_put_them(self):
+        """With the first shot rejected, the second one has its new place already: only the first is in the way."""
+        for world in self.each("a", "b", change=self.CHANGES):
+            with world as (_mode, change):
+                self.swap("", "-2")
+                paths = [self.path("-2")] if change == "rejected" else [self.path(""), self.path("-2")]
+                self.stay(change, *paths)
+                for path in paths:  # what the message says to do
+                    self.take_away(path)
+                delivery.build_delivery(self.tmp)
+                self.assertEqual(self.expected(*("b" if change == "rejected" else "ab")), self.left_behind())
+
+    def test_a_clip_copied_over_another_one_stays(self):
+        for world in self.each("a", "b", change=("nothing", "other beat")):
+            with world as (_mode, change):
+                self.stay(change, self.put("", b"content of clips/b.mp4"))
+
+    def test_two_contact_sheets_that_changed_places_stay(self):
+        for world in self.each("a", "b", change=self.CHANGES):
+            with world as (_mode, change):
+                names = ("contact-sheet.jpg", "contact-sheet-2.jpg")
+                self.swap(*names)
+                self.stay(change, *(self.path(name) for name in names[change == "rejected" :]))
+
+    def test_a_clip_edited_in_place_stays_when_the_shot_is_rejected(self):
+        """The clip and its hardlink are one file: with the shot out of the plan, nothing else tells of the edit."""
+        for world in self.each("a", "b", modes=(HARDLINK,)):
+            with world:
+                media = self.path("")
+                media.chmod(0o644)
+                media.write_bytes(b"cut of the person")
+                self.reject("a")
+                self.assertIn(media.name, self.all_refused())
+                self.assertEqual(b"cut of the person", media.read_bytes())
+
+    def test_the_changed_clip_that_fetch_kept_aside_gives_way_to_the_clip_collected_again(self):
+        """`verify` and `fetch` after an edit in place: the edit is safe in `<name>-changed.mp4`, and all goes on."""
+        for world in self.each("a", "b", modes=(HARDLINK,)):
+            with world:
+                media, original = self.path(""), self.tmp / "brolls" / clip("a")
+                media.chmod(0o644)
+                media.write_bytes(b"cut of the person")
+                original.rename(original.with_name("a-changed.mp4"))
+                original.write_bytes(b"content of clips/a.mp4")
+                self.assertNotIn("conflicts", delivery.build_delivery(self.tmp, dry_run=True))
+                delivery.build_delivery(self.tmp)
+                self.assertEqual(self.expected("a", "b"), self.left_behind())
+
+    def test_in_the_folder_of_an_earlier_version_the_clips_go_back_to_their_places(self):
+        """Nothing there says which clip `deliver` left under each name, and no clip is lost: the first run goes on."""
+        for world in self.each("a", "b", change=self.CHANGES):
+            with world as (mode, change):
+                self.link_the_sheets(mode)
+                self.of_an_earlier_version()
+                self.swap("", "-2")
+                self.swap("contact-sheet.jpg", "contact-sheet-2.jpg")
+                self.after(change)
+                self.assertNotIn("conflicts", delivery.build_delivery(self.tmp, dry_run=True))
+                delivery.build_delivery(self.tmp)
+                self.assertEqual(self.expected(*("b" if change == "rejected" else "ab")), self.left_behind())
+
+
 @needs_symlink
 class LinksOfThePersonTests(PersonCase):
     """A link holds no bytes, but somebody put it there: only the one that `deliver` made gives way."""
+
+    def linked(self, name, target):
+        path = self.path(name)
+        self.take_away(path)
+        path.symlink_to(self.tmp / "brolls" / target)
+        return path
+
+    def test_a_link_in_the_place_of_a_file_is_a_conflict(self):
+        cases = (
+            ("", clip("a")), ("", clip("b")), ("", "clips/gone.mp4"),
+            ("contact-sheet.jpg", "previews/a.jpg"), ("contact-sheet.jpg", "previews/b.jpg"),
+        )  # fmt: skip
+        for change in ("nothing", "other beat", "rejected"):
+            for world in self.each("a", "b", modes=(HARDLINK, COPY), case=cases):
+                with world as (_mode, case), self.subTest(change=change):
+                    path = self.linked(*case)
+                    target = path.readlink()
+                    self.after(change)
+                    self.assertIn(path.name, self.all_refused())
+                    self.assertEqual(target, path.readlink())
+                    path.unlink()  # what the message says to do
+                    delivery.build_delivery(self.tmp)
+                    self.assertEqual(self.expected(*("b" if change == "rejected" else "ab")), self.left_behind())
+
+    def test_with_symbolic_links_only_the_one_to_its_own_clip_gives_way(self):
+        for world in self.each("a", "b", modes=(SYMLINK,), change=("nothing", "other beat")):
+            with world as (_mode, change):
+                path = self.linked("", clip("b"))
+                self.after(change)
+                self.assertIn(path.name, self.all_refused())
+                self.assertEqual("b.mp4", path.readlink().name)
+        for world in self.each("a", "b", modes=(SYMLINK,), change=("nothing", "other beat", "rejected")):
+            with world as (_mode, change):
+                self.linked("", clip("a"))
+                self.after(change)
+                delivery.build_delivery(self.tmp)
+                self.assertEqual(self.expected(*("b" if change == "rejected" else "ab")), self.left_behind())
+
+    def test_a_link_in_the_place_of_a_text_is_never_deleted(self):
+        for world in self.each("a", "b"):
+            with world:
+                origin = self.linked("ORIGEM.md", clip("a"))
+                self.move_to_other_beat()
+                report = delivery.build_delivery(self.tmp)
+                self.assertIn(origin.relative_to(self.tmp / "entrega").as_posix(), report["kept"])
+                self.assertTrue(origin.is_symlink())
+
+    def test_the_links_of_a_project_that_moved_are_still_the_ones_that_deliver_made(self):
+        for how in (Path.rename, lambda old, new: shutil.copytree(old, new, symlinks=True)):
+            for world in self.each("a", "b", modes=(SYMLINK,), change=("nothing", "other beat", "rejected")):
+                with world as (_mode, change):
+                    self.link_the_sheets(SYMLINK)
+                    moved = self.tmp.with_name(self.tmp.name + "-moved")
+                    self.addCleanup(shutil.rmtree, moved, ignore_errors=True)
+                    how(self.tmp, moved)
+                    self.tmp.mkdir(exist_ok=True)  # the cleanup of the test takes it away
+                    self.tmp = moved
+                    self.after(change)
+                    self.assertNotIn("conflicts", delivery.build_delivery(self.tmp, dry_run=True))
+                    delivery.build_delivery(self.tmp)
+                    self.assertEqual(self.expected(*("b" if change == "rejected" else "ab")), self.left_behind())
+                    for path in self.folder().glob("*.mp4"):
+                        self.assertIn(moved, path.readlink().parents)
 
     def test_a_beat_folder_that_is_a_link_gets_nothing_wherever_it_leads(self):
         for where in ("entrega/mine", "outside", "nowhere"):
@@ -218,6 +367,20 @@ class RecordTests(PersonCase):
                     self.assertEqual(2, len(delivery.build_delivery(self.tmp)["items"]))
                 finally:
                     (self.tmp / "brolls").chmod(0o755)
+
+    def test_a_sheet_and_a_clip_that_no_record_names_stay_and_are_named(self):
+        for world in self.each("a", "b"):
+            with world:
+                folder = self.folder()
+                self.move_to_other_beat()
+                delivery.build_delivery(self.tmp)
+                folder.mkdir(exist_ok=True)
+                sheet, media = folder / "contact-sheet.jpg", folder / f"{folder.name}.mp4"
+                sheet.write_bytes(b"a sheet whose preview is gone")
+                self.assertEqual([f"{folder.name}/{sheet.name}"], delivery.build_delivery(self.tmp)["kept"])
+                media.write_bytes(b"a clip that is not in the project")
+                self.assertIn(media.name, self.all_refused())
+                self.assertTrue(sheet.is_file() and media.is_file())
 
 
 class SameNameInOtherLettersTests(PersonCase):
