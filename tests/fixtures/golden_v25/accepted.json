@@ -786,7 +786,7 @@
    "id": "storyboard-reason",
    "list": "addition",
    "accepted_at": "2026-12-28",
-   "differences_sha256": "f0750284a5f6e7dc3714eacd06db0274e9408da83924db04aefd41ce236a4304",
+   "differences_sha256": "7749b86b03df7147e1c1b877dc8a48501aae4108d419a6e8c0024c0ca0f7b5a4",
    "match": [
     {
      "case": "fluxo/preview",
@@ -821,7 +821,7 @@
      "kind": "changed",
      "new": {
       "bytes": 103269,
-      "sha256": "5505f6b5379b4a4b375cfc0535f43c4d9158380f1bd61801170bcec07712d3e1"
+      "sha256": "2b3e342cc2668a54b58c979a6f9cb7b91734d809fd8aaad227a9d4c544e4e3ce"
      }
     },
     {

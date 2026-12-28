@@ -81,7 +81,7 @@ def render_page(
         return (
             f'<img loading="lazy" src="{esc(path)}" alt="{esc(label)}">'
             if path
-            else '<span class="placeholder">no preview yet</span>'
+            else '<span class="placeholder">No preview yet</span>'
         )
 
     for i, item in enumerate(items):
@@ -120,7 +120,7 @@ def render_page(
         if person:
             thumbnail = scene(thumbnail, person)
         # Without any image, the thumbnail itself says that there is no preview yet.
-        badge = '<span class="preview-badge">image only</span>' if still and item.get("no_preview") else ""
+        badge = '<span class="preview-badge">Image only</span>' if still and item.get("no_preview") else ""
         gallery.append(
             f'<button class="shot" data-index="{i}" aria-current="false"><div class="thumbs">{thumbnail}{badge}</div><h3>{name}</h3><div class="time">{time}</div></button>'  # dense HTML template, breaking it would change the generated HTML -- pylint: disable=line-too-long
         )

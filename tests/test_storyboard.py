@@ -96,7 +96,7 @@ class ContactSheetRenderingTest(unittest.TestCase):
     def test_source_thumbnail_is_never_called_a_preview(self):
         page = self.render_item(poster_url="https://i.ytimg.com/vi/abc/hq.jpg")
         self.assertIn("Source image · no moving preview", page)
-        self.assertIn('<span class="preview-badge">image only</span>', page)
+        self.assertIn('<span class="preview-badge">Image only</span>', page)
         self.assertNotIn("Shot from the video", page)
         self.assertNotIn('alt="Preview', page)
         self.assertIn('alt="Source thumbnail: Rocket lifting off"', page)
@@ -466,9 +466,9 @@ class GalleryThumbnailFallbackTest(unittest.TestCase):
 
     def test_the_gallery_fallback_is_short_and_the_panel_keeps_the_long_one(self):
         page = render_page([{"title": "No image", "content": TrustedHtml("<p>x</p>"), "no_preview": True}])
-        self.assertIn('<div class="thumbs"><span class="placeholder">no preview yet</span></div>', page)
-        # There is no image to say "image only" about.
-        self.assertNotIn("image only", page)
+        self.assertIn('<div class="thumbs"><span class="placeholder">No preview yet</span></div>', page)
+        # There is no image to say "Image only" about.
+        self.assertNotIn("Image only", page)
         # The gallery card does not repeat the long explanation.
         gallery = page.split('<div class="gallery">')[1].split("<template")[0]
         self.assertNotIn("No moving preview", gallery)
@@ -509,7 +509,7 @@ class LabelTests(unittest.TestCase):
         self.assertIn('<span class="source-thumbnail placeholder">No preview yet.</span>', page)
         self.assertIn("<figcaption><span>No preview yet</span>", page)
         self.assertNotIn("See the original at the link", page)
-        self.assertNotIn("image only", page)
+        self.assertNotIn("Image only", page)
         self.assertNotIn("Only the source's image is available here", page)
 
     def test_a_photo_with_only_a_link_never_talks_about_a_moving_preview(self):

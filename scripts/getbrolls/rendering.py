@@ -107,7 +107,7 @@ def source_card(c, source, sheet, poster, esc):
     image = (
         f'<img class="source-thumbnail" src="{esc(thumb)}" alt="" loading="lazy">'
         if thumb
-        # The detail panel is where the long sentence fits: the gallery only says "no preview yet",
+        # The detail panel is where the long sentence fits: the gallery only says "No preview yet",
         # and here the person learns what to do about it.
         else f'<span class="source-thumbnail placeholder">{no_image_text(c, source)}</span>'
     )
