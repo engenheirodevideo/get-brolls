@@ -10,7 +10,15 @@ the words they said, the real evidence), the command has a place in UPPERCASE fo
 # Legacy: occurrences that already existed in `_action` (body identical to the code before 2.6.0).
 
 from . import _paths, labels
-from .guidance_shots import link_for_command, nothing_left_texts, shot_name, stopped_texts
+from .guidance_shots import (
+    deliver_texts,
+    link_for_command,
+    nothing_left_texts,
+    request_how,
+    same_footage,
+    shot_name,
+    stopped_texts,
+)
 from .runtime import one_line
 
 # Steps with a command of their own, from the top of the ladder to the bottom.
@@ -40,7 +48,7 @@ TEMPLATES = {
     # question to the person, and this is what runs after their yes.
     "format-confirmed": "review --project {project} --confirm-format-change",
     "search": "search --project {project} --query SEARCH_TERMS --intent literal",
-    "inspect": ("inspect --project {project} --candidate {candidate} --query {query}"),
+    "inspect": ("inspect --project {project} --candidate {candidate} {query}"),
     # The range is where to start looking: the first seconds, or the one that this video really has.
     "preview": ("preview --project {project} --candidate {candidate} --start {start} --end {end}"),
     # A source with no file for the preview (a plugin route that delivers it only in `fetch`, or view only):
@@ -73,13 +81,15 @@ TEMPLATES = {
     "roteiro-sync": "roteiro --action sync --project {project}",
     # Script without a valid review: the check shows the review.sha256 that `review` asks for.
     "roteiro-check": "roteiro --action check --project {project}",
+    # Outside STEPS: the shot whose replacement, asked for in the Storyboard, is already on record with a preview.
+    "reject": "reject --project {project} --candidate {candidate}",
     # The other video that the person asked for in the Storyboard, by the link that they gave.
     "resolve": "resolve --project {project} --url {url}",
 }
 
 
 # What a command shows where nobody gave the value: the word to replace, or the first seconds of the video.
-PLACES = {"query": "NARRATION_OR_TARGET", "url": "PUBLIC_URL", "start": "0", "end": "5"}
+PLACES = {"query": "--query NARRATION_OR_TARGET", "url": "PUBLIC_URL", "start": "0", "end": "5"}
 
 
 def command_for(  # noqa: PLR0913 - one argument per value that a template takes
@@ -95,7 +105,7 @@ def command_for(  # noqa: PLR0913 - one argument per value that a template takes
         return None
     values = dict(PLACES)
     if query:
-        values["query"] = _paths.quote_words(query)
+        values["query"] = _paths.option_arg("--query", query, words=True)
     if url:
         values["url"] = _paths.quote_arg(url)
     if span:
@@ -364,38 +374,25 @@ def _request_line(row):
     return f"{shot_name(row)}{kind}: {change_request_text(row)}"
 
 
-def _same_footage(row):
-    """Is the answer to this request a new preview of the same footage? Not for a photo, nor for a blocked source."""
-    return row["state"] == "changes" and not row.get("image") and not row.get("refused")
+def _preview_of(state, row):
+    """The `preview` command of one shot, with its range; a photo has none."""
+    step = ("preview-image" if row.get("image") else "preview") + ("-reference" if row.get("fetch_only") else "")
+    span = None if row.get("start_s") is None else (row["start_s"], row["end_s"])
+    return command_for(step, state["project"], row["id"], span=span) or ""
 
 
 def _change_request_command(state, row):
     """The command that starts the work on this request; the agent changes in it what the person asked for."""
-    if _same_footage(row):
-        step = "preview-reference" if row.get("fetch_only") else "preview"
-        span = None if row.get("start_s") is None else (row["start_s"], row["end_s"])
-        return command_for(step, state["project"], row["id"], span=span) or ""
+    if same_footage(row):
+        return _preview_of(state, row)
+    answer = row.get("answer")
+    if answer:
+        ready = command_for("reject", state["project"], row["id"]) or ""
+        return ready if answer["preview"] else _preview_of(state, answer)
     link = link_for_command(row["suggestion"]) if row.get("suggestion") else None
     url = link if link and _paths.quotes_keep(link) else None
     command = command_for("resolve" if row.get("suggestion") else "search", state["project"], url=url) or ""
     return command + (f" --shot {_paths.quote_arg(row['shot'])}" if row.get("shot") and not row.get("retired") else "")
-
-
-def _change_request_how(row):
-    """How the agent answers the request, and what takes it out of the list."""
-    if _same_footage(row):
-        return (
-            "generate its preview again with the range that the request asks for (the command has the current one), "
-            "look at the contact sheet and show the shot again"
-        )
-    why = (
-        ""
-        if row["state"] == "alternative"
-        else "RULES.md blocks its source now: "
-        if row.get("refused")
-        else "a photo has no range to change: "
-    )
-    return f"{why}record the other one, generate its preview, show it, and then `reject` this one"
 
 
 def _change_request_action(state, requests, waiting):
@@ -416,7 +413,7 @@ def _change_request_action(state, requests, waiting):
     return _action(
         "change-request",
         f"The person asked for a change in {len(requests)} shot(s), and that comes before any new question to them. "
-        f"For {first['id']}, {change_request_text(first)}: {_change_request_how(first)}.",
+        f"For {first['id']}, {change_request_text(first)}: {request_how(first)}.",
         asked + (f" {waiting} more shot(s) still wait for your decision." if waiting else ""),
         state,
         command=_change_request_command(state, first),
@@ -457,7 +454,7 @@ def _approve_action(state, pending=0):
 def _approved_work(state, counts):
     """Does an approved shot still miss something on its way to `entrega/` (permit, fetch, verify, deliver)?"""
     return any(_lacking(state, counts).values()) or any(
-        state.get(key) for key in ("undelivered", "broken_clip", "stopped")
+        state.get(key) for key in ("undelivered", "outdated", "broken_clip", "stopped")
     )
 
 
@@ -516,7 +513,10 @@ def _unavailable_action(state, beat):
 
 def _done_action(state, counts):
     """End of the flow: what was left without a decision goes in as an aside, never as a task."""
-    aside = leftover_aside(leftovers(state, counts))
+    beats = state.get("open_beats") or []
+    names = ", ".join(f"`{labels.text(beat)}`" for beat in beats)
+    aside = f" No shot was approved for {names} of BRIEF.md." if beats else ""
+    aside += leftover_aside(leftovers(state, counts))
     return _action(
         "done",
         "Every approved shot is collected, permitted and checked." + aside,
@@ -588,7 +588,7 @@ def _brief_status(state, counts):
             "brief-invalid",
             f"BRIEF.md exists but did not pass validation: {labels.text(brief['error'])}",
             "The project's BRIEF.md has a problem that I need you to solve before I search. "
-            "I will run the validation and tell you exactly which line to fix.",
+            "I will run the validation and tell you exactly what to fix.",
             state,
         )
         return brief, conflicts, action
@@ -848,17 +848,9 @@ def _approved_chain_action(state, counts):
         )
     if state.get("broken_clip") or lacking["verify"]:
         return _check_action(state)
-    if state.get("undelivered"):
-        # `brolls/` stores by hash; whoever opens the folder needs names made for people.
-        return _action(
-            "deliver",
-            "A checked file is not yet in entrega/, the folder that the person opens.",
-            "I will organize the checked clips in `entrega/`, one folder per beat, with the "
-            "contact sheet and the origin of each clip next to it: use it to check and to send. "
-            "In the editor, import the collected clips themselves (`broll/` in a project made with "
-            "`init`), because their names never change.",
-            state,
-        )
+    if state.get("undelivered") or state.get("outdated"):
+        why, for_human = deliver_texts(state.get("undelivered"), state.get("outdated"))
+        return _action("deliver", why, for_human, state)
     if state.get("stopped"):
         # Only after what can go on: nothing here is ready to run, the shot waits for an answer.
         why, for_human = stopped_texts(list(state["stopped"]), MAX_BLOCKED_LISTED)
@@ -944,8 +936,8 @@ def _ladder_after_candidates(state, counts):
     if flow_complete(state, counts):
         # The human state comes before the agent's draft: with the delivery ready and
         # checked, telling the person to inspect a discarded candidate would say that their
-        # video is not finished when it is.
-        return _done_action(state, counts)
+        # video is not finished when it is. A beat with no shot is not finished: the person has not seen what it has.
+        return _pending_preview_action(state) if state.get("unseen_beats") else _done_action(state, counts)
     # An approved shot goes on to permit/fetch/verify/deliver before any new
     # preview: what was left without a frame is the agent's draft (see `flow_complete`), and
     # asking for its preview left the approved shot stuck halfway.

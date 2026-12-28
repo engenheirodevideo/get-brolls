@@ -84,7 +84,7 @@ class ManifestCandidateValidationTests(unittest.TestCase):
             with self.subTest(label):
                 raw = json.dumps({"schema_version": 1, "items": [item]})
                 self.manifest.write_text(raw, encoding="utf-8")
-                with self.assertRaisesRegex(ValueError, "manifest.json is not valid or not compatible"):
+                with self.assertRaisesRegex(ValueError, "manifest.json is not valid"):
                     Ledger(self.project)
                 self.assertEqual(raw, self.manifest.read_text(encoding="utf-8"))
                 self.assertEqual([], list((self.root / "candidates").iterdir()))

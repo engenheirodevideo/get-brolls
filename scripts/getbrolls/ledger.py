@@ -74,6 +74,25 @@ def _read_state(path, refusal, non_finite=None) -> Any:
         raise ValueError(non_finite if non_finite and exc.reason == "non_finite" else refusal) from None
 
 
+def _check_clip_path(c):
+    """`output.path` is the name of one file of the clip folder, or nothing was collected yet."""
+    from .layout import CLIPS_PREFIX
+
+    path = c["output"]["path"]
+    if path is None or (
+        isinstance(path, str) and path.startswith(CLIPS_PREFIX) and plain_name(path.removeprefix(CLIPS_PREFIX))
+    ):
+        return
+    raise ManifestPathError(
+        f"manifest.json is not valid: in the record {c['id']!r}, `output.path` is {path!r}, and it must be clips/<file>, "
+        "one file name with no folder. Put the name of the clip back, or restore a valid copy; no data was reset."
+    )
+
+
+class ManifestPathError(ValueError):
+    """A record that names a clip outside the clip folder. The message says which one, so that it can be corrected."""
+
+
 _MOST_SECONDS = 1e9
 
 
@@ -148,7 +167,8 @@ def validate_manifest(data):  # noqa: C901, PLR0912 - existing size; validator w
                 for value in (c["output"]["sha256"], delivery.get("sha256"), delivery.get("sheet_sha256"))
             ):
                 raise TypeError
-            for value in [c["output"]["path"]] + [
+            _check_clip_path(c)
+            for value in [
                 c["preview"].get(k)
                 for k in (
                     "poster_path",
@@ -164,6 +184,8 @@ def validate_manifest(data):  # noqa: C901, PLR0912 - existing size; validator w
                     or "\\" in value
                 ):
                     raise ValueError
+    except ManifestPathError:
+        raise
     except (ValueError, TypeError, KeyError):
         raise ValueError(_INVALID_MANIFEST) from None
     return data

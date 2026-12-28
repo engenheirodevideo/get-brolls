@@ -15,7 +15,7 @@ from pathlib import Path
 
 from . import _paths, json_read, labels, logs
 from .models import approve, change_asked, now, pending_approval, reject, shown_review, signature
-from .redaction import visible
+from .redaction import one_line, visible
 from .sdk import jsonschema, schemas
 
 _log = logs.get(__name__.rsplit(".", 1)[-1])
@@ -366,6 +366,13 @@ def _before_a_rejection_of_265(item, c):
     return rejected is None or decided is None or decided < rejected
 
 
+def _named(item):
+    """What the person decided, for a message that says that it was not recorded."""
+    state, comment, _link = _fields(item)
+    said = f': "{one_line(comment)}"' if comment.strip() else ""
+    return "" if item.get("state") not in DECISION_STATES else f" ({state}{said})"
+
+
 def _stale_item_skip(item, c):
     """`(reason, detail)` if the decision no longer holds for the current shot; otherwise `None`."""
     if item.get("signature") != signature(c):
@@ -387,9 +394,9 @@ def _stale_item_skip(item, c):
         )
     return (
         "stale_epoch",
-        "The decision for shot " + c["id"] + " is from an earlier version of the collection: "
+        "The decision for shot " + c["id"] + _named(item) + " is from an earlier version of the collection: "
         "something changed after you decided. Nothing was lost. "
-        "Run `review` again and confirm this shot.",
+        "Run `review` again, reload the page and confirm this shot.",
     )
 
 
@@ -463,6 +470,18 @@ def _recorded_over(item, c):
     )
 
 
+def decided_at(c):
+    """When the person made the decision in force: on the page, if an import recorded it; `None` when nobody decided.
+
+    The page needs it to tell a choice that this record already has from one made later, which no import has seen."""
+    review, approval = c.get("review") or {}, c["approval"]
+    rejected = (c.get("rejection") or {}).get("at")
+    in_chat = approval.get("channel") == "chat" or (rejected is not None and rejected == approval.get("at"))
+    if review.get("decided_at") and not in_chat and _fields(review) == _fields(shown_review(c)):
+        return review["decided_at"]
+    return approval.get("at") or review.get("at")
+
+
 def _untouched(item, c):
     """True if the person decided nothing about this shot on the page: it comes back as the page got it.
 
@@ -522,7 +541,8 @@ def _record_item(item, c, by, rules, applied):
         "comment": visible(item.get("comment", "")),
         "suggestion": item.get("suggestion", ""),
     }
-    c["review"] = {**said, "by": by, "at": now(), "signature": signature(c)}
+    made = {"decided_at": item["updatedAt"]} if _instant(item.get("updatedAt")) else {}
+    c["review"] = {**said, "by": by, "at": now(), **made, "signature": signature(c)}
     refused = _apply_decision(c, item["state"], by, rules) if decision else None
     if refused is None:
         applied.append({"id": c["id"], **said, "decision": decision})

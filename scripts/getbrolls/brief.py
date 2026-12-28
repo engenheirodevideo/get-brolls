@@ -99,16 +99,29 @@ _STILL_NOUN = re.compile(
     r"(?!-)(?! in picture\b)(?! (?:shoot|session|video|clip|footage|format|mode|orientation|frame|booth|studio|album"
     r"|stabili[sz]er|stabili[sz]ation|sensor|editor|editing|photographer|painter)s?\b)"
 )
-# A photo that somebody makes on screen (`a tourist taking a photo`, `posing for a portrait`) is an action, and does
-# not ask for a still image. The words between the verb and the photo never cross a preposition (`taking off in a
-# photo`).
+# A photo that somebody makes on screen (`a tourist taking a photo`, `posing for a portrait`), holds or looks at is part
+# of an action, and does not ask for a still image. The words between the verb and the photo never cross a preposition
+# (`taking off in a photo`). `Showing a photo` alone can be what the video does: it counts only with who sees it.
 _NOUNS = "|".join(STILL_NOUNS)
+_GAP = r"(?:(?!(?:in|on|from|of|and|with|at|by|as|for|to|near|into)\b)(?:black and white|[\w'-]+) )"
+_HANDLED = (
+    r"holding|holds|held|sorting|sorts|carrying|carries|hanging|hangs|pinning|tearing|tears|ripping|rips|burning|burns"
+    r"|kissing|kisses|touching|touches|hugging|hugs|wiping|wipes|cleaning|cleans|framing|unpacking|packing|arranging"
+    r"|organizing|browsing|browses|swiping|examining|examines|studying|studies|admiring|admires|dropping|drops|gluing"
+    r"|cutting|cuts|printing|prints|developing|develops|passing|passes|signing|signs"
+    r"|(?:looking|looks|staring|stares|gazing|gazes|glancing|glances|pointing|points|smiling|smiles|laughing|laughs) at"
+    r"|(?:looking|looks|flipping|flips|flicking|leafing|leafs|going|goes|scrolling|scrolls|browsing|browses|swiping)"
+    r" through|crying over|picking up|picks up|putting (?:up|down|away)|puts (?:up|down|away)|taking (?:down|out)"
+)
 _PHOTO_BEING_MADE = re.compile(
     r"\b(?:tak(?:e|es|ing)|took|shoot(?:s|ing)?|snap(?:s|ping)|captur(?:es|ing)|mak(?:es|ing)|(?:poses|posing|sits"
     r"|sitting) for) (?:(?:lots|plenty|dozens|hundreds|a lot|a couple|a series) of )?"
-    r"(?:(?!(?:in|on|from|of|and|with|at|by|as|for|to|near|into)\b)(?:black and white|[\w'-]+) ){0,3}"
-    rf"(?:{_NOUNS})s?\b"
-    r"|\b(?:tirando|batendo|fazendo|posando para) (?:\w+ ){0,2}(?:fotos?|fotografias?|retratos?)\b"
+    rf"{_GAP}{{0,3}}(?:{_NOUNS})s?\b"
+    rf"|\b(?:{_HANDLED}) {_GAP}{{0,4}}(?:{_NOUNS})s?\b"
+    rf"|\bshow(?:s|ing) {_GAP}{{0,3}}(?:{_NOUNS})s?(?= (?:of (?:[\w'-]+ ){{1,3}})?to\b)"
+    r"|\b(?:tirando|batendo|fazendo|posando para|segurando|organizando|folheando|pendurando|rasgando|queimando|beijando"
+    r"|limpando|separando|guardando|olhando(?: para)?|vendo|passando|colando|recortando|revelando) "
+    r"(?:\w+ ){0,3}(?:fotos?|fotografias?|retratos?|porta-retratos?)\b"
     r"|\bfotografando\b"
 )
 # `Video only` and `só vídeo` say which media the person wants, and win over a photo that the beat names elsewhere.
@@ -807,14 +820,15 @@ def beat_commands(project, beat, tried=()):
     if beat.get("narration"):
         # It is recorded as the exact line of the script: when the terminal cannot take it as it is, the person does it.
         kept = _paths.quotes_keep(beat["narration"])
-        narration = f" --narration {_paths.quote_arg(beat['narration']) if kept else 'NARRATION'}"
+        narration = " " + (_paths.option_arg("--narration", beat["narration"]) if kept else "--narration NARRATION")
     commands = {}
     if plan["provider"]:
         media = " --media image" if plan["media_image"] else ""
         commands["search"] = (
             prefix
             + f"search --project {project} --provider {plan['provider']} "
-            + f"--query {_paths.quote_words(plan['query'])}{media} --intent {beat['intent']} --shot {beat['id']}"
+            + _paths.option_arg("--query", plan["query"], words=True)
+            + f"{media} --intent {beat['intent']} --shot {beat['id']}"
         )
     # A stock library has no page to paste: suggesting `resolve --url` in a beat that
     # only accepts pexels/pixabay sends the person after a link that does not exist.
@@ -825,8 +839,8 @@ def beat_commands(project, beat, tried=()):
     # Inspect comes before preview: the source says the duration and where the subject is.
     commands["inspect"] = (
         prefix
-        + f"inspect --project {project} --candidate ID --query "
-        + _paths.quote_words(beat.get("narration") or beat["target"])
+        + f"inspect --project {project} --candidate ID "
+        + _paths.option_arg("--query", beat.get("narration") or beat["target"], words=True)
     )
     commands["preview"] = prefix + f"preview --project {project} --candidate ID" + narration
     if plan["note"]:

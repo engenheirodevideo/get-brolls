@@ -558,7 +558,8 @@ def clip_state(project, output, *, compare=True):
     """`missing`, `changed` or `intact`: the collected file of `output` against its record, only reading.
 
     `None` when there is nothing to say: no clip recorded, or a file that cannot be read (whoever uses it reports
-    the reason). `compare=False` only looks for the file, without reading it: present counts as `intact`.
+    the reason). `compare=False` only looks for the file, without reading it: present counts as `intact`. A link in
+    the place of the clip is a change, whatever it leads to: `deliver` and `export` take only the file itself.
     """
     rel, sha256 = output.get("path"), output.get("sha256")
     if not isinstance(rel, str) or not rel.startswith(CLIPS_PREFIX):
@@ -569,7 +570,8 @@ def clip_state(project, output, *, compare=True):
         if not copies:
             return "missing"
         # A folder in the place of the clip is a change too: there is nothing to read in it.
-        same = not compare or any(strict_is_file(path) and _digest(path) == sha256 for path in copies)
+        own = [path for path in copies if not is_linked_file(path)]
+        same = any(not compare or (strict_is_file(path) and _digest(path) == sha256) for path in own)
         return "intact" if same else "changed"
     except (OSError, ValueError):
         return None

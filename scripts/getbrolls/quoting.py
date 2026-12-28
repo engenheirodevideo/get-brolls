@@ -13,10 +13,12 @@ import shlex
 # On Windows, only what no shell (Git Bash, PowerShell, cmd) reinterprets goes without quotes.
 _NT_SAFE = frozenset("_-.:/=+")
 
-# What means something inside double quotes to at least one of the three: a quote (PowerShell takes the curly ones as
-# the same), a backtick, `$` before a name or `(`, `!` before a word (history of Git Bash) and a control character
-# (a line break ends the command in cmd). A `$` or a `!` that ends a word is only text.
-_NT_READS = re.compile('["`\u201c\u201d\u201e\u0000-\u001f\u007f-\u009f\u2028\u2029]|[$!](?![\\s.,;)%=]|$)')
+# What means something inside double quotes to at least one of the three, wherever it is: a quote (PowerShell takes the
+# curly ones as the same), a backtick and a control character (a line break ends the command in cmd).
+_NT_ALWAYS = re.compile('["`\u201c\u201d\u201e\u0000-\u001f\u007f-\u009f\u2028\u2029]')
+# `$` before a name or `(`, and `!` before anything but a blank, `=` or the end (the history of Git Bash). Looked at in
+# the text that goes out, after the others: a `?` in the place of a line break would complete a `!?` or a `$?`.
+_NT_BEFORE = re.compile(r"\$(?![ .,;)%=]|\Z)|!(?![ =]|\Z)")
 # `%NAME%` and `%NAME:~0,3%` in cmd. The name is looked at without taking the second `%`, which may open another one.
 _NT_VARIABLE = re.compile(r"%(?=([A-Za-z_][\w().-]*)(?::[^%]*)?%)")
 _HEX_PAIR = re.compile(r"[0-9A-Fa-f]{2}")
@@ -36,7 +38,7 @@ def without_active(value: str, instead: str, *, windows: bool) -> str:
     if not windows:
         return _POSIX_READS.sub(lambda _: instead, value)
     value = _NT_VARIABLE.sub(lambda found: instead if _names_a_variable(found[1]) else "%", value)
-    return _NT_READS.sub(lambda _: instead, value)
+    return _NT_BEFORE.sub(lambda _: instead, _NT_ALWAYS.sub(lambda _: instead, value))
 
 
 def _in_double_quotes(value: str) -> str:
@@ -50,7 +52,16 @@ def quote(value: str, *, windows: bool) -> str:
     that was hidden in the value."""
     value = without_active(value, "?", windows=windows)
     if not windows:
-        return shlex.quote(value)
+        # `=name` without quotes is the path of that program in zsh, the terminal of macOS.
+        return f"'{value}'" if value.startswith("=") and shlex.quote(value) == value else shlex.quote(value)
     if value and all(char.isalnum() or char in _NT_SAFE for char in value):
         return value
     return _in_double_quotes(value)
+
+
+def option(name: str, value: str, *, windows: bool) -> str:
+    """`--name value` for a free text. One that starts with a hyphen (a line of dialogue) goes in the same argument
+    as the name, or the command would read it as another option."""
+    if value.startswith("-"):
+        return quote(f"{name}={value}", windows=windows)
+    return f"{name} {quote(value, windows=windows)}"

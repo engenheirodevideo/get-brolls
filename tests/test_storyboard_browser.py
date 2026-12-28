@@ -989,6 +989,88 @@ class TwoWindowsTests(BrowserCase):
                 self.assertEqual("approved", seen[1])
 
 
+class OvertakenChoiceTests(BrowserCase):
+    """An import of an earlier save gives the shot a new version: a later choice, not saved yet, must not vanish."""
+
+    def imported_before_the_change(self, change):
+        """Approve and save the first shot, change it without saving, and import what was saved."""
+        self.steps(f"""page.click(page.card(0, "approved")); await page.save(); {change}""")
+        self.assertEqual([], import_review(Ledger(self.folder), None, "reviewer")["skipped"])
+        render(Ledger(self.folder))
+
+    def answer(self, side):
+        return self.steps(
+            f"""
+            await page.load();
+            const question = page.text(".two-decisions p");
+            const options = page.all(".two-decisions button").map((button) => button.textContent);
+            const before = page.states()[0];
+            page.click("#export-review");
+            const refused = page.text("[data-storage-status]");
+            page.click('[data-keep="{side}"]');
+            await page.save();
+            await page.load();
+            const asked = page.shown(".two-decisions");
+            return {{ question, options, before, refused, after: page.states()[0], asked }};
+            """,
+            same_tab=True,
+        )
+
+    def test_the_page_shows_both_and_the_person_chooses(self):
+        for side, chosen in (("here", "approved"), ("there", "rejected")):
+            with self.subTest(side):
+                self.ledger = new_project(self.folder)
+                self.imported_before_the_change('page.click(page.card(0, "rejected"));')
+                seen = self.answer(side)
+                self.assertIn("the one on record and a later one, which was not imported", seen["question"])
+                self.assertEqual(["On record: Approved", "Later: Rejected"], seen["options"])
+                self.assertEqual("approved", seen["before"])
+                self.assertIn("Choose which decision counts", seen["refused"])
+                self.assertEqual((chosen, False), (seen["after"], seen["asked"]))
+                self.assertEqual([], import_review(Ledger(self.folder), None, "reviewer")["skipped"])
+                render(Ledger(self.folder))
+                self.assertEqual(chosen, Ledger(self.folder).get("local:one")["approval"]["status"])
+                asked = self.steps(
+                    "await page.load(); return [page.states()[0], page.shown('.two-decisions')];", same_tab=True
+                )
+                self.assertEqual([chosen, False], asked)
+                self.forget_saves()
+
+    def test_a_change_request_and_an_approval_taken_back_are_not_lost_either(self):
+        ask = """
+            page.click('[data-decision="changes"]');
+            page.type("[data-comment]", "Start one second later");
+            page.click(".confirm-review");
+        """
+        for change, option in (
+            (f"await page.open(0); {ask}", "Later: Changes requested · “Start one second later”"),
+            ('page.click("#undo-decision");', "Later: Pending"),
+        ):
+            with self.subTest(option):
+                self.ledger = new_project(self.folder)
+                self.imported_before_the_change(change)
+                self.assertEqual(["On record: Approved", option], self.answer("there")["options"])
+                self.forget_saves()
+
+    def test_a_save_that_the_import_refused_is_named_and_asked_again(self):
+        self.imported_before_the_change('page.click(page.card(0, "rejected"));')
+        self.steps("await page.save();", same_tab=True)
+        with self.assertRaises(ValueError) as refused:
+            import_review(Ledger(self.folder), None, "reviewer")
+        self.assertIn("shot local:one (rejected) is from an earlier version", str(refused.exception))
+        self.assertEqual(["On record: Approved", "Later: Rejected"], self.answer("there")["options"])
+
+    def test_a_later_decision_in_the_chat_is_not_asked_about(self):
+        self.steps("""page.click(page.card(0, "approved")); await page.save();""")
+        import_review(Ledger(self.folder), None, "reviewer")
+        ledger = Ledger(self.folder)
+        mark_rejected(ledger.get("local:one"), "wrong colors")
+        ledger.save_many("fixture", ledger.data["items"])
+        render(ledger)
+        seen = self.steps("await page.load(); return [page.states()[0], page.shown('.two-decisions')];", same_tab=True)
+        self.assertEqual(["rejected", False], seen)
+
+
 class LongTextTests(BrowserCase):
     """A title, a script line or a link without spaces stays inside its box, on a phone and on a wide window."""
 

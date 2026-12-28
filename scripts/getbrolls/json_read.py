@@ -41,11 +41,12 @@ _OPEN_FLAGS = (
 
 
 class JsonReadError(ValueError):
-    """A refused persisted JSON document; `reason` is one of `REASONS`."""
+    """A refused persisted JSON document; `reason` is one of `REASONS` and `line`, where a syntax error is, if known."""
 
-    def __init__(self, reason: str) -> None:
+    def __init__(self, reason: str, line: int | None = None) -> None:
         super().__init__(f"JSON refused ({reason}).")
         self.reason = reason
+        self.line = line
 
 
 _END = object()
@@ -135,8 +136,8 @@ def loads(
         raise JsonReadError("too_deep") from None
     except MemoryError:
         raise JsonReadError("too_large") from None
-    except ValueError:  # JSONDecodeError and the digit limit of `int`
-        raise JsonReadError("syntax") from None
+    except ValueError as exc:  # JSONDecodeError and the digit limit of `int`
+        raise JsonReadError("syntax", getattr(exc, "lineno", None)) from None
     reason = _refusal(value, max_depth, lone_surrogates=allow_lone_surrogates)
     if reason is not None:
         raise JsonReadError(reason)

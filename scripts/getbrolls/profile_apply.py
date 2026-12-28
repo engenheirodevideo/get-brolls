@@ -262,7 +262,7 @@ def activate(args: Namespace, environ: MutableMapping[str, str] | None = None) -
         if strict:
             raise ProfileRefusedError(str(exc), "invalid") from exc
         active = Active(located, None, "invalid", str(exc), None, pre_home, {})
-    if (refusal := trust_message(active.trust)) is not None:
+    if (refusal := trust_message(active.trust, active.located.path)) is not None:
         if strict:
             raise ProfileRefusedError(refusal, active.trust)
     elif active.profile is not None and active.trust in APPLIED_TRUST:

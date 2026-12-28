@@ -23,6 +23,10 @@ STOPPED_REASONS = {
         "its source is view only, and there is no file for `fetch` to collect",
         "its source only lets people watch, and has no file for me to collect",
     ),
+    "original_changed": (
+        "its file on this computer has another content now, which is on record as another shot",
+        "its file changed on your computer after you approved it, and the new version is already another shot here",
+    ),
 }
 
 
@@ -30,6 +34,55 @@ def shot_name(row):
     """The title of the shot, and its beat when it has one, in one line."""
     beat = f" (beat {one_line(row['shot'])})" if row.get("shot") else ""
     return f"“{one_line(row.get('title') or row['id'])}”{beat}"
+
+
+def same_footage(row):
+    """Is the answer to this request a new preview of the same footage? Not for a photo, nor for a blocked source."""
+    another = row["state"] != "changes" and not row.get("same_video")
+    return not another and not row.get("image") and not row.get("refused")
+
+
+def request_how(row):
+    """How the agent answers the request, and what takes it out of the list."""
+    if same_footage(row):
+        return (
+            "generate its preview again with the range that the request asks for (the command has the current one), "
+            "look at the contact sheet and show the shot again"
+        )
+    if answer := row.get("answer"):
+        done = "show it" if answer["preview"] else "generate its preview, show it"
+        return f"the other one is already on record as {answer['id']}: {done}, and then `reject` this one"
+    why = (
+        ""
+        if row["state"] == "alternative"
+        else "RULES.md blocks its source now: "
+        if row.get("refused")
+        else "a photo has no range to change: "
+    )
+    return f"{why}record the other one, generate its preview, show it, and then `reject` this one"
+
+
+# An id shorter than this could be in the address of another page by chance.
+_TELLING_ID = 6
+
+
+def _page(link):
+    parts = urllib.parse.urlsplit(link)
+    return (parts.hostname or "").removeprefix("www."), urllib.parse.unquote(parts.path).rstrip("/")
+
+
+def same_video(c, link):
+    """Is this candidate the video of `link`? By the id of the source, or by the address of its page; nothing is asked
+    to the source, so a short link that leads to the page of the video is not recognized."""
+    ident = str(c.get("source_id") or "")
+    try:
+        if len(ident) >= _TELLING_ID and re.search(
+            rf"(?<![\w-]){re.escape(ident)}(?![\w-])", urllib.parse.unquote(link)
+        ):
+            return True
+        return bool(_page(link)[1]) and _page(c.get("source_url") or "") == _page(link)
+    except ValueError:
+        return False
 
 
 def link_for_command(link):
@@ -61,12 +114,34 @@ def stopped_texts(stopped, most):
     )
     each, them = ("each of them", "them") if len(stopped) > 1 else ("this shot", "it")
     ask = f"Send me your own file for {each}, or tell me to take {them} out and I will look for another source."
+    if all(row["reason"] == "original_changed" for row in stopped):
+        ask = f"Shall I take {them} out and keep the new version? If you prefer the old one, put that file back first."
     if any(row["reason"] == "rules" for row in stopped):
         ask += " If the rule is what should change, tell me and we will change RULES.md."
     if len(stopped) == 1:
         return why, f"I cannot collect a shot that you approved. {shots[0]}. {ask}"
     lines = [f"I cannot collect {len(stopped)} shots that you approved:", *(f"- {shot}" for shot in shots)]
     return why, "\n".join([*lines, *([f"- (+{rest} more)"] if rest else []), ask])
+
+
+def deliver_texts(missing, outdated):
+    """`(why, for_human)` of `deliver`: `missing` checked clips are not in `entrega/`, `outdated` ones have to leave."""
+    if not missing:
+        them = "a clip that you" if outdated == 1 else f"{outdated} clips that you"
+        why = (
+            f"entrega/ still holds {outdated} clip(s) of shots that were rejected or that left the script: `deliver` "
+            "takes them out."
+        )
+        return why, (
+            f"The folder `entrega/` still has {them} did not keep. I will organize it again so that it holds only what "
+            "you approved. The clips stay in the project."
+        )
+    # `brolls/` stores by hash; whoever opens the folder needs names made for people.
+    return "A checked file is not yet in entrega/, the folder that the person opens.", (
+        "I will organize the checked clips in `entrega/`, one folder per beat, with the contact sheet and the origin "
+        "of each clip next to it: use it to check and to send. In the editor, import the collected clips themselves "
+        "(`broll/` in a project made with `init`), because their names never change."
+    )
 
 
 def nothing_left_texts(rejected, blocked):

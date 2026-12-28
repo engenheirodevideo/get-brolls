@@ -25,7 +25,7 @@ import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disabl
 from _paths import ROOT
 from _symlink import needs_symlink
 
-from getbrolls import delivery, delivery_files, delivery_sweep
+from getbrolls import delivery, delivery_files, delivery_plan, delivery_sweep
 
 # Imported again with an alias only to isolate the setup of the test that needs it
 # (same reason as redefined-outer-name in tests/pylintrc).
@@ -162,6 +162,19 @@ class Build(unittest.TestCase):
                 self.assertIn(c["delivery"]["method"], ("hardlink", "symlink", "copy"))
                 self.assertTrue(c["delivery"]["path"].startswith("entrega/"))
             self.assertEqual(2, len(report["items"]))
+
+    def test_the_text_of_the_brief_has_no_effect_in_the_index(self):
+        text = "[x](https://bad.example) <script>alert(1)</script> | ![i](https://bad.example/a.png)"
+        with tempfile.TemporaryDirectory() as tmp:
+            project(tmp, [fetched("a", "Stage", shot="opening")])
+            beat = {"id": "opening", "narration": text, "target": text}
+            with patch.object(delivery_plan, "brief_beats", return_value=[beat]):
+                delivery.build_delivery(tmp)
+            index = (Path(tmp) / "entrega/README.md").read_text(encoding="utf-8")
+        line = next(line for line in index.splitlines() if "bad.example" in line)
+        self.assertNotRegex(line, r"(?<!\\)[<\[]")
+        self.assertIn("| opening | ", line)
+        self.assertIn(".mp4 | verified | permitted | ".rstrip(), line)
 
     def test_running_twice_changes_nothing(self):
         with tempfile.TemporaryDirectory() as tmp:

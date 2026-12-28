@@ -11,7 +11,7 @@ from pathlib import Path
 from . import layout, logs
 from .models import shown_review, signature
 from .redaction import one_line, visible
-from .review import review_epoch
+from .review import decided_at, review_epoch
 
 
 def safe_preview_url(value):
@@ -126,8 +126,9 @@ def source_card(c, source, sheet, poster, esc):
     if c.get("captured_at"):
         details.append(f"<p>Captured on: {esc(c['captured_at'])}</p>")
     details.append(f"<p>Why this one: {esc(c.get('match', {}).get('reason') or 'not recorded yet')}</p>")
-    if c["rights"].get("attribution"):
-        details.append(f"<p>{esc(c['rights']['attribution'])}</p>")
+    credit = c["rights"].get("attribution")
+    if credit and credit != c.get("creator", {}).get("name"):
+        details.append(f"<p>Credit: {esc(credit)}</p>")
     details.append(f"<p>Can you use it? {esc(usage)}. You check the source's license before you publish.</p>")
     info = '<div class="source-link-info">'
     if source:
@@ -298,7 +299,7 @@ def _render_item_content(c, esc):
 
 def _render_item_record(c, source, p, context):
     """The record (`records[]`) of this item for the Storyboard, review state included."""
-    review = shown_review(c)
+    review = {**shown_review(c), "decided_at": decided_at(c)}
     return {
         "id": c["id"],
         "signature": signature(c),

@@ -86,7 +86,7 @@ class PastedInAShellTests(unittest.TestCase):
             [*CLI_ARGV, "providers"], cwd=self.elsewhere, env=env, capture_output=True, text=True, check=False
         )
         self.assertEqual(2, done.returncode, done.stderr)
-        show, trust = re.findall(r"`([^`]+profile --action [a-z]+)`", json.loads(done.stderr)["error"])
+        show, trust = re.findall(r"`([^`]+profile --action [a-z]+ --path [^`]+)`", json.loads(done.stderr)["error"])
         with unittest.mock.patch.dict(os.environ, {"GB_PROFILE": ""}):
             self.assertEqual("untrusted", in_shell(show, self.elsewhere)["profile"]["trust"])
             self.assertFalse(in_shell(trust, self.elsewhere)["trusted"])

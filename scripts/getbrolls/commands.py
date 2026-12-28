@@ -93,18 +93,10 @@ DRY_RUN_COMMANDS = ("deliver", "search")
 
 def _rules_block(text):
     """The single ```json block of a RULES.md: (raw text, data)."""
+    from getbrolls.brief_source import json_block
     from getbrolls.rules import BLOCK_MISSING, BLOCK_NOT_OBJECT, BLOCK_REPEATED, BLOCK_SYNTAX
 
-    blocks = re.findall(r"```json\s*\n(.*?)\n```", text, re.DOTALL)
-    if len(blocks) != 1:
-        raise ValueError(BLOCK_REPEATED if blocks else BLOCK_MISSING)
-    try:
-        data = json.loads(blocks[0])
-    except json.JSONDecodeError:
-        raise ValueError(BLOCK_SYNTAX) from None
-    if not isinstance(data, dict):
-        raise ValueError(BLOCK_NOT_OBJECT)  # noqa: TRY004 - CLI contract: invalid data is ValueError (INVALID_DATA)
-    return blocks[0], data
+    return json_block(text, BLOCK_MISSING, BLOCK_REPEATED, BLOCK_SYNTAX, BLOCK_NOT_OBJECT)
 
 
 def _missing_copyright(video_format):

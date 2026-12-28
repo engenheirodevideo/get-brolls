@@ -181,7 +181,7 @@ def _target(path: Path | None, located: Located, action: str) -> Path:
     """The getbrolls.toml of `action` (`trust` or `untrust`): the one given, or the one that the search found."""
     target = path if path is not None else located.path
     if target is None:
-        raise _refused(action, "no_profile", UsageError("No getbrolls.toml was found; give the file with `--profile`."))
+        raise _refused(action, "no_profile", UsageError("No getbrolls.toml was found; give the file with `--path`."))
     return Path(target)
 
 

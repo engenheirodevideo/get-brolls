@@ -315,6 +315,24 @@ class AssembledSceneTest(unittest.TestCase):
         self.assertIn('class="context-still"', panel)
 
 
+class CreditOfTheCardTest(unittest.TestCase):
+    def test_the_credit_shows_once_and_apart_from_the_creator_only_when_it_says_more(self):
+        for credit, lines in (
+            ("NASA/One (JSC)", ["Creator: NASA/One (JSC)"]),
+            ("Two, for the archive", ["Creator: NASA/One (JSC)", "Credit: Two, for the archive"]),
+            (None, ["Creator: NASA/One (JSC)"]),
+        ):
+            with self.subTest(credit), tempfile.TemporaryDirectory() as folder:
+                c = candidate("nasa", "a", "Launch", "https://images.nasa.gov/details/a")
+                c["creator"]["name"] = "NASA/One (JSC)"
+                c["rights"]["attribution"] = credit
+                ledger = Ledger(folder)
+                ledger.add(c)
+                page = Path(render(ledger)).read_text(encoding="utf-8")
+                card = page[page.index('<div class="source-details">') :].partition("</div>")[0]
+                self.assertEqual(lines, re.findall(r"<p>((?:Creator|Credit): [^<]*|NASA[^<]*)</p>", card))
+
+
 class ReviewFlowTest(unittest.TestCase):
     """The decision stays at the bottom, has a key, moves on by itself and can be undone."""
 

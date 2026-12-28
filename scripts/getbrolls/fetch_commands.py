@@ -41,7 +41,12 @@ def _sha256_prefix(value):
 def _fetch_local_source(c):
     """Confirm that the imported local original still matches the recorded hash."""
     if original_digest(c) != c["local_sha256"]:
-        raise ValueError("The local original changed: import it again and approve the new version.")
+        raise ValueError(
+            "The local original changed. If the new version is the one to use, record it with `resolve --file`, "
+            "generate its preview, approve it, and then run "
+            f"`reject --candidate {candidate_arg(c)}` for the old one. If not, put the file that was approved back in "
+            "its place and run `fetch` again."
+        )
     return c["local_path"]
 
 
@@ -49,15 +54,15 @@ def _changed_clips(ledger, c):
     """Files that have the name of the clip of `c` and are not that clip: a new `fetch` moves them aside.
 
     `verify` found them changed, or a rejection took the clip out of the record and they are not it
-    (`_rejected_clip_back`). While the record still says `verified` (only `verify` reports a change), and
-    when a copy has the recorded sha256 (the person put the file back), the clip is there and `fetch`
+    (`_rejected_clip_back`). While the record still says `verified` (only `verify` reports a change, but anybody sees
+    a link), and when a copy has the recorded sha256 (the person put the file back), the clip is there and `fetch`
     refuses as always: only a link to a file that is gone moves aside then, because the clip is missing.
     """
     output, project = c["output"], ledger.root.parent
     if not output["path"]:
         return [path for _, path in _clips_of_the_range(project, c)]
     found = layout.clip_copies(project, output["path"], broken_links=True)
-    if output["verified"] or layout.clip_state(project, output) != "changed":
+    if layout.clip_state(project, output, compare=not output["verified"]) != "changed":
         return [path for path in found if not _paths.strict_exists(path)]
     return found
 
@@ -470,6 +475,15 @@ def _clip_changed(c, name):
     )
 
 
+def _clip_linked(c, name):
+    """The same for a link in the place of the clip, which `deliver` and `export` refuse."""
+    return (
+        f"File changed after collection: the clip `{name}` of {c['id']} is a link now, and only the file itself is "
+        f"delivered. Put the file in the place of the link, or run `fetch --candidate {candidate_arg(c)}` to collect "
+        "the clip again (the link is kept next to it, under another name)."
+    )
+
+
 def _clip_missing(c, name):
     """The same for a clip that is no longer on disk."""
     return (
@@ -564,6 +578,8 @@ def _verify_one_clip(ledger, c):
         existed = _paths.strict_exists(path)
         if not existed:
             raise ValueError(_clip_missing(c, name))
+        if layout.is_linked_file(path):
+            raise ValueError(_clip_linked(c, name))
         if not _paths.strict_is_file(path) or digest(path) != c["output"]["sha256"]:
             raise ValueError(_clip_changed(c, name))
         info = _play(c, path, name)

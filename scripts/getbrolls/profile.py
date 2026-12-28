@@ -115,7 +115,7 @@ def report(active: Active | None = None) -> dict:
         "searched": [str(item) for item in active.located.searched],
         "requires": requires,
         "error": active.error,
-        "message": trust_message(active.trust) or active.requires_problem,
+        "message": trust_message(active.trust, path) or active.requires_problem,
         "applied": sorted(active.applied),
         "values": value_sources(active),
         "trust_file": str(active.pre_home / TRUST_FILE),
@@ -140,7 +140,7 @@ def doctor_problems(active: Active | None) -> list[dict]:
         )
         note = f"{active.error} Fix the file or ignore the profile with `--profile off`."
         return [{"item": item, "fix": show, "note": note}]
-    if (untrusted := trust_message(active.trust)) is not None and path is not None:
+    if (untrusted := trust_message(active.trust, path)) is not None and path is not None:
         return [
             {
                 "item": item,

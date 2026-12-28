@@ -910,6 +910,9 @@ def cli_command(os_name: str | None = None) -> list[str]:
         return [_interpreter(os_name), str(script)]
     if _console_script_is_ours(os_name):
         return ["getbrolls"]
+    if _os_name(os_name) == "nt" and Path(which("python") or "") == Path(sys.executable):
+        # PowerShell does not run a line that starts with a path in quotes; the bare name runs in every terminal.
+        return module_invocation(os_name)
     return [sys.executable, "-P", "-m", "getbrolls"]
 
 
@@ -935,7 +938,10 @@ def cli_prefix_text(os_name: str | None = None) -> str:
     """Prefix of the suggested commands; in a POSIX checkout, identical to the one in 2.5."""
     script = _gb_script(install())
     if script is not None:
-        return f'{_interpreter(os_name)} "{script}"'
+        # Double quotes, unless a terminal reads something of the folder name inside them (on Windows, `quoting` says).
+        read = not quotes_keep(str(script), os_name)
+        read = read or (_os_name(os_name) != "nt" and any(mark in str(script) for mark in '$`"!\\'))
+        return f"{_interpreter(os_name)} " + (quote_arg(str(script), os_name) if read else f'"{script}"')
     return " ".join(quote_arg(arg, os_name) for arg in cli_command(os_name))
 
 
@@ -955,10 +961,12 @@ def quote_arg(value: str, os_name: str | None = None) -> str:
     return quoting.quote(value, windows=_os_name(os_name) == "nt")
 
 
-def quote_words(value: str, os_name: str | None = None) -> str:
-    """The same for the words of a search, where a space can take the place of what the terminal would read."""
+def option_arg(name: str, value: str, os_name: str | None = None, *, words: bool = False) -> str:
+    """`--name value` for a free text. `words`: a search, where a space can replace what the terminal would read."""
     windows = _os_name(os_name) == "nt"
-    return quoting.quote(" ".join(quoting.without_active(value, " ", windows=windows).split()), windows=windows)
+    if words:
+        value = " ".join(quoting.without_active(value, " ", windows=windows).split())
+    return quoting.option(name, value, windows=windows)
 
 
 def quotes_keep(value: str, os_name: str | None = None) -> bool:
