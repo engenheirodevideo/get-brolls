@@ -50,7 +50,7 @@ VERIFY_STEP = "Verify the release assets"
 BASH_WITH_SAFE_EMPTY_ARRAYS = 4
 PUBLISH_STEP = "Publish the release"
 CHECK_STEP = "Check the tested files"
-JOBS_OF_THE_RELEASE = ("release", "build", "attest", "assets")
+JOBS_OF_THE_RELEASE = ("preflight", "release", "build", "attest", "assets")
 
 
 def _names(version: str) -> tuple[str, str]:
@@ -273,12 +273,12 @@ class ReleaseWorkflowContractTests(unittest.TestCase):
 
     def test_release_workflow_pins_python_and_scopes_the_token(self):
         release = WORKFLOW.read_text(encoding="utf-8")
-        release_job = release.split("\n  build:\n", 1)[0]
+        preflight = job_text(WORKFLOW, "preflight")
         # The suite of the preflight runs on the Python pinned by setup-python, not on the system Python of the runner.
-        setup = release_job.find("actions/setup-python@")
-        self.assertNotEqual(-1, setup, "job release without actions/setup-python")
-        self.assertLess(setup, release_job.index("bash scripts/preflight.sh"))
-        self.assertIn("python-version: '3.13'", release_job[setup:])
+        setup = preflight.find("actions/setup-python@")
+        self.assertNotEqual(-1, setup, "job preflight without actions/setup-python")
+        self.assertLess(setup, preflight.index("bash scripts/preflight.sh"))
+        self.assertIn("python-version: '3.13'", preflight[setup:])
         # The token exists only in the `env` of the steps that call `gh` (indentation of a step, not of a job).
         lines = release.splitlines()
         token_lines = [index for index, line in enumerate(lines) if "GH_TOKEN:" in line]
@@ -287,6 +287,9 @@ class ReleaseWorkflowContractTests(unittest.TestCase):
             self.assertTrue(lines[index].startswith(" " * 10), f"GH_TOKEN outside the env of a step: {lines[index]!r}")
             step = "\n".join(lines[index : index + 30]).split("\n      - ", 1)[0]
             self.assertRegex(step, r"gh (?:api|release)|read_release", f"GH_TOKEN with no gh call at line {index + 1}")
+        # The jobs that use a release have no checkout, from which `gh` would take the repository.
+        for command in re.findall(r"gh release \w+ (?:.*\\\n)*.*", release):
+            self.assertIn('--repo "$GITHUB_REPOSITORY"', command)
         # No checkout leaves a credential written in .git: no later step uses authenticated git.
         checkouts = release.count("actions/checkout@")
         self.assertEqual(checkouts, release.count("persist-credentials: false"))
@@ -376,27 +379,32 @@ class ReleaseWorkflowContractTests(unittest.TestCase):
         self.assertIn('--data-binary "@$RUNNER_TEMP/dist/$name"', assets)
 
     def test_no_job_runs_the_project_and_can_also_sign_or_publish(self):
-        """A test, or a tool that a job installs, must not reach the identity that signs and publishes."""
+        """A test, or a tool that a job installs, must not reach the release or the identity that signs and publishes."""
         runs_code = re.compile(
             r"unittest|--test\b|pip install|apt-get|npm (?:ci|install|pack)|uv build|npx |bash scripts/|scripts/\w+\.py"
         )
-        signs = {}
+        writes = {}
         for job, steps in workflow_steps(WORKFLOW).items():
             permissions = job_map(WORKFLOW, job, "permissions")
-            can_sign = "write" in (permissions.get("id-token"), permissions.get("attestations"))
-            signs[job] = can_sign
+            writes[job] = {name for name, access in permissions.items() if access != "read"}
             # `permissions: {}` is on the line of the key; no job goes without its own list.
             self.assertTrue(permissions or "    permissions: {}\n" in job_text(WORKFLOW, job), job)
-            if can_sign:
+            if writes[job]:
                 self.assertFalse([step.uses for step in steps if step.uses.startswith("actions/checkout@")], job)
                 self.assertFalse([step.name for step in steps if runs_code.search(step.run)], job)
-                self.assertTrue([step.name for step in steps if "sha256sum -c" in step.run], job)
-        self.assertEqual({"attest", "pypi", "npm"}, {job for job, can_sign in signs.items() if can_sign})
-        for job in ("release", "build", "launcher", "smoke"):
+                # The draft has no file yet.
+                if job != "release":
+                    self.assertTrue([step.name for step in steps if "sha256sum -c" in step.run], job)
+        signing = {"id-token", "attestations"}
+        self.assertEqual({"attest", "pypi", "npm"}, {job for job, names in writes.items() if names & signing})
+        self.assertEqual({"release", "assets"}, {job for job, names in writes.items() if names - signing})
+        for job in ("preflight", "build", "launcher", "smoke"):
             self.assertTrue([step for step in workflow_steps(WORKFLOW)[job] if runs_code.search(step.run)], job)
+        self.assertEqual({"contents": "read", "actions": "read"}, job_map(WORKFLOW, "preflight", "permissions"))
         self.assertEqual({"contents": "read"}, job_map(WORKFLOW, "build", "permissions"))
         self.assertEqual({"contents": "read"}, job_map(WORKFLOW, "launcher", "permissions"))
-        self.assertEqual({"contents": "write"}, job_map(WORKFLOW, "assets", "permissions"))
+        for job in ("release", "assets"):
+            self.assertEqual({"contents": "write"}, job_map(WORKFLOW, job, "permissions"))
 
     def test_the_files_are_checked_the_same_way_before_the_signature_and_before_the_release(self):
         steps = workflow_steps(WORKFLOW)
@@ -473,7 +481,7 @@ class ReleaseWorkflowSimulationTests(unittest.TestCase):
 
     def test_nothing_is_drafted_before_the_tests_of_the_commit_pass_on_main(self):
         """The release tests on Linux only, and a file on PyPI or npm cannot be replaced."""
-        order = [step.name for step in workflow_steps(WORKFLOW)["release"] if step.name]
+        order = [step.name for step in workflow_steps(WORKFLOW)["preflight"] if step.name]
         self.assertEqual([MAIN_STEP, TESTS_STEP], order[:2])
         for run in self.each_shell():
             state = run.gh_state()
@@ -810,7 +818,7 @@ class ReleaseTagOnMainTests(unittest.TestCase):
         _git(self.tmp, "clone", "-q", str(work), str(self.checkout))
 
     def run_step(self, sha: str) -> subprocess.CompletedProcess:
-        (step,) = (step for step in workflow_steps(WORKFLOW)["release"] if step.name == MAIN_STEP)
+        (step,) = (step for step in workflow_steps(WORKFLOW)["preflight"] if step.name == MAIN_STEP)
         _git(self.checkout, "checkout", "-q", "--detach", sha)
         return subprocess.run(
             [_shells()[0], "--noprofile", "--norc", "-eo", "pipefail", "-c", step.run],
@@ -834,12 +842,13 @@ class ReleaseTagOnMainTests(unittest.TestCase):
         self.assertIn(f"commit {self.side} of the tag {TAG} is not on main", done.stderr)
 
     def test_the_check_comes_first_and_has_the_whole_history(self):
-        checkout, check = workflow_steps(WORKFLOW)["release"][:2]
+        checkout, check = workflow_steps(WORKFLOW)["preflight"][:2]
         self.assertTrue(checkout.uses.startswith("actions/checkout@"), checkout)
         self.assertEqual("0", checkout.with_.get("fetch-depth"))
         self.assertEqual(MAIN_STEP, check.name)
         # The other jobs only run after this one.
         workflow = WORKFLOW.read_text(encoding="utf-8")
+        self.assertIn("\n    needs: preflight\n", workflow)
         self.assertIn("\n    needs: release\n", workflow)
         self.assertIn("\n    needs: [release, build, attest]\n", workflow)
         self.assertIn("\n    needs: [release, assets]\n", workflow)

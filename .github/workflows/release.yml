@@ -10,18 +10,14 @@ concurrency:
   group: release-${{ github.ref_name }}
   cancel-in-progress: false
 jobs:
-  release:
-    # Checks the tag and creates (or reuses) the release as a draft. Nothing becomes public here:
-    # the assets job publishes only after it checks the attached files.
+  preflight:
+    # Checks the tag and the code. This job installs tools and runs the suite, so it can only read: the jobs that write
+    # to the release, sign or publish have no code of the project in them.
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
-      contents: write
+      contents: read
       actions: read
-    outputs:
-      release_id: ${{ steps.draft.outputs.release_id }}
-      # `true` only for an exact vN.N.N tag: the pypi and npm jobs do not run (nor ask for approval) for any other.
-      stable: ${{ steps.kind.outputs.stable }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -59,6 +55,38 @@ jobs:
           VERSION="${TAG#v}"
           printf 'TAG=%s\n' "$TAG" >> "$GITHUB_ENV"
           printf 'VERSION=%s\n' "$VERSION" >> "$GITHUB_ENV"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Install FFmpeg (the contact-sheet tests need it)
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Run preflight (version, frontmatter, tracked entries, skill mirror, anchors, suite)
+        run: bash scripts/preflight.sh --version "$VERSION"
+
+  release:
+    # Creates (or reuses) the release as a draft. Nothing becomes public here: the assets job publishes only after it
+    # checks the attached files.
+    needs: preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      release_id: ${{ steps.draft.outputs.release_id }}
+      # `true` only for an exact vN.N.N tag: the pypi and npm jobs do not run (nor ask for approval) for any other.
+      stable: ${{ steps.kind.outputs.stable }}
+    steps:
+      - name: Resolve tag and version
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          case "$TAG" in
+            v*) ;;
+            *) printf 'Tag "%s" does not start with "v".\n' "$TAG" >&2; exit 1 ;;
+          esac
+          VERSION="${TAG#v}"
+          printf 'TAG=%s\n' "$TAG" >> "$GITHUB_ENV"
+          printf 'VERSION=%s\n' "$VERSION" >> "$GITHUB_ENV"
       - name: Classify the tag
         id: kind
         run: |
@@ -70,13 +98,6 @@ jobs:
             printf 'stable=false\n' >> "$GITHUB_OUTPUT"
             printf 'The tag %s is not vN.N.N: the release does not go to PyPI or npm.\n' "$TAG"
           fi
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.13'
-      - name: Install FFmpeg (the contact-sheet tests need it)
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg
-      - name: Run preflight (version, frontmatter, tracked entries, skill mirror, anchors, suite)
-        run: bash scripts/preflight.sh --version "$VERSION"
       - name: Create or reuse the draft release
         id: draft
         env:
@@ -86,7 +107,7 @@ jobs:
           # Publishing uses a lightweight tag. A swap for an annotated tag is refused too.
           SHA="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq .object.sha)"
           test "$SHA" = "$GITHUB_SHA"
-          if STATE="$(gh release view "$TAG" --json isDraft --jq .isDraft 2>"$RUNNER_TEMP/gh-view.err")"; then
+          if STATE="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>"$RUNNER_TEMP/gh-view.err")"; then
             :
           elif grep -q 'release not found' "$RUNNER_TEMP/gh-view.err"; then
             STATE=missing
@@ -104,6 +125,7 @@ jobs:
               esac
               # The guarded expansion does not fail with an empty array under `set -u` (bash 3.2).
               gh release create "$TAG" \
+                --repo "$GITHUB_REPOSITORY" \
                 --draft \
                 --title "GET B-ROLLS $VERSION" \
                 --notes "GET B-ROLLS $VERSION. After you install or update, run \`getbrolls setup\`. README: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/blob/$TAG/README.md" \
@@ -112,7 +134,7 @@ jobs:
               ;;
             *) printf 'Unexpected state of release %s: %s\n' "$TAG" "$STATE" >&2; exit 1 ;;
           esac
-          RELEASE_ID="$(gh release view "$TAG" --json databaseId --jq .databaseId)"
+          RELEASE_ID="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json databaseId --jq .databaseId)"
           [[ "$RELEASE_ID" =~ ^[1-9][0-9]*$ ]]
           printf 'release_id=%s\n' "$RELEASE_ID" >> "$GITHUB_OUTPUT"
 

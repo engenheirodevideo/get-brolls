@@ -34,7 +34,7 @@ The workflow cannot protect itself: a tag runs the workflow file of its own comm
 2. Open the pull request. Merge it only after every check is green.
 3. Wait for the Tests workflow of the merge commit on `main`, about an hour. The release stops if this run has not passed. Until step 4, the install commands on `main` name a version that does not exist yet: merge only when you can stay for the tag.
 4. Tag that commit and push only that tag: `git tag vX.Y.Z COMMIT`, then `git push origin vX.Y.Z`.
-5. The release workflow checks the tag, drafts the release, builds and tests the files, attests them and publishes the GitHub release. Tests, signature and publication are separate jobs: a job that runs code of the project or installs tools cannot sign anything or publish to PyPI and npm, and the jobs that can only take the tested files, check their SHA-256 and send them.
+5. The release workflow checks the tag, drafts the release, builds and tests the files, attests them and publishes the GitHub release. Tests, signature and publication are separate jobs: a job that runs code of the project or installs tools can only read, and the jobs that write to the release, sign or publish run nothing of the project and check the SHA-256 of the tested files before they send them.
 6. Approve the `pypi` environment. The job uploads the tested files and checks what PyPI serves.
 7. Approve the `npm` environment. The job publishes the launcher and checks its provenance.
 8. The last job runs `npx getbrolls@X.Y.Z` on Linux, macOS and Windows.
