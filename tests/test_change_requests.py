@@ -4,6 +4,7 @@ import tempfile
 import unittest
 from argparse import Namespace
 from pathlib import Path
+from typing import Any
 from unittest.mock import patch
 
 import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
@@ -237,11 +238,12 @@ class TheOtherOneIsOnRecord(ChangeRequestCase):
         self.assertEqual("search", self.parsed(self.status(ledger)["summary"]["do"]["command"]).command)
 
     def test_what_does_not_answer_the_request(self):
-        for name, change in (
+        changes: tuple[tuple[str, dict[str, Any]], ...] = (
             ("another beat", {"shot": "beat-two"}),
             ("another page", {"url": "https://example.com/other"}),
             ("no page", {"url": None}),
-        ):
+        )
+        for name, change in changes:
             with self.subTest(name), tempfile.TemporaryDirectory() as self.folder:
                 ledger = self.asked()
                 self.other(ledger, **change)
