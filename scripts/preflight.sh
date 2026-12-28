@@ -9,6 +9,9 @@
 # checks that commit out in a temporary folder, and runs the steps there. The
 # check is then about what the tag points to (with the full history and `.git`),
 # not about the local HEAD. It installs nothing and does not touch the network.
+#
+# The suite runs on one Python, the `python3` of the PATH. The other versions are the job of `scripts/check.sh`, before
+# the push, and of the Tests workflow, which the release waits for.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"

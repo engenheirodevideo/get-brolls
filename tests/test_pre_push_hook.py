@@ -1,9 +1,11 @@
 """`scripts/pre-push.sh`: a push only goes out with content that passed the checks of the repository."""
 
 import os
+import re
 import shutil
 import subprocess
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
 
@@ -257,15 +259,114 @@ class PrePushHookTests(unittest.TestCase):
         self.git("push", "origin", "--delete", "old")
 
 
+@unittest.skipIf(os.name == "nt", "the script is checked by the Unix jobs")
 class CheckReceiptTests(unittest.TestCase):
-    def test_check_leaves_the_receipt_that_the_hook_reads_after_the_last_step(self):
+    """`scripts/check.sh` with stand-ins for every tool: only what decides the receipt is real."""
+
+    # Each stand-in writes down its call and answers with the code of `<name>.exit`, when that file exists.
+    STAND_IN = """#!{bash}
+printf '%s\\n' "$*" >> "{base}/$(basename "$0").calls"
+case "$*" in '-c import coverage') exit "$(cat "{base}/$(basename "$0").import" 2>/dev/null || echo 0)";; esac
+case "$*" in *unittest*|*check_coverage*) printf 'output of %s\\n' "$(basename "$0")";; esac
+exit "$(cat "{base}/$(basename "$0").exit" 2>/dev/null || echo 0)"
+"""
+
+    def setUp(self):
+        self.base = Path(tempfile.mkdtemp()).resolve()
+        self.addCleanup(shutil.rmtree, self.base, ignore_errors=True)
+        self.bin = self.base / "bin"
+        self.bin.mkdir()
+        # Only these tools on the PATH: a Python 3.11 of the machine must not answer for the stand-in.
+        for name in ("bash", "basename", "cat", "dirname", "git", "mkdir", "mktemp", "rm"):
+            (self.bin / name).symlink_to(shutil.which(name) or name)
+        for name in ("ruff", "pyright", "pylint", "gitleaks", "python3", "python3.11"):
+            tool = self.bin / name
+            text = self.STAND_IN.format(bash=shutil.which("bash"), base=self.base)
+            tool.write_text(text, encoding="utf-8")
+            tool.chmod(0o755)
+        self.repo = self.base / "work"
+        (self.repo / "scripts").mkdir(parents=True)
+        shutil.copyfile(ROOT / "scripts/check.sh", self.repo / "scripts/check.sh")
+        self.env = {
+            "PATH": str(self.bin),
+            "HOME": str(self.base),
+            "TMPDIR": str(self.base),
+            "GIT_CONFIG_GLOBAL": os.devnull,
+            "GIT_CONFIG_NOSYSTEM": "1",
+            **{f"GIT_{who}_{key}": "reviewer" for who in ("AUTHOR", "COMMITTER") for key in ("NAME", "EMAIL")},
+        }
+        for args in (("init", "-q", "-b", "main"), ("add", "-A"), ("commit", "-q", "-m", "docs: start")):
+            subprocess.run(["git", *args], cwd=self.repo, env=self.env, check=True)
+
+    def check(self):
+        """Run the script; return its exit code, what it printed and how many receipts it left."""
+        done = subprocess.run(
+            ["bash", "scripts/check.sh"],
+            cwd=self.repo,
+            env=self.env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            encoding="utf-8",
+            timeout=60,
+            check=False,
+        )
+        return done.returncode, done.stdout, len(list((self.repo / ".git").glob("getbrolls-checked/*")))
+
+    def test_the_receipt_needs_both_suites_and_has_the_id_that_the_hook_reads(self):
+        code, output, receipts = self.check()
+        self.assertEqual((0, 1), (code, receipts), output)
+        tree = subprocess.run(
+            ["git", "rev-parse", "HEAD^{tree}"],
+            cwd=self.repo,
+            env=self.env,
+            check=True,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+        ).stdout.strip()
+        self.assertTrue((self.repo / ".git/getbrolls-checked" / tree).is_file())
+        self.assertIn('"$COMMON/getbrolls-checked/$tree"', HOOK.read_text(encoding="utf-8"))
+        self.assertIn("unittest discover -s tests", (self.base / "python3.calls").read_text(encoding="utf-8"))
+        self.assertIn("scripts/check_coverage.py\n", (self.base / "python3.11.calls").read_text(encoding="utf-8"))
+        # The output of the suite that runs in the background is not lost.
+        self.assertIn("output of python3.11", output)
+
+    def test_a_suite_that_fails_on_either_python_leaves_no_receipt(self):
+        for name in ("python3.11", "python3"):
+            with self.subTest(failed=name):
+                failed = self.base / f"{name}.exit"
+                failed.write_text("1", encoding="utf-8")
+                code, output, receipts = self.check()
+                self.assertEqual((1, 0), (code, receipts), output)
+                failed.unlink()
+
+    def test_without_the_oldest_python_or_its_coverage_the_script_says_so_and_leaves_no_receipt(self):
+        (self.base / "python3.11.import").write_text("1", encoding="utf-8")
+        without_coverage = self.check()
+        (self.bin / "python3.11").unlink()
+        for code, output, receipts in (without_coverage, self.check()):
+            self.assertEqual((0, 0), (code, receipts), output)
+            self.assertIn("python3.11 -m pip install -r requirements-dev.txt", output)
+            self.assertIn("no receipt", output.splitlines()[-1])
+
+    def test_uncommitted_files_a_missing_gitleaks_or_a_change_during_the_run_leave_no_receipt(self):
+        (self.repo / "new.txt").write_text("x", encoding="utf-8")
+        self.assertEqual((0, 0), self.check()[::2])
+        (self.repo / "new.txt").unlink()
+        (self.bin / "gitleaks").unlink()
+        self.assertEqual((0, 0), self.check()[::2])
         check = (ROOT / "scripts/check.sh").read_text(encoding="utf-8")
-        self.assertIn("getbrolls-checked/", HOOK.read_text(encoding="utf-8"))
-        self.assertLess(check.index("unittest discover -s tests"), check.index("getbrolls-checked"))
-        # Uncommitted files, a missing gitleaks or a change during the run leave no receipt.
-        self.assertIn("git status --porcelain", check)
-        self.assertIn('CHECKED=""', check)
         self.assertIn('[ "$CHECKED" = "$(content)" ]', check)
+
+    def test_the_oldest_python_is_the_one_that_the_package_declares_and_that_ci_measures(self):
+        check = (ROOT / "scripts/check.sh").read_text(encoding="utf-8")
+        found = re.search(r'(?m)^OLDEST="python(3\.\d+)"$', check)
+        assert found is not None
+        project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+        self.assertTrue(project["requires-python"].startswith(f">={found.group(1)},"))
+        workflow = (ROOT / ".github/workflows/test.yml").read_text(encoding="utf-8")
+        self.assertIn(f"python-version: '{found.group(1)}'\n            coverage: true\n", workflow)
 
 
 if __name__ == "__main__":

@@ -6,8 +6,8 @@
 #
 # For each branch or tag that is pushed:
 #   1. gitleaks finds no secret in any commit that it contains, merges included;
-#   2. `scripts/check.sh` passed on exactly this content (it leaves a receipt with the id of the git tree,
-#      so a merge that changes nothing needs no second run);
+#   2. `scripts/check.sh` passed on exactly this content, with the suite on the newest and on the oldest Python (it
+#      leaves a receipt with the id of the git tree, so a merge that changes nothing needs no second run);
 #   3. the messages of the new commits and of the tag have no machine path and no tool signature;
 #   4. nothing that goes in (messages, authors, added lines, file names, the name of the branch or tag) has a
 #      private word of this machine: one extended regular expression per line in `info/private-words` of the
