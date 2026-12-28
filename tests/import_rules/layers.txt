@@ -38,6 +38,8 @@ file_locks 1
 effects_salt 1
 diagnostics 1
 runtime_parts 1
+empty_searches 1
+http_quota 1
 # L2
 http 2
 web_text 2
@@ -70,6 +72,7 @@ sdk.guard 3
 sdk.registry 3
 # L4
 ledger 4
+delivery_left 4
 memory 4
 queue 4
 layout 4
@@ -168,6 +171,7 @@ __main__ 8
 # L7 (split from commands)
 summaries 7
 status_report 7
+shot_source 7
 brief_report 7
 candidate_commands 7
 fetch_commands 7
