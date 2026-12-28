@@ -81,7 +81,7 @@ def _check_media_paths(c):
     """Every file that the record names is one the Storyboard can show; the clip is one file of the clip folder."""
     from .layout import CLIPS_PREFIX
 
-    files = {f"preview.{name}": (c["preview"].get(name), "a file in previews/") for name in _PREVIEW_FILES}
+    files = {f"preview.{name}": (c["preview"].get(name), "a file in previews/ or in clips/") for name in _PREVIEW_FILES}
     files["output.path"] = (c["output"]["path"], "clips/<file>, one file name with no folder")
     for field, (path, place) in files.items():
         if path is None or (
