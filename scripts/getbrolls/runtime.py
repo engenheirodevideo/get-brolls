@@ -84,10 +84,10 @@ _BEARER_PATTERN = redaction._BEARER_PATTERN  # pylint: disable=protected-access
 
 
 def record_warning(code, message):
-    """Add the warning `code`/`message` to the running command's event and log only its code."""
-    current = ACTIVE.get()
-    if current is not None:
-        current["warnings"].append({"code": code, "message": message})
+    """Add the warning `code`/`message` to the running command's event, once, and log only its code."""
+    current, warning = ACTIVE.get(), {"code": code, "message": message}
+    if current is not None and warning not in current["warnings"]:
+        current["warnings"].append(warning)
     # Only the code: warning messages are prose written for the person and may
     # quote what they typed (an approver's name, a reason). The full message is
     # already in the command's JSON output; the log only needs to correlate.
@@ -463,7 +463,9 @@ def _write_audit_log(event, log, failure, result):
         if failure is not None:
             failure.payload.setdefault("warnings", []).append(warning)
         elif isinstance(result, dict):
-            result.setdefault("warnings", []).append(warning)
+            # The list of `export` is all text (see `warnings_in_result` in `audited`).
+            said = warning["message"] if event.get("warnings_in_result") else warning
+            result.setdefault("warnings", []).append(said)
         else:
             # `result` isn't a dict (e.g. None, or a non-mapping success value), so
             # the warning has nowhere to live in the response; it must not vanish.
