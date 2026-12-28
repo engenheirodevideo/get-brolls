@@ -366,6 +366,17 @@ def _delete(paths, verdicts, ctx):
             stuck.add(slot)
 
 
+def _in_other_letters(root, paths, expected):
+    """The names on disk that are planned ones in other letters: the same file, on a disk that ignores the case.
+
+    A photo collected again as `.JPG` stays there as the `.jpg` that it was: taking that name away takes the file.
+    """
+    names = {rel for _, rel in paths}
+    # lenient: a planned name that cannot be checked is no other name of a file that is there
+    planned = {rel.casefold() for rel in expected if rel not in names and os.path.lexists(root / rel)}
+    return {rel for rel in names if rel.casefold() in planned}
+
+
 def sweep(  # noqa: PLR0913 - one input per rule the sweep applies
     root, expected, dry_run, owned=(), brolls_root=None, *, sources=(), edited=None, known_sheet=None
 ):  # pylint: disable=too-many-arguments,too-many-locals
@@ -380,10 +391,11 @@ def sweep(  # noqa: PLR0913 - one input per rule the sweep applies
     removed, kept = [], []
     if not strict_is_dir(root):
         return removed, kept
+    paths = [(path, path.relative_to(root).as_posix()) for path in sorted(root.rglob("*"), reverse=True)]
+    expected = {*expected, *_in_other_letters(root, paths, expected)}
     ctx = _SweepContext(
         expected, dry_run, set(owned), brolls_root, root.resolve(), Pristine(sources), known_sheet, {}, set()
     )
-    paths = [(path, path.relative_to(root).as_posix()) for path in sorted(root.rglob("*"), reverse=True)]
     verdicts = _verdicts(paths, ctx)
     _delete(paths, verdicts, ctx)
     for path, rel in paths:
