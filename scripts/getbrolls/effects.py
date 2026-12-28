@@ -609,22 +609,35 @@ def rename(src, dst, *, operation="fs.rename", target=None, fallback=()):
         return Path(src).rename(dst)
 
 
+def _is_windows():
+    """Read at each call, so a test can switch the Windows branch on."""
+    return os.name == "nt"
+
+
+def _rename_to_free(src, dst):
+    if os.path.lexists(dst):  # lenient: a name that does not stat goes on to the rename, which raises the rest
+        raise FileExistsError(errno.EEXIST, os.strerror(errno.EEXIST), str(dst))
+    src.rename(dst)
+
+
 def move_new(src, dst, *, operation="fs.rename", target=None):
     """Give the file `src` the name `dst`, never over what already has that name (`FileExistsError`), on any system.
 
     `Path.rename` replaces a file on macOS and Linux. The hardlink refuses the taken name in one step; a disk without
-    hardlinks (and a folder, which has none) gets the check followed by the rename.
+    hardlinks (and a folder, which has none) gets the check followed by the rename. On Windows the rename itself
+    refuses, and the clip that `deliver` made read-only can be renamed there, but not deleted under its old name.
     """
     src, dst = Path(src), Path(dst)
     with op(operation, dst if target is None else target):
+        if _is_windows():
+            _rename_to_free(src, dst)
+            return
         try:
             os.link(src, dst, follow_symlinks=False)
         except FileExistsError:
             raise
         except (OSError, NotImplementedError):
-            if os.path.lexists(dst):  # lenient: only the disks without hardlinks; the rename after it raises the rest
-                raise FileExistsError(errno.EEXIST, os.strerror(errno.EEXIST), str(dst)) from None
-            src.rename(dst)
+            _rename_to_free(src, dst)
         else:
             src.unlink()
 

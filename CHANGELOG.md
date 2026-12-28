@@ -73,6 +73,7 @@ A Storyboard page made by an earlier version keeps its old script until you run 
 - **What you edit in `entrega/` is never deleted or overwritten.** An edited clip or contact sheet is named as a conflict. An `ORIGEM.md` or `README.md` with your notes is kept as `ORIGEM-changed.md` or `README-changed.md`. Your own files stay, even when their names look like the ones that `deliver` uses.
 - The clip, the contact sheet and the credits of a shot change together. If one of them cannot be replaced, because it is open in another program for example, the earlier set stays whole and the other clips are delivered.
 - `deliver` and `export` take only the exact clip that was collected. If the file changed, the message names the command that brings the clip back, and your changed file is kept.
+- On Windows, a clip that was already delivered can be collected again. Moving the earlier file aside used to fail with "permission denied".
 - A shot with a change request, or with a new narration after the approval, leaves the delivery until you approve it again. The collected clip stays in the project.
 - `status` asks for `deliver` while `entrega/` still holds the clip of a shot that you rejected, or of a part that left the script. It used to say that all was done.
 - A shot that was rejected and then approved again can be collected and delivered, and its clip is used again only if it was cut from the same source file.

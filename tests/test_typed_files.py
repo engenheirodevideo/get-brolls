@@ -6,6 +6,7 @@ import shutil
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
@@ -207,6 +208,10 @@ class TypedTextTests(TypedFileCase):
         for value in ("bad\0name", "\0"):
             with self.subTest(value=ascii(value)):
                 labels.note_typed_file(value)
+                self.assertIsNone(labels.as_typed(value))
+                # Windows follows the links of such a name without an error.
+                with mock.patch.object(labels, "real_path", side_effect=labels.expanded):
+                    labels.note_typed_file(value)
                 self.assertIsNone(labels.as_typed(value))
         self.assertIsNone(labels.as_typed(None))
         self.assertIsNone(labels.typed_file(""))

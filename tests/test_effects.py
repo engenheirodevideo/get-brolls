@@ -149,6 +149,21 @@ class OneLinePerOperationTests(EffectsCase):
                 self.assertEqual("fs.rename", self.recorder.one()["operation"])
                 self.assertEqual((False, "new"), (source.exists(), free.read_text("utf-8")))
 
+    def test_on_windows_a_read_only_file_is_renamed_in_one_step(self):
+        """There, a file without write permission can be renamed and not deleted: a second name would stay behind."""
+        source, taken, free = (self.tmp / f"{name}.mp4" for name in ("source", "taken", "free"))
+        source.write_text("new", encoding="utf-8")
+        taken.write_text("old", encoding="utf-8")
+        refused = PermissionError(errno.EACCES, "read-only")
+        with (
+            mock.patch.object(effects, "_is_windows", return_value=True),
+            mock.patch.object(Path, "unlink", side_effect=refused),
+        ):
+            with self.assertRaises(FileExistsError):
+                effects.move_new(source, taken)
+            effects.move_new(source, free)
+        self.assertEqual((False, "new", "old"), (source.exists(), free.read_text("utf-8"), taken.read_text("utf-8")))
+
     def test_a_checked_process_that_fails_still_logs_its_exit_code(self):
         with self.assertRaises(subprocess.CalledProcessError):
             effects.run([sys.executable, "-c", "raise SystemExit(5)"], check=True)

@@ -151,6 +151,8 @@ def real_path(typed) -> Path:
 def note_typed_file(typed) -> None:
     """Keep a file or a folder that the person typed (`--file ~/x.json`, `GB_RULES_FILE`), for `as_typed`. Never
     raises: a path that cannot be read as one is refused by the command that opens it."""
+    if "\0" in str(typed):
+        return  # no system has such a name, but Windows follows its links without an error
     with contextlib.suppress(OSError, ValueError):
         written = _paths._lexical(expanded(typed))  # pylint: disable=protected-access
         known = (str(typed), tuple(dict.fromkeys((written, real_path(typed)))))
