@@ -51,6 +51,22 @@ class DeliveryStoppedTests(unittest.TestCase):
         self.assertEqual(("deliver", True), (do["step"], do["blocking_human"]))
         self.assertIn(refused, do["why"])
 
+    def test_a_file_in_the_place_of_a_folder_is_named_until_it_moves(self):
+        planned = self.root / run_cli("deliver", "--dry-run", project=self.root)["items"][0]["path"]
+        for place in (self.root / "entrega", planned.parent):
+            with self.subTest(place=place.name):
+                place.parent.mkdir(exist_ok=True)
+                place.write_bytes(b"a file of the person")
+                refused = run_cli("deliver", project=self.root, expect=1)["error"]
+                self.assertIn(f"{place.name} is a file, and `deliver` needs a folder with that name", refused)
+                do = self.summary()["do"]
+                self.assertEqual(("deliver", True), (do["step"], do["blocking_human"]))
+                self.assertIn(refused, do["why"])
+                self.assertEqual(b"a file of the person", place.read_bytes())
+                place.unlink()
+        run_cli("deliver", project=self.root)
+        self.assertEqual("done", self.summary()["do"]["step"])
+
 
 if __name__ == "__main__":
     unittest.main()

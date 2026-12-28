@@ -1,7 +1,8 @@
 """Sweep of `entrega/`: deletes only what the generator wrote and is no longer in the plan.
 
 Separate from `delivery` so that one module alone holds what decides "this is ours". The place comes first: a name
-of the generator, one level down, in a beat folder (`slot_of`); the same name anywhere else is the person's. Then
+of the generator (`slot_of`), one level down, in a beat folder that `deliver` made (`_made_folders`); the same name
+anywhere else is the person's. Then
 the proof that nobody changed the file: media is still a clip of `brolls/` (same inode or same bytes) and the one that
 `deliver` left there, a contact sheet is one that `deliver` left, an `ORIGEM.md` still has the mark of its own text, and
 a link is one that `deliver` made. A file that fails the proof is never deleted, and the other files of its clip stay
@@ -242,9 +243,24 @@ class Pristine:
 # `known_sheet(path)`: is it a contact sheet that `deliver` left there?
 # `left`: which files are not the ones that `deliver` left there (`delivery_left.Left`), or `None`.
 # `linked`: {path: clip} of the media outside the plan that is still a hardlink of a clip in `brolls/`.
+# `folders`: the beat folders that `deliver` made (`_made_folders`).
 _SweepContext = namedtuple(
-    "_SweepContext", "expected dry_run owned brolls_root real_root pristine known_sheet left linked gone"
+    "_SweepContext", "expected dry_run owned brolls_root real_root pristine known_sheet left linked gone folders"
 )
+
+
+def _made_folders(rels, named):
+    """The beat folders of `deliver`: the ones that the plan or the records name, or with media that has their name.
+
+    A folder that the person duplicated and renamed (`01-opening-backup`) has the same texts and sheets inside, and
+    everything in it is theirs.
+    """
+    folders = {rel.partition("/")[0] for rel in named}
+    for rel in rels:
+        slot = slot_of(rel.removesuffix(OLD_SUFFIX).removesuffix(PART_SUFFIX))
+        if slot and not is_origin(rel) and not is_sheet(rel):
+            folders.add(slot[0])
+    return folders
 
 
 def _is_empty(path, rel, ctx):
@@ -307,7 +323,8 @@ def _verdict(path, rel, ctx):
     whole = rel.removesuffix(OLD_SUFFIX)
     copying = whole == rel and rel.endswith(PART_SUFFIX)
     whole = whole.removesuffix(PART_SUFFIX)
-    if not (rel in ctx.owned or slot_of(whole)) or not confined(path, ctx.real_root):
+    slot = slot_of(whole)
+    if not (rel in ctx.owned or (slot and slot[0] in ctx.folders)) or not confined(path, ctx.real_root):
         return "kept"
     changed = "edited" if rel in ctx.owned else "kept"
     # lenient: link test of a swept entry, which the sweep already stat'ed with strict_is_dir
@@ -404,7 +421,17 @@ def sweep(  # noqa: PLR0913 - one input per rule the sweep applies
     paths = [(path, path.relative_to(root).as_posix()) for path in sorted(root.rglob("*"), reverse=True)]
     expected = {*expected, *_in_other_letters(root, paths, expected)}
     ctx = _SweepContext(
-        expected, dry_run, set(owned), brolls_root, root.resolve(), Pristine(sources), known_sheet, left, {}, set()
+        expected,
+        dry_run,
+        set(owned),
+        brolls_root,
+        root.resolve(),
+        Pristine(sources),
+        known_sheet,
+        left,
+        {},
+        set(),
+        _made_folders((rel for _, rel in paths), (*expected, *owned)),
     )
     verdicts = _verdicts(paths, ctx)
     _delete(paths, verdicts, ctx)

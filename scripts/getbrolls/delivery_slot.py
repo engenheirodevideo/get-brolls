@@ -7,11 +7,14 @@ of the same shot. The rules that say what may be replaced are in `delivery`, whi
 """
 
 import contextlib
+import logging
 import os
 from pathlib import Path
 
-from . import delivery_files, delivery_sweep, effects, labels
-from ._paths import quote_arg, strict_is_dir
+from . import delivery_files, delivery_sweep, effects, labels, logs
+from ._paths import quote_arg, strict_exists, strict_is_dir
+
+log = logs.get("delivery")
 
 
 def id_arg(c):
@@ -115,6 +118,33 @@ class LinkedFolderError(ValueError):
             f"{folder} is a link, so nothing was written there. Delete the link, or give it another name, and run "
             "`deliver` again."
         )
+
+
+class FileInPlaceError(ValueError):
+    """A file, and not a folder, has the name of the beat folder: `deliver` never takes it away."""
+
+    kind = "folder_is_file"
+
+    def __init__(self, folder):
+        self.note = "a file has the name of the beat folder: move it, or give it another name"
+        super().__init__(
+            f"{folder} is a file, and `deliver` needs a folder with that name. Move the file, or give it another "
+            "name, and run `deliver` again."
+        )
+
+
+def refuse_root(root):
+    """Refuse `deliver` when `entrega/` is a symbolic link (the sweep would follow it) or a file."""
+    # lenient: refuses entrega/ as a link; a locked entrega/ fails in the sweep's strict_is_dir
+    if root.is_symlink():
+        logs.event(log, logging.WARNING, "deliver_refusal", reason="entrega_is_symlink")
+        raise ValueError(
+            f"{labels.shown(root)} is a symbolic link. Delete that link before you run `deliver`. The delivery "
+            "folder must be a real folder inside the project, never a shortcut to another place."
+        )
+    if strict_exists(root) and not strict_is_dir(root):
+        logs.event(log, logging.WARNING, "deliver_refusal", reason="entrega_is_file")
+        raise FileInPlaceError(labels.shown(root))
 
 
 class WaitingError(ValueError):

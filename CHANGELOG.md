@@ -17,7 +17,7 @@ This version changes how `deliver` tells your files from its own. The first `del
 ### Changed
 
 - **The contact sheet in `entrega/` is always a copy.** You can write notes on it, and they no longer reach the preview of the project.
-- **The title of a Wikimedia Commons file is its name**, without `File:` and without the extension. The link and the credits still go to the page of the file. An item that you already have shows the clean title too, and its approval stays.
+- **The title of a Wikimedia Commons file is its name**, without `File:` and without the extension. The link and the credits still go to the page of the file. An item that you already have shows the clean title too, and its approval and the name of its delivered folder stay.
 - `status` counts as delivered and verified only the shots whose approval still holds, as `deliver` does.
 - For whoever develops a fork: the check that comes before a push also runs the tests on Python 3.11, with the coverage targets.
 
@@ -30,12 +30,13 @@ This version changes how `deliver` tells your files from its own. The first `del
 ### Fixed: delivery
 
 - `deliver` keeps what you put in `entrega/` also when it holds a clip of the project: two files that you swapped, one copied over another, or a link in the place of a file. It names each one and finishes the rest.
-- A beat folder that you replaced by a link gets nothing, wherever the link leads, and the message names the link.
-- When the original of a delivered clip is no longer in the project, `deliver` says that the file may be the only copy, and never suggests deleting it.
+- A beat folder that you replaced by a link or by a file gets nothing, wherever the link leads, and the message names it.
+- A beat folder that you duplicated inside `entrega/` under another name keeps all its files. Its texts and contact sheets used to be removed.
+- When the original of a delivered clip is no longer in the project, `deliver` says that the file may be the only copy, and never suggests deleting it, also when you wrote in its `ORIGEM.md` or removed that file.
 - A photo that is not the one you approved is left out of `deliver` and `export`, and `status` names the `fetch` that collects the right one.
 - `deliver` makes sure that it can save its record before it puts a new clip in `entrega/`.
 - On a disk that ignores upper and lower case, a clip collected again as `.MP4` instead of `.mp4` stays in the delivery.
-- A project delivered with symbolic links can be moved or copied without false conflicts.
+- A project delivered with symbolic links can be moved or copied without false conflicts, and a `deliver` that was interrupted there leaves no temporary link behind.
 - `export` names each clip that it leaves out, with the reason, and shows the warnings that came before it.
 - When a file of yours is in the way of `deliver`, `status` says which one and what to do. It used to ask for the same `deliver` again.
 - `status` says `fetch` only when `fetch` can collect the shot. If the file that you gave was moved or edited, it asks you about it. If the downloaded file is gone, as in a project folder that you moved, the step is `preview`, which downloads it again.

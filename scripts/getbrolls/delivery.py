@@ -32,12 +32,13 @@ import os
 from pathlib import Path
 
 from . import delivery_files, delivery_plan, delivery_render, delivery_slot, delivery_sweep, effects, labels, logs
-from ._paths import strict_exists, strict_is_file
+from ._paths import strict_exists, strict_is_dir, strict_is_file
 from .delivery_left import Left
 from .delivery_slot import (
     ClipChangedError,
     ClipMissingError,
     ClipUnprovenError,
+    FileInPlaceError,
     GoodCopyError,
     LastCopyError,
     LinkedFolderError,
@@ -77,18 +78,6 @@ _plan = delivery_plan.plan
 _unlink_keeping_mode = delivery_sweep.unlink_keeping_mode
 
 log = logs.get("delivery")
-
-
-def _deliver_refuse_symlink(root):
-    """Refuse `deliver` if `entrega/` already exists as a symbolic link (the sweep would follow the target)."""
-    # lenient: refuses entrega/ as a link; a locked entrega/ fails in the sweep's strict_is_dir
-    if not root.is_symlink():
-        return
-    logs.event(log, logging.WARNING, "deliver_refusal", reason="entrega_is_symlink")
-    raise ValueError(
-        f"{labels.shown(root)} is a symbolic link. Delete that link before you run `deliver`. The delivery "
-        "folder must be a real folder inside the project, never a shortcut to another place."
-    )
 
 
 class _DeliverCtx:  # pylint: disable=too-few-public-methods,too-many-instance-attributes
@@ -336,6 +325,8 @@ def _check(ctx, entry):
     folder = ctx.root / entry.slot[0]
     if is_link(folder) or not _inside_delivery(ctx, ctx.root / entry.media):
         raise LinkedFolderError(labels.shown(folder))
+    if strict_exists(folder) and not strict_is_dir(folder):
+        raise FileInPlaceError(labels.shown(folder))
     _check_clip(ctx, entry)
     entry.in_place = _check_media(ctx, entry)
     if not entry.in_place:
@@ -943,7 +934,7 @@ def build_delivery(project, dry_run=False, ledger=None, for_human=None, rules=No
     ledger = ledger or Ledger(project, recover=False)
     items = ledger.data["items"]
     root = Path(project).expanduser().resolve() / DELIVERY_DIR
-    _deliver_refuse_symlink(root)
+    delivery_slot.refuse_root(root)
     retired = []
     groups, skipped = _plan(project, items, retired, rules)
     ctx = _DeliverCtx(ledger, root, dry_run)

@@ -11,6 +11,7 @@ It only reads, once per slot and before the first change, so the answer is about
 import re
 
 from . import delivery_render, delivery_sweep
+from .models import id_stem
 from .runtime import one_line
 
 # The changed clip that `fetch` moved out of the way when it collected the clip again (`effects.move_aside`).
@@ -32,13 +33,24 @@ class Left:
 
     def __init__(self, root, link_roots, items, sheet_of):
         self._root, self._link_roots, self._sheet_of = root, link_roots, sheet_of
-        # Each item with the record that it had before this run.
+        # Each item with the record that it had before this run, by its id and by the slot that the record names.
         self._items = {one_line(c["id"]): (c, c.get("delivery") or {}) for c in items}
+        named = ((delivery_sweep.slot_of(delivery_sweep.delivered_name(c) or ""), c) for c in items)
+        self._named = {slot: (c, c["delivery"]) for slot, c in named if slot}
         self._origins = {}
+
+    @staticmethod
+    def _slot(path):
+        return delivery_sweep.slot_of(f"{path.parent.name}/{path.name.removesuffix(delivery_sweep.OLD_SUFFIX)}")
+
+    def _recorded(self, path):
+        """`(item, its record)` of the last delivery whose record names the slot of `path`; `(None, {})` for no one."""
+        slot = self._slot(path)
+        return self._named.get(slot, (None, {})) if slot else (None, {})
 
     def _origin(self, path):
         """What the `ORIGEM.md` next to `path` says; `{}` when there is none, or it is not as `deliver` wrote it."""
-        slot = delivery_sweep.slot_of(f"{path.parent.name}/{path.name.removesuffix(delivery_sweep.OLD_SUFFIX)}")
+        slot = self._slot(path)
         if slot not in self._origins:
             origin = self._root / slot[0] / f"ORIGEM{slot[1]}.md" if slot else None
             self._origins[slot] = delivery_render.origin_facts(origin) if origin else {}
@@ -62,16 +74,17 @@ class Left:
         c, record = self._owner(path)
         if c is None:
             return False
+        if path.name.endswith(delivery_sweep.OLD_SUFFIX):
+            return False  # on its way out: it was checked under its own name
         # lenient: link test of a file that the caller found there
         if path.is_symlink():
             linked = record.get("method") == "symlink"
             return not self._made(path, c, record) if linked else self.never_linked(path)
-        if path.name.endswith(delivery_sweep.OLD_SUFFIX):
-            return False  # on its way out: it was checked under its own name
         if delivery_sweep.is_sheet(f"{path.parent.name}/{path.name}"):
             return self._another_sheet(path, record.get("sheet_sha256"), self._sheet_of(c))
-        if clip and _KEPT_ASIDE.search(clip.stem):
-            return False  # the change is safe in that file, and the clip was collected again
+        if clip and _KEPT_ASIDE.search(clip.stem) and path.samefile(clip):
+            # Changed here, through the hardlink: the change is safe in that file, and the clip was collected again.
+            return False
         return _digest(path) not in (None, self._origin(path).get("sha256"))
 
     @staticmethod
@@ -91,8 +104,11 @@ class Left:
         sheet = delivery_sweep.is_sheet(f"{path.parent.name}/{path.name.removesuffix(delivery_sweep.OLD_SUFFIX)}")
         preview = f"brolls/{(c.get('preview') or {}).get('contact_sheet_path')}"
         rel = preview if sheet else self._origin(path).get("original")
-        if rel and path.readlink().as_posix().endswith(f"/{rel}"):
+        target = path.readlink()
+        if rel and target.as_posix().endswith(f"/{rel}"):
             return True
+        if target.name.startswith(f"{id_stem(c['id'])}-r"):
+            return True  # a file of this very shot, of any revision: nobody else gives it that name
         # The preview may have another name now: the earlier one is still the sheet of the record, or it is gone.
         in_project = sheet and delivery_sweep.targets_brolls(path, self._link_roots)
         return in_project and _digest(path) in (None, record.get("sheet_sha256"))
@@ -102,10 +118,16 @@ class Left:
         if self.foreign(path):
             return False
         c, record = self._owner(path)
-        moved = c is not None and record.get("method") == "symlink" and self._made(path, c, record)
+        if c is None:
+            c, record = self._recorded(path)
+        # `fetch` takes the method out of the record when it collects another clip.
+        moved = c is not None and record.get("method") in ("symlink", None) and self._made(path, c, record)
         return moved or delivery_sweep.targets_brolls(path, self._link_roots)
 
     def last_copy(self, path, held):
-        """Is `path`, with the sha256 `held`, still the clip that `deliver` left there?"""
+        """Is `path`, with the sha256 `held`, still the clip that `deliver` left there?
+
+        The record says it too, when the `ORIGEM.md` is gone or has notes of the person."""
+        _item, record = self._recorded(path)
         # lenient: link test of a file that the caller just read
-        return not path.is_symlink() and held == self._origin(path).get("sha256")
+        return not path.is_symlink() and held in {self._origin(path).get("sha256"), record.get("sha256")}

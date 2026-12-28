@@ -21,6 +21,7 @@ from test_delivery_safety import SUGGESTS_DELETING
 from getbrolls import delivery, delivery_render
 from getbrolls.commands import mark_rejected
 from getbrolls.ledger import Ledger, digest
+from getbrolls.models import id_stem
 from getbrolls.runtime import force_rmtree
 
 # What `ORIGEM.md` looked like up to 2.6.5: other labels, and no mark.
@@ -94,6 +95,13 @@ class PersonCase(DeliveryCase):
         c = next(c for c in ledger.data["items"] if c["source_id"] == name)
         change(c)
         ledger.save_many("test", [c])
+
+    def add_a_note(self):
+        origin = self.path("ORIGEM.md")
+        origin.write_text(origin.read_text(encoding="utf-8") + "\nMy note.\n", encoding="utf-8")
+
+    def folders(self):
+        return sorted(path for path in (self.tmp / "entrega").iterdir() if path.is_dir())
 
     def reject(self, name):
         self.change(name, lambda c: mark_rejected(c, "not this one"))
@@ -366,6 +374,30 @@ class LinksOfThePersonTests(PersonCase):
                     for path in self.folder().glob("*.mp4"):
                         self.assertIn(moved, path.readlink().parents)
 
+    def test_the_links_of_a_moved_project_give_way_to_a_new_clip_and_with_notes_in_the_text(self):
+        """`fetch` takes the method out of the record, and a note takes the mark out of `ORIGEM.md`: the link stays."""
+        for notes in (False, True):
+            for world in self.each("a", "b", modes=(SYMLINK,), change=("new cut", "other beat")):
+                with world as (_mode, change), self.subTest(notes=notes):
+                    moved = self.tmp.with_name(self.tmp.name + "-moved")
+                    self.addCleanup(shutil.rmtree, moved, ignore_errors=True)
+                    self.tmp.rename(moved)
+                    self.tmp.mkdir()  # the cleanup of the test takes it away
+                    self.tmp = moved
+                    self.change("a", lambda c: c["delivery"].update(method=None))
+                    if notes:
+                        self.add_a_note()
+                    old = self.folder()
+                    self.after(change)
+                    # A link of an earlier revision has the name of the shot and another number.
+                    link = old / f"{old.name}.mp4"
+                    link.unlink()
+                    link.symlink_to(self.tmp.with_name("gone") / f"brolls/clips/{id_stem(self.item('a')['id'])}-r1.mp4")
+                    self.assertNotIn("conflicts", delivery.build_delivery(self.tmp, dry_run=True))
+                    delivery.build_delivery(self.tmp)
+                    media = next(path for path in self.folders()[-1].glob("*.mp4") if "-2." not in path.name)
+                    self.assertIn(moved, media.readlink().parents)
+
     def test_a_beat_folder_that_is_a_link_gets_nothing_wherever_it_leads(self):
         for where in ("entrega/mine", "outside", "nowhere"):
             for world in self.each("a", "b", change=("nothing", "new cut")):
@@ -407,6 +439,69 @@ class LastCopyTests(PersonCase):
                     shutil.copy2(media, original)
                     delivery.build_delivery(self.tmp)  # the clip is in the project again: nothing is in the way
                     self.assertNotIn("conflicts", delivery.build_delivery(self.tmp, dry_run=True))
+
+    def test_the_only_copy_is_known_without_the_text_of_deliver(self):
+        """`ORIGEM.md` has a note of the person, or is gone: the record still has the sha256 of the clip."""
+        for how in ("note", "deleted"):
+            for world in self.each("a", "b", modes=(HARDLINK, COPY), change=("other beat", "rejected", "new cut")):
+                with world as (_mode, change), self.subTest(origin=how):
+                    media = self.path("")
+                    unlink_frozen(self.tmp / "brolls" / clip("a"))
+                    if how == "note":
+                        self.add_a_note()
+                    else:
+                        self.path("ORIGEM.md").unlink()
+                    self.after(change)
+                    message = self.all_refused()
+                    # In another beat the clip is still in the plan, and what is said first is that it is missing.
+                    self.assertIn("is missing" if change == "other beat" else "may be the only copy", message)
+                    self.assertNotRegex(message, SUGGESTS_DELETING)
+                    self.assertEqual(b"content of clips/a.mp4", media.read_bytes())
+
+
+class WhatStaysOfAnotherRunTests(PersonCase):
+    def test_the_file_put_aside_by_a_run_that_was_killed_is_taken_away(self):
+        for world in self.each("a", "b", change=("nothing", "new cut", "rejected")):
+            with world as (_mode, change):
+                self.after(change)
+                media = self.path("")
+                aside = media.with_name(media.name + ".old.part")
+                media.rename(aside)
+                delivery.build_delivery(self.tmp)
+                self.assertFalse(os.path.lexists(aside))
+                titles = sorted(title for _media, _sheet, title in self.left_behind().values())
+                self.assertEqual(["Title b"] if change == "rejected" else ["Title a", "Title b"], titles)
+
+    def test_a_beat_folder_that_the_person_duplicated_is_theirs(self):
+        for world in self.each("a", "b", change=("nothing", "other beat", "new cut", "rejected")):
+            with world as (_mode, change):
+                folder = self.folder()
+                copy = folder.with_name(folder.name + "-backup")
+                shutil.copytree(folder, copy, symlinks=True)
+                before = sorted(path.name for path in copy.iterdir())
+                self.after(change)
+                for _ in range(2):
+                    delivery.build_delivery(self.tmp)
+                    self.assertEqual(before, sorted(path.name for path in copy.iterdir()))
+
+    def test_the_edit_that_fetch_put_aside_gives_way_only_where_it_was_made(self):
+        """Edited through the hardlink, it is one file with two names. Copied over the delivery, it is a choice."""
+        for world in self.each("a", "b", modes=(HARDLINK, COPY)):
+            with world as (mode, _case):
+                media, original = self.path(""), self.tmp / "brolls" / clip("a")
+                aside = original.with_name("a-changed.mp4")
+                if mode == HARDLINK:
+                    media.chmod(0o644)
+                    media.write_bytes(b"edit of the person")
+                    original.rename(aside)
+                    original.write_bytes(b"content of clips/a.mp4")
+                    delivery.build_delivery(self.tmp)
+                    self.assertEqual(b"content of clips/a.mp4", media.read_bytes())
+                aside.unlink(missing_ok=True)
+                aside.write_bytes(b"edit of the person")
+                self.put("", b"edit of the person")
+                self.assertIn(media.name, self.all_refused())
+                self.assertEqual(b"edit of the person", media.read_bytes())
 
 
 class RecordTests(PersonCase):
