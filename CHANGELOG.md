@@ -54,8 +54,14 @@ A Storyboard page made by an earlier version keeps its old script until you run 
 - A clip whose picture does not cover the approved range, or stops in the middle, is refused and says why. It could be delivered without its start.
 - Each cell of the contact sheet and of the scan shows the picture that is on screen at the time written on it, at any frame rate and up to the end of the file. A range of a slide show, a screen recording or a video with a variable frame rate brings only its own pictures, never the one before or after it.
 - A source with an odd width or height is now cut. It used to pass the preview and the approval and then always fail in `fetch`.
+- In a file with two videos, the previews and the clip use the same one. The preview could show one and the clip the other.
+- A recording that does not say how long it is, such as one made by a browser, is measured when you import it. The scan works, and a range past the end of the file is refused.
+- An MP4 or MOV that was trimmed without converting it again can be cut from its first second.
 - A vertical video or photo from a phone is registered as vertical, and previews of DVD and camera files keep their proportion.
 - A broken photo or video, or one that was cut short, is refused when it is imported, with a plain sentence. So is a file whose end is empty, as in an interrupted download.
+- A song with a cover is no longer imported as a video, and a GIF of one picture is refused with what to do.
+- The preview of a transparent logo has a grey background, so a dark one no longer disappears.
+- Previews work in a project whose folder has a `%` in its name.
 - The type of a file comes from its content. Photos named `.jfif`, `.jif`, `.jpe` or `.tif` are photos; HEIC, AVIF and camera RAW are refused with what to do. A file that an earlier version recorded with the wrong type is corrected when you import it again, and its approval is asked for again.
 - A range shorter than two frames is refused with the shortest length that works, and a range over a damaged part of a video says so.
 - What a killed `preview`, `inspect` or `fetch` left in the project is deleted by the next one.
