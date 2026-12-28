@@ -349,8 +349,9 @@ STAGE_TESTS = {
     "approved": approval_in_force,
     "rejected": lambda c: _stage_status(c, "approval") == "rejected",
     "permitted": lambda c: _stage_status(c, "rights") == "permitted",
-    "delivered": lambda c: bool((c.get("output") or {}).get("path")),
-    "verified": lambda c: bool((c.get("output") or {}).get("verified")),
+    # `deliver` leaves out the clip of a shot that no approval covers as it is now: here it does not count either.
+    "delivered": lambda c: approval_in_force(c) and bool((c.get("output") or {}).get("path")),
+    "verified": lambda c: approval_in_force(c) and bool((c.get("output") or {}).get("verified")),
 }
 
 

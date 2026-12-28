@@ -639,10 +639,7 @@ def _undelivered(ledger, retired=frozenset()):
     waiting = [
         c
         for c in ledger.data["items"]
-        if STAGE_TESTS["verified"](c)
-        and approval_in_force(c)
-        and not (retired and c.get("shot") in retired)
-        and not _lost_clip(project, c)
+        if STAGE_TESTS["verified"](c) and not (retired and c.get("shot") in retired) and not _lost_clip(project, c)
     ]
     known = Pristine(_project_clips(project))
     return [c for c in waiting if not _delivered_now(project, c, known)]
