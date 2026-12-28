@@ -5,6 +5,10 @@ import unittest
 
 from _paths import ROOT
 
+# isort: split
+import bump_version
+import check_anchors
+
 from getbrolls import __version__
 
 FULL = ("README.md", "README.pt-BR.md")
@@ -59,6 +63,13 @@ class LanguagePagesTests(unittest.TestCase):
         section = _read("README.md").split("\n## In other languages\n", 1)[1].split("\n## ", 1)[0]
         for relative in ("README.pt-BR.md", *SHORT):
             self.assertIn(f"]({relative})", section)
+
+    def test_a_new_version_and_the_link_check_cover_every_page(self):
+        checked = {path.name for path in check_anchors.TARGET_FILES if path.parent == ROOT}
+        for relative in SHORT:
+            with self.subTest(relative):
+                self.assertEqual(("plugin",), bump_version.REFERENCE_FILES.get(relative))
+                self.assertIn(relative, checked)
 
 
 if __name__ == "__main__":

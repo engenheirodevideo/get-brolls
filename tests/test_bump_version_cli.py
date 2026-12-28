@@ -58,6 +58,8 @@ class BumpFixture(unittest.TestCase):
                 f'![badge](https://img/badge/version-{OLD}-blue) <img alt="{word} {OLD}">\n'
                 f"/plugin marketplace add {REPO}#v{OLD}\ngit clone --branch v{OLD} --depth 1 {CLONE_URL}\n",
             )
+        for name in bump_version.LANGUAGE_PAGES:
+            self.put(name, f"/plugin marketplace add {REPO}#v{OLD}\n")
         self.put("AGENTS.md", f"| Plugin | `/plugin marketplace add {REPO}#v{OLD}` |\n")
         self.put(
             "docs/GUIDE.md",

@@ -16,8 +16,8 @@ writes the new version, in one pass, in:
   "conferida com a versão" stays as it is: only whoever reviews the translation changes it);
 - the installation references tied to the version: `#v<v>` of the plugin and `--branch v<v>` of the clone in
   `README.pt-BR.md`, `README.md`, `AGENTS.md`, `docs/GUIDE.md`, `docs/MANUAL.md` and `docs/MANUAL.pt-BR.md`,
-  the `requires = "==<v>"` of the example in `docs/GUIDE.md` and the sample output
-  `getbrolls <v> (Python …` of the two manuals;
+  the plugin reference of the short pages in `LANGUAGE_PAGES`, the `requires = "==<v>"` of the example in
+  `docs/GUIDE.md` and the sample output `getbrolls <v> (Python …` of the two manuals;
 - `schemas/*.schema.json` (`$id` of each published schema, which points to the tag
   `v<v>` in `SCHEMA_ID_BASE`; every file that matches the glob is included);
 - `skills/get-brolls/SKILL.md`, generated again by calling `gen_skill_mirror.py`;
@@ -279,10 +279,13 @@ _REFERENCE_PATTERNS = {
     "requires": re.compile(rf'(?m)(?<=^requires = "==){_NUMBER}(?=")'),
     "output": re.compile(rf"(?<![\w.-])(?<=getbrolls ){_NUMBER}(?= \(Python )"),
 }
+# The short README of each language: only the plugin command names the version.
+LANGUAGE_PAGES = ("README.es.md", "README.ja.md", "README.ko.md", "README.zh-CN.md", "README.ru.md", "README.vi.md")
 # Each file and the references that it must contain (every occurrence has the version).
 REFERENCE_FILES = {
     "README.pt-BR.md": ("plugin", "clone"),
     "README.md": ("plugin", "clone"),
+    **dict.fromkeys(LANGUAGE_PAGES, ("plugin",)),
     "AGENTS.md": ("plugin",),
     "docs/GUIDE.md": ("plugin", "clone", "requires"),
     "docs/MANUAL.md": ("plugin", "clone", "output"),
