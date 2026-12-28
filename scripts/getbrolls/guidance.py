@@ -15,6 +15,7 @@ from .guidance_shots import (
     copy_texts,
     deliver_texts,
     link_for_command,
+    newer_texts,
     nothing_left_texts,
     request_how,
     same_footage,
@@ -786,12 +787,11 @@ def _ladder_before_candidates(state, counts, brief, conflicts):
     return None
 
 
-def _copy_action(state):
-    """`preview` of a shot whose downloaded file is gone: it brings the file again, for `fetch` to collect the clip."""
-    lost = state["lost_copy"]
-    step = "preview-image" if lost["image"] else "preview"
-    command = command_for(step, state["project"], lost["id"], span=(lost["start_s"], lost["end_s"]))
-    why, for_human = copy_texts(lost)
+def _named_preview_action(shot, texts, state):
+    """`preview` of a shot that is not the one of the usual turn, with its own range and its own `texts`."""
+    step = "preview-image" if shot["image"] else "preview"
+    command = command_for(step, state["project"], shot["id"], span=(shot["start_s"], shot["end_s"]))
+    why, for_human = texts(shot)
     return _action("preview", why, for_human, state, command=command)
 
 
@@ -800,7 +800,7 @@ def _check_action(state):
 
     First, the shots whose downloaded file is gone: `fetch` needs it."""
     if state.get("lost_copy"):
-        return _copy_action(state)
+        return _named_preview_action(state["lost_copy"], copy_texts, state)
     broken = state.get("broken_clip")
     if not broken:
         return _action(
@@ -858,11 +858,16 @@ def _approved_chain_action(state, counts):
         if stopped:
             why, for_human = stopped, f"The delivery cannot be finished yet. {stopped}"
         return _action("deliver", why, for_human, state, blocking_human=bool(stopped))
-    if state.get("stopped"):
-        # Only after what can go on: nothing here is ready to run, the shot waits for an answer.
-        why, for_human = stopped_texts(list(state["stopped"]), MAX_BLOCKED_LISTED)
-        return _action("approved-stopped", why, for_human, state, blocking_human=True)
-    return None
+    # Only after what can go on: nothing here is ready to run, the shot waits for an answer.
+    return _stopped_action(state) if state.get("stopped") else None
+
+
+def _stopped_action(state):
+    """The question about the approved shots that stopped, after the person has seen the new version of a file."""
+    if state.get("newer_version"):
+        return _named_preview_action(state["newer_version"], newer_texts, state)
+    why, for_human = stopped_texts(list(state["stopped"]), MAX_BLOCKED_LISTED)
+    return _action("approved-stopped", why, for_human, state, blocking_human=True)
 
 
 def _preview_command(step, state):

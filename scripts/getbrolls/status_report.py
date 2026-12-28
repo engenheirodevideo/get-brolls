@@ -10,7 +10,7 @@ from .guidance import next_action
 from .guidance_shots import same_video
 from .ledger import digest
 from .models import approval_in_force, change_asked, shown_review, shown_title
-from .shot_source import clip_lost, lost_sources
+from .shot_source import clip_lost, limit_to_raise, lost_sources
 from .summaries import (
     EMPTY_STORYBOARD,
     ROTEIRO_NO_BROLL,
@@ -566,7 +566,21 @@ def _lost_copies(ledger, lost, stopped):
     """The shots whose working copy is gone: `preview` brings it from the source again, and then `fetch` runs."""
     named = {row["id"] for row in stopped}
     items = [c for c in ledger.data["items"] if lost.get(c["id"]) == "copy_missing" and c["id"] not in named]
-    return [{**_to_preview(c), "title": shown_title(c), "shot": c.get("shot")} for c in items]
+    return [_named_preview(c) for c in items]
+
+
+def _named_preview(c):
+    """`_to_preview` with what the text says of the shot, and the limit that its range needs when it is a longer one."""
+    row = {**_to_preview(c), "title": shown_title(c), "shot": c.get("shot")}
+    return {**row, "limit_s": limit_to_raise(row)}
+
+
+def _newer_version(ledger, rules, stopped):
+    """The new version of an original that changed, when nobody has seen it yet: the person decides after seeing it."""
+    changed = {row["id"] for row in stopped if row["reason"] == "original_changed"}
+    files = {c["local_path"] for c in ledger.data["items"] if c["id"] in changed}
+    newer = [c for c in _at_step(ledger.data["items"], "preview", rules) if c.get("local_path") in files]
+    return _named_preview(newer[-1]) if newer else None
 
 
 def _beats_to_decide(items, brief, rules=None):
@@ -752,13 +766,18 @@ def _review_page(ledger):
 
 def _held_shots(ledger, rules):
     """`(ids, keys of the state)` of the approved shots that `fetch` cannot collect as they are."""
-    lost = lost_sources(ledger)
+    project = ledger.root.parent
+    lost = lost_sources(
+        ledger,
+        lambda c: "fetch" if _next_step(c, rules) == "fetch" else "clip" if _lost_clip(project, c) else None,
+    )
     stopped = _stopped_shots(ledger, rules, lost)
     copies = _lost_copies(ledger, lost, stopped)
     held = {row["id"] for row in (*stopped, *copies)}
     return held, {
         "broken_clip": _broken_clip(ledger, held),
         "stopped": stopped,
+        "newer_version": _newer_version(ledger, rules, stopped),
         "lost_copy": copies[0] if copies else None,
     }
 

@@ -65,7 +65,8 @@ STOPPED_REASONS = {
     "original_missing": (
         (
             "its file `{file}` is no longer where it was: if the person moved it, run `resolve --file` with the new "
-            "path and the same options as the first time"
+            "path and the same options as the first time (if the file has a new name and had no --title, add --title "
+            "with the old name)"
         ),
         "its file `{file}` is no longer where it was on your computer",
     ),
@@ -171,13 +172,34 @@ def _stopped_reason(row, reader):
     return STOPPED_REASONS[row["reason"]][reader].format(file=one_line(row.get("file") or ""))
 
 
+def _over_the_limit(shot):
+    """What the agent does when the range of the shot is over the preview limit of this computer."""
+    return (
+        f" Its range is over the preview limit: run it with GB_PREVIEW_MAX_SECONDS={shot['limit_s']}."
+        if shot.get("limit_s")
+        else ""
+    )
+
+
+def newer_texts(newer):
+    """`(why, for_human)` of `preview` for the new version of an approved file, which nobody has seen (`newer`)."""
+    return (
+        f"The file of an approved shot changed, and its new version, {newer['id']}, has no preview yet: the person "
+        "chooses between the two after seeing it." + _over_the_limit(newer),
+        (
+            f"The new version of {shot_name(newer)} is on record. I will generate its preview and show it to you, and "
+            "then you choose which of the two stays."
+        ),
+    )
+
+
 def copy_texts(lost):
     """`(why, for_human)` of `preview` for an approved shot whose downloaded file is gone (`lost`)."""
     return (
         (
             f"The file downloaded for the approved shot {lost['id']} is no longer in `.getbrolls-sources/` (the "
             "project was moved, or that folder was cleaned): `preview` brings it again, and then `fetch` collects "
-            "the shot."
+            "the shot." + _over_the_limit(lost)
         ),
         (
             f"The file that I had downloaded for {shot_name(lost)} is no longer there: the project folder may have "

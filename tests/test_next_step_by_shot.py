@@ -4,7 +4,9 @@ import json
 import os
 import tempfile
 import unittest
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
@@ -15,7 +17,7 @@ from _posix import POSIX_OS
 from _symlink import needs_symlink
 from test_brief import VALID, write_brief
 
-from getbrolls import cli, fetch_commands, shot_source, social, status_report
+from getbrolls import cli, fetch_commands, previewing, shot_source, social, status_report
 from getbrolls.candidate_commands import mark_rejected
 from getbrolls.cli import build_parser
 from getbrolls.delivery import build_delivery
@@ -417,6 +419,8 @@ class AnOriginalThatChanged(ShotsCase):
         self.assertEqual("deliver", self.do()["step"])
         clip = self.ledger.root / "clips/old-r1.mp4"
         clip.unlink()
+        self.assert_step("preview", "local:new", self.do())
+        mark_rejected(self.ledger.get("local:new"), "no")
         self.assertEqual("approved-stopped", self.do()["step"])
 
 
@@ -447,6 +451,7 @@ class TheFileThatFetchNeeds(ShotsCase):
                 away = file.rename(self.root / "elsewhere.jpg")
                 do = self.assert_stopped("`mine.jpg` is no longer where it was", "Where is the file now?")
                 self.assertIn("`resolve --file` with the new path", do["why"])
+                self.assertIn("add --title with the old name", do["why"])
                 away.rename(file)
                 self.assert_step("fetch", "local:mine", self.do())
 
@@ -455,11 +460,56 @@ class TheFileThatFetchNeeds(ShotsCase):
         file.write_text("edited", encoding="utf-8")
         self.assert_stopped("`mine.jpg` changed on your computer", "Shall I record the new version")
 
-    def test_a_large_file_is_left_for_fetch_to_read(self):
+    def later(self, *items):
+        """The shots were recorded after anything touched their files."""
+        for c in items:
+            c["collected_at"] = (datetime.now(UTC) + timedelta(hours=1)).isoformat()
+
+    def test_a_large_file_that_was_edited_is_found_when_it_is_the_next_one(self):
+        c, file = self.original()
+        file.write_text("edited", encoding="utf-8")
+        with patch.object(shot_source, "READ_AT_MOST", 1):
+            self.assert_stopped("`mine.jpg` changed on your computer")
+            self.later(c)  # nothing touched it since: it is not read
+            with patch.object(shot_source, "_digest", side_effect=AssertionError("read again")):
+                self.assert_step("fetch", "local:mine", self.do())
+
+    def test_the_files_that_wait_their_turn_cost_a_limited_read(self):
+        shots = [self.original(f"n{number}") for number in range(6)]
+        with (
+            patch.object(shot_source, "READ_AT_MOST", 6),
+            patch.object(shot_source, "_digest", wraps=shot_source._digest) as read,
+        ):
+            self.assert_step("fetch", "local:n0", self.do())
+            self.assertEqual(3, read.call_count)
+            for _c, file in shots:
+                file.write_text("edited", encoding="utf-8")
+            read.reset_mock()
+            self.assert_stopped("changed on your computer")
+            self.assertEqual(6, read.call_count)
+            shots[4][1].write_text("n4", encoding="utf-8")
+            self.assert_step("fetch", "local:n4", self.do())
+        self.later(*(c for c, _file in shots))
+        with patch.object(shot_source, "_digest", wraps=shot_source._digest) as read:
+            self.assert_step("fetch", "local:n4", self.do())
+            self.assertEqual(5, read.call_count)
+
+    def test_a_file_that_is_only_in_the_cloud_is_not_downloaded_by_status(self):
+        info = SimpleNamespace(st_flags=0x40000000, st_size=1, st_mtime=0, st_ctime=0)
+        for certain in (False, True):
+            self.assertEqual((None, True), shot_source._Files()._read("absent.mp4", info, None, certain))
+
+    def test_the_new_version_is_shown_before_the_question(self):
         _c, file = self.original()
         file.write_text("edited", encoding="utf-8")
-        with patch.object(shot_source, "QUICK_TO_READ", 1):
-            self.assert_step("fetch", "local:mine", self.do())
+        newer = self.shot("newer", kind="video")
+        newer.update(local_path=str(file), local_sha256=digest(file))
+        do = self.do()
+        self.assert_step("preview", "local:newer", do)
+        self.assertIn("then you choose which of the two stays", do["for_human"])
+        set_segment(newer, 1.0, 3.0)
+        newer["preview"]["contact_sheet_path"] = "previews/newer.jpg"
+        self.assert_step("approve", "local:newer", self.do())
 
     SERVERS = (
         r"\\server\folder\mine.jpg", "//server/folder/mine.jpg", r"\/server\folder\mine.jpg",
@@ -477,22 +527,22 @@ class TheFileThatFetchNeeds(ShotsCase):
             self.assertFalse(on_disk(path), path)
 
     def test_a_path_that_is_no_common_file_never_holds_status(self):
-        """The manifest may come from somebody else: a FIFO, a folder or a server is left for `fetch` to refuse."""
+        """The manifest may come from somebody else: a FIFO or a folder is no file, and no server is called."""
         c, file = self.original()
         file.unlink()
-        if hasattr(os, "mkfifo"):
-            POSIX_OS.mkfifo(file)
-            self.assert_step("fetch", "local:mine", self.do())
-            file.unlink()
-        file.mkdir()
-        self.assert_step("fetch", "local:mine", self.do())
-        with patch.object(shot_source.os, "open", side_effect=AssertionError("status called another computer")):
+        for make in (*([POSIX_OS.mkfifo] if hasattr(os, "mkfifo") else []), Path.mkdir):
+            make(file)
+            self.assert_stopped("`mine.jpg` is no longer where it was")
+            with self.assertRaisesRegex(FileNotFoundError, "no longer there"):
+                previewing.original_digest(c)
+            file.rename(self.root / f"away-{make.__name__}")
+        with patch.object(shot_source, "Path", side_effect=AssertionError("status called another computer")):
             for value in self.SERVERS:
                 c["local_path"] = value
-                self.assertEqual({}, shot_source.lost_sources(self.ledger), value)
+                self.assertEqual({}, shot_source.lost_sources(self.ledger, lambda _c: "fetch"), value)
         for value in (7, ["mine.jpg"], ""):
             c["local_path"] = value
-            self.assertEqual({}, shot_source.lost_sources(self.ledger))
+            self.assertEqual({}, shot_source.lost_sources(self.ledger, lambda _c: "fetch"))
 
     def test_the_earlier_version_put_back_is_the_one_to_collect(self):
         """The bytes on disk decide, not the last record: the person kept the version that they had approved first."""
@@ -551,6 +601,10 @@ class TheFileThatFetchNeeds(ShotsCase):
                 self.assertFalse(do["blocking_human"])
                 self.assertEqual(do["why"], status["summary"]["next"])
                 self.assertIn("I will download it again", do["for_human"])
+                self.assertNotIn("GB_PREVIEW_MAX_SECONDS", do["why"])
+                with patch.dict(os.environ, {"GB_PREVIEW_MAX_SECONDS": "1"}):
+                    why = self.do()["why"]
+                self.assertEqual(kind == "video", "run it with GB_PREVIEW_MAX_SECONDS=2" in why)
 
 
 class WhatIsInTheDelivery(ShotsCase):

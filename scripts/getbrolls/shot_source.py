@@ -1,20 +1,29 @@
 """Is the file that `fetch` would collect an approved shot from still there? `status` asks it before it says `fetch`."""
 
 import hashlib
+import math
 import os
 import re
 import stat
+from datetime import datetime
+from pathlib import Path
 
 from . import delivery_plan, layout
+from .config import CAP_EPSILON, settings
 from .models import approval_in_force
 
-# Up to this size the bytes are compared, which takes a moment. A larger file is left for `fetch` to read, and
-# `status` goes by what the manifest says.
-QUICK_TO_READ = 64 * 1024 * 1024
+# How many bytes `status` reads at most in the files that wait their turn. The one that `fetch` would collect next is
+# read whatever its size, when anything touched it since it was recorded.
+READ_AT_MOST = 128 * 1024 * 1024
 _BLOCK = 1024 * 1024
 _WINDOWS_DISK = re.compile(r"[A-Za-z]:[\\/](?![\\/])")
-# `O_NONBLOCK`: a FIFO in the place of the file is refused at once, and `status` never waits for one.
+# `O_NONBLOCK`: a FIFO that takes the place of the file at the last moment never makes `status` wait.
 _READ_FLAGS = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
+_MISSING, _NO_FILE = "missing", "not a file"
+# Some disks keep the time of a file in steps of two seconds.
+_CLOCK_STEP_S = 2
+# A file that is only in the cloud (macOS): reading it would download it.
+_ONLY_IN_THE_CLOUD = 0x40000000
 
 
 def clip_lost(project, c):
@@ -27,24 +36,39 @@ def clip_lost(project, c):
     return layout.clip_state(project, output, compare=not output.get("verified")) in ("missing", "changed")
 
 
-def lost_sources(ledger):
+def lost_sources(ledger, turn_of):
     """`{id: reason}` of the approved shots that `fetch` would refuse because the file that it needs is gone.
 
     The reasons are `original_missing`, `original_edited` and `original_changed` (another shot has the new version)
     for a file of the person; `copy_missing` and `copy_changed` for the one that `preview` brought from a source.
+
+    `turn_of(c)` names the step that would send this shot to `fetch`, or None. The first shot of each step is read
+    until there is no doubt, because the command comes out with its id. The others are read up to `READ_AT_MOST`.
     """
     from .fetch_commands import reads_the_source
 
-    recorded, read, lost = _recorded(ledger.data["items"]), {}, {}
+    recorded, files, lost, sure = _recorded(ledger.data["items"]), _Files(), {}, set()
     for c in ledger.data["items"]:
         if not (_file(c) and approval_in_force(c)):
             continue
         if (c.get("output") or {}).get("path") and not clip_lost(ledger.root.parent, c):
             continue
-        reason = _reason(c, recorded[c["local_path"]], read)
-        if reason and reads_the_source(ledger, c):
+        turn = turn_of(c)
+        versions = recorded[c["local_path"]]
+        reason = _reason(c, versions, files.now(c["local_path"], versions[-1], bool(turn) and turn not in sure))
+        if not (reason and reads_the_source(ledger, c)):
+            sure.add(turn)
+        else:
             lost[c["id"]] = reason
     return lost
+
+
+def limit_to_raise(shot):
+    """The GB_PREVIEW_MAX_SECONDS that `preview` needs for the range of `shot`; None when the one in use is enough."""
+    if shot["image"] or None in (shot["start_s"], shot["end_s"]):
+        return None
+    seconds = shot["end_s"] - shot["start_s"]
+    return math.ceil(seconds) if seconds > float(settings()["max_seconds"]) + CAP_EPSILON else None
 
 
 def _file(c):
@@ -54,27 +78,23 @@ def _file(c):
 
 
 def _recorded(items):
-    """`{path: sha256 of each shot of that file}`, in the order of the manifest."""
+    """`{path: (sha256, time) of each shot of that file}`, in the order of the manifest."""
     recorded = {}
     for c in items:
         if path := _file(c):
-            recorded.setdefault(path, []).append(c.get("local_sha256"))
+            recorded.setdefault(path, []).append((c.get("local_sha256"), c.get("collected_at")))
     return recorded
 
 
-def _reason(c, versions, read):
-    path, approved = c["local_path"], c.get("local_sha256")
-    if path not in read:
-        read[path] = _now(path)
-    # A file that nobody read has the content of the last shot that was recorded from it.
-    there = read[path] or versions[-1]
-    if there == approved:
+def _reason(c, versions, there):
+    """Why `fetch` would refuse `c` with what is `there` now, or None."""
+    if there == c.get("local_sha256"):
         return None
-    if there == "missing":
-        return "original_missing" if c["provider"] == "local" else "copy_missing"
     if c["provider"] != "local":
-        return "copy_changed"
-    return "original_changed" if there in versions else "original_edited"
+        return "copy_missing" if there == _MISSING else "copy_changed"
+    if there in (_MISSING, _NO_FILE):
+        return "original_missing"
+    return "original_changed" if any(there == sha for sha, _at in versions) else "original_edited"
 
 
 def _on_this_computer(path, windows=os.name == "nt"):
@@ -85,36 +105,71 @@ def _on_this_computer(path, windows=os.name == "nt"):
     return not path.replace("\\", "/").startswith(("//", "/??/"))
 
 
-def _now(path):
-    """The sha256 of the file, `missing`, or None for one that `status` does not read.
+class _Files:  # pylint: disable=too-few-public-methods
+    """What each file has now, with as little reading as the answer needs."""
 
-    That is a file that is large, that is not a regular file, that the system does not let anybody read, or that is on
-    another computer (`\\\\server\\folder`): a project that came from somebody else must not make `status` call it.
-    """
-    if not _on_this_computer(path):
-        return None
+    def __init__(self):
+        self._seen, self._left = {}, READ_AT_MOST
+
+    def now(self, path, last, certain):
+        """The sha256 of the file, `missing` or `not a file`. `last` is the last record of it: its sha256 and its time.
+
+        A file that was not read has the content of that record: nothing touched it since then, or it is one that
+        `status` leaves for `fetch` to read. That is one on another computer (a project that came from somebody else
+        must not make `status` call it), one that is only in the cloud, one that the system does not let anybody read
+        and, when it does not have to be `certain`, one that is over what is left to read.
+        """
+        there, settled = self._seen.get(path, (None, False))
+        if not settled:
+            there, settled = self._look(path, last[1], certain)
+            self._seen[path] = there, settled or certain
+        return there or last[0]
+
+    def _look(self, path, since, certain):
+        """(sha256, `missing`, `not a file` or None; whether there is nothing more to find out)."""
+        if not _on_this_computer(path):
+            return None, True
+        try:
+            info = Path(path).stat()
+            if not stat.S_ISREG(info.st_mode):
+                return _NO_FILE, True
+            return self._read(path, info, since, certain)
+        except (FileNotFoundError, NotADirectoryError):
+            return _MISSING, True
+        except (OSError, ValueError):
+            return None, True
+
+    def _read(self, path, info, since, certain):
+        """`_look` of a file that is there. A small one is read when it is its turn, whatever its times say."""
+        small = info.st_size <= (READ_AT_MOST if certain else self._left)
+        untouched = _untouched(info, since)
+        if getattr(info, "st_flags", 0) & _ONLY_IN_THE_CLOUD or (certain and untouched and not small):
+            return None, True
+        if not certain and (untouched or not small):
+            return None, False
+        self._left -= info.st_size
+        return _digest(path, info.st_size), True
+
+
+def _untouched(info, since):
+    """Did nothing touch the file since that time? The system changes one of the two times in every edit or move."""
     try:
-        file = os.open(path, _READ_FLAGS)
-    except (FileNotFoundError, NotADirectoryError):
-        return "missing"
-    except (OSError, ValueError):
-        return None
+        return max(info.st_mtime, info.st_ctime) + _CLOCK_STEP_S < datetime.fromisoformat(since).timestamp()
+    except (TypeError, ValueError, OverflowError, OSError):
+        return False
+
+
+def _digest(path, size):
+    """The sha256 of the regular file `path`, or None when it is another thing now or grows while it is read."""
+    file, found = os.open(path, _READ_FLAGS), hashlib.sha256()
     try:
-        return _digest_if_quick(file)
-    except OSError:
-        return None
+        if not stat.S_ISREG(os.fstat(file).st_mode):
+            return None
+        while block := os.read(file, _BLOCK):
+            size -= len(block)
+            if size < 0:
+                return None
+            found.update(block)
     finally:
         os.close(file)
-
-
-def _digest_if_quick(file):
-    """The sha256 of the open `file`, or None when it is not a regular file or has more bytes than `QUICK_TO_READ`."""
-    if not stat.S_ISREG(os.fstat(file).st_mode):
-        return None
-    found, left = hashlib.sha256(), QUICK_TO_READ
-    while block := os.read(file, _BLOCK):
-        left -= len(block)
-        if left < 0:
-            return None
-        found.update(block)
     return found.hexdigest()
