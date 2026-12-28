@@ -84,8 +84,9 @@ def _check_clip_path(c):
     ):
         return
     raise ManifestPathError(
-        f"manifest.json is not valid: in the record {c['id']!r}, `output.path` is {path!r}, "
-        "and it must be clips/<file>, one file name with no folder. Put the name of the clip back, or restore a valid copy; no data was reset."
+        f"manifest.json is not valid: in the record {c['id']!r}, `output.path` is {path!r}, and it must be "
+        "clips/<file>, one file name with no folder. Put the name of the clip back, or restore a valid copy; "
+        "no data was reset."
     )
 
 
