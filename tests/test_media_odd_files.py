@@ -64,7 +64,7 @@ class TwoVideosTests(OddFileCase):
         media.scan_sheet(source, self.previews, "p", 0, 6, 4)
         self.assertEqual([0, 15, 30, 45], cell_codes(self.previews / "p-scan.jpg", 4, 240, 6))
         media.preview(source, self.root / "small.jpg", 0, 4)
-        self.assertEqual([0, 10, 20, 30][0], codes(self.root / "small.jpg")[0] & 1)
+        self.assertEqual([0, 10, 20, 30], cell_codes(self.root / "small.jpg", 4, 480, 0, columns=2))
 
     def test_a_still_reference_shows_that_video(self):
         made = media.image_preview(self.two_videos("two.mp4"), self.previews, "still")

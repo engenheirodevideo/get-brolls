@@ -80,10 +80,10 @@ def codes(path):
     return [sum((dot > WHITE) << bit for bit, dot in enumerate(frame)) for frame in frames_of]
 
 
-def cell_codes(path, count, side, gap):
-    """The number of the frame in each cell of a sheet of a `coded` video, with 4 columns of `side` pixels."""
+def cell_codes(path, count, side, gap, columns=4):
+    """The number of the frame in each cell of a sheet of a `coded` video, with `columns` columns of `side` pixels."""
     dots = ffmpeg("-i", path, "-vf", "format=gray", "-f", "rawvideo", "-")
-    columns, square = min(4, count), side // 4
+    columns, square = min(columns, count), side // 4
     width = columns * (side + gap) + gap
     found = []
     for at in range(count):
