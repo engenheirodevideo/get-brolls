@@ -30,7 +30,7 @@ from ._paths import quote_arg, strict_exists
 from .errors import LockedError
 from .inspecting import topic_words
 from .memory import load_references
-from .models import now
+from .models import now, shown_title
 from .rules import home_dir
 from .sdk import jsonschema, schemas
 
@@ -584,7 +584,7 @@ def learn_from_candidate(project, ident, shot=None):
         "asset_id": asset_id(c.get("source_url"), signature(c)),
         "source_url": c.get("source_url"),
         "provider": c.get("provider"),
-        "title": c.get("title"),
+        "title": shown_title(c),
         "creator": c.get("creator", {}).get("name"),
         "license_name": c.get("rights", {}).get("license_name"),
         "license_url": c.get("rights", {}).get("license_url"),
@@ -596,7 +596,7 @@ def learn_from_candidate(project, ident, shot=None):
             "end_s": c["segment"]["end_s"],
             "signature": signature(c),
         },
-        "tags": sorted(_tokens(c.get("title")) | _tokens(c.get("narration")))[:12],
+        "tags": sorted(_tokens(shown_title(c)) | _tokens(c.get("narration")))[:12],
         "decision": reference["decision"],
         "reason": reference["reason"],
         "by": reference["by"],
@@ -749,7 +749,7 @@ def hints(query, limit=5, project=None):
             "kind": "asset",
             "source_url": a.get("source_url"),
             "provider": a.get("provider"),
-            "title": a.get("title"),
+            "title": shown_title(a),
             "decision": a.get("decision"),
             "rights_not_transferable": True,
         }

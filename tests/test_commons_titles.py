@@ -130,7 +130,21 @@ class CommandTests(RemoteImageFlowBase):
         self.assertNotIn(OLD, text.replace(PAGE, ""))
         self.assertEqual([origin], list(origin.parent.glob("ORIGEM*")))
         self.assertEqual(f"{NEW} — commons ({PAGE})", _clip_credit(before))
+        self.gb("review")
+        for name in ("review.html", "credits.md"):
+            text = (self.project / "brolls" / name).read_text(encoding="utf-8")
+            self.assertIn(NEW, text)
+            self.assertNotIn(OLD, text.replace(PAGE, ""), name)
+        self.assertEqual([NEW], [row["title"] for row in self.gb("status")["items"]])
         self.assertEqual((OLD, before["approval"]), tuple(self.stored(cid)[key] for key in ("title", "approval")))
+
+    @skip_unless_ffmpeg
+    def test_the_answer_of_the_approval_names_an_item_of_2_6_6_by_its_title(self):
+        with as_in_2_6_6():
+            cid = self.found("commons")["id"]
+        self.gb("preview", "--candidate", cid)
+        done = self.gb("approve", "--all", "--by", "reviewer", "--statement", "Yes.")
+        self.assertEqual([NEW], [row["title"] for row in done["approved_items"]])
 
     def test_another_file_under_the_same_number_is_still_refused(self):
         with as_in_2_6_6():

@@ -9,7 +9,7 @@ from datetime import date
 from urllib.parse import quote
 
 from . import layout, logs
-from .models import is_media_path, shown_review, signature
+from .models import is_media_path, shown_review, shown_title, signature
 from .redaction import one_line, visible
 from .review import decided_at, review_epoch
 from .storyboard import TrustedHtml, render_page
@@ -118,7 +118,7 @@ def source_card(c, source, sheet, poster, esc):
     }.get(c["rights"]["status"], c["rights"]["status"])
     # The id is a hash: it comes after the title, out of the prime spot of the card.
     details = [
-        f"<strong>{esc(c['title'])}</strong>",
+        f"<strong>{esc(shown_title(c))}</strong>",
         f'<code title="Internal id of this shot">{esc(c["id"])}</code>',
     ]
     if c["segment"]["start_s"] is not None:
@@ -258,7 +258,7 @@ def _render_credit_lines(c, out):
         f"- File: {one_line(out)}",
         # Plugin source: the title of the file at the source (for example, the file name in
         # the local folder) goes in too; a built-in source still has no such line.
-        *([f"- Title at the source: {inert(c.get('title') or 'not provided', plugin)}"] if plugin else []),
+        *([f"- Title at the source: {inert(shown_title(c) or 'not provided', plugin)}"] if plugin else []),
         f"- Source: {one_line(source_label(c, plugin))}",
         f"- Creator: {inert(c['creator'].get('name') or 'not provided', plugin)}",
         f"- License: {inert(c['rights'].get('license_name') or 'see the evidence', plugin)}",
@@ -318,7 +318,7 @@ def _render_item_record(c, source, p, context):
         "id": c["id"],
         "signature": signature(c),
         "state": "pending",
-        "title": visible(c["title"]),
+        "title": visible(shown_title(c)),
         "segment": c["segment"],
         "asset_type": c.get("asset_type", "video"),
         "captured_at": visible(c.get("captured_at")),
@@ -353,7 +353,7 @@ def _render_item(ledger, c, esc):
     content = _render_item_content(c, esc)
     record = _render_item_record(c, source, p, context)
     story_item = {
-        "title": c["title"],
+        "title": shown_title(c),
         "content": content,
         "presenter": p,
         "person": _person_in_scene(c),

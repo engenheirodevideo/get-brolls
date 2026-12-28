@@ -117,6 +117,24 @@ class LibraryTests(LibraryBase):
             self.assertNotIn(forbidden, entry)
         self.assertEqual([], [k for k in entry if "evidence" in k])
 
+    def test_a_commons_file_recorded_by_2_6_6_is_kept_and_shown_by_its_title(self):
+        ledger = Ledger(self.project)
+        page = "https://commons.wikimedia.org/wiki/File:Full_Moon.jpg"
+        c = ledger.add(candidate("commons", "7", "File:Full Moon.jpg", page))
+        set_segment(c, 1.0, 2.0)
+        c["preview"]["contact_sheet_path"] = "previews/abc.jpg"
+        approve(c, "reviewer", channel="chat", statement="Yes.")
+        ledger.save("approve", c)
+        remember(ledger, c, "approved", "Good light.", "reviewer")
+        library.learn_from_candidate(self.project, c["id"])
+        stored = json.loads(library.index_path().read_text(encoding="utf-8"))
+        self.assertEqual("Full Moon", stored["assets"][0]["title"])
+        self.assertNotIn("jpg", stored["assets"][0]["tags"])
+        # What 2.6.6 stored has the name of the page.
+        stored["assets"][0]["title"] = "File:Full Moon.jpg"
+        library.index_path().write_text(json.dumps(stored), encoding="utf-8")
+        self.assertEqual(["Full Moon"], [row["title"] for row in library.hints("full moon")])
+
     def test_the_ledger_of_a_project_never_names_another_project_path(self):
         ledger, c = approved_candidate(self.project)
         remember(ledger, c, "approved", "The exact wide shot for the line.", "reviewer")

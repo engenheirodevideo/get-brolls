@@ -12,6 +12,7 @@ from .models import (
     forget_clip,
     reject,
     set_segment,
+    shown_title,
     signature,
     withdraw_decision,
 )
@@ -223,7 +224,7 @@ def _approved_row(c):
     """The minimum record to check an approval: id, what was seen, and the range."""
     return {
         "id": c["id"],
-        "title": c.get("title"),
+        "title": shown_title(c),
         "contact_sheet": (c.get("preview") or {}).get("contact_sheet_path"),
         "segment": {
             "start_s": c["segment"]["start_s"],
