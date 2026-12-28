@@ -87,7 +87,7 @@ def _undecided(c):
     ), "not_approved"
 
 
-def _of_another_file(c):
+def of_another_file(c):
     """Is the collected photo another one than the photo that was approved? It is copied whole, so the bytes tell.
 
     A source may give another file for the same address, and up to 2.6.5 the photo collected before stayed in the
@@ -135,7 +135,7 @@ def deliverable(project, items, retired=None, log_event="deliver_skipped"):
             )
             logs.event(log, logging.INFO, log_event, candidate=c["id"], reason="unverified")
             continue
-        if _of_another_file(c):
+        if of_another_file(c):
             name = output["path"].rpartition("/")[2]
             reason = OTHER_FILE_REASON.format(name=name, id=delivery_slot.id_arg(c))
             skipped.append({"id": c["id"], "reason": reason})
