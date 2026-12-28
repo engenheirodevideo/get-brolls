@@ -13,7 +13,38 @@ LINK_KEEPS = "-._~:/?#[]@&*+,=%"
 # variable in the address. With the next character in its percent form too, no name is left between the two `%`.
 _LINK_VARIABLE = re.compile(r"(%[A-Fa-f][0-9A-Fa-f])([A-Za-z0-9_.-])(?=[^%]*%)")
 
-# Why no command takes an approved shot further: (for the agent, for the person).
+# What `status_report._broken_clip` found: (why, the sentence for the person).
+BROKEN_CLIP_TEXTS = {
+    "missing": (
+        "The collected clip `{name}` is missing from the project: `fetch` brings it back.",
+        (
+            "The clip `{name}` is no longer in the project. I will bring it back now. If you have the file somewhere "
+            "else and prefer it, put it back in its place first."
+        ),
+    ),
+    "changed": (
+        (
+            "The collected clip `{name}` changed after it was collected: `fetch` collects it again and keeps the "
+            "changed file next to it, under another name."
+        ),
+        (
+            "The clip `{name}` changed after I collected it: it may be your edit. Shall I bring the collected clip "
+            "back? Your file stays next to it, under another name."
+        ),
+    ),
+    "another": (
+        (
+            "The collected photo `{name}` is not the one that was approved: `fetch` collects the approved photo and "
+            "keeps the other one next to it, under another name."
+        ),
+        (
+            "The photo `{name}` is not the one that you approved: the source gave another file for it. I will collect "
+            "the approved one now. The other one stays next to it, under another name."
+        ),
+    ),
+}
+
+# Why no command takes an approved shot further: (for the agent, for the person). `file` is the name of its file.
 STOPPED_REASONS = {
     "rules": (
         "RULES.md blocks its source now, and `permit` and `fetch` refuse it",
@@ -27,6 +58,40 @@ STOPPED_REASONS = {
         "its file on this computer has another content now, which is on record as another shot",
         "its file changed on your computer after you approved it, and the new version is already another shot here",
     ),
+    "original_edited": (
+        "its file `{file}` on this computer has another content now, and `resolve --file` records it as another shot",
+        "its file `{file}` changed on your computer after you approved it",
+    ),
+    "original_missing": (
+        (
+            "its file `{file}` is no longer where it was: if the person moved it, run `resolve --file` with the new "
+            "path and the same options as the first time"
+        ),
+        "its file `{file}` is no longer where it was on your computer",
+    ),
+    "copy_changed": (
+        (
+            "its working copy `{file}` changed after it was downloaded, and `preview` and `fetch` refuse it: move that "
+            "file out of `.getbrolls-sources/` and run `preview` again"
+        ),
+        "the file that I had downloaded for it, `{file}`, was changed",
+    ),
+}
+
+# The question when every shot of the list stopped for the same reason; `them` is `it` for a single shot.
+STOPPED_ASKS = {
+    "original_changed": (
+        "Shall I take {them} out and keep the new version? If you prefer the old one, put that file back first."
+    ),
+    "original_edited": (
+        "Shall I record the new version and show it to you before anything else? If you prefer the one that you "
+        "approved, put that file back first."
+    ),
+    "original_missing": (
+        "Where is the file now? You can also put it back in its place, or tell me to take {them} out and I will look "
+        "for another source."
+    ),
+    "copy_changed": "Shall I put the changed file aside and download it again?",
 }
 
 
@@ -101,12 +166,32 @@ def link_for_command(link):
         return None
 
 
+def _stopped_reason(row, reader):
+    """Why this shot stopped, for the agent (`reader` 0) or for the person (1)."""
+    return STOPPED_REASONS[row["reason"]][reader].format(file=one_line(row.get("file") or ""))
+
+
+def copy_texts(lost):
+    """`(why, for_human)` of `preview` for an approved shot whose downloaded file is gone (`lost`)."""
+    return (
+        (
+            f"The file downloaded for the approved shot {lost['id']} is no longer in `.getbrolls-sources/` (the "
+            "project was moved, or that folder was cleaned): `preview` brings it again, and then `fetch` collects the shot."
+        ),
+        (
+            f"The file that I had downloaded for {shot_name(lost)} is no longer there: the project folder may have "
+            "been moved. I will download it again and then collect the shot that you approved. If the source gives another "
+            "file now, I will show it to you again first."
+        ),
+    )
+
+
 def stopped_texts(stopped, most):
     """`(why, for_human)` of the approved shots that cannot go on as they are, with at most `most` of them named."""
     listed = stopped[:most]
     rest = len(stopped) - len(listed)
-    reasons = [f"{row['id']}: {STOPPED_REASONS[row['reason']][0]}" for row in listed]
-    shots = [f"{shot_name(row)}: {STOPPED_REASONS[row['reason']][1]}" for row in listed]
+    reasons = [f"{row['id']}: {_stopped_reason(row, 0)}" for row in listed]
+    shots = [f"{shot_name(row)}: {_stopped_reason(row, 1)}" for row in listed]
     why = (
         f"{len(stopped)} approved shot(s) cannot be collected: {'; '.join(reasons)}"
         + (f"; and {rest} more. " if rest else ". ")
@@ -114,8 +199,9 @@ def stopped_texts(stopped, most):
     )
     each, them = ("each of them", "them") if len(stopped) > 1 else ("this shot", "it")
     ask = f"Send me your own file for {each}, or tell me to take {them} out and I will look for another source."
-    if all(row["reason"] == "original_changed" for row in stopped):
-        ask = f"Shall I take {them} out and keep the new version? If you prefer the old one, put that file back first."
+    found = {row["reason"] for row in stopped}
+    if len(found) == 1:
+        ask = STOPPED_ASKS.get(stopped[0]["reason"], ask).format(them=them)
     if any(row["reason"] == "rules" for row in stopped):
         ask += " If the rule is what should change, tell me and we will change RULES.md."
     if len(stopped) == 1:

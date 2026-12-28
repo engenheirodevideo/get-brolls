@@ -1,14 +1,16 @@
 """State of the flow of a project: `status`, `deliver`, the state of the `brief` and what comes next."""
 
 import logging
-from pathlib import PurePosixPath
+from pathlib import PurePath, PurePosixPath
 
-from . import _paths, delivery_plan, json_read, labels, layout, logs
+from . import _paths, json_read, labels, layout, logs
 from .delivery_sweep import Pristine
+from .empty_searches import tried_searches
 from .guidance import next_action
 from .guidance_shots import same_video
 from .ledger import digest
-from .models import approval_in_force, change_asked, now, shown_review, shown_title
+from .models import approval_in_force, change_asked, shown_review, shown_title
+from .shot_source import clip_lost, lost_sources
 from .summaries import (
     EMPTY_STORYBOARD,
     ROTEIRO_NO_BROLL,
@@ -96,43 +98,6 @@ def retired_beat_message(shot):
         "ROTEIRO.md and run `roteiro --action sync --project PROJECT`; `status --project PROJECT` "
         "shows the active beats."
     )
-
-
-# Limit of the record of empty searches: it is memory for guidance, not history.
-MAX_EMPTY_SEARCHES = 500
-
-
-def _empty_log(data):
-    """`empty_searches` of the manifest, only with readable entries; garbage becomes an empty list."""
-    log = (data or {}).get("empty_searches") if isinstance(data, dict) else None
-    if not isinstance(log, list):
-        return []
-    return [e for e in log if isinstance(e, dict)]
-
-
-def record_empty_searches(ledger, shot, empty):
-    """Keep in the manifest that `search --shot` came back empty in this source, with this query.
-
-    This is what takes the `brief-search` step out of the loop: without the record, the ladder
-    suggested the same source and the same query forever, and never tried the next allowed one.
-    An unreadable record (edited by hand) is made again; it never breaks the search.
-    """
-    log = _empty_log(ledger.data)
-    for provider, query in empty:
-        entry = {"shot": shot, "provider": provider, "query": query}
-        if not any({k: e.get(k) for k in entry} == entry for e in log):
-            log.append({**entry, "at": now()})
-    ledger.data["empty_searches"] = log[-MAX_EMPTY_SEARCHES:]
-    ledger.save("search-empty")
-
-
-def tried_searches(data, shot):
-    """Pairs (source, query) in which the search for this beat already came back empty."""
-    return {
-        (e.get("provider"), e.get("query"))
-        for e in _empty_log(data)
-        if e.get("shot") == shot and isinstance(e.get("provider"), str) and isinstance(e.get("query"), str)
-    }
 
 
 def missing_beat_entry(beat_id, resolved, commands, plan):
@@ -274,19 +239,11 @@ def _rights_mode(rules):
     return ((rules or {}).get("copyright") or {}).get("mode", "per_item_evidence")
 
 
-def _replaced_originals(items):
-    """The ids of the local shots whose file was recorded again with another content: only the last one is on disk.
-
-    `fetch` refuses the earlier ones. Read from the manifest alone, because the bytes of a whole video take time."""
-    last = {c["local_path"]: c.get("local_sha256") for c in items if c.get("local_path")}
-    return frozenset(c["id"] for c in items if c.get("local_path") and last[c["local_path"]] != c.get("local_sha256"))
-
-
 def _approved_step(c, refused):
     """What an approved shot still misses: `permit`, `fetch`, `verify`, or None when it has a checked clip.
 
-    `stopped` when the command of that step would refuse it (`refused`: RULES.md blocks the source now, or the original
-    file is another one), or when the source only lets people watch and has no file to give.
+    `stopped` when the command of that step would refuse it (`refused`: RULES.md blocks the source now), or when the
+    source only lets people watch and has no file to give.
     """
     output = c.get("output") or {}
     if STAGE_TESTS["permitted"](c) and output.get("path"):
@@ -307,16 +264,16 @@ def _refused_by_rules(c, rules):
     return rules is not None and blocking_rule(c, rules) is not None
 
 
-def _next_step(c, rules=None, gone=frozenset()):
+def _next_step(c, rules=None):
     """The step that this shot waits for, by the same gates as the commands themselves; None when it waits for nothing.
 
     One reading for each shot: totals put the permit of a rejected shot in the account of an approved one, and
     the command came out for a shot that was at another step. Only the manifest is read here: a clip that is no
-    longer on disk is `_broken_clip`. `gone` has the ids of `_replaced_originals`.
+    longer on disk is `_broken_clip`, and a file that `fetch` needs and that is gone is in `lost_sources`.
     """
     refused = _refused_by_rules(c, rules)
     if approval_in_force(c):
-        return _approved_step(c, refused or c["id"] in gone)
+        return _approved_step(c, refused)
     if STAGE_TESTS["rejected"](c) or refused:
         # `preview` and `approve` refuse a shot that RULES.md blocks: it stays as a draft, like one nobody previewed.
         return None
@@ -340,20 +297,21 @@ def _undecided_step(c):
 
 def _at_step(items, step, rules=None):
     """The shots that wait for this step, in the order of the manifest."""
-    gone = _replaced_originals(items)
-    return [c for c in items if _next_step(c, rules, gone) == step]
+    return [c for c in items if _next_step(c, rules) == step]
 
 
-def _step_candidates(items, rules=None, drafts=None):
+def _step_candidates(items, rules=None, drafts=None, held=()):
     """One id per step, always of a shot that really waits for that step; None when no shot does.
 
     A single "next candidate" for the whole ladder named the first item in the order of the
     manifest, and in a project with a rejected one in front the `permit` step came out with
     the id of that rejected one: the command came ready and the CLI refused it right in front
     of the person. `drafts`: the candidates that the `inspect` and `preview` steps look at (all of them without it).
+    `held`: the ids of the approved shots that wait for something else first.
     """
     drafts = items if drafts is None else drafts
-    chosen = {step: _at_step(items, step, rules) for step in ("approve", "permit", "fetch", "verify")}
+    free = [c for c in items if c["id"] not in held]
+    chosen = {step: _at_step(free, step, rules) for step in ("approve", "permit", "fetch", "verify")}
     chosen["preview"] = _at_step(drafts, "preview", rules)
     chosen["inspect"] = _uninspected(drafts, rules)
     return {step: shots[0]["id"] if shots else None for step, shots in chosen.items()}
@@ -564,17 +522,17 @@ def _delivery_next(ledger, rules):
     return _flow_next(ledger, rules)
 
 
-def _broken_clip(ledger, rules=None):
+def _broken_clip(ledger, held=()):
     """First clip that `fetch` has to bring back, `{id, file, state}`: `missing`, `changed` after `verify` said so, or
     `another`, a photo as it was collected that is not the approved one.
 
     A clip still marked as verified is only looked for on disk; the bytes are read only for the ones that did not
-    pass, so `status` stays quick. A clip whose original file is back gives nothing: the step is `verify`. One that
-    RULES.md blocks now, or whose original file is another one, is in `_stopped_shots`: `fetch` refuses it.
+    pass, so `status` stays quick. A clip whose original file is back gives nothing: the step is `verify`. `held` has
+    the ids of the shots that `fetch` would refuse (`_stopped_shots`, `_lost_copies`).
     """
-    project, gone = ledger.root.parent, _replaced_originals(ledger.data["items"])
+    project = ledger.root.parent
     for c in ledger.data["items"]:
-        if _lost_clip(project, c) and not _refused_by_rules(c, rules) and c["id"] not in gone:
+        if c["id"] not in held and _lost_clip(project, c):
             output = c["output"]
             state = layout.clip_state(project, output, compare=not output.get("verified"))
             state = "another" if state == "intact" else state
@@ -584,24 +542,31 @@ def _broken_clip(ledger, rules=None):
 
 def _lost_clip(project, c):
     """Was the clip of this approved shot collected, and is it no longer in the project as it was approved?"""
-    output = c.get("output") or {}
-    if not (output.get("path") and approval_in_force(c) and STAGE_TESTS["permitted"](c)):
-        return False
-    if delivery_plan.of_another_file(c):
-        return True
-    return layout.clip_state(project, output, compare=not output.get("verified")) in ("missing", "changed")
+    return approval_in_force(c) and STAGE_TESTS["permitted"](c) and clip_lost(project, c)
 
 
-def _stopped_shots(ledger, rules=None):
-    """Approved shots that no command can take further: what is missing in them is an answer of the person."""
-    project, gone = ledger.root.parent, _replaced_originals(ledger.data["items"])
+def _stopped_shots(ledger, rules, lost):
+    """Approved shots that no command can take further: what is missing in them is an answer of the person.
+
+    `lost` is `lost_sources`: the shots whose file is gone, and why."""
+    project = ledger.root.parent
     rows = []
     for c in ledger.data["items"]:
-        refused = _refused_by_rules(c, rules)
-        reason = "rules" if refused else "original_changed" if c["id"] in gone else "view_only"
-        if _next_step(c, rules, gone) == "stopped" or (reason != "view_only" and _lost_clip(project, c)):
-            rows.append({"id": c["id"], "title": shown_title(c), "shot": c.get("shot"), "reason": reason})
+        blocked = _next_step(c, rules) == "stopped" or (_refused_by_rules(c, rules) and _lost_clip(project, c))
+        reason = lost.get(c["id"])
+        if blocked:
+            reason = "rules" if _refused_by_rules(c, rules) else "view_only"
+        if reason and reason != "copy_missing":
+            file = PurePath(c.get("local_path") or "").name
+            rows.append({"id": c["id"], "title": shown_title(c), "shot": c.get("shot"), "reason": reason, "file": file})
     return rows
+
+
+def _lost_copies(ledger, lost, stopped):
+    """The shots whose working copy is gone: `preview` brings it from the source again, and then `fetch` runs."""
+    named = {row["id"] for row in stopped}
+    items = [c for c in ledger.data["items"] if lost.get(c["id"]) == "copy_missing" and c["id"] not in named]
+    return [{**_to_preview(c), "title": shown_title(c), "shot": c.get("shot")} for c in items]
 
 
 def _beats_to_decide(items, brief, rules=None):
@@ -773,6 +738,12 @@ def _ladder_counts(items, rules, requests):
     return counts
 
 
+def _lacking_steps(items, rules, held):
+    """How many approved shots wait for each step; one of `held` waits for something else first."""
+    free = [c for c in items if c["id"] not in held]
+    return {step: len(_at_step(free, step, rules)) for step in ("permit", "fetch", "verify")}
+
+
 def _review_page(ledger):
     """Whether the Storyboard was generated, and its address: only a page that exists has a server to ask."""
     there = _paths.strict_is_file(ledger.root / "review.html")
@@ -784,6 +755,10 @@ def _flow_state(ledger, rules, format_pending=0, brief=_UNSET, rules_error=None)
     from .acquisition import fetch_only
 
     items = ledger.data["items"]
+    lost = lost_sources(ledger)
+    stopped = _stopped_shots(ledger, rules, lost)
+    copies = _lost_copies(ledger, lost, stopped)
+    held = {row["id"] for row in (*stopped, *copies)}
     retired = _retired_shots(ledger.root.parent)
     requests = _requests_to_answer(items, retired, rules)
     brief_value = brief_state(ledger.root.parent, rules, items, ledger.data) if brief is _UNSET else brief
@@ -797,14 +772,14 @@ def _flow_state(ledger, rules, format_pending=0, brief=_UNSET, rules_error=None)
         "rules_error": rules_error,
         "counts": _ladder_counts(items, rules, requests),
         # How many approved shots wait for each step: never the difference between two totals.
-        "lacking": {step: len(_at_step(items, step, rules)) for step in ("permit", "fetch", "verify")},
+        "lacking": _lacking_steps(items, rules, held),
         "format_pending": format_pending,
         "approvals_lost": sum(1 for c in items if STAGE_TESTS["approved"](c) and _format_pending(c, rules)),
         "brief": brief_value,
         **_review_page(ledger),
         "rights_mode": _rights_mode(rules),
         # One id per step: the ready command never names an item from another stage.
-        "candidates": _step_candidates(items, rules, drafts),
+        "candidates": _step_candidates(items, rules, drafts, held),
         "open_beats": open_beats,
         "unseen_beats": sorted({c["shot"] for c in unseen}),
         "duration_unknown": len(uninspected),
@@ -812,8 +787,9 @@ def _flow_state(ledger, rules, format_pending=0, brief=_UNSET, rules_error=None)
         "reference_only": _reference_only(items, rules),
         "inspect_query": _inspect_query(uninspected, brief_value),
         **_delivery_state(ledger, retired, rules),
-        "broken_clip": _broken_clip(ledger, rules),
-        "stopped": _stopped_shots(ledger, rules),
+        "broken_clip": _broken_clip(ledger, held),
+        "stopped": stopped,
+        "lost_copy": copies[0] if copies else None,
         "pending_preview": len(_at_step(items, "preview", rules)),
         "preview_image": _preview_is_image(drafts, rules),
         "preview_range": _preview_range(preview) if preview else None,

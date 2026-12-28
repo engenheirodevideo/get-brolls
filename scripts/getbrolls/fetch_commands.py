@@ -41,6 +41,12 @@ def _sha256_prefix(value):
 
 def _refuse_changed_original(c, sha256):
     """Refuse when `sha256` is not the one of the local original that the person approved."""
+    if sha256 != c["local_sha256"] and c["provider"] != "local":
+        raise ValueError(
+            f"The working copy `{Path(c['local_path']).name}` of {c['id']} changed after it was downloaded. Move that "
+            f"file out of `.getbrolls-sources/`, run `preview --candidate {candidate_arg(c)}` with the same options as "
+            "before to download it again, and then run `fetch` again."
+        )
     if sha256 != c["local_sha256"]:
         raise ValueError(
             "The local original changed. If the new version is the one to use, record it with `resolve --file`, "
@@ -83,24 +89,37 @@ def _clips_of_the_range(project, c):
     return [(rel, path) for rel in names for path in layout.clip_copies(project, rel, broken_links=True)]
 
 
-def _rejected_clip_back(ledger, c):
-    """Put back in the record the clip that a rejection took out of it; say whether it is there again.
+def _clip_of_a_rejection(ledger, c):
+    """The logical path of the clip that a rejection took out of the record and that is still there, or None.
 
-    The person approved the same range again, so neither the source nor its license is used again. Only a file with
-    the recorded sha256 counts, cut from the file that the person approved now (a source may give another video under
-    the same address): any other one with that name is moved aside when the new clip is ready.
+    Only a file with the recorded sha256 counts, cut from the file that the person approved now (a source may give
+    another video under the same address): any other one with that name is moved aside when the new clip is ready.
     """
     sha256 = c["output"]["sha256"]
     if c["output"]["path"] or not sha256 or c["output"].get("cut_from") != cut_source(c):
-        return False
+        return None
     if delivery_plan.of_another_file(c):
+        return None
+    found = _clips_of_the_range(ledger.root.parent, c)
+    return next((rel for rel, path in found if _paths.strict_is_file(path) and digest(path) == sha256), None)
+
+
+def _rejected_clip_back(ledger, c):
+    """Put back in the record the clip that a rejection took out of it; say whether it is there again.
+
+    The person approved the same range again, so neither the source nor its license is used again.
+    """
+    rel = _clip_of_a_rejection(ledger, c)
+    if rel is None:
         return False
-    for rel, path in _clips_of_the_range(ledger.root.parent, c):
-        if _paths.strict_is_file(path) and digest(path) == sha256:
-            c["output"] = {"path": rel, "sha256": sha256, "verified": True}
-            c["state"] = "verified"
-            return True
-    return False
+    c["output"] = {"path": rel, "sha256": c["output"]["sha256"], "verified": True}
+    c["state"] = "verified"
+    return True
+
+
+def reads_the_source(ledger, c):
+    """Would `fetch` need the file that this shot comes from? Not while its clip, or a copy in `entrega/`, is there."""
+    return _clip_of_a_rejection(ledger, c) is None and _delivered_copy(ledger, c, _changed_clips(ledger, c)) is None
 
 
 def _set_aside(project, path):

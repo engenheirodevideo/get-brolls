@@ -38,6 +38,7 @@ This version changes how `deliver` tells your files from its own. The first `del
 - A project delivered with symbolic links can be moved or copied without false conflicts.
 - `export` names each clip that it leaves out, with the reason, and shows the warnings that came before it.
 - When a file of yours is in the way of `deliver`, `status` says which one and what to do. It used to ask for the same `deliver` again.
+- `status` says `fetch` only when `fetch` can collect the shot. If the file that you gave was moved or edited, it asks you about it. If the downloaded file is gone, as in a project folder that you moved, the step is `preview`, which downloads it again.
 
 ### Fixed: search and sources
 

@@ -11,6 +11,8 @@ the words they said, the real evidence), the command has a place in UPPERCASE fo
 
 from . import _paths, labels
 from .guidance_shots import (
+    BROKEN_CLIP_TEXTS,
+    copy_texts,
     deliver_texts,
     link_for_command,
     nothing_left_texts,
@@ -454,7 +456,7 @@ def _approve_action(state, pending=0):
 def _approved_work(state, counts):
     """Does an approved shot still miss something on its way to `entrega/` (permit, fetch, verify, deliver)?"""
     return any(_lacking(state, counts).values()) or any(
-        state.get(key) for key in ("undelivered", "outdated", "broken_clip", "stopped")
+        state.get(key) for key in ("undelivered", "outdated", "broken_clip", "stopped", "lost_copy")
     )
 
 
@@ -784,40 +786,21 @@ def _ladder_before_candidates(state, counts, brief, conflicts):
     return None
 
 
-# What `status_report._broken_clip` found: (why, the sentence for the person).
-BROKEN_CLIP_TEXTS = {
-    "missing": (
-        "The collected clip `{name}` is missing from the project: `fetch` brings it back.",
-        (
-            "The clip `{name}` is no longer in the project. I will bring it back now. If you have the file somewhere "
-            "else and prefer it, put it back in its place first."
-        ),
-    ),
-    "changed": (
-        (
-            "The collected clip `{name}` changed after it was collected: `fetch` collects it again and keeps the "
-            "changed file next to it, under another name."
-        ),
-        (
-            "The clip `{name}` changed after I collected it: it may be your edit. Shall I bring the collected clip "
-            "back? Your file stays next to it, under another name."
-        ),
-    ),
-    "another": (
-        (
-            "The collected photo `{name}` is not the one that was approved: `fetch` collects the approved photo and "
-            "keeps the other one next to it, under another name."
-        ),
-        (
-            "The photo `{name}` is not the one that you approved: the source gave another file for it. I will collect "
-            "the approved one now. The other one stays next to it, under another name."
-        ),
-    ),
-}
+def _copy_action(state):
+    """`preview` of a shot whose downloaded file is gone: it brings the file again, for `fetch` to collect the clip."""
+    lost = state["lost_copy"]
+    step = "preview-image" if lost["image"] else "preview"
+    command = command_for(step, state["project"], lost["id"], span=(lost["start_s"], lost["end_s"]))
+    why, for_human = copy_texts(lost)
+    return _action("preview", why, for_human, state, command=command)
 
 
 def _check_action(state):
-    """Step for the collected clips: `verify`, or `fetch` for one that is missing, changed or not the approved one."""
+    """Step for the collected clips: `verify`, or `fetch` for one that is missing, changed or not the approved one.
+
+    First, the shots whose downloaded file is gone: `fetch` needs it."""
+    if state.get("lost_copy"):
+        return _copy_action(state)
     broken = state.get("broken_clip")
     if not broken:
         return _action(
@@ -867,7 +850,7 @@ def _approved_chain_action(state, counts):
             "Everything is decided and permitted. I will collect the final cuts now.",
             state,
         )
-    if state.get("broken_clip") or lacking["verify"]:
+    if state.get("lost_copy") or state.get("broken_clip") or lacking["verify"]:
         return _check_action(state)
     if state.get("undelivered") or state.get("outdated"):
         why, for_human = deliver_texts(state.get("undelivered"), state.get("outdated"))

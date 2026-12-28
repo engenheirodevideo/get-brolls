@@ -13,7 +13,7 @@ from _paths import suggested_argv
 from _symlink import needs_symlink
 from test_brief import VALID, write_brief
 
-from getbrolls import cli, fetch_commands, social, status_report
+from getbrolls import cli, fetch_commands, shot_source, social, status_report
 from getbrolls.candidate_commands import mark_rejected
 from getbrolls.cli import build_parser
 from getbrolls.delivery import build_delivery
@@ -385,7 +385,9 @@ class AnOriginalThatChanged(ShotsCase):
 
     def version(self, name, *stages):
         c = self.shot(name, *stages)
-        c.update(local_path=str(self.root / "orig.mp4"), local_sha256=name * 8)
+        original = self.root / "orig.mp4"
+        original.write_text(name, encoding="utf-8")
+        c.update(local_path=str(original), local_sha256=digest(original))
         if "approved" in stages:
             approve(c, "reviewer")
         return c
@@ -414,6 +416,106 @@ class AnOriginalThatChanged(ShotsCase):
         clip = self.ledger.root / "clips/old-r1.mp4"
         clip.unlink()
         self.assertEqual("approved-stopped", self.do()["step"])
+
+
+class TheFileThatFetchNeeds(ShotsCase):
+    """`fetch` is the step only while it can work: a file that is gone or edited becomes a question to the person."""
+
+    def original(self, name="mine", *stages, kind="video"):
+        c = self.shot(name, *(stages or ("preview", "approved", "permitted")), kind=kind)
+        file = self.root / f"{name}.jpg"
+        file.write_text(name, encoding="utf-8")
+        c.update(local_path=str(file), local_sha256=digest(file))
+        approve(c, "reviewer")
+        return c, file
+
+    def assert_stopped(self, *texts):
+        do = self.do()
+        self.assertEqual(("approved-stopped", None, True), (do["step"], do["command"], do["blocking_human"]), do)
+        for text in texts:
+            self.assertIn(text, do["for_human"])
+        return do
+
+    def test_a_file_that_was_moved_is_asked_for_until_it_is_back(self):
+        for kind in ("video", "image"):
+            with self.subTest(kind=kind):
+                self.setUp()
+                _c, file = self.original(kind=kind)
+                self.assert_step("fetch", "local:mine", self.do())
+                away = file.rename(self.root / "elsewhere.jpg")
+                do = self.assert_stopped("`mine.jpg` is no longer where it was", "Where is the file now?")
+                self.assertIn("`resolve --file` with the new path", do["why"])
+                away.rename(file)
+                self.assert_step("fetch", "local:mine", self.do())
+
+    def test_a_file_that_was_edited_is_not_collected_as_the_approved_one(self):
+        _c, file = self.original()
+        file.write_text("edited", encoding="utf-8")
+        self.assert_stopped("`mine.jpg` changed on your computer", "Shall I record the new version")
+
+    def test_a_large_file_is_left_for_fetch_to_read(self):
+        _c, file = self.original()
+        file.write_text("edited", encoding="utf-8")
+        with patch.object(shot_source, "QUICK_TO_READ", 1):
+            self.assert_step("fetch", "local:mine", self.do())
+
+    def test_the_earlier_version_put_back_is_the_one_to_collect(self):
+        """The bytes on disk decide, not the last record: the person kept the version that they had approved first."""
+        _c, file = self.original()
+        first = file.read_text(encoding="utf-8")
+        newer, _file = self.original("newer")
+        newer["local_path"] = str(file)
+        approve(newer, "reviewer")
+        self.assertEqual(first, file.read_text(encoding="utf-8"))
+        self.assert_step("fetch", "local:mine", self.do())
+
+    def test_a_photo_that_is_not_the_approved_one_is_not_sent_to_fetch_without_its_original(self):
+        c, file = self.original("mine", "preview", "approved", "permitted", "verified", kind="image")
+        self.assert_step("fetch", "local:mine", self.do())
+        file.unlink()
+        self.assert_stopped("`mine.jpg` is no longer where it was")
+        self.assertTrue(c["output"]["path"])
+
+    def test_a_missing_clip_still_comes_back_from_the_delivery(self):
+        c, file = self.original("mine", "preview", "approved", "permitted", "verified")
+        clip = self.ledger.root / c["output"]["path"]
+        delivered = self.root / "entrega/01-one/01-one.mp4"
+        delivered.parent.mkdir(parents=True)
+        clip.rename(delivered)
+        c["delivery"] = {"path": "entrega/01-one/01-one.mp4", "method": "copy", "sha256": c["output"]["sha256"]}
+        file.unlink()
+        self.assert_step("fetch", "local:mine", self.do())
+        delivered.unlink()
+        self.assert_stopped("`mine.jpg` is no longer where it was")
+
+    def test_a_clip_that_verify_refused_is_not_checked_again_without_its_original(self):
+        c, file = self.original("mine", "preview", "approved", "permitted", "collected")
+        (self.ledger.root / c["output"]["path"]).write_bytes(b"edited")
+        file.unlink()
+        self.assert_stopped("`mine.jpg` is no longer where it was")
+
+    def test_the_other_shots_go_on_first(self):
+        _c, file = self.original()
+        file.unlink()
+        self.shot("other", "preview", "approved", "permitted")
+        self.assert_step("fetch", "local:other", self.do())
+
+    def test_a_downloaded_file_that_is_gone_is_downloaded_again(self):
+        """A moved project has no working copy at the recorded path: `preview` brings it, and nothing is approved again."""
+        for kind, span in (("video", (1.0, 3.0)), ("image", (None, None))):
+            with self.subTest(kind=kind):
+                self.setUp()
+                c = self.shot("far", "preview", "approved", provider="youtube", url="https://y.example/1", kind=kind)
+                c.update(local_path=str(self.root / "gone.mp4"), local_sha256="0" * 64)
+                approve(c, "reviewer")
+                c["rights"].update(status="permitted", evidence=[EVIDENCE])
+                status = self.status()
+                do = status["summary"]["do"]
+                parsed = self.assert_step("preview", "youtube:far", do)
+                self.assertEqual(span, (parsed.start, parsed.end))
+                self.assertFalse(do["blocking_human"])
+                self.assertEqual(do["why"], status["summary"]["next"])
+                self.assertIn("I will download it again", do["for_human"])
 
 
 class WhatIsInTheDelivery(ShotsCase):

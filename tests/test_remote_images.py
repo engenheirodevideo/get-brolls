@@ -371,7 +371,52 @@ class ApprovedPhotoBytesTests(RemoteImageFlowBase):
         cached.write_bytes(self.png)
         with self.assertRaises(Exception) as caught:
             self.gb("fetch", "--candidate", cid)
-        self.assertIn("The local original changed", str(caught.exception))
+        self.assertIn("changed after it was downloaded", str(caught.exception))
+        do = self.next_step()
+        self.assertEqual(("approved-stopped", True), (do["step"], do["blocking_human"]))
+        self.assertIn("Shall I put the changed file aside and download it again?", do["for_human"])
+        with self.assertRaisesRegex(OperationError, r"Move it out of `\.getbrolls-sources/`"):
+            self.gb("preview", "--candidate", cid)
+        cached.rename(self.project / "aside.jpg")
+        self.follow_to_the_clip(cid)
+
+    def next_step(self):
+        return self.gb("status")["summary"]["do"]
+
+    def follow_to_the_clip(self, cid):
+        """`status` names `preview`, which brings the approved photo again, and then `fetch`, which collects it."""
+        do = self.next_step()
+        self.assertEqual(("preview", False), (do["step"], do["blocking_human"]), do)
+        cli.main(suggested_argv(do["command"]))
+        do = self.next_step()
+        self.assertEqual("fetch", do["step"], do)
+        cli.main(suggested_argv(do["command"]))
+        fetched = Ledger(self.project).get(cid)
+        self.assertEqual(self.jpeg, (self.project / "brolls" / fetched["output"]["path"]).read_bytes())
+        self.assertEqual("deliver", self.next_step()["step"])
+
+    def test_a_project_that_moved_downloads_the_approved_photo_again(self):
+        cid, _cached = self.previewed_and_permitted()
+        moved = self.project.with_name(self.project.name + " moved")
+        self.project.rename(moved)
+        self.addCleanup(shutil.rmtree, moved, True)
+        self.project = moved
+        self.follow_to_the_clip(cid)
+
+    def test_a_moved_project_whose_photo_is_not_the_approved_one_gets_it_back(self):
+        """The record of an earlier version may hold the clip of another photo: only its source has the approved one."""
+        cid, cached = self.previewed_and_permitted()
+        self.gb("fetch", "--candidate", cid)
+        ledger = Ledger(self.project)
+        c = ledger.get(cid)
+        clip = self.project / "brolls" / c["output"]["path"]
+        clip.chmod(0o644)
+        clip.write_bytes(self.png)
+        c["output"]["sha256"] = hashlib.sha256(self.png).hexdigest()
+        ledger.save("fixture", c)
+        self.assertEqual("fetch", self.next_step()["step"])
+        cached.unlink()
+        self.follow_to_the_clip(cid)
 
     def test_a_working_copy_that_changes_while_it_is_copied_is_refused(self):
         cid, cached = self.previewed_and_permitted()
@@ -384,7 +429,7 @@ class ApprovedPhotoBytesTests(RemoteImageFlowBase):
 
         with (
             patch.object(media, "copy_image", changed_first),
-            self.assertRaisesRegex(OperationError, "The local original changed"),
+            self.assertRaisesRegex(OperationError, "changed after it was downloaded"),
         ):
             self.gb("fetch", "--candidate", cid)
         self.assertEqual(before, Ledger(self.project).get(cid))

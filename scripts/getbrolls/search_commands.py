@@ -4,6 +4,7 @@ import logging
 import re
 
 from . import _paths, labels, logs
+from .empty_searches import record_empty_searches
 from .errors import PrerequisiteError
 from .fetch_commands import fill_remote_metadata
 from .file_type import UNSUPPORTED_PHOTO, file_kind, name_mismatch, sniff_suffix, unsupported_photo
@@ -12,7 +13,7 @@ from .media import check_whole, probe
 from .models import candidate
 from .redaction import one_line
 from .runtime import record_warning
-from .status_report import record_empty_searches, retired_beat_message
+from .status_report import retired_beat_message
 from .summaries import _count, provider_error_text
 
 _log = logs.get("commands")

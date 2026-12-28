@@ -17,7 +17,8 @@ import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disabl
 from _paths import CLI_ARGV, ROOT
 
 from getbrolls import brief, delivery, roteiro
-from getbrolls.commands import _beat_search_names, brief_report, brief_state, record_empty_searches, status_report
+from getbrolls.commands import _beat_search_names, brief_report, brief_state, status_report
+from getbrolls.empty_searches import record_empty_searches
 from getbrolls.ledger import Ledger
 from getbrolls.models import candidate, now, set_segment
 from getbrolls.rules import load_rules

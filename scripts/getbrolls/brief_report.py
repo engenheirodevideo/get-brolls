@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from .empty_searches import tried_searches
 from .guidance import blocked_beats_question, next_action
 from .ledger import Ledger
 from .status_report import (
@@ -12,7 +13,6 @@ from .status_report import (
     missing_beat_entry,
     retired_beat_message,
     roteiro_sync_needed,
-    tried_searches,
 )
 from .summaries import (
     ROTEIRO_DRIFT_PROBLEM,

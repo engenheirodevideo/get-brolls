@@ -663,6 +663,14 @@ def record_photo_size(c, path):
     c["media"].update(width=came[0], height=came[1])
 
 
+def _working_media_changed(path):
+    """The refusal of a downloaded file that is not the one on record any more, with the way to have it again."""
+    return ValueError(
+        f"The working media changed: `{Path(path).name}` is not the file that was downloaded. Move it out of "
+        "`.getbrolls-sources/` and run `preview` again to download it again."
+    )
+
+
 def prepare_image_source(ledger, candidate, *, stage="preview"):
     """Bring the whole remote photo to the private cache: the photo is the working media.
 
@@ -675,7 +683,7 @@ def prepare_image_source(ledger, candidate, *, stage="preview"):
     # lenient: working copy: one it cannot read is materialized again, which raises on a locked folder
     if path and Path(path).is_file():
         if digest(path) != c["local_sha256"]:
-            raise ValueError("The working media changed; import it again before you review.")
+            raise _working_media_changed(path)
         return
     final = cache_direct_media(ledger, c, stage=stage)
     record_photo_size(c, final)
@@ -691,7 +699,7 @@ def _ready_locally(candidate, start, end):
     if not (path and Path(path).is_file()):
         return False
     if digest(path) != candidate["local_sha256"]:
-        raise ValueError("The working media changed; import it again before you review.")
+        raise _working_media_changed(path)
     offset = candidate.get("local_start_s", 0)
     duration = candidate.get("local_duration_s")
     return duration is not None and start >= offset and end <= offset + duration + 0.05

@@ -63,7 +63,6 @@ from .status_report import (  # noqa: F401 -- reexported: importers and tests ke
     _uninspected,
     brief_state,
     deliver_report,
-    record_empty_searches,
     status_journal,
     status_references,
     status_report,

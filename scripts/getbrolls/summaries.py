@@ -291,9 +291,11 @@ def summary_next(do, state):
         return PENDING_DECISION_NEXT if counts["pending"] else APPROVE_NEXT
     if step == "done":
         return FLOW_COMPLETE_NEXT + leftover_aside(leftovers(state, counts))
-    # Two steps whose generic text would be wrong: a clip that was already collected (the text speaks of a first
-    # collection), and a `deliver` that would fail again (what is in the way comes first).
+    # Three steps whose generic text would be wrong: a clip that was already collected (the text speaks of a first
+    # collection), a file that has to be downloaded again (it speaks of a shot that nobody saw), and a `deliver`
+    # that would fail again (what is in the way comes first).
     again = step == "fetch" and state.get("broken_clip") and not _lacking(state, _counts(state))["fetch"]
+    again = again or (step == "preview" and state.get("lost_copy"))
     if again or (step == "deliver" and state.get("delivery_stopped")):
         return do.get("why")
     by_step = {
