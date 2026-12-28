@@ -28,7 +28,7 @@ class DrawtextEscapingTests(unittest.TestCase):
         """Runs `review_preview` with a fake ffmpeg and returns (filter, banner text)."""
         seen: dict[str, Any] = {}
 
-        def fake_run(args):
+        def fake_run(args, **_more):
             if "-vf" in args:
                 flt = args[args.index("-vf") + 1]
                 if "tile=" in flt:

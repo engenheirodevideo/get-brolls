@@ -228,7 +228,7 @@ class ProbeAndCutRefusalTests(TempCase):
             self.assertRaisesRegex(ValueError, "The duration of the cut"),
         ):
             media.cut(self.root / "src.mp4", dst, 1, 3)
-        self.assertEqual(["cut"], [call.kwargs["op"] for call in run_mock.call_args_list])
+        self.assertEqual(["cut", "decode_check"], [call.kwargs["op"] for call in run_mock.call_args_list])
         self.assertEqual([], list(self.root.iterdir()))
 
     def test_preview_fails_when_ffmpeg_wrote_no_image(self):

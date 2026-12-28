@@ -1,5 +1,6 @@
 """The clock of a source: what FFmpeg has to be asked for to give a range of it, and the picture on screen at a time."""
 
+import itertools
 import math
 import re
 from typing import NamedTuple
@@ -11,6 +12,9 @@ SAME_FRAME_S = 0.001
 # A frame that stays longer than this on screen (screen recordings, slides) is held: without that, the clip starts
 # without a picture until the next frame, or ends before the range does.
 HELD_FRAME_S = 0.1
+# A picture that starts up to this much after the sound is normal; more than that is a piece of the video missing.
+LATE_PICTURE_S = 0.5
+END_SLACK_S = 0.25
 _HOLD_RATES = (10, 60)
 _HOLD_RATE = 30
 
@@ -93,8 +97,8 @@ def range_input(window, src):
     )
 
 
-# What `metadata=mode=print` says about the only frame that it prints.
-_FIRST_PICTURE = re.compile(r"pts_time:(-?[\d.]+(?:e-?\d+)?)")
+# What `metadata=mode=print` says about each frame that it prints.
+_PICTURE_TIME = re.compile(r"pts_time:(-?[\d.]+(?:e-?\d+)?)")
 
 
 def sample_input(window, src, n):
@@ -122,5 +126,28 @@ def sample_input(window, src, n):
 
 def first_picture(printed):
     """From the start of the range to its first picture, in seconds, as the run of `sample_input` printed it."""
-    found = _FIRST_PICTURE.search(printed or "")
+    found = _PICTURE_TIME.search(printed or "")
     return max(0.0, float(found[1]) + LABEL_ROUNDING_S) if found else 0.0
+
+
+def each_picture(window):
+    """The filters that print the time, in the range of `window`, of each picture that FFmpeg can read, for `hole`."""
+    _seek, starts = window.clock()
+    marked = "metadata=mode=add:key=shown:value=1,metadata=mode=print:file=-"
+    return f"settb=AVTB,setpts=PTS-{ffmpeg_time(starts)}/TB,{marked}"
+
+
+def hole(printed, window):
+    """For how long, in seconds, the picture of the range stops where the file has more of it: all the range when its
+    start cannot be read, and zero when nothing is missing."""
+    times = sorted(float(at) for at in _PICTURE_TIME.findall(printed or ""))
+    longest = window.longest
+    accepted = LATE_PICTURE_S if longest is None else max(HELD_FRAME_S, 2 * longest)
+    if not times or times[0] >= window.span or times[0] > window.late + accepted:
+        return window.span
+    if longest is None:
+        return 0.0  # the picture of this file stays on screen for long: there is no telling what is missing
+    marks = [min(max(at, 0.0), window.span) for at in times]
+    middle = max((after - before for before, after in itertools.pairwise(marks)), default=0.0)
+    end = window.span - max(at for at in times if at < window.span)
+    return max(middle if middle > longest + LATE_PICTURE_S else 0.0, end if end > longest + END_SLACK_S else 0.0)

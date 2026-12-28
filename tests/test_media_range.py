@@ -529,6 +529,32 @@ PREVIEW = {"scope": "broll", "mode": "gif", "width": 160, "fps": 5, "colors": 32
 PREVIEW |= {"max_seconds": 30, "frames": 4}
 
 
+class HoleTests(unittest.TestCase):
+    """How long the picture is missing, from the times that FFmpeg could read."""
+
+    def hole(self, *times, span=2.0, late=0.0, longest: float | None = 0.1):
+        printed = "".join(f"frame:{at} pts:1 pts_time:{time}\nshown=1\n" for at, time in enumerate(times))
+        return source_clock.hole(printed, source_clock.Window(5.0, 0.0, span, late=late, longest=longest))
+
+    def test_the_whole_range_is_missing_when_nothing_of_it_or_of_its_start_was_read(self):
+        self.assertEqual(2, self.hole())
+        self.assertEqual(2, self.hole(3, 3.1, 3.2), "FFmpeg 8 gives the pictures after the range")
+        self.assertEqual(2, self.hole(1, 1.1, 1.9))
+        self.assertEqual(0.2, self.hole(0.3, span=0.2, longest=None))
+
+    def test_a_picture_that_stops_says_for_how_long(self):
+        self.assertAlmostEqual(1.5, self.hole(0, 0.1, 0.2, 1.7, 1.8, 1.9))
+        self.assertAlmostEqual(1.8, self.hole(-0.1, 0, 0.1, 0.2))
+        self.assertAlmostEqual(1.8, self.hole(0, 0.1, 0.2, 7), msg="a picture after the range does not count")
+
+    def test_a_good_range_has_no_hole(self):
+        whole = [at / 10 for at in range(20)]
+        self.assertEqual(0, self.hole(*whole))
+        self.assertEqual(0, self.hole(*whole[:8], *whole[10:]), "two frames")
+        self.assertEqual(0, self.hole(*whole[4:], late=0.4), "the source itself starts later")
+        self.assertEqual(0, self.hole(-3, longest=None), "a picture that is held")
+
+
 @skip_unless_ffmpeg
 class DamagedVideoTests(RangeCase):
     """A file that is damaged in one part: that part says so in simple words, and the rest of the file works."""
@@ -564,6 +590,47 @@ class DamagedVideoTests(RangeCase):
         self.assertEqual([], list(self.root.glob("clip-*")))
         self.assert_range(source, 1, 3)
         self.assert_range(source, 9, 11)
+
+    def test_a_damaged_part_anywhere_in_the_range_is_named_by_every_command(self):
+        """FFmpeg 8 jumps over what it cannot read and goes on, also past the end of the range, without a failure."""
+        folder = self.root / "previews"
+        folder.mkdir()
+        web = self.root / "web.mp4"
+        for hole, ranges in (
+            ((4, 8), ((5, 7), (5, 9), (2, 6), (2, 10))),
+            ((4, 12), ((5, 7), (2, 6))),
+            ((0, 4), ((1, 3), (0, 6))),
+        ):
+            source = self.with_a_hole(*hole)
+            for start, end in ranges:
+                for name, build, args in (
+                    ("preview", media.review_preview, (source, folder, "a", start, end, PREVIEW)),
+                    ("cut", self.cut, (source, start, end)),
+                    ("web cut", social.cut_local, (source, web, start, end)),
+                ):
+                    with (
+                        self.subTest(name, hole=hole, start=start, end=end),
+                        self.assertRaisesRegex(ValueError, "^The video is damaged in this range"),
+                    ):
+                        build(*args)
+        self.assertEqual([], list(folder.iterdir()))
+        self.assertEqual([], list(self.root.glob("clip-*")))
+
+    def test_the_scan_shows_what_can_be_read_and_refuses_a_part_without_a_picture(self):
+        folder = self.root / "previews"
+        source = self.with_a_hole(4, 8)
+        found = media.scan_sheet(source, folder, "a", 0, 12, frames=4)
+        self.assertEqual([0, 3, 6, 9], [round(at) for at in found["frame_times_s"]])
+        with self.assertRaisesRegex(ValueError, "^The video is damaged in this range"):
+            media.scan_sheet(source, folder, "b", 5, 2, frames=4)
+        self.assertEqual(["a-scan.jpg"], [path.name for path in folder.iterdir()])
+
+    def test_one_lost_frame_does_not_refuse_the_range(self):
+        source = self.with_a_hole(4.85, 4.95)
+        (self.root / "previews").mkdir()
+        made = media.review_preview(source, self.root / "previews", "a", 4, 6, PREVIEW)
+        self.assertEqual(4, made["frame_times_s"][0])
+        self.assertAlmostEqual(20, len(frames(self.cut(source, 4, 6))), delta=1)
 
     def test_a_clip_whose_picture_stops_in_the_middle_is_refused(self):
         source = self.with_a_hole(4, 7)

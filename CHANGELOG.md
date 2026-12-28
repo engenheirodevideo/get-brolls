@@ -64,7 +64,7 @@ A Storyboard page made by an earlier version keeps its old script until you run 
 - Previews work in a project whose folder has a `%` in its name, for videos and for photos, with FFmpeg 8 too.
 - The preview of a very short range works with FFmpeg 8 and 9.0. It used to fail when the GIF had no picture.
 - The type of a file comes from its content. Photos named `.jfif`, `.jif`, `.jpe` or `.tif` are photos; HEIC, AVIF and camera RAW are refused with what to do. A file that an earlier version recorded with the wrong type is corrected when you import it again, and its approval is asked for again.
-- A range shorter than two frames is refused with the shortest length that works, and a range over a damaged part of a video says so.
+- A range shorter than two frames is refused with the shortest length that works, and a range over a damaged part of a video says so, in the previews and in the cut, with every version of FFmpeg.
 - What a killed `preview`, `inspect` or `fetch` left in the project is deleted by the next one.
 
 ### Fixed: delivery and credits

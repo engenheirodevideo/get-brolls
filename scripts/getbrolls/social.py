@@ -788,13 +788,14 @@ def _local_input(path):
 
 def cut_local(source, output, start, end):
     """Cut `[start, end]` of the downloaded video `source` to `output` (MP4 H.264/AAC) offline, and check it decodes."""
-    from .media import check_picture, encode_range
+    from .media import check_picture, checking, encode_range
     from .media import run as media_run
 
     # Every program that reads the file gets the same limits: a playlist in disguise opens nothing.
     limits = _local_input(source)[:-2]
     window = encode_range(source, output, start, end, limits=limits, whole=False, op="open_web_cut")
-    check_picture(output, window, limits)
+    with checking(source, start, end, window, limits):
+        check_picture(output, window, limits)
     media_run(["ffmpeg", "-v", "error", *_local_input(output), "-f", "null", "-"], op="decode_check")
 
 

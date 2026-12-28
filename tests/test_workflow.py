@@ -179,7 +179,7 @@ class ContactSheetTests(unittest.TestCase):
 
         calls = []
 
-        def fake_run(args):
+        def fake_run(args, **_more):
             calls.append(args)
             out = Path(args[-1])
             out.write_bytes(b"")
@@ -218,7 +218,7 @@ class ContactSheetTests(unittest.TestCase):
 
         calls = []
 
-        def fake_run(args):
+        def fake_run(args, **_more):
             calls.append(args)
             vf = args[args.index("-vf") + 1] if "-vf" in args else ""
             if "textfile=" in vf:
