@@ -257,6 +257,21 @@ class LauncherProcessTests(unittest.TestCase):
                 self.assertEqual(127, done.returncode, done.stderr)
                 self.assertFalse(marker.exists())
 
+    def test_the_program_does_not_find_a_tool_that_only_the_project_has(self):
+        """npm puts `node_modules/.bin` first on the PATH: the program must not take its Python or FFmpeg from there."""
+        self.fake("uvx", '#!/bin/sh\ncommand -v tool-of-the-test\necho "$PATH"\n')
+        project = self.tmp / "project"
+        npm_bin = project / "node_modules" / ".bin"
+        for folder in (npm_bin, project, project / "bin"):
+            folder.mkdir(parents=True, exist_ok=True)
+            (folder / "tool-of-the-test").write_text("#!/bin/sh\n", encoding="utf-8")
+            (folder / "tool-of-the-test").chmod(0o755)
+        usual = f"{self.bin}:/usr/bin:/bin"
+        for first in (str(npm_bin), str(project), ".", "", "bin"):
+            with self.subTest(first=first):
+                done = self.run_launcher("doctor", cwd=project, path=f"{first}:{usual}")
+                self.assertEqual((0, f"{usual}\n"), (done.returncode, done.stdout), done.stderr)
+
     def test_without_uvx_or_pipx_it_says_how_to_install_uv_and_fails(self):
         # A PATH with only an empty folder: no `uvx` or `pipx` of the system can show up.
         done = self.run_launcher("doctor", path=str(self.empty))

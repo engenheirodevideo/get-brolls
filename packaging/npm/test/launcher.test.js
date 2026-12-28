@@ -11,7 +11,7 @@ const path = require('node:path');
 const nodePath = path;
 const nodePathJoin = path.join;
 
-const { main, runners, findExecutable, signalPlan, HINT, NOT_FOUND, NOT_RUNNABLE } = require('../lib/launcher.js');
+const { main, runners, findExecutable, locate, signalPlan, HINT, NOT_FOUND, NOT_RUNNABLE } = require('../lib/launcher.js');
 
 const POSIX_HOST = {
   platform: 'linux',
@@ -400,4 +400,91 @@ test('the project folder in another letter case is still the project folder', (t
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
+});
+
+function missing(value) {
+  return Object.assign(new Error(`ENOENT: ${value}`), { code: 'ENOENT' });
+}
+
+test('the folder that a linked node_modules/.bin leads to is an npm folder under its own name too', () => {
+  const real = { '/work/node_modules/.bin': '/shared', '/other/node_modules/.bin': '/tools' };
+  const find = (PATH) =>
+    findExecutable('uvx', {
+      ...POSIX_HOST,
+      env: { PATH },
+      realpath: (value) => {
+        if (value.endsWith('.bin') && !(value in real)) {
+          throw missing(value);
+        }
+        return real[value] || value;
+      },
+      isExecutable: () => true,
+    });
+  // Above the current directory, on the PATH or not.
+  assert.equal(find('/shared:/usr/bin'), '/usr/bin/uvx');
+  // Of another project, which only the PATH names, before or after the folder itself.
+  assert.equal(find('/tools:/other/node_modules/.bin:/usr/bin'), '/usr/bin/uvx');
+  assert.equal(find('/tools:/usr/bin'), '/tools/uvx');
+});
+
+test('a uvx that links into the folder of a linked node_modules/.bin is skipped', () => {
+  const real = { '/work/project/node_modules/.bin': '/shared', '/links/uvx': '/shared/uvx' };
+  const found = findExecutable('uvx', {
+    ...POSIX_HOST,
+    env: { PATH: '/links:/usr/bin' },
+    realpath: (value) => real[value] || value,
+    isExecutable: () => true,
+  });
+  assert.equal(found, '/usr/bin/uvx');
+});
+
+test('node_modules/.bin in another letter case, or a folder below it, is an npm folder on every system', () => {
+  for (const entry of ['/work/Node_Modules/.BIN', '/work/node_modules/.bin/sub', '/work/NODE_MODULES/.bin/sub']) {
+    const found = findExecutable('uvx', {
+      ...POSIX_HOST,
+      env: { PATH: `${entry}:/usr/bin` },
+      isExecutable: () => true,
+    });
+    assert.equal(found, '/usr/bin/uvx', entry);
+  }
+});
+
+test('an entry or a uvx whose real path cannot be read is skipped', () => {
+  for (const unreadable of ['/locked', '/locked/uvx']) {
+    const found = findExecutable('uvx', {
+      ...POSIX_HOST,
+      env: { PATH: '/locked:/usr/bin' },
+      realpath: (value) => {
+        if (value === unreadable) {
+          throw Object.assign(new Error('EACCES'), { code: 'EACCES' });
+        }
+        return value;
+      },
+      isExecutable: () => true,
+    });
+    assert.equal(found, '/usr/bin/uvx', unreadable);
+  }
+});
+
+test('the program starts with a PATH without the skipped entries, and with the rest of the environment', async () => {
+  const env = setup(() => exitsWith(0), {
+    ...POSIX_HOST,
+    env: { PATH: ':.:bin:/work/project:/work/node_modules/.bin:/opt/tools:/usr/bin:/gone', HOME: '/home/reviewer' },
+    realpath: (value) => {
+      if (value === '/gone') {
+        throw missing(value);
+      }
+      return value;
+    },
+  });
+  await main({ version: '1.2.3', args: ['doctor'], ...env });
+  assert.equal(env.calls[0].command, '/usr/bin/uvx');
+  assert.deepEqual(env.calls[0].options.env, { PATH: '/opt/tools:/usr/bin', HOME: '/home/reviewer' });
+});
+
+test('Windows: the filtered PATH keeps the name of the variable and the quotes that a semicolon needs', () => {
+  const env = { Path: '"C:\\Tools;uv\\bin";.;"C:\\Other";C:\\Users\\reviewer\\app\\node_modules\\.bin', TEMP: 'C:\\Temp' };
+  const { file, childEnv } = locate('uvx', { ...WINDOWS, env, isExecutable: () => true });
+  assert.equal(file, 'C:\\Tools;uv\\bin\\uvx.exe');
+  assert.deepEqual(childEnv, { Path: '"C:\\Tools;uv\\bin";C:\\Other', TEMP: 'C:\\Temp' });
 });
