@@ -741,7 +741,7 @@ the process environment, deprecated). In the `.env`, only the `GB_*` name is acc
 | `GB_FONT_FILE` | TrueType font for the labels of the contact sheet. |
 | `GB_PACE_MIN_S`, `GB_PACE_MAX_S`, `GB_MAX_PER_HOUR`, `GB_MAX_PER_DAY`, `GB_YTDLP_SLEEP` | Pacing of the social queue and pauses of yt-dlp. |
 | `GB_LOCK_WAIT_S` | Seconds that a command waits for a project that another command is using, before `LOCKED` (0 to 3600; default 0, refuses at once). |
-| `GB_DELIVERY_COPY` | `1` makes `deliver` copy instead of creating a hardlink. |
+| `GB_DELIVERY_COPY` | `1` makes `deliver` copy the clips instead of creating hardlinks. The contact sheets are always copies. |
 | `GB_LOG_LEVEL` | Level of the `getbrolls.log` of the project and of the installation (`DEBUG`, `INFO`, `WARNING`, `ERROR` or `off`). |
 | `GB_LOG_STDERR` | `1` mirrors `getbrolls.log` to stderr. |
 | `GB_OUTPUT` | `json` forces machine output (today the output is already always JSON); another value changes nothing, but the command warns with `ENV_VALUE_IGNORED`. |
