@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 
 import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+from _cli import run_cli
 from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
 
 from getbrolls.ledger import Ledger
@@ -159,6 +160,49 @@ class PartialImportTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 import_review(ledger, path, "reviewer")
             self.assertEqual(before, ledger.path.read_bytes())
+
+
+class NothingImportedTests(unittest.TestCase):
+    """The message has a limit; the list of the shots that were skipped has none."""
+
+    NAMES = [f"shot-{number:02}" for number in range(20)]
+
+    def refused(self, folder, ledger, payload):
+        path = save_review(ledger, payload)
+        return run_cli("import-review", "--file", path, "--by", "reviewer", project=folder, expect=1)
+
+    def test_the_error_carries_every_skipped_shot_like_the_result_does(self):
+        with tempfile.TemporaryDirectory() as folder:
+            ledger = project_with(folder, *self.NAMES)
+            payload = exported(ledger)
+            for c in ledger.data["items"]:
+                c["preview"]["poster_path"] = None  # nothing to look at any more: `approve` refuses it too
+            ledger.save_many("fixture", ledger.data["items"])
+            error = self.refused(folder, ledger, payload)
+            self.assertEqual(("INVALID_DATA", "ValueError"), (error["error_code"], error["type"]))
+            self.assertNotIn("shot-19", error["error"])
+            self.assertEqual(
+                [(f"local:{name}", "invalid_item") for name in self.NAMES],
+                [(row["id"], row["reason"]) for row in error["skipped"]],
+            )
+            self.assertIn("Shot local:shot-19 was not approved: ", error["skipped"][-1]["detail"])
+            kept = (Path(folder) / "brolls" / "diagnostics.jsonl").read_text(encoding="utf-8").splitlines()[-1]
+            self.assertNotIn("skipped", json.loads(kept))
+
+    def test_a_file_imported_twice_says_which_decisions_were_already_on_record(self):
+        with tempfile.TemporaryDirectory() as folder:
+            ledger = project_with(folder, "one", "two")
+            payload = exported(ledger)
+            path = save_review(ledger, payload)
+            run_cli("import-review", "--file", path, "--by", "reviewer", project=folder)
+            error = self.refused(folder, ledger, payload)
+            self.assertEqual({"already_imported"}, {row["reason"] for row in error["skipped"]})
+            self.assertEqual(2, len(error["skipped"]))
+
+    def test_another_error_has_no_list(self):
+        with tempfile.TemporaryDirectory() as folder:
+            ledger = project_with(folder, "one")
+            self.assertNotIn("skipped", self.refused(folder, ledger, {"schema_version": 1}))
 
 
 class SecondSaveFromTheSamePageTests(unittest.TestCase):

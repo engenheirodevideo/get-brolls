@@ -50,7 +50,6 @@ class WarningsOfTheResultTests(unittest.TestCase):
         )
         self.assertEqual([long], self.result([long["message"]], long.values()))
 
-
     def test_a_warning_recorded_twice_comes_once_in_the_result_in_the_error_and_in_the_log(self):
         def execute(args):
             for _ in range(2):
@@ -63,9 +62,7 @@ class WarningsOfTheResultTests(unittest.TestCase):
         expected = [{"code": "YTDLP_WARNING", "message": text} for text in ("slow", "slower")]
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / "brolls").mkdir()
-            self.assertEqual(
-                expected, audited(argparse.Namespace(command="preview", project=tmp), execute)["warnings"]
-            )
+            self.assertEqual(expected, audited(argparse.Namespace(command="preview", project=tmp), execute)["warnings"])
             with self.assertRaises(runtime.OperationError) as caught:
                 audited(argparse.Namespace(command="fetch", project=tmp), execute)
             self.assertEqual(expected, caught.exception.payload["warnings"])

@@ -113,6 +113,16 @@ def record_delivery_conflicts():
         current["delivery_conflicts"] = True
 
 
+def record_skipped(rows):
+    """The command is about to fail because it skipped every item: `rows` is the `skipped` list of its result.
+
+    The error JSON carries the list whole, because the message, which says the same, has a limit. Only the response:
+    `diagnostics.jsonl` keeps the message."""
+    current = ACTIVE.get()
+    if current is not None:
+        current["skipped"] = rows
+
+
 def record_recovered():
     """Before it ran, the command finished the interrupted write of an earlier command.
 
@@ -454,7 +464,7 @@ def _with_recorded(own, recorded):
 def _write_audit_log(event, log, failure, result):
     """Write the JSONL line of the event; if the write fails, attach the warning where there is room."""
     try:
-        _append_diagnostic_line(log, diagnostic_line(event))
+        _append_diagnostic_line(log, diagnostic_line({k: v for k, v in event.items() if k != "skipped"}))
     except OSError:
         warning = {
             "code": "LOG_UNAVAILABLE",

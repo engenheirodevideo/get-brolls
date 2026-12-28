@@ -551,6 +551,9 @@ def _record_item(item, c, by, rules, applied):
 
 def _refuse_empty_import(skipped):
     """Nothing was recorded: the command fails and says, item by item, what stopped each one."""
+    from .runtime import record_skipped
+
+    record_skipped(skipped)
     refused = [entry["detail"] for entry in skipped if entry["reason"] != "already_imported"]
     known = len(skipped) - len(refused)
     if not refused:
