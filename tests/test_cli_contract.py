@@ -12,6 +12,7 @@ stay in `brolls/diagnostics.jsonl` (or `$GB_HOME/diagnostics.jsonl` without a pr
 import argparse
 import contextlib
 import copy
+import errno
 import io
 import json
 import logging
@@ -395,6 +396,19 @@ class OperationExitTests(unittest.TestCase):
         self.assertEqual(0, proc.returncode, stderr)
         self.assertNotIn(TRACEBACK, stderr)
         self.assertNotIn("BrokenPipeError", stderr)
+
+    def test_a_full_disk_in_the_last_flush_does_not_silence_the_stream(self):
+        """Only a closed pipe is silent: any other error stays for the interpreter to report."""
+        full, other = mock.Mock(), mock.Mock()
+        full.flush.side_effect = OSError(errno.ENOSPC, "No space left on device")
+        with (
+            mock.patch.object(cli.sys, "stdout", full),
+            mock.patch.object(cli.sys, "stderr", other),
+            mock.patch.object(cli, "_silence") as silence,
+        ):
+            cli._end_quietly()
+        silence.assert_not_called()
+        other.flush.assert_called_once_with()
 
     @unittest.skipIf(os.name == "nt", "the shell of the test closes the streams (`>&-`)")
     def test_closed_streams_end_quietly_with_the_exit_of_the_command(self):

@@ -138,6 +138,16 @@ class CreatorByLinkTests(_Project):
         for repeated in ((), ("--creator", " ")):
             self.assertEqual("reviewer", self.gb("resolve", "--url", REEL, *repeated)["creator"]["name"])
 
+    def test_a_credit_line_that_is_not_the_name_stays_when_the_name_arrives(self):
+        ident = self.gb("resolve", "--url", REEL)["id"]
+        ledger = Ledger(self.project)
+        item = ledger.get(ident)
+        item["rights"]["attribution"] = "Fixture Studio, used with permission"
+        ledger.save("resolve", item)
+        named = self.gb("resolve", "--url", REEL, "--creator", "reviewer")
+        self.assertEqual("reviewer", named["creator"]["name"])
+        self.assertEqual("Fixture Studio, used with permission", named["rights"]["attribution"])
+
     def test_the_source_url_is_still_only_for_a_file(self):
         with self.assertRaisesRegex(OperationError, "--source-url only applies with --file"):
             self.gb("resolve", "--url", REEL, "--creator", "reviewer", "--source-url", "https://example.org/")

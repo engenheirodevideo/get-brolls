@@ -424,6 +424,23 @@ class OneLinePerOperationTests(EffectsCase):
                 self.assertTrue(area and verb and name == name.lower())
 
 
+class OnlyOursTests(unittest.TestCase):
+    @unittest.skipUnless(POSIX, "Windows has no write bit for the group")
+    def test_the_group_and_the_others_lose_the_write_bit(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "state.json"
+            with path.open("w", encoding="utf-8") as stream:
+                path.chmod(0o666)
+                effects.keep_ours(stream)
+            self.assertEqual(0o644, stat.S_IMODE(path.stat().st_mode))
+
+    def test_windows_does_not_ask_for_what_it_does_not_have(self):
+        stream = mock.Mock()
+        with mock.patch.object(effects.os, "name", "nt"):
+            effects.keep_ours(stream)
+        stream.fileno.assert_not_called()
+
+
 class ErrorCodeTests(EffectsCase):
     """The `error_code` of the line is what the CLI would give the exception if it got there as it is."""
 

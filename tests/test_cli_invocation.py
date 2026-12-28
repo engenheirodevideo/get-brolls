@@ -54,6 +54,18 @@ class CheckoutCommand(unittest.TestCase):
         )
 
 
+class ProgramInText(unittest.TestCase):
+    def test_a_text_that_names_the_program_gives_it(self):
+        program = _paths.cli_prefix_text()
+        self.assertEqual(program, _paths.program_in(f"Run {program} status"))
+        self.assertIsNone(_paths.program_in("Run getbrolls status in another place"))
+
+    def test_an_installation_that_cannot_be_found_does_not_break_the_message(self):
+        for error in (OSError("gone"), RuntimeError("no home"), ValueError("not valid")):
+            with self.subTest(error=error), mock.patch.object(_paths, "cli_prefix_text", side_effect=error):
+                self.assertIsNone(_paths.program_in("Run getbrolls status"))
+
+
 class EveryInstallRuns(unittest.TestCase):
     def test_every_rung_parses_in_checkout_and_wheel(self):
         parser = build_parser()
