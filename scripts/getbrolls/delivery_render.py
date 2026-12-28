@@ -12,6 +12,7 @@ import hashlib
 import re
 from datetime import date
 
+from .models import shown_title
 from .runtime import one_line
 
 # Note in ORIGEM.md when the file is an independent copy.
@@ -267,7 +268,7 @@ def render_origin(c, media_name, created=None, method="hardlink", canonical=None
         "",
         f"- File: `{one_line(media_name)}`",
         f"- Candidate: `{one_line(c['id'])}`",
-        f"- Title at the source: {inert(c.get('title') or 'not provided', plugin)}",
+        f"- Title at the source: {inert(shown_title(c) or 'not provided', plugin)}",
         f"- Source: {one_line(source_label(c, plugin))}",
         f"- Creator: {inert(_author(c), plugin)}",
         f"- Range used: {_segment_label(c)}",

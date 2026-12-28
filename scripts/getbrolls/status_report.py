@@ -8,7 +8,7 @@ from .delivery_sweep import Pristine
 from .guidance import next_action
 from .guidance_shots import same_video
 from .ledger import digest
-from .models import approval_in_force, change_asked, now, shown_review
+from .models import approval_in_force, change_asked, now, shown_review, shown_title
 from .summaries import (
     EMPTY_STORYBOARD,
     ROTEIRO_NO_BROLL,
@@ -364,7 +364,7 @@ def _change_requests(items):
     return [
         {
             "id": c["id"],
-            "title": c.get("title"),
+            "title": shown_title(c),
             "shot": c.get("shot"),
             **{key: c["review"].get(key) for key in ("state", "comment", "suggestion", "by", "at")},
         }
@@ -600,7 +600,7 @@ def _stopped_shots(ledger, rules=None):
         refused = _refused_by_rules(c, rules)
         reason = "rules" if refused else "original_changed" if c["id"] in gone else "view_only"
         if _next_step(c, rules, gone) == "stopped" or (reason != "view_only" and _lost_clip(project, c)):
-            rows.append({"id": c["id"], "title": c.get("title"), "shot": c.get("shot"), "reason": reason})
+            rows.append({"id": c["id"], "title": shown_title(c), "shot": c.get("shot"), "reason": reason})
     return rows
 
 
@@ -902,7 +902,7 @@ def _status_items(ctx):
     return [
         {
             "id": c["id"],
-            "title": c.get("title"),
+            "title": shown_title(c),
             "provider": c.get("provider"),
             "source_url": c.get("source_url"),
             "state": c.get("state"),

@@ -15,7 +15,7 @@ import _paths  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylin
 from _media import skip_unless_ffmpeg
 from test_remote_images import COMMONS_MEDIA, RemoteImageFlowBase
 
-from getbrolls import cli, providers
+from getbrolls import cli, delivery_render, models, providers
 from getbrolls.export_plan import _clip_credit
 from getbrolls.ledger import Ledger
 from getbrolls.models import approval_in_force
@@ -26,7 +26,7 @@ OLD, NEW = "File:FullMoon2010.jpg", "FullMoon2010"
 
 def as_in_2_6_6():
     """Record the name of the page as the title, as version 2.6.6 did."""
-    return patch.object(providers, "_commons_title", lambda page: page)
+    return patch.object(providers, "commons_title", lambda page: page)
 
 
 class TitleTests(unittest.TestCase):
@@ -43,13 +43,13 @@ class TitleTests(unittest.TestCase):
             "Moon.jpg": "Moon.jpg",
         }.items():
             with self.subTest(page=page):
-                self.assertEqual(title, providers._commons_title(page))  # pylint: disable=protected-access
+                self.assertEqual(title, models.commons_title(page))
 
     def test_only_a_commons_item_is_read_this_way(self):
         for provider, title, shown in (("commons", OLD, NEW), ("commons", NEW, NEW), ("nasa", OLD, OLD)):
             with self.subTest(provider=provider, title=title):
                 item = providers.candidate(provider, "1", title, PAGE)
-                self.assertEqual(shown, providers.shown_title(item))
+                self.assertEqual(shown, models.shown_title(item))
                 self.assertEqual(title, item["title"])
 
 
@@ -114,6 +114,23 @@ class CommandTests(RemoteImageFlowBase):
         self.assertEqual(before, self.stored(cid))
         self.assertTrue(approval_in_force(self.stored(cid)))
         self.assertTrue(self.gb("fetch", "--candidate", cid)["output"]["verified"])
+
+    @skip_unless_ffmpeg
+    def test_a_delivery_of_2_6_6_gets_the_title_and_no_file_counts_as_changed(self):
+        with as_in_2_6_6(), patch.object(delivery_render, "shown_title", lambda c: c["title"]):
+            cid = self.approved()
+            self.gb("fetch", "--candidate", cid)
+            self.gb("deliver")
+        origin = next((self.project / "entrega").rglob("ORIGEM.md"))
+        self.assertIn(f"Title at the source: {OLD}\n", origin.read_text(encoding="utf-8"))
+        before = self.stored(cid)
+        self.assertEqual([], self.gb("deliver").get("warnings", []))
+        text = origin.read_text(encoding="utf-8")
+        self.assertIn(f"Title at the source: {NEW}\n", text)
+        self.assertNotIn(OLD, text.replace(PAGE, ""))
+        self.assertEqual([origin], list(origin.parent.glob("ORIGEM*")))
+        self.assertEqual(f"{NEW} — commons ({PAGE})", _clip_credit(before))
+        self.assertEqual((OLD, before["approval"]), tuple(self.stored(cid)[key] for key in ("title", "approval")))
 
     def test_another_file_under_the_same_number_is_still_refused(self):
         with as_in_2_6_6():

@@ -277,3 +277,19 @@ def require_fetch(c):
         )
     if c["acquisition"]["status"] != "available":
         raise ValueError("This source is view only; provide an authorized local original.")
+
+
+def commons_title(page):
+    """The title for people of a Commons page: the name of its file, without `File:` and without the extension."""
+    name = page.removeprefix("File:")
+    stem, _dot, extension = name.rpartition(".")
+    if name == page or not stem or not extension.isalnum():
+        return name or page
+    return stem.strip()
+
+
+def shown_title(item):
+    """The title of `item` for people. Up to version 2.6.6, a Commons file was recorded with the name of its page,
+    and the approval signs that title: it stays in the project, and only what is shown changes."""
+    title = item.get("title")
+    return commons_title(title) if item.get("provider") == "commons" and isinstance(title, str) else title

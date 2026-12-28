@@ -23,6 +23,7 @@ from urllib.parse import quote, urlsplit
 
 from . import __version__, assets, delivery
 from .export_voice import ProbeMissingError, probe_voice, timed_words
+from .models import shown_title
 from .roteiro import END_ANCHOR, fold
 from .roteiro_plan import plan_version
 from .runtime import one_line
@@ -109,7 +110,7 @@ def _is_web_link(url):
 
 
 def _clip_credit(c):
-    title = one_line(c.get("title") or c["id"])
+    title = one_line(shown_title(c) or c["id"])
     url = c.get("source_url")
     if not url:
         where = "local original"

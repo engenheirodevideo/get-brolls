@@ -44,7 +44,7 @@ def _search_row(c):
     shortcuts for whoever consumes the search; putting them in the stored candidate would change the
     schema of the manifest without need.
     """
-    from .providers import shown_title
+    from .models import shown_title
 
     row = {**c, "title": shown_title(c)}
     channel = ((c.get("creator") or {}).get("name") or "").strip()
@@ -508,7 +508,7 @@ def _resolve_shot_suffix(c, args):
 
 def _keep_recorded_title(ledger, c):
     """The same file, recorded with the title that an older version gave it, is not a file with other metadata."""
-    from .providers import shown_title
+    from .models import shown_title
 
     old = next((item for item in ledger.data["items"] if item["id"] == c["id"]), None)
     if old is not None and shown_title(old) == c.get("title"):

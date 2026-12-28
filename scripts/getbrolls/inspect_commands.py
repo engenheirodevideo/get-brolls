@@ -264,7 +264,7 @@ def probe_direct(ledger, source, url=None, stage="inspect"):
     already on disk, with the duration that `resolve` read: it never downloads.
     """
     from .acquisition import cache_direct_media, route_name
-    from .providers import shown_title
+    from .models import shown_title
 
     known = (source.get("media") or {}).get("duration_s")
     # A plugin route goes through `cache_direct_media`, which refuses the `fetch` route and says
