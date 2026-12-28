@@ -33,7 +33,7 @@ This file is the central index for agents and contributors: everything an agent 
 | What changed in each version, and the short map for AI agents | [CHANGELOG.md](CHANGELOG.md) · [llms.txt](llms.txt) |
 | Security, egress and private data | [SECURITY.md](docs/SECURITY.md) |
 | License | [LICENSE](LICENSE) (AGPL-3.0-only), [NOTICE](NOTICE), [PLUGIN_EXCEPTION.md](PLUGIN_EXCEPTION.md), [TRADEMARKS.md](TRADEMARKS.md), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). |
-| Product overview and first use | [README.md](README.md) · [README.pt-BR.md](README.pt-BR.md) (Portuguese) |
+| Product overview and first use | [README.md](README.md) · [README.pt-BR.md](README.pt-BR.md) (Portuguese); the essentials in [Spanish](README.es.md), [Japanese](README.ja.md), [Korean](README.ko.md), [Chinese](README.zh-CN.md), [Russian](README.ru.md) and [Vietnamese](README.vi.md) |
 | Editorial rules and project configuration | [RULES.md](docs/RULES.md) · [.env.example](.env.example) ([Portuguese](.env.example.pt-BR)) |
 
 The routers for each agent ([CLAUDE.md](CLAUDE.md) and [GEMINI.md](GEMINI.md)) point to this map; the maintenance rules of the repository are still in the sections below.

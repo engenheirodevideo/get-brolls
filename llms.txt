@@ -19,6 +19,12 @@ Install: `uv tool install --python 3.13 getbrolls`, then `getbrolls setup` and `
 - [Manual and tutorial](https://raw.githubusercontent.com/engenheirodevideo/get-brolls/main/docs/MANUAL.md): the first B-roll in 5 minutes and every command explained
 - [Visual guide](https://engenheirodevideo.com.br/get-brolls/?lang=en): every step with screens
 - [README em português](https://raw.githubusercontent.com/engenheirodevideo/get-brolls/main/README.pt-BR.md): the same page in Portuguese
+- [README en español](https://raw.githubusercontent.com/engenheirodevideo/get-brolls/main/README.es.md): the essentials in Spanish
+- [日本語のREADME](https://raw.githubusercontent.com/engenheirodevideo/get-brolls/main/README.ja.md): the essentials in Japanese
+- [한국어 README](https://raw.githubusercontent.com/engenheirodevideo/get-brolls/main/README.ko.md): the essentials in Korean
+- [中文 README](https://raw.githubusercontent.com/engenheirodevideo/get-brolls/main/README.zh-CN.md): the essentials in Simplified Chinese
+- [README на русском](https://raw.githubusercontent.com/engenheirodevideo/get-brolls/main/README.ru.md): the essentials in Russian
+- [README tiếng Việt](https://raw.githubusercontent.com/engenheirodevideo/get-brolls/main/README.vi.md): the essentials in Vietnamese
 
 ## For agents
 

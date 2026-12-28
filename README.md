@@ -1,5 +1,5 @@
 <div align="center">
-  <p><strong>English</strong> · <a href="README.pt-BR.md">Português</a></p>
+  <p><strong>English</strong> · <a href="README.pt-BR.md">Português</a> · <a href="README.es.md">Español</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ru.md">Русский</a> · <a href="README.vi.md">Tiếng Việt</a></p>
   <img src="assets/brand-logo.png" alt="Engenheiro de Vídeo" width="104">
   <h1>GET B-ROLLS</h1>
   <p><strong>Find the exact B-roll for each line of your script.</strong></p>
@@ -529,10 +529,12 @@ The documents below are in English. The manual is also [in Portuguese](docs/MANU
 ## In other languages
 
 - **Português:** o GET B-ROLLS acha o B-roll exato para cada fala do seu roteiro, corta só o trecho certo e entrega cada clipe na pasta certa, com fonte e créditos. [README em português](README.pt-BR.md).
-- **日本語:** 台本の各セリフに合うBロールを探し、ストーリーボードでプレビューします。最終クリップを渡すのは、あなたが承認した後だけです。
-- **한국어:** 대본의 각 대사에 맞는 B롤을 찾아 스토리보드에서 미리 보여주고, 최종 클립은 승인한 뒤에만 전달합니다.
-- **中文:** 为脚本的每一句台词找到合适的 B-roll，先在故事板里预览，经你批准后才交付最终片段。
-- **Español:** encuentra el B-roll exacto para cada frase de tu guion, lo muestra en un storyboard y solo entrega los clips finales después de tu aprobación.
+- **Español:** encuentra el B-roll exacto para cada frase de tu guion, corta solo el momento preciso y guarda cada clip en su carpeta, con fuente y créditos. [README en español](README.es.md).
+- **日本語:** 台本の各行に合うBロールを探し、必要な瞬間だけを切り出して、出典とクレジット付きで正しいフォルダに整理します。[日本語のREADME](README.ja.md)。
+- **한국어:** 대본의 각 줄에 맞는 B롤을 찾아 필요한 순간만 잘라 내고, 출처와 크레딧을 붙여 알맞은 폴더에 정리합니다. [한국어 README](README.ko.md).
+- **简体中文:** 为脚本的每一句话找到贴切的 B-roll，只截取需要的那一段，并连同来源和署名放进正确的文件夹。[中文 README](README.zh-CN.md)。
+- **Русский:** подбирает B-roll точно под каждую фразу сценария, вырезает только нужный момент и кладёт клип в нужную папку, с указанием источника и автора. [README на русском](README.ru.md).
+- **Tiếng Việt:** tìm đúng cảnh B-roll cho từng câu trong kịch bản, chỉ cắt đúng khoảnh khắc cần dùng và xếp clip vào đúng thư mục, kèm nguồn và tác giả. [README tiếng Việt](README.vi.md).
 
 ## Author
 

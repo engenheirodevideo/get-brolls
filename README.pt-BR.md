@@ -1,5 +1,5 @@
 <div align="center">
-  <p><a href="README.md">English</a> · <strong>Português</strong></p>
+  <p><a href="README.md">English</a> · <strong>Português</strong> · <a href="README.es.md">Español</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ru.md">Русский</a> · <a href="README.vi.md">Tiếng Việt</a></p>
   <img src="assets/brand-logo.png" alt="Engenheiro de vídeo" width="104">
   <h1>GET B-ROLLS</h1>
   <p><strong>Ache o B-roll exato para cada fala do seu roteiro.</strong></p>
