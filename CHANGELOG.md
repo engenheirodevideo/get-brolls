@@ -49,6 +49,7 @@ A Storyboard page made by an earlier version keeps its old script until you run 
 ### Fixed: the clip that you approved is the clip that you get
 
 - **Vertical videos come in full size.** Shorts and other vertical videos now arrive in up to 1080x1920. They used to stop at a smaller version. Landscape videos stay as they were, and the original language still wins over a dubbed version.
+- A video that YouTube refuses (HTTP 403) is asked for again, up to three times. YouTube refuses some visits and accepts the next one, even with a current yt-dlp, and the download used to stop at the first refusal.
 - **SDR before HDR.** When a source has both, the SDR version comes, and the preview shows the right colors.
 - A range from a camera, DVD, TV, AVI or FLV file (`.mts`, `.ts`, `.mpg`, `.vob` and similar) keeps its start, whatever the name of the file is. The preview, the scan and the clip show the same moment, also when the sound starts before the picture.
 - A clip whose picture does not cover the approved range, or stops in the middle, is refused and says why. It could be delivered without its start.

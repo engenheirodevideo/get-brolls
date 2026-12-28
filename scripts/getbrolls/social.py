@@ -19,6 +19,7 @@ import subprocess
 import time
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from . import _paths, effects, egress_proxy, labels, logs
 from .config import PinError, executable_override, venv_override
@@ -809,6 +810,31 @@ def _written_metadata(folder):
     return {}
 
 
+# YouTube puts each visit in experiments of its own, and in some of them a link of the video answers 403 at once, with a
+# current yt-dlp. The next visit usually falls in others; a video that is refused in all of these is really refused.
+YOUTUBE_VISITS = 3
+
+
+def _refused(error):
+    """Whether `run` failed because the source refused the download (HTTP 403), and for no other reason."""
+    cause = error.__cause__
+    return isinstance(cause, subprocess.CalledProcessError) and _classify_ytdlp_error(cause)[1] == "forbidden"
+
+
+def _run_segment(arguments, source, **extra):
+    """`run` for the download of `source`; what YouTube refuses is asked again, up to `YOUTUBE_VISITS` in all."""
+    from .providers import YOUTUBE_HOSTS
+
+    left = YOUTUBE_VISITS if urlsplit(source).hostname in YOUTUBE_HOSTS else 1
+    while True:
+        left -= 1
+        try:
+            return run([*arguments, "--", source], op="segment", **extra)
+        except ProviderError as exc:
+            if not left or not _refused(exc):
+                raise
+
+
 def download_segment(url, target, start, end, referer=None, *, creator=None):  # noqa: PLR0913  # pylint: disable=too-many-arguments
     """Download `[start, end]` of a social page to `target` (without overwriting).
 
@@ -836,9 +862,7 @@ def download_segment(url, target, start, end, referer=None, *, creator=None):  #
         fetched = Path(folder) / "full.mp4" if open_web else output
         extra = {"timeout": OPEN_WEB_TIMEOUT_S} if open_web else {}
         with _egress(open_web):
-            _, warnings = run(
-                [*segment_arguments(start, end, fetched, open_web), *via, "--", source], op="segment", **extra
-            )
+            _, warnings = _run_segment([*segment_arguments(start, end, fetched, open_web), *via], source, **extra)
         for w in warnings:
             record_warning("YTDLP_WARNING", w)
         if creator is not None:

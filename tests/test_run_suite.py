@@ -1,7 +1,5 @@
 """`tests/run_suite.py`: which tests ran in each job of CI, and the refusal of a test that no job runs."""
 
-import contextlib
-import io
 import json
 import os
 import re
@@ -110,7 +108,7 @@ class NetworkTests(unittest.TestCase):
     """The step before the suite, with the test files and the installation replaced: nothing leaves the machine."""
 
     def network(self, *answers):
-        """`(exit code, the files that ran, the environment of the last one, the pauses)`."""
+        """`(exit code, the files that ran, the environment of the last one)`."""
         seen, queue = [], list(answers)
 
         def one_file(name, **variables):
@@ -121,29 +119,22 @@ class NetworkTests(unittest.TestCase):
             patch.dict(os.environ, {"GB_YTDLP_PATH": "/usr/bin/yt-dlp", "GB_RUNTIME_DIR": "/runtime"}),
             patch.object(run_suite, "one_file", one_file),
             patch.object(run_suite.subprocess, "run") as installed,
-            patch.object(run_suite.time, "sleep") as pause,
-            contextlib.redirect_stderr(io.StringIO()),
         ):
             code = run_suite.network()
         self.assertEqual(int(len(seen) > 1), installed.call_count)
-        return code, [name for name, _ in seen], seen[-1][1], pause.call_count
+        return code, [name for name, _ in seen], seen[-1][1]
 
     def test_youtube_is_asked_with_the_yt_dlp_of_this_version(self):
-        code, files, env, pauses = self.network(True, True)
-        self.assertEqual((0, ["test_setup_real.py", "test_inspect_network.py"], 0), (code, files, pauses))
+        code, files, env = self.network(True, True)
+        self.assertEqual((0, ["test_setup_real.py", "test_inspect_network.py"]), (code, files))
         self.assertEqual("1", env["GB_EVAL_NETWORK"])
         self.assertNotIn("GB_YTDLP_PATH", env)
         self.assertNotIn("GB_RUNTIME_DIR", env)
 
-    def test_a_refusal_of_youtube_is_tried_again_and_three_of_them_fail(self):
-        code, files, _env, pauses = self.network(True, False, True)
-        self.assertEqual((0, 3, 1), (code, len(files), pauses))
-        code, files, _env, pauses = self.network(True, False, False, False)
-        self.assertEqual((1, 4, 2), (code, len(files), pauses))
-
-    def test_a_setup_that_fails_is_not_tried_again(self):
-        code, files, env, _pauses = self.network(False)
+    def test_a_failure_of_either_file_fails_the_step(self):
+        code, files, env = self.network(False)
         self.assertEqual((1, ["test_setup_real.py"], "1"), (code, files, env["GB_REAL_SETUP_TESTS"]))
+        self.assertEqual(1, self.network(True, False)[0])
 
 
 class JobsTests(unittest.TestCase):

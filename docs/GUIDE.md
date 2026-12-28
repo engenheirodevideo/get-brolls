@@ -2,7 +2,7 @@
 type: documentation
 status: current
 created: 2026-09-15
-updated: 2026-12-27
+updated: 2026-12-28
 tags: [get-brolls, guide, installation, providers, storyboard]
 ---
 
@@ -269,7 +269,7 @@ The reference set is yt-dlp 2026.12.12, EJS 0.9.0 and Playwright CLI 0.1.21. Sin
 
 Dependency updates must come in through a PR, with a full installation and tests; Dependabot is configured to propose those changes weekly. Save your private settings before you update the skill and, if the dependencies change, test the route you use again. If you customized the runtime's `.tools/node_modules`, `npm ci` replaces that tree with the version recorded in the lockfile; keep your own tools outside the skill's managed folder.
 
-If `--check` fails, install the executable or version it names. If extraction fails, first confirm that the URL opens in the authorized browser; then check the installation, the session and whether the post is available. When the source refuses the download (HTTP 403) or yt-dlp cannot run YouTube's player code, yt-dlp is usually out of date: the error names the command that updates it, `getbrolls setup --upgrade ytdlp` for the one that `setup` installed. When the source asks for a login, getbrolls stops: open the post in your own browser, bring your own copy with `resolve --file`, or choose another post; never give cookies or a password to yt-dlp. Do not ask for a YouTube key. For an expired Instagram CDN URL, capture both channels again and follow the recovery guide. How real runs are recorded, and the known limits, are in [Quality and evidence](QUALITY.md).
+If `--check` fails, install the executable or version it names. If extraction fails, first confirm that the URL opens in the authorized browser; then check the installation, the session and whether the post is available. When the source refuses the download (HTTP 403) or yt-dlp cannot run YouTube's player code, yt-dlp is usually out of date: the error names the command that updates it, `getbrolls setup --upgrade ytdlp` for the one that `setup` installed. YouTube also refuses some visits and accepts the next one, so getbrolls asks up to three times before it reports the refusal. When the source asks for a login, getbrolls stops: open the post in your own browser, bring your own copy with `resolve --file`, or choose another post; never give cookies or a password to yt-dlp. Do not ask for a YouTube key. For an expired Instagram CDN URL, capture both channels again and follow the recovery guide. How real runs are recorded, and the known limits, are in [Quality and evidence](QUALITY.md).
 
 ### Uninstall
 

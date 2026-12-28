@@ -16,7 +16,6 @@ import os
 import subprocess
 import sys
 import tempfile
-import time
 import unittest
 from collections.abc import Iterator
 from pathlib import Path
@@ -25,9 +24,6 @@ from pathlib import Path
 ONLY_BEFORE_A_PUSH = {
     "test_inspect_network.": "YouTube often refuses the addresses of the machines of CI",
 }
-# YouTube also refuses a download now and then (HTTP 403) and accepts the next one, with the same yt-dlp.
-YOUTUBE_TRIES = 3
-YOUTUBE_PAUSE_S = 30
 
 
 def names(test: unittest.TestSuite | unittest.TestCase) -> Iterator[str]:
@@ -135,13 +131,7 @@ def network() -> int:
     with tempfile.TemporaryDirectory() as home:
         os.environ["GB_HOME"] = home
         subprocess.run([sys.executable, "scripts/gb.py", "setup"], stdout=subprocess.DEVNULL, check=True)
-        for attempt in range(1, YOUTUBE_TRIES + 1):
-            if one_file("test_inspect_network.py", GB_EVAL_NETWORK="1"):
-                return 0
-            print(f"YouTube, try {attempt} of {YOUTUBE_TRIES}: failed", file=sys.stderr)
-            if attempt < YOUTUBE_TRIES:
-                time.sleep(YOUTUBE_PAUSE_S)
-    return 1
+        return 0 if one_file("test_inspect_network.py", GB_EVAL_NETWORK="1") else 1
 
 
 if __name__ == "__main__":
