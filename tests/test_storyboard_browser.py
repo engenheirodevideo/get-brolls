@@ -782,9 +782,16 @@ class TwoWindowsTests(BrowserCase):
 
     def test_on_a_phone_the_question_leaves_room_for_the_shot_and_its_answers_can_be_reached(self):
         # In a short window the bar leaves the top of the screen instead, so it can be as tall as it needs.
-        for width, height, most in ((320, 568, 0.7), (390, 667, 0.7), (320, 256, 3)):
-            with self.subTest(width=width, height=height):
+        # The letters of another system may be wider: `spaced` is about what those of Linux take.
+        for width, height, most, spaced in (
+            (320, 568, 0.7, "0"),
+            (320, 568, 0.7, "0.06em"),
+            (390, 667, 0.7, "0.06em"),
+            (320, 256, 3, "0"),
+        ):
+            with self.subTest(width=width, height=height, spaced=spaced):
                 seen = self.steps(
+                    f"const spaced = {json.dumps(spaced)};"
                     """
                     const other = await page.beside();
                     const write = (tab, text) => { tab.click(".comment-toggle"); tab.type("[data-comment]", text); };
@@ -794,6 +801,7 @@ class TwoWindowsTests(BrowserCase):
                     await page.until(() => page.shown(".two-decisions"));
                     page.click("#export-review");
                     page.click(".comment-toggle");
+                    for (const part of page.all(".review-summary *")) part.style.letterSpacing = spaced;
                     await page.tick();
                     const reached = [];
                     for (const button of page.all(".two-decisions button")) {
