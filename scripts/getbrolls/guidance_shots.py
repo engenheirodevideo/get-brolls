@@ -77,7 +77,24 @@ STOPPED_REASONS = {
         ),
         "the file that I had downloaded for it, `{file}`, was changed",
     ),
+    "draft_changed": (
+        (
+            "its file `{file}` has another version now, which is on record as another shot, and `preview` refuses "
+            "the one of this shot"
+        ),
+        "its file `{file}` on your computer has another version now, which is already another shot here",
+    ),
+    "draft_edited": (
+        (
+            "its file `{file}` has another content now, and `preview` refuses it: `resolve --file` records the new "
+            "version as another shot, and then `reject` takes this one out"
+        ),
+        "its file `{file}` changed on your computer after I recorded it",
+    ),
 }
+
+# What `shot_source` says of the file of a shot that nobody has seen, when the words for an approved one do not fit.
+DRAFT_REASONS = {"original_changed": "draft_changed", "original_edited": "draft_edited"}
 
 # The question when every shot of the list stopped for the same reason; `them` is `it` for a single shot.
 STOPPED_ASKS = {
@@ -93,6 +110,13 @@ STOPPED_ASKS = {
         "for another source."
     ),
     "copy_changed": "Shall I put the changed file aside and download it again?",
+    "draft_changed": (
+        "Do you want to see the version of {them} that I recorded? Then put that file back. If not, tell me to take "
+        "{them} out."
+    ),
+    "draft_edited": (
+        "Shall I record the new version and show it to you? If you prefer the earlier one, put that file back first."
+    ),
 }
 
 
@@ -209,14 +233,16 @@ def copy_texts(lost):
     )
 
 
-def stopped_texts(stopped, most):
-    """`(why, for_human)` of the approved shots that cannot go on as they are, with at most `most` of them named."""
+def stopped_texts(stopped, most, drafts=False):
+    """`(why, for_human)` of the shots that cannot go on as they are, with at most `most` of them named: approved
+    ones, or `drafts`, which nobody has seen yet."""
     listed = stopped[:most]
     rest = len(stopped) - len(listed)
     reasons = [f"{row['id']}: {_stopped_reason(row, 0)}" for row in listed]
     shots = [f"{shot_name(row)}: {_stopped_reason(row, 1)}" for row in listed]
+    what = "shot(s) with no preview cannot be shown" if drafts else "approved shot(s) cannot be collected"
     why = (
-        f"{len(stopped)} approved shot(s) cannot be collected: {'; '.join(reasons)}"
+        f"{len(stopped)} {what}: {'; '.join(reasons)}"
         + (f"; and {rest} more. " if rest else ". ")
         + "With the answer of the person: `resolve --file` records their own file, and `reject` takes the shot out."
     )
@@ -228,13 +254,24 @@ def stopped_texts(stopped, most):
     if any(row["reason"] == "rules" for row in stopped):
         ask += " If the rule is what should change, tell me and we will change RULES.md."
     if len(stopped) == 1:
-        return why, f"I cannot collect a shot that you approved. {shots[0]}. {ask}"
-    lines = [f"I cannot collect {len(stopped)} shots that you approved:", *(f"- {shot}" for shot in shots)]
+        opening = "I cannot show you a shot yet" if drafts else "I cannot collect a shot that you approved"
+        return why, f"{opening}. {shots[0]}. {ask}"
+    opening = f"show you {len(stopped)} shots yet" if drafts else f"collect {len(stopped)} shots that you approved"
+    lines = [f"I cannot {opening}:", *(f"- {shot}" for shot in shots)]
     return why, "\n".join([*lines, *([f"- (+{rest} more)"] if rest else []), ask])
 
 
-def deliver_texts(missing, outdated):
-    """`(why, for_human)` of `deliver`: `missing` checked clips are not in `entrega/`, `outdated` ones have to leave."""
+def deliver_texts(missing, outdated, stopped=None):
+    """`(why, for_human)` of `deliver`: `missing` checked clips are not in `entrega/`, `outdated` ones have to leave.
+
+    With none of them, what is left there is from an earlier place of a clip. `stopped`: why it would fail now."""
+    if stopped:
+        return stopped, f"The delivery cannot be finished yet. {stopped}"
+    if not missing and not outdated:
+        return "entrega/ still holds files that an earlier `deliver` could not take out: it takes them out now.", (
+            "The folder `entrega/` still has files from an earlier organization. I will take them out, so that it "
+            "holds only what you approved. The clips stay in the project."
+        )
     if not missing:
         them = "a clip that you" if outdated == 1 else f"{outdated} clips that you"
         why = (

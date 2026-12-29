@@ -457,7 +457,7 @@ def _approve_action(state, pending=0):
 def _approved_work(state, counts):
     """Does an approved shot still miss something on its way to `entrega/` (permit, fetch, verify, deliver)?"""
     return any(_lacking(state, counts).values()) or any(
-        state.get(key) for key in ("undelivered", "outdated", "broken_clip", "stopped", "lost_copy")
+        state.get(key) for key in ("undelivered", "outdated", "left_behind", "broken_clip", "stopped", "lost_copy")
     )
 
 
@@ -852,14 +852,25 @@ def _approved_chain_action(state, counts):
         )
     if state.get("lost_copy") or state.get("broken_clip") or lacking["verify"]:
         return _check_action(state)
-    if state.get("undelivered") or state.get("outdated"):
-        why, for_human = deliver_texts(state.get("undelivered"), state.get("outdated"))
-        stopped = state.get("delivery_stopped")
-        if stopped:
-            why, for_human = stopped, f"The delivery cannot be finished yet. {stopped}"
-        return _action("deliver", why, for_human, state, blocking_human=bool(stopped))
+    stopped = state.get("delivery_stopped")
+    ready = state.get("undelivered") or state.get("outdated") or (state.get("left_behind") and not stopped)
     # Only after what can go on: nothing here is ready to run, the shot waits for an answer.
-    return _stopped_action(state) if state.get("stopped") else None
+    if state.get("stopped") and not ready:
+        return _stopped_action(state)
+    if not ready and not state.get("left_behind"):
+        return None
+    why, for_human = deliver_texts(state.get("undelivered"), state.get("outdated"), stopped)
+    return _action("deliver", why, for_human, state, blocking_human=bool(stopped))
+
+
+def _drafts_action(state, pending):
+    """What comes next for the shots that nobody has seen: a preview, a question about their files, or None."""
+    if pending:
+        return _pending_preview_action(state)
+    if not state.get("stopped_drafts"):
+        return None
+    why, for_human = stopped_texts(list(state["stopped_drafts"]), MAX_BLOCKED_LISTED, drafts=True)
+    return _action("draft-stopped", why, for_human, state, blocking_human=True)
 
 
 def _stopped_action(state):
@@ -949,15 +960,13 @@ def _ladder_after_candidates(state, counts):
         # The human state comes before the agent's draft: with the delivery ready and
         # checked, telling the person to inspect a discarded candidate would say that their
         # video is not finished when it is. A beat with no shot is not finished: the person has not seen what it has.
-        return _pending_preview_action(state) if state.get("unseen_beats") else _done_action(state, counts)
+        return _drafts_action(state, state.get("unseen_beats")) or _done_action(state, counts)
     # An approved shot goes on to permit/fetch/verify/deliver before any new
     # preview: what was left without a frame is the agent's draft (see `flow_complete`), and
     # asking for its preview left the approved shot stuck halfway.
-    action = _approved_chain_action(state, counts)
+    action = _approved_chain_action(state, counts) or _drafts_action(state, _pending_preview(state, counts) > 0)
     if action is not None:
         return action
-    if _pending_preview(state, counts) > 0:
-        return _pending_preview_action(state)
     if counts["approved"]:
         return _done_action(state, counts)
     # A state with the shots of each step has already answered: with a decision pending, it never gets here. An old

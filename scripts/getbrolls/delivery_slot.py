@@ -8,16 +8,12 @@ of the same shot. The rules that say what may be replaced are in `delivery`, whi
 
 import contextlib
 import logging
-import os
 from pathlib import Path
 
 from . import delivery_files, delivery_sweep, effects, labels, logs
-from ._paths import quote_arg, strict_exists, strict_is_dir, strict_is_file
+from ._paths import quote_arg, strict_exists, strict_is_dir
 
 log = logs.get("delivery")
-
-# In the record of an item: the beat folders where it was before, while something is still in them.
-OLD_FOLDERS = "old_folders"
 
 
 def id_arg(c):
@@ -178,50 +174,6 @@ def prove_the_record_can_be_saved(ctx, entries):
         effects.write_bytes(Path(folder) / "manifest.json", b" " * size, target=ledger.root)
 
 
-def delivered_slot(c):
-    """(beat folder, `-N`) where the record of `c` says that it was delivered, or `None`."""
-    rel = delivery_sweep.delivered_name(c)
-    return delivery_sweep.slot_of(rel) if rel else None
-
-
-def made_folders(c):
-    """The beat folders that `deliver` made for `c`, by its record: the one of now, and the earlier ones still there."""
-    slot, record = delivered_slot(c), c.get("delivery")
-    old = record.get(OLD_FOLDERS) if isinstance(record, dict) else None
-    named = {name for name in old if isinstance(name, str)} if isinstance(old, list) else set()
-    return {name for name in named if delivery_sweep.BEAT_DIR_RE.fullmatch(name)} | ({slot[0]} if slot else set())
-
-
-def remember_folders(ctx, expected):
-    """Keep in the record of each item the earlier beat folders that are still there. Returns the items that changed.
-
-    A file of the person stops the sweep in a folder, and the record names the new one from then on. What `deliver`
-    left in the old folder goes away in a later run only because the record says who made it.
-    """
-    planned, changed = {rel.partition("/")[0] for rel in expected}, []
-    for c in ctx.ledger.data["items"]:
-        record, slot = c.get("delivery"), delivered_slot(c)
-        if not record:
-            continue
-        old = ctx.folders[c["id"]] - planned - ({slot[0]} if slot else set())
-        old = sorted(name for name in old if strict_is_dir(ctx.root / name))
-        if old != record.get(OLD_FOLDERS, []):
-            record.pop(OLD_FOLDERS, None)
-            record.update({OLD_FOLDERS: old} if old else {})
-            changed.append(c)
-    return changed
-
-
-def slot_files(root, slot):
-    """Paths (relative to `entrega/`) of the generated files that are in this slot now."""
-    folder = root / slot[0]
-    # lenient: link test after strict_is_dir on the same line
-    if not strict_is_dir(folder) or folder.is_symlink():
-        return set()
-    found = (f"{slot[0]}/{path.name}" for path in folder.iterdir())
-    return {rel for rel in found if delivery_sweep.slot_of(rel) == slot}
-
-
 class Replacement:
     """The files of one slot, put in place in a `with`: an error inside it gives the earlier set back, whole."""
 
@@ -239,16 +191,9 @@ class Replacement:
         an editor cannot be renamed (nor can one in a beat folder without write access, on any system): the `OSError`
         would abort `deliver` before the other beats, the manifest and the README.
         """
-        old = dest.with_name(dest.name + delivery_sweep.OLD_SUFFIX)
+        old = delivery_sweep.unfinished(dest, delivery_sweep.OLD_SUFFIX)
         try:
-            # lenient: leftover of a killed run; a locked folder fails in the rename below
-            if os.path.lexists(old):
-                # lenient: link test; strict_is_file raises for a locked folder
-                if (old.is_symlink() or strict_is_file(old)) and ours(old):
-                    delivery_sweep.thaw_unlink(old)
-                else:
-                    effects.move_aside(old)
-            effects.replace(dest, old)
+            effects.replace(dest, old, target=dest)
         except OSError as exc:
             raise ValueError(
                 f"Could not remove {labels.shown(dest)} from entrega/ to put {what} there ({labels.reason(exc)}). "

@@ -197,10 +197,20 @@
           "description": "sha256 of the contact sheet that `deliver` put next to the media. Only a sheet in `entrega/` that still has these bytes is replaced by the new preview; any other content is the person's edit and becomes a conflict. Absent when the item has no sheet or was delivered by an earlier version.",
           "type": "string"
         },
-        "old_folders": {
-          "description": "Names of earlier beat folders of this item in `entrega/` that still have something in them, because a file of the person stopped `deliver` there. The next `deliver` takes away what it left in them. Absent when there is none.",
-          "type": "array",
-          "items": { "type": "string" }
+        "stopped": {
+          "description": "`true` when the last `deliver` left the files of this item waiting for the person: a file is in the way, or a clip that is out of the plan was changed. `status` then asks for `deliver` and names the file. Absent otherwise.",
+          "type": "boolean"
+        },
+        "old_files": {
+          "description": "The media and the contact sheet of this item that are still where an earlier `deliver` put them in `entrega/` (`<beat folder>/<file>`), because a file that the person changed stopped the cleaning there. `sha256` is what `deliver` left under that name, and `method` how the clip was linked: the next `deliver` takes the file away while it is still that one. Absent when there is none. `path` and `method` of the item are `null` when these are all that is left of it.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "sha256": { "type": ["string", "null"] },
+              "method": { "enum": ["hardlink", "symlink", "copy", "planned", null] }
+            }
+          }
         }
       }
     },

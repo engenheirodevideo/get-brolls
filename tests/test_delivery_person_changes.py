@@ -10,18 +10,15 @@ import os
 import shutil
 import unittest
 from pathlib import Path
-from unittest.mock import patch
 
 import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
-from _cli import run_cli
 from _delivery_modes import COPY, HARDLINK, MODES, SYMLINK, delivery_mode
 from _portable import unlink_frozen
-from _posix import POSIX_OS
 from _symlink import needs_symlink
 from test_delivery_right_file import DeliveryCase, clip
 from test_delivery_safety import SUGGESTS_DELETING
 
-from getbrolls import delivery, delivery_render, delivery_sweep, status_report
+from getbrolls import delivery, delivery_render
 from getbrolls.commands import mark_rejected
 from getbrolls.ledger import Ledger, digest
 from getbrolls.models import id_stem
@@ -129,13 +126,13 @@ class PersonCase(DeliveryCase):
         self.assertIn("Main stage", text)
         brief.write_text(text.replace("Main stage", "Small stage"), encoding="utf-8")
 
-    def retire(self):
+    def retire(self, target="Main stage"):
         """The beat leaves the script: BRIEF.md keeps its id, and says so."""
         brief = self.tmp / "BRIEF.md"
         text = brief.read_text(encoding="utf-8")
-        self.assertIn('"target": "Main stage"', text)
+        self.assertIn(f'"target": "{target}"', text)
         brief.write_text(
-            text.replace('"target": "Main stage"', '"target": "Main stage", "retired": true'), encoding="utf-8"
+            text.replace(f'"target": "{target}"', f'"target": "{target}", "retired": true'), encoding="utf-8"
         )
         script = '---\ntype: roteiro\ngenero: reels\ntema: "t"\n---\n'
         (self.tmp / "ROTEIRO.md").write_text(script, encoding="utf-8")
@@ -232,8 +229,9 @@ class ContactSheetTests(PersonCase):
                 preview.chmod(0o644)
                 self.assertIn("Could not", message)
                 self.assertIn("contact", message)
-                self.assertEqual(before, self.item("a")["delivery"])
+                self.assertEqual({**before, "stopped": True}, self.item("a")["delivery"])
                 delivery.build_delivery(self.tmp)
+                self.assertEqual(before, self.item("a")["delivery"])
                 self.assertEqual(self.expected("a", "b"), self.left_behind())
 
 
@@ -503,344 +501,6 @@ class LastCopyTests(PersonCase):
                 self.after(change)
                 self.assertNotRegex(self.all_refused(), SUGGESTS_DELETING)
                 self.assertNotRegex(self.index().partition("## Conflicts")[2], SUGGESTS_DELETING)
-
-
-class WhatStaysOfAnotherRunTests(PersonCase):
-    def test_nothing_of_the_old_folder_stays_after_the_way_out_of_a_conflict(self):
-        for what in ("edited", "a link"):
-            for world in self.each("a", "b", change=("other beat", "rejected")):
-                with world as (_mode, change), self.subTest(what=what):
-                    old = self.folder()
-                    media = self.put("", b"edit of the person")
-                    if what == "a link":
-                        media.unlink()
-                        media.symlink_to(self.tmp / "mine.mp4")
-                    self.after(change)
-                    self.assertIn(media.name, self.all_refused())
-                    media.rename(self.tmp / "kept by the person")
-                    self.assertEqual([], delivery.build_delivery(self.tmp)["kept"])
-                    self.assertEqual(change == "rejected", old.exists())
-                    self.assertEqual(1 if change == "rejected" else 2, len(list(self.folder().glob("ORIGEM*.md"))))
-
-    def test_a_text_or_a_sheet_that_could_not_be_deleted_goes_in_the_next_run(self):
-        remove = delivery_sweep.thaw_unlink
-        for world in self.each("a", "b", name=("ORIGEM.md", "contact-sheet.jpg")):
-            with world as (_mode, name):
-                old = self.folder()
-                self.move_to_other_beat()
-
-                def refuse(path, name=name):
-                    if path.name == name:
-                        raise PermissionError(13, "open in another program", str(path))
-                    remove(path)
-
-                with patch.object(delivery_sweep, "thaw_unlink", refuse):
-                    delivery.build_delivery(self.tmp)
-                self.assertIn(name, [path.name for path in old.iterdir()])
-                delivery.build_delivery(self.tmp)
-                self.assertFalse(old.exists())
-
-    def test_a_folder_in_the_place_of_a_file_is_named_and_the_rest_goes_in(self):
-        for world in self.each("a", "b", name=("", "contact-sheet.jpg", ".part", "contact-sheet.jpg.part")):
-            with world as (_mode, name):
-                path = self.path(name.removesuffix(".part"))
-                self.take_away(path)
-                path = path.with_name(path.name + ".part") if name.endswith(".part") else path
-                path.mkdir()
-                (path / "mine.txt").write_text("mine", encoding="utf-8")
-                self.new_cut("b")
-                self.assertIn(f"{path.name} is a folder", self.all_refused())
-                self.assertEqual(b"new cut of b", self.path("-2").read_bytes())
-                path.rename(self.tmp / "kept by the person")
-                delivery.build_delivery(self.tmp)
-                self.assertEqual(b"content of clips/a.mp4", self.path("").read_bytes())
-
-    def test_what_is_in_the_place_of_an_unfinished_text_is_named(self):
-        """`deliver` writes a text under `<name>.tmp` first: through a link, it would write over the file behind it."""
-        places = [(name, what) for name in ("README.md", "ORIGEM.md") for what in ("folder", "link")]
-        for world in self.each("a", "b", modes=(HARDLINK,), place=places):
-            with world as (_mode, (name, what)):
-                unfinished = (self.tmp / "entrega" if name == "README.md" else self.folder()) / f"{name}.tmp"
-                other, mine = self.path("-2"), self.tmp / "mine.txt"
-                mine.write_text("mine", encoding="utf-8")
-                if what == "folder":
-                    unfinished.mkdir()
-                    mine = mine.rename(unfinished / "mine.txt")
-                else:
-                    try:
-                        unfinished.symlink_to(mine)
-                    except OSError:
-                        self.skipTest("this system gives no symbolic links")
-                self.new_cut("b")
-                self.assertIn(f"{unfinished.name} is a {what}", self.all_refused())
-                self.assertEqual("mine", mine.read_text(encoding="utf-8"))
-                self.assertEqual(b"new cut of b", other.read_bytes())
-                self.assertIsNotNone(self.item("a")["delivery"]["method"])
-                unfinished.rename(self.tmp / "kept by the person")
-                delivery.build_delivery(self.tmp)
-
-    def test_a_folder_in_the_place_of_the_earlier_file_gets_another_name(self):
-        """`<name>.old.part` is where the earlier file waits while the new one goes in."""
-        for world in self.each("a", "b", name=("", "contact-sheet.jpg", "ORIGEM.md")):
-            with world as (_mode, name):
-                path = self.path(name)
-                old = path.with_name(f"{path.name}.old.part")
-                old.mkdir()
-                (old / "mine.txt").write_text("mine", encoding="utf-8")
-                self.new_cut("a")
-                self.new_preview("a")
-                self.assertNotIn("conflicts", delivery.build_delivery(self.tmp, dry_run=True))
-                for _ in range(2):
-                    delivery.build_delivery(self.tmp)
-                self.assertEqual(b"new cut of a", self.path("").read_bytes())
-                self.assertEqual(1, len(list(self.folder().glob("*/mine.txt"))))
-
-    def test_a_folder_in_the_way_of_the_copies_that_were_asked_for_later_is_named(self):
-        for world in self.each("a", "b", modes=(HARDLINK,), name=("", "contact-sheet.jpg")):
-            with world as (_mode, name):
-                self.link_the_sheets(HARDLINK)
-                path = self.path(name)
-                part = path.with_name(path.name + ".part")
-                part.mkdir()
-                if not name:
-                    delivery.build_delivery(self.tmp)  # nothing to write there
-                with patch.dict(os.environ, {"GB_DELIVERY_COPY": "1"}):
-                    self.assertIn(f"{part.name} is a folder", self.all_refused())
-                    part.rmdir()
-                    delivery.build_delivery(self.tmp)
-                    self.assertEqual(1, path.stat().st_nlink)
-
-    @unittest.skipUnless(hasattr(os, "mkfifo"), "this system has no named pipes")
-    def test_a_pipe_in_the_place_of_a_file_never_holds_deliver(self):
-        for world in self.each("a", "b", name=("", "contact-sheet.jpg", "ORIGEM.md", "05-favorites/ORIGEM.md")):
-            with world as (_mode, name):
-                path = self.path("") if not name else self.folder() / name
-                if "/" in name:
-                    path = self.tmp / "entrega" / name
-                    path.parent.mkdir()
-                else:
-                    self.take_away(path)
-                POSIX_OS.mkfifo(path)
-                self.new_cut("b")
-                if "ORIGEM" in name:
-                    delivery.build_delivery(self.tmp, dry_run=True)
-                    delivery.build_delivery(self.tmp)
-                else:
-                    self.assertIn(f"{path.name} is a pipe", self.all_refused())
-                self.assertEqual(1, sum(found.is_fifo() for found in (self.tmp / "entrega").rglob("*")))
-
-    def test_a_text_too_long_to_be_from_deliver_is_not_read(self):
-        with contextlib.ExitStack() as stack:
-            stack.enter_context(next(iter(self.each("a", modes=(HARDLINK,)))))
-            origin = self.path("ORIGEM.md")
-            self.assertTrue(delivery_render.untouched(origin, delivery_render.ORIGIN_TYPE))
-            stack.enter_context(patch.object(delivery_render, "_LONGEST_TEXT", 10))
-            stack.enter_context(patch.object(Path, "read_text", side_effect=AssertionError("it was read")))
-            self.assertFalse(delivery_render.untouched(origin, delivery_render.ORIGIN_TYPE))
-            self.assertIsNone(delivery_render.media_named(origin))
-
-    def test_the_old_folder_goes_away_also_without_the_texts_of_deliver(self):
-        """The person took away or changed the `ORIGEM.md`: the record still says who made the folder."""
-        for text in ("gone", "with notes"):
-            for world in self.each("a", "b", name=("", "contact-sheet.jpg")):
-                with world as (_mode, name), self.subTest(text=text):
-                    old, origins = self.folder(), sorted(self.folder().glob("ORIGEM*.md"))
-                    for origin in origins:
-                        if text == "gone":
-                            origin.unlink()
-                        else:
-                            origin.write_text(origin.read_text(encoding="utf-8") + "\nMine.\n", encoding="utf-8")
-                    path = self.put(name, b"edit of the person")
-                    self.move_to_other_beat()
-                    self.assertIn(path.name, self.all_refused())
-                    self.assertEqual([old.name], self.item("a")["delivery"]["old_folders"])
-                    path.rename(self.tmp / "kept by the person")
-                    delivery.build_delivery(self.tmp)
-                    left = [] if text == "gone" else [origin.name for origin in origins]
-                    self.assertEqual(left, sorted(found.name for found in old.iterdir()) if old.exists() else [])
-                    for origin in origins if left else ():
-                        origin.unlink()
-                    delivery.build_delivery(self.tmp)
-                    self.assertFalse(old.exists())
-                    self.assertEqual([None, None], [self.item(n)["delivery"].get("old_folders") for n in "ab"])
-
-    def test_the_folder_of_a_retired_beat_goes_away_after_the_way_out(self):
-        """The script leaves the beat out, and the person had notes on a sheet and no `ORIGEM.md` in its folder."""
-        for world in self.each("a", "b"):
-            with world:
-                old = self.folder()
-                for origin in old.glob("ORIGEM*.md"):
-                    origin.unlink()
-                sheet = self.put("contact-sheet.jpg", b"notes of the person")
-                self.retire()
-                self.assertIn(sheet.name, self.all_refused())
-                self.assertIsNone(self.item("a")["delivery"]["method"])
-                with patch.dict(status_report.STAGE_TESTS, pending=lambda _c: True):
-                    said = status_report._delivery_next(Ledger(self.tmp, recover=False), None)
-                self.assertNotIn("The delivery is ready", str(said))
-                sheet.rename(self.tmp / "kept by the person")
-                delivery.build_delivery(self.tmp)
-                self.assertFalse(old.exists())
-                self.assertEqual([None, None], [self.item(name).get("delivery") for name in "ab"])
-
-    def test_a_record_that_names_other_folders_opens_none(self):
-        for world in self.each(
-            "a", "b", modes=(COPY,), value=("../brolls", ["../brolls", ".", "", 7, "mine"], {"a": 1})
-        ):
-            with world as (_mode, value):
-                mine = self.tmp / "entrega" / "mine" / "mine.mp4"
-                mine.parent.mkdir()
-                shutil.copy2(self.tmp / "brolls" / clip("a"), mine)
-                self.change("a", lambda c, value=value: c["delivery"].update(old_folders=value))
-                delivery.build_delivery(self.tmp)
-                self.assertTrue(mine.exists() and (self.tmp / "brolls" / clip("a")).exists())
-                self.assertNotIn("old_folders", self.item("a")["delivery"])
-
-    def test_a_folder_that_only_a_run_cut_short_made_is_taken_away(self):
-        original, sheet = clip("a"), "contact-sheet.jpg.part"
-        for world in self.each("a", "b", modes=(HARDLINK,), left=("hardlink", "copy cut short", "text cut short")):
-            with world as (_mode, left):
-                folder = self.tmp / "entrega" / "07-gone"
-                folder.mkdir()
-                if left == "hardlink":
-                    (folder / "07-gone.mp4").hardlink_to(self.tmp / "brolls" / original)
-                elif left == "copy cut short":
-                    (folder / "07-gone.mp4.part").write_bytes((self.tmp / "brolls" / original).read_bytes()[:5])
-                else:
-                    (folder / "ORIGEM.md.tmp").write_text("---", encoding="utf-8")
-                (folder / sheet).write_bytes(b"half")
-                delivery.build_delivery(self.tmp)
-                self.assertFalse(folder.exists())
-
-    def test_a_link_that_a_run_cut_short_made_on_another_disk_gives_way(self):
-        """Delivered by hardlink; `fetch` brought a new cut, and `deliver` on a disk with symbolic links was killed."""
-        for world in self.each("a", "b", modes=(COPY, HARDLINK)):
-            with world as (mode, _case):
-                self.new_cut("a")
-                self.change("a", lambda c, mode=mode: c["delivery"].update(method=None, last_method=mode))
-                media = self.path("")
-                self.take_away(media)
-                try:
-                    media.symlink_to(self.tmp / "brolls" / self.item("a")["output"]["path"])
-                except OSError:
-                    self.skipTest("this system gives no symbolic links")
-                with delivery_mode(SYMLINK):
-                    self.assertNotIn("conflicts", delivery.build_delivery(self.tmp, dry_run=True))
-                    delivery.build_delivery(self.tmp)
-                self.assertEqual(COPY if mode == COPY else SYMLINK, self.item("a")["delivery"]["method"])
-
-    def test_what_a_killed_run_left_goes_in_the_next_one(self):
-        for world in self.each("a", "b"):
-            with world:
-                old = self.folder()
-                (old / "ORIGEM-2.md").rename(old / "ORIGEM-2.md.tmp")
-                work = self.tmp / "brolls" / ".getbrolls-work-0a1b2c"
-                work.mkdir()
-                (work / "manifest.json").write_bytes(b" ")
-                self.move_to_other_beat()
-                run_cli("deliver", "--dry-run", project=self.tmp)
-                self.assertTrue(work.exists() and old.exists())
-                run_cli("deliver", project=self.tmp)
-                self.assertFalse(work.exists() or old.exists())
-
-    def test_a_clip_that_the_person_copied_into_a_folder_of_theirs_is_theirs(self):
-        for world in self.each("a", "b", change=("nothing", "other beat")):
-            with world as (_mode, change):
-                folder, root = self.folder(), self.tmp / "entrega"
-                mine = root / "05-favorites" / "05-favorites.mp4"
-                mine.parent.mkdir()
-                shutil.copy2(self.tmp / "brolls" / clip("a"), mine)
-                copy = root / "06-backup"
-                shutil.copytree(folder, copy)
-                (copy / f"{folder.name}.mp4").rename(copy / "06-backup.mp4")
-                before = sorted(path for path in root.rglob("*") if folder not in (path, path.parent))
-                self.after(change)
-                kept = delivery.build_delivery(self.tmp)["kept"]
-                self.assertIn("05-favorites/05-favorites.mp4", kept)
-                self.assertEqual([], [path for path in before if not path.exists()])
-
-    def test_a_download_in_a_folder_of_the_person_is_theirs(self):
-        for world in self.each("a", "b", data=(b"a download", b"")):
-            with world as (_mode, data):
-                in_the_beat = self.path("-9").with_suffix(".mp4.part")
-                in_the_beat.write_bytes(b"a download")
-                mine = self.tmp / "entrega" / "05-favorites"
-                mine.mkdir()
-                shutil.copy2(self.tmp / "brolls" / clip("a"), mine / "05-favorites.mp4")
-                (mine / "05-favorites-2.mp4.part").write_bytes(data)
-                for _ in range(2):
-                    self.assertEqual([], delivery.build_delivery(self.tmp)["removed"])
-                self.assertEqual(2, len(list(mine.iterdir())))
-                self.assertTrue(in_the_beat.exists())
-
-    def test_a_backup_with_part_of_the_folder_is_theirs_whatever_its_name(self):
-        """A copy named like the second clip of the folder, a copy with every name changed, one with no text."""
-        for how in ("only the second clip", "hardlinks", "renamed", "renamed without the texts"):
-            for world in self.each("a", "b", change=("nothing", "other beat", "rejected")):
-                with world as (mode, change), self.subTest(how=how):
-                    folder = self.folder()
-                    copy = folder.with_name("06-backup" if "renamed" in how else f"{folder.name}-2")
-                    link = os.link if how == "hardlinks" and mode == HARDLINK else shutil.copy2
-                    shutil.copytree(folder, copy, symlinks=True, copy_function=link)
-                    if how == "only the second clip":
-                        for name in (f"{folder.name}.mp4", "ORIGEM.md", "contact-sheet.jpg"):
-                            self.take_away(copy / name)
-                    for path in list(copy.iterdir()) if "renamed" in how else ():
-                        text = "" if path.suffix != ".md" else path.read_text(encoding="utf-8")
-                        if text and how == "renamed":
-                            path.write_text(text.replace(folder.name, copy.name), encoding="utf-8")
-                        elif text:
-                            path.unlink()
-                        elif path.name.startswith(folder.name):
-                            path.rename(copy / path.name.replace(folder.name, copy.name))
-                    before = sorted(path.name for path in copy.iterdir())
-                    self.after(change)
-                    for _ in range(2):
-                        delivery.build_delivery(self.tmp)
-                        self.assertEqual(before, sorted(path.name for path in copy.iterdir()))
-
-    def test_the_file_put_aside_by_a_run_that_was_killed_is_taken_away(self):
-        for world in self.each("a", "b", change=("nothing", "new cut", "rejected")):
-            with world as (_mode, change):
-                self.after(change)
-                media = self.path("")
-                aside = media.with_name(media.name + ".old.part")
-                media.rename(aside)
-                delivery.build_delivery(self.tmp)
-                self.assertFalse(os.path.lexists(aside))
-                titles = sorted(title for _media, _sheet, title in self.left_behind().values())
-                self.assertEqual(["Title b"] if change == "rejected" else ["Title a", "Title b"], titles)
-
-    def test_a_beat_folder_that_the_person_duplicated_is_theirs(self):
-        for world in self.each("a", "b", change=("nothing", "other beat", "new cut", "rejected")):
-            with world as (_mode, change):
-                folder = self.folder()
-                copy = folder.with_name(folder.name + "-backup")
-                shutil.copytree(folder, copy, symlinks=True)
-                before = sorted(path.name for path in copy.iterdir())
-                self.after(change)
-                for _ in range(2):
-                    delivery.build_delivery(self.tmp)
-                    self.assertEqual(before, sorted(path.name for path in copy.iterdir()))
-
-    def test_the_edit_that_fetch_put_aside_gives_way_only_where_it_was_made(self):
-        """Edited through the hardlink, it is one file with two names. Copied over the delivery, it is a choice."""
-        for world in self.each("a", "b", modes=(HARDLINK, COPY)):
-            with world as (mode, _case):
-                media, original = self.path(""), self.tmp / "brolls" / clip("a")
-                aside = original.with_name("a-changed.mp4")
-                if mode == HARDLINK:
-                    media.chmod(0o644)
-                    media.write_bytes(b"edit of the person")
-                    original.rename(aside)
-                    original.write_bytes(b"content of clips/a.mp4")
-                    delivery.build_delivery(self.tmp)
-                    self.assertEqual(b"content of clips/a.mp4", media.read_bytes())
-                aside.unlink(missing_ok=True)
-                aside.write_bytes(b"edit of the person")
-                self.put("", b"edit of the person")
-                self.assertIn(media.name, self.all_refused())
-                self.assertEqual(b"edit of the person", media.read_bytes())
 
 
 class RecordTests(PersonCase):

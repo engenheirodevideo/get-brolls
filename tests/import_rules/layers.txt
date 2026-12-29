@@ -60,6 +60,7 @@ sdk.files 2
 sdk.safe_copy 2
 install_report 2
 delivery_files 2
+delivery_record 2
 delivery_render 2
 delivery_slot 2
 serve_port 2
@@ -172,6 +173,7 @@ __main__ 8
 summaries 7
 status_report 7
 shot_source 7
+delivery_state 7
 brief_report 7
 candidate_commands 7
 fetch_commands 7

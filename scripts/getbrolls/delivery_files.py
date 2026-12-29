@@ -162,28 +162,25 @@ def _single_name(path):
 
 
 def _copy_whole(src, dest, editable=True, linked=None):
-    """Copy `src` to `dest` through a `<dest>.part` next to it; only the whole file gets the name.
+    """Copy `src` to `dest` through an unfinished file next to it; only the whole one gets the name.
 
     A copy cut off halfway (Ctrl+C, full disk) used to leave a truncated file under the
     final name, and the next run took it for the person's edit. Any failure
-    deletes the `.part`; a leftover of a killed run goes away before the new copy.
+    deletes the unfinished file, whose name is new each time; the sweep takes the one of a killed run away.
     `editable=False` (`export`) keeps the mode that `copy2` brought. `linked` is the clip
     that `dest` is still a hardlink of: the `.part` takes its place (`_take_name`).
     """
     dest = Path(dest)
-    part = _part(dest)
-    # lenient(2): leftover .part of a killed run; if its folder is locked, copy2 below raises the EACCES
-    if part.is_symlink() or part.exists():
-        delivery_sweep.thaw_unlink(part)
+    part = delivery_sweep.unfinished(dest, delivery_sweep.PART_SUFFIX)
     try:
-        effects.copy_file(src, part, metadata=True)
+        effects.copy_file(src, part, metadata=True, target=dest)
         if editable:
             _writable(part, shown=dest)
         _take_name(part, dest, linked)
     except BaseException:
         with contextlib.suppress(OSError):
-            # lenient(2): cleanup of our own .part; must not mask the copy error
-            if part.is_symlink() or part.exists():
+            # lenient: cleanup of our own unfinished file; must not mask the copy error
+            if part.exists():
                 delivery_sweep.thaw_unlink(part)
         raise
 
@@ -310,7 +307,7 @@ class LinkInPlaceError(EditedError):
 
 
 class FolderInPlaceError(ValueError):
-    """A folder (or a pipe, or a link) has the name of a file that `deliver` writes: it never takes that away."""
+    """A folder (or a pipe) has the name of a file that `deliver` writes: it never takes that away."""
 
     kind = "file_is_folder"
 
@@ -330,39 +327,6 @@ def _refuse_folder(path):
         raise FolderInPlaceError(path, "a folder")
     if strict_exists(path) and not strict_is_file(path):
         raise FolderInPlaceError(path, "a pipe or a device, not a file")
-
-
-def _part(dest):
-    """The unfinished file through which a copy gets to `dest`; a folder with that name is the person's."""
-    part = dest.with_name(dest.name + ".part")
-    _refuse_folder(part)
-    return part
-
-
-def in_the_way(target):
-    """The error for what the person has in the place of the unfinished file of the text `target`; None when it is free.
-
-    Writing through a link would write over the file behind it.
-    """
-    unfinished = target.with_name(target.name + delivery_sweep.TEXT_SUFFIX)
-    # lenient: link test; what is behind the link is of no matter
-    if unfinished.is_symlink():
-        return FolderInPlaceError(unfinished, "a link")
-    try:
-        _refuse_folder(unfinished)
-    except FolderInPlaceError as exc:
-        return exc
-    return None
-
-
-def refuse_part_folder(src, dest, there, forced):
-    """Refuse a folder in the place of the unfinished file of `dest`, when `deliver` is going to write `dest`.
-
-    Always, and not only when the disk ends up needing a copy: nothing but writing says that. When `src` is already
-    `there`, only a copy that was asked for (`forced`) replaces a hardlink of it.
-    """
-    if not there or (forced and _compared(_same_file, dest, src)):
-        _part(dest)
 
 
 def refuse_if_edited(src, dest):

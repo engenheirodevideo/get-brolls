@@ -853,7 +853,7 @@
    "id": "op-lines-in-log",
    "list": "addition",
    "accepted_at": "2026-12-28",
-   "differences_sha256": "f05de19606a5a759013c541b1028efbb438bfea44397cf21f5163408162a6c7a",
+   "differences_sha256": "59034fc39c5b936f961fe1c16411f22de18dd3f9b2b7d0f85aa28ed20e56a561",
    "match": [
     {
      "case": [

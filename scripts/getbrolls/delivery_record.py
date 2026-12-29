@@ -1,0 +1,161 @@
+"""`entrega/`: which files the record of an item (`c["delivery"]`) speaks of, at their place and where they were before.
+
+The record names the place of the last delivery. When a beat gets another name, or a clip another number, the sweep
+takes the files of the earlier place away, and a file that the person changed stops it: the message names that file, and
+the others of the same clip stay with it. `old_files` keeps the media and the contact sheet that are still there, each
+with the sha256 that `deliver` left and the way it was made. So the next runs still know which files are of `deliver`,
+and which one is changed, whatever happens to the shot, to its `ORIGEM.md` or to the preview in the meantime. Never the
+folder as a whole: another file that the person puts there is theirs.
+"""
+
+import stat
+from pathlib import PurePath
+
+from ._paths import strict_is_dir
+from .delivery_sweep import DELIVERY_DIR, delivered_name, is_origin, is_sheet, slot_of
+
+OLD_FILES = "old_files"
+STOPPED = "stopped"
+SHEET = "contact-sheet"
+
+
+def _text(value):
+    return value if isinstance(value, str) else None
+
+
+def delivered_slot(c):
+    """(beat folder, `-N`) where the record of `c` says that it was delivered, or `None`."""
+    rel = delivered_name(c)
+    return slot_of(rel) if rel else None
+
+
+def old_files(c):
+    """`{<beat folder>/<file>: {"sha256", "method"}}` of what `deliver` left for `c` where it was before.
+
+    Only names that `deliver` writes count: the manifest may have been edited by hand, or come from another person.
+    """
+    record = c.get("delivery")
+    old = record.get(OLD_FILES) if isinstance(record, dict) else None
+    if not isinstance(old, dict):
+        return {}
+    return {
+        rel: {key: _text(said.get(key)) for key in ("sha256", "method")}
+        for rel, said in old.items()
+        if isinstance(rel, str) and isinstance(said, dict) and slot_of(rel) and not is_origin(rel)
+    }
+
+
+def slot_files(root, slot):
+    """Paths (relative to `entrega/`) of the generated files that are in this slot now."""
+    folder = root / slot[0]
+    # lenient: link test after strict_is_dir on the same line
+    if not strict_is_dir(folder) or folder.is_symlink():
+        return set()
+    found = (f"{slot[0]}/{path.name}" for path in folder.iterdir())
+    return {rel for rel in found if slot_of(rel) == slot}
+
+
+def delivered_sheet(root, c):
+    """The contact sheet that the record of `c` says that `deliver` left in `entrega/` (relative to it), or `None`.
+
+    The record has no name for it. It is the one of the preview, unless the preview has another extension since then.
+    """
+    slot = delivered_slot(c)
+    if not slot or not c["delivery"].get("sheet_sha256"):
+        return None
+    suffix = PurePath(str((c.get("preview") or {}).get("contact_sheet_path") or "")).suffix or ".jpg"
+    name = f"{slot[0]}/{SHEET}{slot[1]}{suffix}"
+    try:
+        there = sorted(rel for rel in slot_files(root, slot) if is_sheet(rel))
+    except OSError:
+        return name  # a folder that cannot be read now says nothing else, and the sweep reports it
+    return name if name in there or not there else there[0]
+
+
+def files_left(root, c):
+    """`old_files` of `c`, and the media and the contact sheet at the place that its record names."""
+    if not delivered_slot(c):
+        return old_files(c)
+    record, sheet = c["delivery"], delivered_sheet(root, c)
+    method = record.get("method") or record.get("last_method")
+    left = {delivered_name(c): {"sha256": record.get("sha256"), "method": method}}
+    if sheet:
+        left[sheet] = {"sha256": record["sheet_sha256"], "method": method}
+    return {**old_files(c), **left}
+
+
+def still_there(root, rel):
+    """Is there still a file (or a link) with this name, in a folder that is no link? One that nobody can see counts."""
+    path = root / rel
+    try:
+        return not stat.S_ISLNK(path.parent.lstat().st_mode) and not stat.S_ISDIR(path.lstat().st_mode)
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+    # lenient: a file that cannot be seen now is still on record, for when its folder can be read again
+    except OSError:
+        return True
+
+
+def record_delivery(entry):
+    """Write what was delivered into `c["delivery"]`. Returns whether the record changed.
+
+    `sha256` is the one of the clip that was delivered: another one in `output` means that the file in `entrega/` is
+    not the current cut. A record of an earlier version has none.
+    """
+    c = entry.c
+    # `settle` says what becomes of these two at the end of the run.
+    kept = {key: value for key, value in (c.get("delivery") or {}).items() if key in (OLD_FILES, STOPPED)}
+    record = {"path": f"{DELIVERY_DIR}/{entry.media}", "method": entry.method, **kept}
+    if c["output"].get("sha256"):
+        record["sha256"] = c["output"]["sha256"]
+    if entry.sheet_sha:
+        # What proves, in the next run, that the sheet in `entrega/` is still the one we delivered.
+        record["sheet_sha256"] = entry.sheet_sha
+    changed = c.get("delivery") != record
+    c["delivery"] = record
+    return changed
+
+
+def settle(ctx, acc):
+    """Make each record say where the files of its item are after the sweep. Returns the items whose record changed.
+
+    `stopped` marks an item whose files wait for the person: something was in the way of them, or the clip is out of
+    the plan (rejected, no longer verified, of a beat that left the script) and stayed there because it was changed.
+    `status` then asks for `deliver`, and names the file. An item out of the plan whose media is not in `entrega/`, or
+    whose name went to another clip, has no place any more: with a record of a file that does not exist, the flow
+    would never offer `deliver` for it again. What stayed in any other place goes into `old_files`.
+    """
+    changed = []
+    for c in ctx.ledger.data["items"]:
+        if not c.get("delivery"):
+            continue
+        left = {
+            rel: said
+            for rel, said in sorted(ctx.left_before[c["id"]].items())
+            if rel not in acc["placed"] and still_there(ctx.root, rel)
+        }
+        new = _settled(c, left, acc)
+        if new != c["delivery"]:
+            changed.append(c)
+            if new:
+                c["delivery"] = new
+            else:
+                del c["delivery"]
+    return changed
+
+
+def _settled(c, left, acc):
+    """The record of `c` when these files were `left` where they were; `None` when it has nothing more to say."""
+    name, here, planned = delivered_name(c), delivered_slot(c), c["id"] in acc["planned"]
+    lost = name is None or (name in acc["placed"] and acc["placed"][name] != c["id"])
+    lost = lost or (not planned and name not in left)
+    old = {rel: said for rel, said in left.items() if lost or slot_of(rel) != here}
+    if lost and not old:
+        return None
+    kept = {key: value for key, value in c["delivery"].items() if key not in (OLD_FILES, STOPPED)}
+    waits = c["id"] in acc["stopped"] or not (planned or lost)
+    return {
+        **({"path": None, "method": None} if lost else kept),
+        **({STOPPED: True} if waits else {}),
+        **({OLD_FILES: old} if old else {}),
+    }

@@ -10,6 +10,7 @@ import os
 from . import delivery_slot, labels, logs
 from ._paths import strict_exists
 from .delivery_files import beat_dir_name, slug
+from .delivery_record import SHEET
 from .delivery_render import inert, plugin_label
 from .models import approval_in_force, shown_title
 
@@ -18,7 +19,6 @@ log = logs.get("delivery")
 # Where the collected clips that no beat claimed go.
 NO_BEAT = "00-sem-beat"
 ORIGIN = "ORIGEM.md"
-SHEET = "contact-sheet"
 
 
 def brief_beats(project, rules=None):

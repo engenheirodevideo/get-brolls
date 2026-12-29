@@ -447,6 +447,119 @@ class AnOriginalThatChanged(ShotsCase):
         self.assert_step("preview", "local:first", self.do())
 
 
+class TheFileThatThePreviewNeeds(ShotsCase):
+    """`preview` is the step only while it can work: it refuses a file that is gone or has another content."""
+
+    def setUp(self):
+        super().setUp()
+        self.past_the_brief()
+
+    def draft(self, name, file="mine.mp4", shot=None):
+        c, path = self.shot(name, kind="video", duration_s=9.0), self.root / file
+        path.write_text(name, encoding="utf-8")
+        c.update(local_path=str(path), local_sha256=digest(path), shot=shot)
+        return c, path
+
+    def assert_asked(self, *texts):
+        do = self.do()
+        self.assertEqual(("draft-stopped", None, True), (do["step"], do["command"], do["blocking_human"]), do)
+        for text in texts:
+            self.assertIn(text, do["for_human"])
+        self.assertNotIn("you approved", do["for_human"])
+        return do
+
+    def test_a_draft_whose_file_is_gone_is_a_question(self):
+        _c, file = self.draft("mine")
+        file.unlink()
+        self.assert_asked("I cannot show you a shot yet", "`mine.mp4` is no longer where it was", "Where is the file")
+        file.write_text("mine", encoding="utf-8")
+        self.assert_step("preview", "local:mine", self.do())
+
+    def test_a_file_with_a_content_that_nobody_recorded_is_a_question(self):
+        """Two drafts of one file: neither of them can be shown, and the command would be refused every time."""
+        _c, file = self.draft("first")
+        self.draft("second")
+        file.write_text("third", encoding="utf-8")
+        for size in (shot_source.READ_AT_MOST, 1):
+            with patch.object(shot_source, "READ_AT_MOST", size):
+                self.assert_asked("2 shots", "changed on your computer after I recorded it", "record the new version")
+        self.draft("third")
+        self.assert_step("preview", "local:third", self.do())
+
+    def test_an_older_draft_that_nobody_saw_is_not_taken_as_rejected(self):
+        """The new version is out: the first one still waits for an answer, and the project has a candidate."""
+        first, _file = self.draft("first")
+        second, _file = self.draft("second")
+        second["source_url"] = "https://blocked.example/a"
+        do = self.do(blocked_domains=["blocked.example"])
+        self.assertEqual("draft-stopped", do["step"], do)
+        mark_rejected(second, "no")
+        self.assert_asked("another version now, which is already another shot here", "put that file back")
+        mark_rejected(first, "no")
+        self.assertEqual("search", self.do()["step"])
+
+    def test_the_version_of_another_beat_does_not_stand_for_the_draft(self):
+        """One file was recorded for two beats, and it has the version of the second one, which is finished."""
+        write_brief(self.root, VALID)
+        self.draft("first", shot="opening")
+        done, _file = self.draft("second", shot="crowd-reaction")
+        finished = self.shot("done", "preview", "approved", "permitted", "verified", kind="video", duration_s=9.0)
+        finished.update({key: done[key] for key in ("local_path", "local_sha256", "shot")})
+        approve(finished, "reviewer")
+        self.ledger.data["items"].remove(done)
+        with patch.object(status_report, "_undelivered", return_value=[]):
+            self.assert_asked("“Title of first” (beat opening)", "another version now", "tell me to take it out")
+
+    def test_the_other_drafts_go_on_first(self):
+        _c, file = self.draft("gone", "gone.mp4")
+        self.draft("mine")
+        file.unlink()
+        self.assert_step("preview", "local:mine", self.do())
+
+    def test_a_decision_goes_before_the_question(self):
+        _c, file = self.draft("gone")
+        file.unlink()
+        self.shot("ready", "preview")
+        self.assert_step("approve", "local:ready", self.do())
+
+    def test_a_download_that_changed_is_a_question_and_one_that_is_gone_is_not(self):
+        c = self.shot("far", provider="youtube", url="https://y.example/1", kind="video", duration_s=9.0)
+        c["media"]["inspected"] = True
+        copy = self.root / "far.mp4"
+        copy.write_text("far", encoding="utf-8")
+        c.update(local_path=str(copy), local_sha256=digest(copy))
+        self.assert_step("preview", "youtube:far", self.do())
+        copy.write_text("edited", encoding="utf-8")
+        self.assert_asked("the file that I had downloaded for it, `far.mp4`, was changed", "download it again")
+        copy.unlink()
+        self.assert_step("preview", "youtube:far", self.do())
+
+    def test_only_the_draft_of_a_beat_with_no_shot_is_asked_about_at_the_end(self):
+        write_brief(self.root, VALID)
+        self.shot("done", "preview", "approved", "permitted", "verified")["shot"] = "opening"
+        for name, beat in (("extra", "opening"), ("two", "crowd-reaction")):
+            _c, file = self.draft(name, f"{name}.mp4", beat)
+            file.unlink()
+        with patch.object(status_report, "_undelivered", return_value=[]):
+            said = self.assert_asked("`two.mp4` is no longer where it was")["for_human"]
+            self.assertNotIn("extra.mp4", said)
+            mark_rejected(self.ledger.get("local:two"), "no")
+            self.assertEqual("brief-search", self.do()["step"])
+
+    def test_the_draft_that_would_be_named_is_read_whatever_its_size(self):
+        """Also the one of a beat with no shot, when the drafts of another beat come before it."""
+        write_brief(self.root, VALID)
+        self.shot("done", "preview", "approved", "permitted", "verified")["shot"] = "opening"
+        self.draft("extra", "extra.mp4", "opening")
+        _c, file = self.draft("two", "two.mp4", "crowd-reaction")
+        file.write_text("edited", encoding="utf-8")
+        with (
+            patch.object(status_report, "_undelivered", return_value=[]),
+            patch.object(shot_source, "READ_AT_MOST", 1),
+        ):
+            self.assert_asked("`two.mp4` changed on your computer")
+
+
 class TheFileThatFetchNeeds(ShotsCase):
     """`fetch` is the step only while it can work: a file that is gone or edited becomes a question to the person."""
 

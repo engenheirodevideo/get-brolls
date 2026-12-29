@@ -1,14 +1,13 @@
 """State of the flow of a project: `status`, `deliver`, the state of the `brief` and what comes next."""
 
 import logging
-from pathlib import PurePath, PurePosixPath
+from pathlib import PurePath
 
-from . import _paths, json_read, labels, layout, logs
+from . import _paths, delivery_state, json_read, labels, layout, logs
 from .delivery_sweep import Pristine
 from .empty_searches import tried_searches
 from .guidance import next_action
-from .guidance_shots import same_video
-from .ledger import digest
+from .guidance_shots import DRAFT_REASONS, same_video
 from .models import approval_in_force, change_asked, shown_review, shown_title
 from .shot_source import clip_lost, limit_to_raise, read_sources
 from .summaries import (
@@ -497,7 +496,8 @@ def _delivery_next(ledger, rules):
     """
     items = ledger.data["items"]
     late = {c["id"] for c in _undelivered(ledger, _retired_shots(ledger.root.parent))}
-    delivered = sum(1 for c in items if (c.get("delivery") or {}).get("method") and c["id"] not in late)
+    records = {c["id"]: c.get("delivery") or {} for c in items if c["id"] not in late}
+    delivered = sum(1 for record in records.values() if record.get("method") and not record.get("stopped"))
     asked = sum(1 for c in items if change_asked(c))
     pending = sum(1 for c in items if STAGE_TESTS["pending"](c) and not change_asked(c))
     if delivered and (pending or asked):
@@ -552,9 +552,14 @@ def _stopped_shots(ledger, rules, lost):
         if blocked:
             reason = "rules" if _refused_by_rules(c, rules) else "view_only"
         if reason and reason != "copy_missing":
-            file = PurePath(c.get("local_path") or "").name
-            rows.append({"id": c["id"], "title": shown_title(c), "shot": c.get("shot"), "reason": reason, "file": file})
+            rows.append(_stopped_row(c, reason))
     return rows
+
+
+def _stopped_row(c, reason):
+    """What the question about a shot that stopped needs to say (`guidance_shots.stopped_texts`)."""
+    file = PurePath(c.get("local_path") or "").name
+    return {"id": c["id"], "title": shown_title(c), "shot": c.get("shot"), "reason": reason, "file": file}
 
 
 def _lost_copies(ledger, lost, stopped):
@@ -615,8 +620,13 @@ def _undelivered(ledger, retired=frozenset()):
         for c in ledger.data["items"]
         if STAGE_TESTS["verified"](c) and not (retired and c.get("shot") in retired) and not _lost_clip(project, c)
     ]
-    known = Pristine(_project_clips(project))
-    return [c for c in waiting if not _delivered_now(project, c, known)]
+    known = Pristine(delivery_state.project_clips(project))
+    return [c for c in waiting if not delivery_state.delivered_now(project, c, known)]
+
+
+def _left_out(ledger, retired):
+    """The shots that have nothing to do in `entrega/`: rejected, or of a beat that left the script."""
+    return [c for c in ledger.data["items"] if STAGE_TESTS["rejected"](c) or (retired and c.get("shot") in retired)]
 
 
 def _outdated(ledger, retired=frozenset()):
@@ -625,9 +635,8 @@ def _outdated(ledger, retired=frozenset()):
     Only while the file is still a clip of the project: one that the person edited stays there, whatever they decide.
     """
     project = ledger.root.parent
-    left = [c for c in ledger.data["items"] if STAGE_TESTS["rejected"](c) or (retired and c.get("shot") in retired)]
-    known = Pristine(_project_clips(project))
-    files = [_delivered_file(project, c.get("delivery") or {}) for c in left]
+    known = Pristine(delivery_state.project_clips(project))
+    files = [delivery_state.delivered_file(project, c.get("delivery") or {}) for c in _left_out(ledger, retired)]
     return sum(1 for path in files if path and _paths.strict_lexists(path) and known(path))
 
 
@@ -654,52 +663,10 @@ def _delivery_stopped(ledger, rules=None):
 def _delivery_state(ledger, retired, rules):
     """What `deliver` has to do, and what stops it; the folder is only looked at when there is something to do."""
     undelivered, outdated = len(_undelivered(ledger, retired)), _outdated(ledger, retired)
-    stopped = _delivery_stopped(ledger, rules) if undelivered or outdated else None
-    return {"undelivered": undelivered, "outdated": outdated, "delivery_stopped": stopped}
-
-
-def _project_clips(project):
-    """Every file of the clip folders, of any revision; the disk is read only when somebody asks for one."""
-    for root in layout.clip_roots(project):
-        if _paths.strict_is_dir(root):
-            yield from root.iterdir()
-
-
-def _delivered_now(project, c, known):
-    """Is the clip that this shot has now the one that its delivery record speaks of?
-
-    The record says so by itself when it holds the sha256 of the clip that went in. One of an earlier version has
-    only the path, so the file answers: a clip of an older range (`known`, the clips of the project) is not the
-    delivery. A file that is no clip of the project is the person's edit, and it stays as the delivery: `deliver`
-    never writes over it.
-    """
-    record, output = c.get("delivery") or {}, c["output"]
-    path = _delivered_file(project, record)
-    if path is None:
-        return False
-    bound = record.get("sha256")
-    try:
-        if not _paths.strict_is_file(path) or (bound and output.get("sha256") != bound):
-            return False
-        clip = layout.output_file(project, output["path"], sha256=output.get("sha256"))
-        if bound or path.samefile(clip) or digest(path) == output.get("sha256"):
-            return True
-        match = known.match(path)
-        return match is None or match[0] == clip
-    except (OSError, ValueError):
-        # What cannot be read proves nothing: the record stays as it is.
-        return True
-
-
-def _delivered_file(project, record):
-    """The media file of a delivery record; None without a finished one, or with a path outside `entrega/`."""
-    from .delivery import DELIVERY_DIR
-
-    path = record.get("path") if record.get("method") else None
-    if not isinstance(path, str) or "\\" in path:
-        return None
-    parts = PurePosixPath(path).parts
-    return project.joinpath(*parts) if parts[:1] == (DELIVERY_DIR,) and ".." not in parts else None
+    left = delivery_state.left_behind(ledger.root.parent, _left_out(ledger, retired), ledger.data["items"])
+    stopped = _delivery_stopped(ledger, rules) if undelivered or outdated or left else None
+    behind = sum(1 for path in left if stopped or delivery_state.can_be_taken(path))
+    return {"undelivered": undelivered, "outdated": outdated, "left_behind": behind, "delivery_stopped": stopped}
 
 
 def _retired_shots(project):
@@ -766,10 +733,26 @@ def _turn(project, c, rules):
     return "clip" if _lost_clip(project, c) else _next_step(c, rules)
 
 
-def _held_shots(ledger, rules):
+def _stopped_drafts(items, drafts, beats):
+    """The `drafts` ({id: reason}) that `preview` would refuse and that only the person can put in motion again.
+
+    With a shot approved, a draft of a beat that has its shot is no question for anybody (`beats`: the ones without).
+    """
+    chosen = any(approval_in_force(c) for c in items)
+    return [
+        _stopped_row(c, DRAFT_REASONS.get(drafts[c["id"]], drafts[c["id"]]))
+        for c in items
+        if c["id"] in drafts and (not chosen or c.get("shot") in beats)
+    ]
+
+
+def _held_shots(ledger, rules, brief):
     """`(ids, items, keys of the state)`: the approved shots that `fetch` cannot collect as they are, and the items
-    without the drafts that `preview` would refuse, because their file has another version now."""
-    items, sources = ledger.data["items"], read_sources(ledger, lambda c: _turn(ledger.root.parent, c, rules))
+    without the drafts that `preview` would refuse, because their file is gone or has another content now."""
+    items, project = ledger.data["items"], ledger.root.parent
+    beats, unseen = _beats_to_decide(items, brief, rules)
+    first = {c["id"] for c in unseen}
+    sources = read_sources(ledger, lambda c: "first preview" if c["id"] in first else _turn(project, c, rules))
     stopped = _stopped_shots(ledger, rules, sources.lost)
     copies = _lost_copies(ledger, sources.lost, stopped)
     held = {row["id"] for row in (*stopped, *copies)}
@@ -778,8 +761,9 @@ def _held_shots(ledger, rules):
         "stopped": stopped,
         "newer_version": _newer_version(items, rules, stopped, sources.now),
         "lost_copy": copies[0] if copies else None,
+        "stopped_drafts": _stopped_drafts(items, sources.drafts, beats),
     }
-    return held, [c for c in items if c["id"] not in sources.older], state
+    return held, [c for c in items if c["id"] not in sources.drafts], state
 
 
 def _drafts_state(drafts, rules, brief):
@@ -801,10 +785,10 @@ def _drafts_state(drafts, rules, brief):
 def _flow_state(ledger, rules, format_pending=0, brief=_UNSET, rules_error=None):
     """State that the `guidance` ladder reads: the same reading in status, brief and deliver."""
     items = ledger.data["items"]
-    held, current, held_state = _held_shots(ledger, rules)
+    brief_value = brief_state(ledger.root.parent, rules, items, ledger.data) if brief is _UNSET else brief
+    held, current, held_state = _held_shots(ledger, rules, brief_value)
     retired = _retired_shots(ledger.root.parent)
     requests = _requests_to_answer(items, retired, rules)
-    brief_value = brief_state(ledger.root.parent, rules, items, ledger.data) if brief is _UNSET else brief
     open_beats, unseen = _beats_to_decide(current, brief_value, rules)
     # What `inspect` and `preview` look at: the drafts of a beat that already has its shot come last.
     drafts = unseen or current

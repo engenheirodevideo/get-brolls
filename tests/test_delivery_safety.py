@@ -354,7 +354,9 @@ class MissingClip(unittest.TestCase):
                 self.assertIn("verify", message)
                 stored = {c["output"]["path"]: c for c in Ledger(tmp, recover=False).data["items"]}
                 missing = stored["clips/a.mp4"]
-                self.assertEqual(before[missing["id"]], missing.get("delivery"))
+                # The record stays, and says that this delivery waits for the person.
+                told = {**before[missing["id"]], "stopped": True} if delivered_before else None
+                self.assertEqual(told, missing.get("delivery"))
                 # The other item is still delivered as usual.
                 self.assertTrue((stored["clips/b.mp4"].get("delivery") or {}).get("method"))
                 index = (Path(tmp) / "entrega" / "README.md").read_text(encoding="utf-8")
@@ -580,7 +582,7 @@ class LeftoverPartFiles(unittest.TestCase):
             media = Path(tmp) / first["items"][0]["path"]
             planned = media.with_name(media.name + ".part")
             planned.write_bytes(media.read_bytes()[:4])
-            sheet_part = media.parent / "contact-sheet.jpg.part"
+            sheet_part = media.parent / "contact-sheet.jpg.0a1b2c3d.part"
             sheet_part.write_bytes(b"half")
             _brief_with_target(tmp, "Another different target")
             report = delivery.build_delivery(tmp)

@@ -1,4 +1,5 @@
-"""Is the file that `fetch` would collect an approved shot from still there? `status` asks it before it says `fetch`."""
+"""Is the file that `fetch` or `preview` would read still there, as it was recorded? `status` asks it before it names
+one of them."""
 
 import hashlib
 import math
@@ -29,9 +30,12 @@ _ONLY_IN_THE_CLOUD = 0x40000000
 _TIMES_SHOW_A_MOVE = os.name != "nt"
 
 # `lost`: {id: reason} of the approved shots that `fetch` would refuse because the file that it needs is gone.
+# `drafts`: the same of the shots that nobody has seen, and that `preview` would refuse.
 # `now`: {id: sha256} of what the file of each of them has now.
-# `older`: ids of the drafts whose file has another recorded version now, so that `preview` would refuse them.
-Sources = namedtuple("Sources", "lost now older")
+Sources = namedtuple("Sources", "lost drafts now")
+
+# The steps of `turn_of` that name a shot without a preview: in a beat that waits for one first, or in any other.
+_DRAFT_TURNS = ("first preview", "preview")
 
 
 def clip_lost(project, c):
@@ -51,34 +55,34 @@ def read_sources(ledger, turn_of):
     version) for a file of the person; `copy_missing` and `copy_changed` for the one that `preview` brought from a
     source.
 
-    `turn_of(c)` names the step that this shot waits for, or None. The first approved shot of each step is read until
-    there is no doubt, because the command comes out with its id. The others are read up to `READ_AT_MOST`.
+    `turn_of(c)` names the step that this shot waits for, or None. The first shot of each step that can go on is read
+    until there is no doubt, because the command comes out with its id. The others are read up to `READ_AT_MOST`.
     """
-    from .fetch_commands import reads_the_source
-
-    recorded, files, found, sure = _recorded(ledger.data["items"]), _Files(), Sources({}, {}, set()), set()
+    recorded, files, found, sure = _recorded(ledger.data["items"]), _Files(), Sources({}, {}, {}), set()
     for c in ledger.data["items"]:
         turn = turn_of(c) if _file(c) else None
-        if turn == "preview" and _replaced(c, recorded[c["local_path"]], files):
-            found.older.add(c["id"])
-        if not (_file(c) and approval_in_force(c)):
+        draft = turn in _DRAFT_TURNS
+        if not draft and not (_file(c) and approval_in_force(c)):
             continue
-        if (c.get("output") or {}).get("path") and not clip_lost(ledger.root.parent, c):
+        if not draft and (c.get("output") or {}).get("path") and not clip_lost(ledger.root.parent, c):
             continue
         versions = recorded[c["local_path"]]
         now = files.now(c["local_path"], versions[-1], bool(turn) and turn not in sure)
         reason = _reason(c, versions, now)
-        if not (reason and reads_the_source(ledger, c)):
+        if _goes_on(ledger, c, reason, draft):
             sure.add(turn)
         else:
-            found.lost[c["id"]], found.now[c["id"]] = reason, now
+            (found.drafts if draft else found.lost)[c["id"]], found.now[c["id"]] = reason, now
     return found
 
 
-def _replaced(c, versions, files):
-    """Does the file of this draft have another recorded version now? Only a file with two of them is looked at."""
-    others = {sha for sha, _at in versions} - {c.get("local_sha256")}
-    return c["provider"] == "local" and bool(others) and files.now(c["local_path"], versions[-1], True) in others
+def _goes_on(ledger, c, reason, draft):
+    """Does the step of `c` work with what is in the place of its file (`reason`)?"""
+    from .fetch_commands import reads_the_source
+
+    if draft:
+        return reason in (None, "copy_missing")  # `preview` downloads a working copy that is gone
+    return not (reason and reads_the_source(ledger, c))
 
 
 def limit_to_raise(shot):
