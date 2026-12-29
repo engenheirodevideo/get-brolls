@@ -17,9 +17,9 @@ from .guidance_shots import (
     link_for_command,
     newer_texts,
     nothing_left_texts,
-    request_how,
+    request_texts,
     same_footage,
-    shot_name,
+    stopped_request_texts,
     stopped_texts,
 )
 from .runtime import one_line
@@ -366,17 +366,6 @@ def _board_phrase(url):
     )
 
 
-def change_request_text(row):
-    """What the person asked for in the Storyboard about one shot, in their own words and on one line."""
-    link = f", with the link {one_line(row['suggestion'])}" if row.get("suggestion") else ""
-    return f"“{one_line(row['comment'])}”{link}"
-
-
-def _request_line(row):
-    kind = ", another video" if row["state"] == "alternative" else ""
-    return f"{shot_name(row)}{kind}: {change_request_text(row)}"
-
-
 def _preview_of(state, row):
     """The `preview` command of one shot, with its range; a photo has none."""
     step = ("preview-image" if row.get("image") else "preview") + ("-reference" if row.get("fetch_only") else "")
@@ -399,27 +388,21 @@ def _change_request_command(state, row):
 
 
 def _change_request_action(state, requests, waiting):
-    """Step of the shots that the person sent back: the work is of the agent, and it comes before any new question."""
-    first, listed = requests[0], requests[:MAX_BLOCKED_LISTED]
-    rest = len(requests) - len(listed)
-    if len(requests) == 1:
-        asked = f"You asked for a change in the shot {_request_line(first)}. I will do it and show you the result."
+    """Step of the shots that the person sent back: the work is of the agent, and it comes before any new question.
+
+    It is a question only when no request can go on: the file of each shot is gone, or has another content."""
+    ready = [row for row in requests if not row.get("stopped")]
+    if ready:
+        why, asked = request_texts(ready, len(requests) - len(ready), MAX_BLOCKED_LISTED)
     else:
-        asked = "\n".join(
-            [
-                f"You asked for changes in {len(requests)} shots:",
-                *(f"- {_request_line(row)}" for row in listed),
-                *([f"- (+{rest} more, in `change_requests` of `status`)"] if rest else []),
-                "I will do them and show you the result.",
-            ]
-        )
+        why, asked = stopped_request_texts(requests, MAX_BLOCKED_LISTED)
     return _action(
         "change-request",
-        f"The person asked for a change in {len(requests)} shot(s), and that comes before any new question to them. "
-        f"For {first['id']}, {change_request_text(first)}: {request_how(first)}.",
+        why,
         asked + (f" {waiting} more shot(s) still wait for your decision." if waiting else ""),
         state,
-        command=_change_request_command(state, first),
+        blocking_human=not ready,
+        command=_change_request_command(state, ready[0]) if ready else None,
     )
 
 

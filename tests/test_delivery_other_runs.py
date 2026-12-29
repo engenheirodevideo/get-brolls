@@ -54,7 +54,11 @@ class WhatStaysOfAnotherRunTests(PersonCase):
                     remove(path)
 
                 with patch.object(delivery_sweep, "thaw_unlink", refuse):
-                    delivery.build_delivery(self.tmp)
+                    if name == "ORIGEM.md":
+                        delivery.build_delivery(self.tmp)
+                    else:
+                        with self.assertRaisesRegex(ValueError, f"Could not delete .*{name}.*open in another program"):
+                            delivery.build_delivery(self.tmp)
                 self.assertIn(name, [path.name for path in old.iterdir()])
                 delivery.build_delivery(self.tmp)
                 self.assertFalse(old.exists())
@@ -254,7 +258,7 @@ class WhatStaysOfAnotherRunTests(PersonCase):
     def next_step(self, **more):
         """The step of `status`, with the clips of the fixture taken as checked."""
         ledger = Ledger(self.tmp, recover=False)
-        state = status_report._delivery_state(ledger, status_report._retired_shots(self.tmp), None)
+        state = delivery_state.read(ledger, status_report._retired_shots(self.tmp), None)
         counts = {"candidates": 2, "previews": 2, "approved": 1}
         lacking = {"permit": 0, "fetch": 0, "verify": 0}
         return guidance.next_action({"project": str(self.tmp), "counts": counts, "lacking": lacking, **state, **more})
@@ -269,8 +273,6 @@ class WhatStaysOfAnotherRunTests(PersonCase):
                 do = self.next_step()
                 self.assertEqual(("deliver", False), (do["step"], do["blocking_human"]))
                 self.assertIn("from an earlier organization", do["for_human"])
-                with patch.object(delivery_state.os, "access", return_value=False):
-                    self.assertEqual("done", self.next_step()["step"])  # asking again would change nothing
                 delivery.build_delivery(self.tmp)
                 self.assertEqual("done", self.next_step()["step"])
 
@@ -322,7 +324,7 @@ class WhatStaysOfAnotherRunTests(PersonCase):
     def test_a_folder_that_only_a_run_cut_short_made_is_taken_away(self):
         """Also what a version up to 2.6.6 left, whose names had no token: there the content says it."""
         original = clip("a")
-        for token in ("", ".0a1b2c3d"):
+        for token in ("", ".gb0a1b2c3d"):
             for world in self.each("a", "b", modes=(HARDLINK,), left=("hardlink", "copy cut short", "text cut short")):
                 with world as (_mode, left), self.subTest(token=token):
                     text = self.path("ORIGEM.md").read_text(encoding="utf-8").replace(self.folder().name, "07-gone")
@@ -338,7 +340,7 @@ class WhatStaysOfAnotherRunTests(PersonCase):
                         text = delivery_render._marked(lines)
                         (folder / f"ORIGEM.md{token}.tmp").write_text(text, encoding="utf-8")
                         if token:
-                            (folder / "ORIGEM-2.md.0a1b2c3d.tmp").write_text("---", encoding="utf-8")
+                            (folder / f"ORIGEM-2.md.{'0a1b2c3d' * 4}.tmp").touch()
                     preview = next((self.tmp / "brolls" / "previews").iterdir()).read_bytes()
                     (folder / f"contact-sheet.jpg{token}.part").write_bytes(preview[:4])
                     delivery.build_delivery(self.tmp)
@@ -405,20 +407,21 @@ class WhatStaysOfAnotherRunTests(PersonCase):
                 with world as (_mode, change), self.subTest(left=left):
                     folder = self.folder()
                     file = self.path("" if left == "media" else "ORIGEM.md")
-                    file.rename(file.with_name(f"{file.name}.0a1b2c3d.old.part"))
-                    (folder / "contact-sheet.jpg.0a1b2c3d.part").write_bytes(b"half")
-                    (folder / "ORIGEM-2.md.0a1b2c3d.tmp").write_bytes(b"---")
+                    sheet = (folder / "contact-sheet.jpg").read_bytes()
+                    file.rename(file.with_name(f"{file.name}.gb0a1b2c3d.old.part"))
+                    (folder / "contact-sheet.jpg.gb0a1b2c3d.part").write_bytes(sheet[:4])
+                    (folder / "ORIGEM-2.md.gb0a1b2c3d.tmp").touch()
                     copy = folder.with_name(f"{folder.name}-copy")
                     shutil.copytree(folder, copy, symlinks=True)
                     before = sorted(path.name for path in copy.iterdir())
                     self.after(change)
                     delivery.build_delivery(self.tmp)
                     self.assertEqual(before, sorted(path.name for path in copy.iterdir()))
-                    self.assertEqual([], [path.name for path in folder.glob("*.0a1b2c3d.*")])
+                    self.assertEqual([], [path.name for path in folder.glob("*.gb0a1b2c3d.*")])
 
     @unittest.skipIf(os.name == "nt" or (hasattr(os, "geteuid") and os.geteuid() == 0), "needs a folder it cannot read")
     def test_an_old_folder_that_cannot_be_read_is_named_and_the_record_is_saved(self):
-        listed = 0o400  # the names can be read, and nothing else
+        listed = 0o400  # the names can be read, and nothing else: the same as nothing
         for mode in (0o000, 0o300, listed):
             for world in self.each("a", "b", modes=(COPY, HARDLINK), edited=(False, True)):
                 with world as (_mode, edited), self.subTest(permissions=oct(mode)):
@@ -427,8 +430,9 @@ class WhatStaysOfAnotherRunTests(PersonCase):
                     self.move_to_other_beat()
                     mine = old.with_name("05-favorites")
                     mine.mkdir()
+                    (mine / "note.txt").touch()
                     old.chmod(mode)
-                    mine.chmod(0o755 if mode == listed else 0o000)
+                    mine.chmod(mode)
                     try:
                         said = self.all_refused()
                         self.assertIn("Could not read ", said)

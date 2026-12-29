@@ -67,11 +67,21 @@ class Left:
 
     def _origin(self, path):
         """What the `ORIGEM.md` next to `path` says; `{}` when there is none, or it is not as `deliver` wrote it."""
-        slot = self._slot(path)
+        return self.read_origin(self._slot(path))
+
+    def read_origin(self, slot):
+        """`_origin` of a slot. For the ones of the plan it has to come before the new text is written there."""
         if slot not in self._origins:
             origin = self._root / slot[0] / f"ORIGEM{slot[1]}.md" if slot else None
-            self._origins[slot] = delivery_render.origin_facts(origin) if origin else {}
+            self._origins[slot] = self._facts(origin, slot) if origin else {}
         return self._origins[slot]
+
+    @staticmethod
+    def _facts(origin, slot):
+        """What a text says, when it is about the clip of this slot: one that came from another says nothing of it."""
+        media = delivery_render.media_named(origin)
+        here = media is None or delivery_sweep.slot_of(f"{slot[0]}/{media}") == slot
+        return delivery_render.origin_facts(origin) if here else {}
 
     def _owner(self, path):
         """(item, its record) of the clip that `deliver` left under this name; `(None, {})` when nothing proves it.
@@ -140,9 +150,10 @@ class Left:
         name = rf"brolls/previews/{stem}-r\d+-[^/]+" if sheet else rf"(?:brolls/clips|broll)/{stem}-r\d+\.\w+"
         if re.fullmatch(rf"(?:.*/)?{name}", target):
             return True
-        # The preview may have another name now: the earlier one is still the sheet of the record, or it is gone.
-        in_project = sheet and delivery_sweep.targets_brolls(path, self._link_roots)
-        return in_project and _digest(path) in (None, record.get("sheet_sha256"))
+        # A file of the project under another name: the clip, or the sheet, of the record.
+        # An earlier preview may be gone.
+        left = {None, record.get("sheet_sha256")} if sheet else {record.get("sha256")} - {None}
+        return delivery_sweep.targets_brolls(path, self._link_roots) and _digest(path) in left
 
     def link(self, path):
         """Is the link `path` one that `deliver` made? It leads to a file of the project, or of where it was before."""

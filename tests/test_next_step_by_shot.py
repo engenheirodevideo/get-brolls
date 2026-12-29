@@ -17,7 +17,7 @@ from _posix import POSIX_OS
 from _symlink import needs_symlink
 from test_brief import VALID, write_brief
 
-from getbrolls import cli, fetch_commands, previewing, shot_source, social, status_report
+from getbrolls import cli, delivery_state, fetch_commands, previewing, shot_source, social, status_report
 from getbrolls.candidate_commands import mark_rejected
 from getbrolls.cli import build_parser
 from getbrolls.delivery import build_delivery
@@ -356,10 +356,12 @@ class ABeatWithNoShot(ShotsCase):
 
     def finished(self, name, beat):
         c = self.beat(name, beat, "preview", "approved", "permitted", "verified")
-        file = self.root / "entrega" / "01-one" / "01-one.mp4"
+        folder = f"01-{beat}-real-footage-of-the-total-eclipse"
+        file = self.root / "entrega" / folder / f"{folder}.mp4"
         file.parent.mkdir(parents=True)
         file.write_bytes((self.root / "brolls" / c["output"]["path"]).read_bytes())
-        c["delivery"] = {"path": "entrega/01-one/01-one.mp4", "method": "copy", "sha256": c["output"]["sha256"]}
+        path = file.relative_to(self.root).as_posix()
+        c["delivery"] = {"path": path, "method": "copy", "sha256": c["output"]["sha256"]}
 
     def test_its_candidate_is_shown_before_all_is_done(self):
         self.beat("draft", "opening")
@@ -405,7 +407,7 @@ class AnOriginalThatChanged(ShotsCase):
         new = self.ledger.get("local:new")
         new["output"] = dict(self.ledger.get("local:done")["output"])
         self.ledger.data["items"].remove(self.ledger.get("local:done"))
-        with patch.object(status_report, "_undelivered", return_value=[]):
+        with patch.object(delivery_state, "undelivered", return_value=[]):
             do = self.do()
             self.assertEqual(("approved-stopped", True), (do["step"], do["blocking_human"]))
             self.assertIn("changed on your computer after you approved it", do["for_human"])
@@ -429,7 +431,7 @@ class AnOriginalThatChanged(ShotsCase):
         self.version("second")
         self.assert_step("preview", "local:second", self.do())
         self.version("third", "preview", "approved", "permitted", "verified")
-        with patch.object(status_report, "_undelivered", return_value=[]):
+        with patch.object(delivery_state, "undelivered", return_value=[]):
             self.assertEqual(("approved-stopped", None), (self.do()["step"], self.do()["command"]))
             (self.root / "orig.mp4").write_text("second", encoding="utf-8")
             self.assert_step("preview", "local:second", self.do())
@@ -507,7 +509,7 @@ class TheFileThatThePreviewNeeds(ShotsCase):
         finished.update({key: done[key] for key in ("local_path", "local_sha256", "shot")})
         approve(finished, "reviewer")
         self.ledger.data["items"].remove(done)
-        with patch.object(status_report, "_undelivered", return_value=[]):
+        with patch.object(delivery_state, "undelivered", return_value=[]):
             self.assert_asked("“Title of first” (beat opening)", "another version now", "tell me to take it out")
 
     def test_the_other_drafts_go_on_first(self):
@@ -540,7 +542,7 @@ class TheFileThatThePreviewNeeds(ShotsCase):
         for name, beat in (("extra", "opening"), ("two", "crowd-reaction")):
             _c, file = self.draft(name, f"{name}.mp4", beat)
             file.unlink()
-        with patch.object(status_report, "_undelivered", return_value=[]):
+        with patch.object(delivery_state, "undelivered", return_value=[]):
             said = self.assert_asked("`two.mp4` is no longer where it was")["for_human"]
             self.assertNotIn("extra.mp4", said)
             mark_rejected(self.ledger.get("local:two"), "no")
@@ -554,7 +556,7 @@ class TheFileThatThePreviewNeeds(ShotsCase):
         _c, file = self.draft("two", "two.mp4", "crowd-reaction")
         file.write_text("edited", encoding="utf-8")
         with (
-            patch.object(status_report, "_undelivered", return_value=[]),
+            patch.object(delivery_state, "undelivered", return_value=[]),
             patch.object(shot_source, "READ_AT_MOST", 1),
         ):
             self.assert_asked("`two.mp4` changed on your computer")
@@ -774,7 +776,7 @@ class WhatIsInTheDelivery(ShotsCase):
     def delivered(self, content=None, **record):
         """An approved and checked shot whose delivery record is as an earlier version wrote it: path and method."""
         c = self.shot("one", "preview", "approved", "permitted", "verified")
-        c["delivery"] = {"path": "entrega/01-one/01-one.mp4", "method": "copy", **record}
+        c["delivery"] = {"path": "entrega/00-sem-beat/00-sem-beat.mp4", "method": "copy", **record}
         file = self.root / c["delivery"]["path"]
         file.parent.mkdir(parents=True)
         file.write_bytes((self.ledger.root / c["output"]["path"]).read_bytes() if content is None else content)
@@ -814,7 +816,7 @@ class WhatIsInTheDelivery(ShotsCase):
                 self.setUp()
                 c, _ = self.delivered()
                 c["delivery"]["path"] = path
-                self.assertEqual([c], status_report._undelivered(self.ledger))
+                self.assertEqual([c], delivery_state.undelivered(self.ledger))
 
     def test_a_clip_of_a_rejected_shot_still_in_the_folder_is_not_done(self):
         for others in (True, False):
@@ -823,8 +825,9 @@ class WhatIsInTheDelivery(ShotsCase):
                 c, file = self.delivered()
                 if others:
                     kept = self.shot("kept", "preview", "approved", "permitted", "verified")
-                    kept["delivery"] = {"path": "entrega/02-kept/02-kept.mp4", "method": "copy"}
-                    (self.root / "entrega/02-kept").mkdir()
+                    kept["shot"], place = "kept", "entrega/01-kept-title-of-kept"
+                    kept["delivery"] = {"path": f"{place}/01-kept-title-of-kept.mp4", "method": "copy"}
+                    (self.root / place).mkdir()
                     clip = self.ledger.root / kept["output"]["path"]
                     (self.root / kept["delivery"]["path"]).write_bytes(clip.read_bytes())
                     self.assertEqual("done", self.do()["step"])
@@ -839,8 +842,8 @@ class WhatIsInTheDelivery(ShotsCase):
     def test_a_clip_of_a_beat_that_left_the_script_is_not_done_either(self):
         c, _ = self.delivered()
         c["shot"] = "gone"
-        self.assertEqual(1, status_report._outdated(self.ledger, frozenset({"gone"})))
-        self.assertEqual(0, status_report._outdated(self.ledger, frozenset({"other"})))
+        for left, outdated in (("gone", 1), ("other", 0)):
+            self.assertEqual(outdated, delivery_state.read(self.ledger, frozenset({left}), None)["outdated"])
 
     def test_the_edit_of_the_person_in_a_rejected_shot_asks_for_nothing(self):
         c, _ = self.delivered(content=b"cut again by hand")

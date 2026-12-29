@@ -4,12 +4,13 @@ import logging
 from pathlib import PurePath
 
 from . import _paths, delivery_state, json_read, labels, layout, logs
-from .delivery_sweep import Pristine
+from .delivery_render import aside_text
 from .empty_searches import tried_searches
 from .guidance import next_action
-from .guidance_shots import DRAFT_REASONS, same_video
+from .guidance_shots import DRAFT_REASONS, same_footage, same_video
 from .models import approval_in_force, change_asked, shown_review, shown_title
-from .shot_source import clip_lost, limit_to_raise, read_sources
+from .runtime import record_warning
+from .shot_source import approved_clip_lost, limit_to_raise, read_sources
 from .summaries import (
     EMPTY_STORYBOARD,
     ROTEIRO_NO_BROLL,
@@ -482,6 +483,13 @@ def deliver_report(ledger, rules, dry_run=False):
             + _count(conflicts, "conflict would make", "conflicts would make")
             + " the real delivery fail (see `conflicts`)."
         )
+    for target, name in report.pop("aside", []):
+        record_warning("DELIVERY_KEPT_ASIDE", aside_text(target, name, planned=True))
+    if dry_run and ledger.recovered:
+        line += (
+            " This does not count an interrupted write in the project, which the next command that writes will finish "
+            "first."
+        )
     # The same ladder as `status` and `brief`: the person hears the same sentence in any command.
     return {"summary": {"line": line, "next": _flow_next(ledger, rules)}, **report}
 
@@ -495,7 +503,7 @@ def _delivery_next(ledger, rules):
     what was left pending, without promising anything that this file cannot fulfill.
     """
     items = ledger.data["items"]
-    late = {c["id"] for c in _undelivered(ledger, _retired_shots(ledger.root.parent))}
+    late = {c["id"] for c in delivery_state.undelivered(ledger, _retired_shots(ledger.root.parent))}
     records = {c["id"]: c.get("delivery") or {} for c in items if c["id"] not in late}
     delivered = sum(1 for record in records.values() if record.get("method") and not record.get("stopped"))
     asked = sum(1 for c in items if change_asked(c))
@@ -527,17 +535,12 @@ def _broken_clip(ledger, held=()):
     """
     project = ledger.root.parent
     for c in ledger.data["items"]:
-        if c["id"] not in held and _lost_clip(project, c):
+        if c["id"] not in held and approved_clip_lost(project, c):
             output = c["output"]
             state = layout.clip_state(project, output, compare=not output.get("verified"))
             state = "another" if state == "intact" else state
             return {"id": c["id"], "file": layout.clip_shown(project, output["path"]), "state": state}
     return None
-
-
-def _lost_clip(project, c):
-    """Was the clip of this approved shot collected, and is it no longer in the project as it was approved?"""
-    return approval_in_force(c) and STAGE_TESTS["permitted"](c) and clip_lost(project, c)
 
 
 def _stopped_shots(ledger, rules, lost):
@@ -547,7 +550,7 @@ def _stopped_shots(ledger, rules, lost):
     project = ledger.root.parent
     rows = []
     for c in ledger.data["items"]:
-        blocked = _next_step(c, rules) == "stopped" or (_refused_by_rules(c, rules) and _lost_clip(project, c))
+        blocked = _next_step(c, rules) == "stopped" or (_refused_by_rules(c, rules) and approved_clip_lost(project, c))
         reason = lost.get(c["id"])
         if blocked:
             reason = "rules" if _refused_by_rules(c, rules) else "view_only"
@@ -603,70 +606,6 @@ def _preview_is_image(items, rules=None):
     """Is the item that the `preview` step names a photo? Then the command goes without a range."""
     chosen = _preview_shot(items, rules)
     return chosen is not None and (chosen.get("media") or {}).get("kind") == "image"
-
-
-def _undelivered(ledger, retired=frozenset()):
-    """Checked clips of approved shots that are not in `entrega/` as they are now.
-
-    A record without a `method` is from before the clip that is in the project now (`fetch` clears it).
-    A clip that no approval covers as it is now waits for the decision first: `deliver` leaves it out.
-    A clip of a retired beat (`retired`, ids from BRIEF.md) stays out of `entrega/` on
-    purpose: to count it here would leave the flow asking for `deliver` forever. So does one whose clip is no
-    longer in the project: `deliver` has nothing to put there.
-    """
-    project = ledger.root.parent
-    waiting = [
-        c
-        for c in ledger.data["items"]
-        if STAGE_TESTS["verified"](c) and not (retired and c.get("shot") in retired) and not _lost_clip(project, c)
-    ]
-    known = Pristine(delivery_state.project_clips(project))
-    return [c for c in waiting if not delivery_state.delivered_now(project, c, known)]
-
-
-def _left_out(ledger, retired):
-    """The shots that have nothing to do in `entrega/`: rejected, or of a beat that left the script."""
-    return [c for c in ledger.data["items"] if STAGE_TESTS["rejected"](c) or (retired and c.get("shot") in retired)]
-
-
-def _outdated(ledger, retired=frozenset()):
-    """How many clips of `entrega/` are of a rejected shot, or of a beat that left the script: `deliver` removes them.
-
-    Only while the file is still a clip of the project: one that the person edited stays there, whatever they decide.
-    """
-    project = ledger.root.parent
-    known = Pristine(delivery_state.project_clips(project))
-    files = [delivery_state.delivered_file(project, c.get("delivery") or {}) for c in _left_out(ledger, retired)]
-    return sum(1 for path in files if path and _paths.strict_lexists(path) and known(path))
-
-
-def _delivery_stopped(ledger, rules=None):
-    """What makes `deliver` fail now, in its own words, or None: it would say the same until somebody changes it.
-
-    A dry run looks at the folder and writes nothing: a file of the person in the way, or `entrega/` as a link.
-    `deliver` itself asks this for its index before it writes the manifest: the records in memory are what counts.
-    """
-    from .delivery import build_delivery
-
-    project = ledger.root.parent
-    try:
-        with logs.handled():
-            planned = build_delivery(project, dry_run=True, ledger=ledger, rules=rules)
-            return " ".join(planned.get("conflicts") or []) or None
-    except ValueError as exc:
-        return labels.message_of(exc, project=project)
-    except OSError:
-        # A folder that cannot be read may open in a minute: `deliver` says it when it runs.
-        return None
-
-
-def _delivery_state(ledger, retired, rules):
-    """What `deliver` has to do, and what stops it; the folder is only looked at when there is something to do."""
-    undelivered, outdated = len(_undelivered(ledger, retired)), _outdated(ledger, retired)
-    left = delivery_state.left_behind(ledger.root.parent, _left_out(ledger, retired), ledger.data["items"])
-    stopped = _delivery_stopped(ledger, rules) if undelivered or outdated or left else None
-    behind = sum(1 for path in left if stopped or delivery_state.can_be_taken(path))
-    return {"undelivered": undelivered, "outdated": outdated, "left_behind": behind, "delivery_stopped": stopped}
 
 
 def _retired_shots(project):
@@ -730,7 +669,7 @@ def _turn(project, c, rules):
     """The step whose command may come out with the id of this shot; `clip` when `fetch` has to bring its clip back."""
     if _refused_by_rules(c, rules):
         return None
-    return "clip" if _lost_clip(project, c) else _next_step(c, rules)
+    return "clip" if approved_clip_lost(project, c) else _next_step(c, rules)
 
 
 def _stopped_drafts(items, drafts, beats):
@@ -746,13 +685,43 @@ def _stopped_drafts(items, drafts, beats):
     ]
 
 
-def _held_shots(ledger, rules, brief):
+def _previewed_for(row):
+    """The id of the shot that `preview` has to show to answer this request, or None when it is another command."""
+    if same_footage(row):
+        return row["id"]
+    answer = row.get("answer")
+    return answer["id"] if answer and not answer["preview"] else None
+
+
+def _held_requests(items, requests, reasons):
+    """`requests`; `stopped` says why `preview` would refuse the shot, and is `None` in the ones that can go on."""
+    by_id, rows = {c["id"]: c for c in items}, []
+    for row in requests:
+        ident = _previewed_for(row)
+        reason = reasons.get(ident)
+        stopped = _stopped_row(by_id[ident], DRAFT_REASONS.get(reason, reason)) if reason else None
+        rows.append({**row, "stopped": stopped})
+    return rows
+
+
+def _sources(ledger, rules, unseen, asked):
+    """`read_sources`, with the shots of `asked` and then `unseen` ahead of the other ones without a preview."""
+    project, first = ledger.root.parent, {c["id"] for c in unseen}
+
+    def turn_of(c):
+        if c["id"] in asked:
+            return "requested preview"
+        return "first preview" if c["id"] in first else _turn(project, c, rules)
+
+    return read_sources(ledger, turn_of)
+
+
+def _held_shots(ledger, rules, brief, requests):
     """`(ids, items, keys of the state)`: the approved shots that `fetch` cannot collect as they are, and the items
     without the drafts that `preview` would refuse, because their file is gone or has another content now."""
-    items, project = ledger.data["items"], ledger.root.parent
+    items = ledger.data["items"]
     beats, unseen = _beats_to_decide(items, brief, rules)
-    first = {c["id"] for c in unseen}
-    sources = read_sources(ledger, lambda c: "first preview" if c["id"] in first else _turn(project, c, rules))
+    sources = _sources(ledger, rules, unseen, {_previewed_for(row) for row in requests})
     stopped = _stopped_shots(ledger, rules, sources.lost)
     copies = _lost_copies(ledger, sources.lost, stopped)
     held = {row["id"] for row in (*stopped, *copies)}
@@ -762,6 +731,7 @@ def _held_shots(ledger, rules, brief):
         "newer_version": _newer_version(items, rules, stopped, sources.now),
         "lost_copy": copies[0] if copies else None,
         "stopped_drafts": _stopped_drafts(items, sources.drafts, beats),
+        "change_requests": _held_requests(items, requests, sources.drafts),
     }
     return held, [c for c in items if c["id"] not in sources.drafts], state
 
@@ -786,9 +756,9 @@ def _flow_state(ledger, rules, format_pending=0, brief=_UNSET, rules_error=None)
     """State that the `guidance` ladder reads: the same reading in status, brief and deliver."""
     items = ledger.data["items"]
     brief_value = brief_state(ledger.root.parent, rules, items, ledger.data) if brief is _UNSET else brief
-    held, current, held_state = _held_shots(ledger, rules, brief_value)
     retired = _retired_shots(ledger.root.parent)
     requests = _requests_to_answer(items, retired, rules)
+    held, current, held_state = _held_shots(ledger, rules, brief_value, requests)
     open_beats, unseen = _beats_to_decide(current, brief_value, rules)
     # What `inspect` and `preview` look at: the drafts of a beat that already has its shot come last.
     drafts = unseen or current
@@ -809,10 +779,9 @@ def _flow_state(ledger, rules, format_pending=0, brief=_UNSET, rules_error=None)
         "unseen_beats": sorted({c["shot"] for c in unseen}),
         **_drafts_state(drafts, rules, brief_value),
         "reference_only": _reference_only(current, rules),
-        **_delivery_state(ledger, retired, rules),
+        **delivery_state.read(ledger, retired, rules),
         **held_state,
         "pending_preview": len(_at_step(current, "preview", rules)),
-        "change_requests": requests,
     }
 
 

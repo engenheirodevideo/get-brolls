@@ -13,6 +13,7 @@ from pathlib import Path
 from . import delivery_plan, layout
 from .config import CAP_EPSILON, settings
 from .models import approval_in_force
+from .summaries import STAGE_TESTS
 
 # How many bytes `status` reads at most in the files that wait their turn. The one that `fetch` would collect next is
 # read whatever its size, when anything touched it since it was recorded.
@@ -30,12 +31,13 @@ _ONLY_IN_THE_CLOUD = 0x40000000
 _TIMES_SHOW_A_MOVE = os.name != "nt"
 
 # `lost`: {id: reason} of the approved shots that `fetch` would refuse because the file that it needs is gone.
-# `drafts`: the same of the shots that nobody has seen, and that `preview` would refuse.
+# `drafts`: the same of the shots that `preview` would refuse: nobody has seen them, or the person asked for a change.
 # `now`: {id: sha256} of what the file of each of them has now.
 Sources = namedtuple("Sources", "lost drafts now")
 
-# The steps of `turn_of` that name a shot without a preview: in a beat that waits for one first, or in any other.
-_DRAFT_TURNS = ("first preview", "preview")
+# The steps of `turn_of` whose command is `preview`: what a request of the person needs, a shot of a beat that waits for
+# one first, or any other.
+_DRAFT_TURNS = ("requested preview", "first preview", "preview")
 
 
 def clip_lost(project, c):
@@ -46,6 +48,11 @@ def clip_lost(project, c):
     if delivery_plan.of_another_file(c):
         return True
     return layout.clip_state(project, output, compare=not output.get("verified")) in ("missing", "changed")
+
+
+def approved_clip_lost(project, c):
+    """`clip_lost` of an approved shot, which `fetch` can bring back."""
+    return approval_in_force(c) and STAGE_TESTS["permitted"](c) and clip_lost(project, c)
 
 
 def read_sources(ledger, turn_of):

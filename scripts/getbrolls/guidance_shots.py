@@ -152,6 +152,69 @@ def request_how(row):
     return f"{why}record the other one, generate its preview, show it, and then `reject` this one"
 
 
+def change_request_text(row):
+    """What the person asked for in the Storyboard about one shot, in their own words and on one line."""
+    link = f", with the link {one_line(row['suggestion'])}" if row.get("suggestion") else ""
+    return f"“{one_line(row['comment'])}”{link}"
+
+
+def _request_line(row):
+    kind = ", another video" if row["state"] == "alternative" else ""
+    return f"{shot_name(row)}{kind}: {change_request_text(row)}"
+
+
+def request_texts(ready, held, most):
+    """`(why, for_human)` of the requests that can go on, with at most `most` of them named; `held` more cannot yet."""
+    first, listed = ready[0], ready[:most]
+    rest = len(ready) - len(listed)
+    if len(ready) == 1:
+        asked = f"You asked for a change in the shot {_request_line(first)}. I will do it and show you the result."
+    else:
+        asked = "\n".join(
+            [
+                f"You asked for changes in {len(ready)} shots:",
+                *(f"- {_request_line(row)}" for row in listed),
+                *([f"- (+{rest} more, in `change_requests` of `status`)"] if rest else []),
+                "I will do them and show you the result.",
+            ]
+        )
+    why = (
+        f"The person asked for a change in {len(ready)} shot(s), and that comes before any new question to them. "
+        f"For {first['id']}, {change_request_text(first)}: {request_how(first)}."
+    )
+    if not held:
+        return why, asked
+    why += f" In {held} more shot(s) the change waits for an answer of the person: the step after these says which."
+    return (
+        why,
+        f"{asked} You asked for one in {held} more shot(s) too, and I will ask you something about it after that.",
+    )
+
+
+def stopped_request_texts(held, most):
+    """`(why, for_human)` when `preview` would refuse the shot of every request (`stopped`, why)."""
+    rows = [row["stopped"] for row in held]
+    reasons = [f"{row['id']}: {_stopped_reason(row['stopped'], 0)}" for row in held[:most]]
+    lines = [f"{_request_line(row)}. {_held_reason(row)}" for row in held[:most]]
+    rest = len(held) - len(lines)
+    why = (
+        f"The person asked for a change in {len(held)} shot(s), and `preview` would refuse each one: "
+        f"{'; '.join(reasons)}" + (f"; and {rest} more. " if rest else ". ") + _WITH_THE_ANSWER
+    )
+    if len(held) == 1:
+        return why, f"You asked for a change that I cannot make yet, in the shot {lines[0]}. {_stopped_ask(rows)}"
+    more = [f"- (+{rest} more, in `change_requests` of `status`)"] if rest else []
+    opening = f"You asked for changes in {len(held)} shots, and I cannot make them yet:"
+    return why, "\n".join([opening, *(f"- {line}" for line in lines), *more, _stopped_ask(rows)])
+
+
+def _held_reason(row):
+    """Why the request waits, as a sentence; it names the shot when it is about the other video, and not about this."""
+    stopped = row["stopped"]
+    reason = _stopped_reason(stopped, 1)
+    return f"{reason[0].upper()}{reason[1:]}" if stopped["id"] == row["id"] else f"{shot_name(stopped)}: {reason}"
+
+
 # An id shorter than this could be in the address of another page by chance.
 _TELLING_ID = 6
 
@@ -233,6 +296,22 @@ def copy_texts(lost):
     )
 
 
+_WITH_THE_ANSWER = (
+    "With the answer of the person: `resolve --file` records their own file, and `reject` takes the shot out."
+)
+
+
+def _stopped_ask(stopped):
+    """The question about these shots: the one of their reason, when it is the same for all of them."""
+    each, them = ("each of them", "them") if len(stopped) > 1 else ("this shot", "it")
+    ask = f"Send me your own file for {each}, or tell me to take {them} out and I will look for another source."
+    if len({row["reason"] for row in stopped}) == 1:
+        ask = STOPPED_ASKS.get(stopped[0]["reason"], ask).format(them=them)
+    if any(row["reason"] == "rules" for row in stopped):
+        ask += " If the rule is what should change, tell me and we will change RULES.md."
+    return ask
+
+
 def stopped_texts(stopped, most, drafts=False):
     """`(why, for_human)` of the shots that cannot go on as they are, with at most `most` of them named: approved
     ones, or `drafts`, which nobody has seen yet."""
@@ -241,18 +320,8 @@ def stopped_texts(stopped, most, drafts=False):
     reasons = [f"{row['id']}: {_stopped_reason(row, 0)}" for row in listed]
     shots = [f"{shot_name(row)}: {_stopped_reason(row, 1)}" for row in listed]
     what = "shot(s) with no preview cannot be shown" if drafts else "approved shot(s) cannot be collected"
-    why = (
-        f"{len(stopped)} {what}: {'; '.join(reasons)}"
-        + (f"; and {rest} more. " if rest else ". ")
-        + "With the answer of the person: `resolve --file` records their own file, and `reject` takes the shot out."
-    )
-    each, them = ("each of them", "them") if len(stopped) > 1 else ("this shot", "it")
-    ask = f"Send me your own file for {each}, or tell me to take {them} out and I will look for another source."
-    found = {row["reason"] for row in stopped}
-    if len(found) == 1:
-        ask = STOPPED_ASKS.get(stopped[0]["reason"], ask).format(them=them)
-    if any(row["reason"] == "rules" for row in stopped):
-        ask += " If the rule is what should change, tell me and we will change RULES.md."
+    why = f"{len(stopped)} {what}: {'; '.join(reasons)}" + (f"; and {rest} more. " if rest else ". ") + _WITH_THE_ANSWER
+    ask = _stopped_ask(stopped)
     if len(stopped) == 1:
         opening = "I cannot show you a shot yet" if drafts else "I cannot collect a shot that you approved"
         return why, f"{opening}. {shots[0]}. {ask}"
@@ -264,13 +333,13 @@ def stopped_texts(stopped, most, drafts=False):
 def deliver_texts(missing, outdated, stopped=None):
     """`(why, for_human)` of `deliver`: `missing` checked clips are not in `entrega/`, `outdated` ones have to leave.
 
-    With none of them, what is left there is from an earlier place of a clip. `stopped`: why it would fail now."""
+    With none of them, a clip is still at an earlier place, or left files there. `stopped`: why it would fail now."""
     if stopped:
         return stopped, f"The delivery cannot be finished yet. {stopped}"
     if not missing and not outdated:
-        return "entrega/ still holds files that an earlier `deliver` could not take out: it takes them out now.", (
-            "The folder `entrega/` still has files from an earlier organization. I will take them out, so that it "
-            "holds only what you approved. The clips stay in the project."
+        return "entrega/ still has files where the plan had them before: `deliver` puts each one in its place now.", (
+            "The folder `entrega/` still has files from an earlier organization. I will organize it again, so that it "
+            "holds only what you approved, each clip in its place. The clips stay in the project."
         )
     if not missing:
         them = "a clip that you" if outdated == 1 else f"{outdated} clips that you"

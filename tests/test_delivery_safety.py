@@ -17,7 +17,7 @@ import shutil
 import stat as stat_module
 import tempfile
 import unittest
-from pathlib import Path, PureWindowsPath
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -27,7 +27,7 @@ from _paths import ROOT  # `_paths` also puts scripts/ on sys.path
 from _portable import unlink_frozen
 from _symlink import needs_symlink
 
-from getbrolls import delivery, delivery_files, runtime
+from getbrolls import delivery, delivery_files, logs, runtime
 from getbrolls.commands import mark_rejected
 from getbrolls.ledger import Ledger, digest
 from getbrolls.models import candidate, invalidate_approval, now, set_segment
@@ -458,21 +458,28 @@ def _change_item(tmp, clip, change):
 
 
 class OrphanMessageUsesSlashes(unittest.TestCase):
-    """The text of a conflict names the file with `/` on every system (a Windows root is fed in by hand)."""
+    """The text of a conflict names the file with `/` on every system, and never with the folder of this computer."""
 
-    ctx = SimpleNamespace(root=PureWindowsPath(r"C:\p\entrega"))
+    def orphan(self, vanished):
+        """The conflict of `a/b.mp4`, in a project that is the one of the running command."""
+        # pylint: disable-next=consider-using-with
+        root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        ctx = SimpleNamespace(root=root / "entrega")
+        with (
+            patch.object(delivery, "_vanished_clip", return_value=vanished),
+            patch.object(logs, "project_root", return_value=root),
+        ):
+            message, _note = delivery._edited_orphan(ctx, "a/b.mp4", None)
+        self.assertTrue(message.startswith("<project>/entrega/a/b.mp4 is no longer in the delivery plan"), message)
+        self.assertNotIn("\\", message)
+        self.assertNotIn(root.as_posix(), message)
 
     def test_an_edited_orphan_with_no_clip_is_named_with_slashes(self):
-        with patch.object(delivery, "_vanished_clip", return_value=None):
-            message, _note = delivery._edited_orphan(self.ctx, "a/b.mp4", None)
-        self.assertTrue(message.startswith("C:/p/entrega/a/b.mp4 is no longer in the delivery plan"), message)
-        self.assertNotIn("\\", message)
+        with patch.object(delivery, "_good_copy", return_value=None):
+            self.orphan(None)
 
     def test_an_edited_orphan_whose_clip_vanished_is_named_with_slashes(self):
-        with patch.object(delivery, "_vanished_clip", return_value="brolls/x.mp4"):
-            message, _note = delivery._edited_orphan(self.ctx, "a/b.mp4", {})
-        self.assertTrue(message.startswith("C:/p/entrega/a/b.mp4 is no longer in the delivery plan"), message)
-        self.assertNotIn("\\", message)
+        self.orphan("brolls/x.mp4")
 
 
 class SweepKnowsEveryRevision(unittest.TestCase):
@@ -582,8 +589,8 @@ class LeftoverPartFiles(unittest.TestCase):
             media = Path(tmp) / first["items"][0]["path"]
             planned = media.with_name(media.name + ".part")
             planned.write_bytes(media.read_bytes()[:4])
-            sheet_part = media.parent / "contact-sheet.jpg.0a1b2c3d.part"
-            sheet_part.write_bytes(b"half")
+            sheet_part = media.parent / "contact-sheet.jpg.gb0a1b2c3d.part"
+            sheet_part.write_bytes((media.parent / "contact-sheet.jpg").read_bytes()[:4])
             _brief_with_target(tmp, "Another different target")
             report = delivery.build_delivery(tmp)
             self.assertFalse(planned.exists())

@@ -13,6 +13,7 @@ import re
 import stat
 from datetime import date
 
+from . import labels
 from .models import shown_title
 from .runtime import one_line
 
@@ -99,6 +100,16 @@ def untouched(path, kind):
     if mark is None:
         return bool(_OLD_TEXTS[kind].fullmatch(text))
     return f"type: {kind}" in head and mark.strip() == _fingerprint(text)
+
+
+def aside_text(target, name, planned=False):
+    """The warning about a text that the person changed: it gets this other `name`, and is never overwritten."""
+    what = (
+        f"`deliver` will keep it as `{name}`, in the same folder, and write a new `{target.name}`."
+        if planned
+        else f"it was not overwritten: it is now `{name}`, in the same folder, and a new `{target.name}` was written."
+    )
+    return f"{labels.shown(target)} is not as `deliver` wrote it (it may have your notes), so {what}"
 
 
 _MEDIA = re.compile(r"^- (?:File|Arquivo): `(.*)`$", re.MULTILINE)

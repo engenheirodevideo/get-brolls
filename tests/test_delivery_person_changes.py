@@ -153,6 +153,8 @@ class PersonCase(DeliveryCase):
         with self.assertRaises(ValueError) as caught:
             delivery.build_delivery(self.tmp)
         self.assertEqual(" ".join(planned["conflicts"]), str(caught.exception))
+        self.assertNotIn(self.tmp.as_posix(), str(caught.exception))
+        self.assertNotIn(str(self.tmp), str(caught.exception))
         return str(caught.exception)
 
     def of_an_earlier_version(self):

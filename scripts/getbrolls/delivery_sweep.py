@@ -9,6 +9,7 @@ a link is one that `deliver` made. A file that fails the proof is never deleted,
 with it. Last, the physical place inside `entrega/` is checked before any `unlink`/`rmdir`.
 """
 
+import errno
 import logging
 import os
 import re
@@ -39,9 +40,10 @@ OLD_SUFFIX = ".old" + PART_SUFFIX
 # What `effects.write_atomic` writes a text under, before it has its name.
 TEXT_SUFFIX = ".tmp"
 # `<name>.<token><suffix>`: the token, new in each run, makes the name one that no other program gives, so `deliver`
-# never writes over a file of the person and never needs a name that they took. Up to 2.6.6 there was no token, and a
-# browser gives `<name>.part` to a download too.
-_UNFINISHED = re.compile(r"(.+?)(?:\.([0-9a-f]{8}|[0-9a-f]{32}))?(\.tmp|\.old\.part|\.part)")
+# never writes over a file of the person and never needs a name that they took: `gb` and eight digits here, which no
+# date looks like, and the 32 digits of `effects.write_atomic`. Up to 2.6.6 there was no token, and a browser gives
+# `<name>.part` to a download too. A name is never the proof that a file may go: what is in it is.
+_UNFINISHED = re.compile(r"(.+?)(?:\.(gb[0-9a-f]{8}|[0-9a-f]{32}))?(\.tmp|\.old\.part|\.part)")
 # Only on Windows does a link have its own read-only attribute that blocks `unlink`; on POSIX its mode does not count.
 LINK_ATTRIBUTES = os.name == "nt"
 
@@ -167,7 +169,7 @@ def _is_text(rel):
 
 def unfinished(dest, suffix):
     """A new name for the file that is on its way to `dest`, or out of it (`_UNFINISHED`)."""
-    return dest.with_name(f"{dest.name}.{uuid.uuid4().hex[:8]}{suffix}")
+    return dest.with_name(f"{dest.name}.gb{uuid.uuid4().hex[:8]}{suffix}")
 
 
 def split_unfinished(rel):
@@ -313,10 +315,31 @@ def _same_start(part, whole):
 # `left`: which files are not the ones that `deliver` left there (`delivery_left.Left`), or `None`.
 # `linked`: {path: clip} of the media outside the plan that is still a hardlink of a clip in `brolls/`.
 # `folders`: the beat folders that `deliver` made (`_made_folders`).
+# `refused`: where to say which files of the records the system did not let go, and why; `None` only warns.
 _SweepContext = namedtuple(
     "_SweepContext",
-    "expected dry_run owned brolls_root real_root pristine previews known_sheet left linked gone folders",
+    "expected dry_run owned brolls_root real_root pristine previews known_sheet left linked gone folders refused",
 )
+
+
+def can_open(folder):
+    """May this user see what is in the folder? Without one of the two permissions, `rglob` or the `stat` fails."""
+    return os.access(folder, os.R_OK | os.X_OK)
+
+
+def _listed(root):
+    """`(path, its name in entrega/)` of everything there, the deepest first, without what is in a closed folder.
+
+    What nobody can see stops nothing else: the folder itself is in the list (`_sweep_empty_directory`)."""
+    closed, found = set(), []
+    for path in sorted(root.rglob("*")):
+        if path.parent in closed:
+            closed.add(path)
+            continue
+        if strict_is_dir(path) and not can_open(path):
+            closed.add(path)
+        found.append((path, path.relative_to(root).as_posix()))
+    return found[::-1]
 
 
 def _made_folders(paths, named, pristine):
@@ -345,8 +368,8 @@ def _proof(path, name, pristine):
     """Does this file, whose name has these parts (`split_unfinished`), show that `deliver` made the folder where it is?
 
     An `ORIGEM.md` as `deliver` wrote it, a clip that it did not finish, or a hardlink of a clip. Not a copy, a
-    symbolic link, an edited text or a contact sheet: duplicating a folder makes them too, also with what a run that
-    was cut short left in it. Nor a `.part` that is not the start of a clip: it can be a download.
+    symbolic link, an edited text or a contact sheet: duplicating a folder makes them too. Nor a `.part` that is not
+    the start of a clip: it can be a download.
     """
     whole, suffix, token = name
     # lenient: link test of a file that the caller found there
@@ -354,20 +377,21 @@ def _proof(path, name, pristine):
         return False
     if is_origin(whole):
         return delivery_render.untouched(path, delivery_render.ORIGIN_TYPE)
-    if token:
-        return True
-    return _started(path, pristine) if suffix == PART_SUFFIX else pristine.same_file(path)
+    return _started(path, token, pristine) if suffix == PART_SUFFIX else pristine.same_file(path)
 
 
-def _started(path, pristine):
-    """Is `path` the start of a clip? An empty one is the start of anything, so it shows nothing."""
-    return path.stat().st_size > 0 and pristine.starts(path)
+def _started(path, token, pristine):
+    """Is `path` the start of a clip, or of a contact sheet? An empty one is the start of anything: then it is one only
+    with the `token` that `deliver` gives to the name."""
+    return bool(token) if path.stat().st_size == 0 else pristine.starts(path)
 
 
 def _is_empty(path, rel, ctx):
     """The folder is empty, or will be: a dry run removes nothing, so what it already marked as gone counts.
 
     `None` when nobody can say it: the folder cannot be read."""
+    if not can_open(path):
+        return None
     try:
         return all(ctx.dry_run and f"{rel}/{child.name}" in ctx.gone for child in path.iterdir())
     except PermissionError:
@@ -421,17 +445,14 @@ def _our_link(path, whole, ctx):
 
 
 def _leftover(path, whole, token, ctx):
-    """Is it a text or a copy that a run did not finish? Without a token, only what is in it tells (`_UNFINISHED`)."""
+    """Is it a text or a copy that a run did not finish? What is in it tells, whatever its name (`_UNFINISHED`)."""
     # lenient: link test of a swept entry, which the sweep already stat'ed with strict_is_dir
     if path.is_symlink() or not strict_is_file(path):
         return False
-    if token:
-        return True
     if _is_text(whole):
-        return delivery_render.untouched(
-            path, delivery_render.INDEX_TYPE if whole == INDEX else delivery_render.ORIGIN_TYPE
-        )
-    return _started(path, ctx.previews if is_sheet(whole) else ctx.pristine)
+        kind = delivery_render.INDEX_TYPE if whole == INDEX else delivery_render.ORIGIN_TYPE
+        return (bool(token) and path.stat().st_size == 0) or delivery_render.untouched(path, kind)
+    return _started(path, token, ctx.previews if is_sheet(whole) else ctx.pristine)
 
 
 def _of_deliver(rel, whole, suffix, ctx):
@@ -457,44 +478,60 @@ def _verdict(path, rel, ctx):
         # With no record that says that `deliver` left one here, a changed one is a file of the person.
         ours = _known(path, ctx)
     else:
+        # The same for a clip: with no record of one here, a file with such a name is a take of the person.
         clip, same_inode = ctx.pristine.match(path) or (None, False)
         ours = clip is not None and not (ctx.left and ctx.left.foreign(path, clip))
-        changed = "edited" if whole == rel else "kept"
         if same_inode:
             # Deleting this name must not unlock the clip that shares the inode.
             ctx.linked[rel] = clip
     return "remove" if ours else changed
 
 
+def _is_media(rel):
+    """Is it the name that `deliver` gives to a clip? `slot_of` has three kinds of names, and the others are these."""
+    return slot_of(rel) is not None and not is_origin(rel) and not is_sheet(rel)
+
+
 def _verdicts(paths, ctx):
     """{path: verdict} of each file outside the plan, reading only.
 
     It comes before any `unlink`: a clip whose media or contact sheet the person edited keeps all its files
-    (`"kept"`), with the origin and the conditions of use.
+    (`"kept"`), with the origin and the conditions of use. So does one that has a file of theirs in the place of the
+    media.
     """
     found = {
         rel: _verdict(path, rel, ctx) for path, rel in paths if rel not in ctx.expected and not strict_is_dir(path)
     }
-    whole = {slot_of(rel) for rel, verdict in found.items() if verdict == "edited"} - {None}
+    whole = {
+        slot_of(rel) for rel, verdict in found.items() if verdict == "edited" or (verdict == "kept" and _is_media(rel))
+    } - {None}
     return {rel: "kept" if verdict == "remove" and slot_of(rel) in whole else verdict for rel, verdict in found.items()}
 
 
 def _remove(path, rel, ctx):
-    """Delete a file outside the plan: `"removed"`, or `"kept"` with a warning when the system refuses."""
+    """Delete a file outside the plan: `"removed"`, or `"kept"` when the system refuses.
+
+    A clip or a contact sheet that is on record goes into `refused`: it is not finished while one of them is there.
+    Any other file (a text, a copy that was cut short) is only a warning.
+    """
     linked = ctx.linked.get(rel)
     try:
         if ctx.dry_run:
-            pass
+            if not os.access(path.parent, os.W_OK):
+                raise PermissionError(errno.EACCES, os.strerror(errno.EACCES), str(path))
         elif linked is None:
             thaw_unlink(path)
         else:
             unlink_keeping_mode(path, linked)
     except OSError as exc:
-        record_warning(
-            "DELIVERY_SWEEP_UNLINK_FAILED",
-            f"Could not delete {labels.shown(path)}, which is no longer in the delivery plan ({labels.reason(exc)}). "
-            "If it is open in an editor, close it and run `deliver` again.",
-        )
+        if rel in ctx.owned and ctx.refused is not None:
+            ctx.refused.append((rel, labels.reason(exc)))
+        elif not ctx.dry_run:
+            record_warning(
+                "DELIVERY_SWEEP_UNLINK_FAILED",
+                f"Could not delete {labels.shown(path)}, which is no longer in the delivery plan "
+                f"({labels.reason(exc)}). If it is open in an editor, close it and run `deliver` again.",
+            )
         return "kept"
     return "removed"
 
@@ -535,6 +572,7 @@ def sweep(  # noqa: PLR0913 - one input per rule the sweep applies
     edited=None,
     known_sheet=None,
     left=None,
+    refused=None,
 ):  # pylint: disable=too-many-arguments,too-many-locals
     """Delete only what this generator wrote and is no longer in the plan.
 
@@ -544,12 +582,13 @@ def sweep(  # noqa: PLR0913 - one input per rule the sweep applies
     list, goes into it too, so that the caller can treat it as a conflict. `known_sheet` says whether a
     contact sheet is one that `deliver` left, and `previews` is the `Pristine` of the ones of the project;
     `owned` is what the manifest says that was delivered, and `left`, what `deliver` left under each name.
+    `refused`, a list, gets `(path, reason)` of each file of `owned` that the system does not let anybody delete.
     An `OSError` comes before any deletion.
     """
     removed, kept = [], []
     if not strict_is_dir(root):
         return removed, kept
-    paths = [(path, path.relative_to(root).as_posix()) for path in sorted(root.rglob("*"), reverse=True)]
+    paths = _listed(root)
     expected = {*expected, *_in_other_letters(root, paths, expected)}
     pristine = Pristine(sources)
     ctx = _SweepContext(
@@ -565,6 +604,7 @@ def sweep(  # noqa: PLR0913 - one input per rule the sweep applies
         {},
         set(),
         _made_folders(paths, (*expected, *owned), pristine),
+        refused,
     )
     verdicts = _verdicts(paths, ctx)
     _delete(paths, verdicts, ctx)

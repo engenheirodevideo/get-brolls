@@ -14,7 +14,7 @@ from test_review_loop import exported, save_review
 from getbrolls import _paths, status_report
 from getbrolls.candidate_commands import approve_all, mark_rejected
 from getbrolls.cli import build_parser
-from getbrolls.ledger import Ledger
+from getbrolls.ledger import Ledger, digest
 from getbrolls.models import approve, candidate, set_segment
 from getbrolls.review import import_review
 from getbrolls.rules import load_rules, sync_formats
@@ -57,6 +57,82 @@ class ChangeRequestCase(unittest.TestCase):
 
     def parsed(self, command):
         return build_parser().parse_args(suggested_argv(command))
+
+
+class TheFileOfTheRequestTests(ChangeRequestCase):
+    """The answer to a request is a new preview, and `preview` refuses a file that is gone or was edited since."""
+
+    def files(self, *names):
+        """A project whose shots `names` came from files of the person, and those files."""
+        ledger, paths = self.project(*names), {}
+        for name in names:
+            paths[name] = path = Path(self.folder) / f"{name}.mp4"
+            path.write_text(name, encoding="utf-8")
+            ledger.get(f"local:{name}").update(local_path=str(path), local_sha256=digest(path))
+        return ledger, paths
+
+    def test_a_request_whose_file_is_gone_or_edited_is_a_question(self):
+        changes = {
+            "is no longer where it was on your computer. Where is the file now?": Path.unlink,
+            "changed on your computer after I recorded it. Shall I record the new version": lambda path: (
+                path.write_text("edited", encoding="utf-8")
+            ),
+        }
+        for text, change in changes.items():
+            with self.subTest(text):
+                self.setUp()
+                ledger, paths = self.files("one", "two")
+                self.answer(ledger, one={"state": "changes", "comment": LATER})
+                do = self.status(ledger)["summary"]["do"]
+                self.assertEqual("preview", self.parsed(do["command"]).command)
+                change(paths["one"])
+                status = self.status(ledger)
+                do = status["summary"]["do"]
+                self.assertEqual(("change-request", True, None), (do["step"], do["blocking_human"], do["command"]))
+                self.assertIn(
+                    "You asked for a change that I cannot make yet, in the shot “Title of one”", do["for_human"]
+                )
+                self.assertIn(f"Its file `one.mp4` {text}", do["for_human"])
+                self.assertIn("1 more shot(s) still wait for your decision", do["for_human"])
+                self.assertIn("local:one: its file `one.mp4`", do["why"])
+                self.assertEqual(1, len(status["change_requests"]))
+                paths["one"].write_text("one", encoding="utf-8")
+                self.assertEqual("preview", self.parsed(self.status(ledger)["summary"]["do"]["command"]).command)
+
+    def test_the_requests_that_can_go_on_come_first(self):
+        ledger, paths = self.files("one", "two", "three")
+        asked = {"state": "changes", "comment": LATER}
+        self.answer(ledger, one=asked, two=asked, three=asked)
+        paths["one"].unlink()
+        do = self.status(ledger)["summary"]["do"]
+        self.assertEqual((False, "local:two"), (do["blocking_human"], self.parsed(do["command"]).candidate))
+        self.assertIn("You asked for changes in 2 shots:", do["for_human"])
+        self.assertIn("You asked for one in 1 more shot(s) too", do["for_human"])
+        self.assertNotIn("Title of one", do["for_human"])
+        for name in ("two", "three"):
+            paths[name].unlink()
+        do = self.status(ledger)["summary"]["do"]
+        self.assertEqual((True, None), (do["blocking_human"], do["command"]))
+        self.assertIn("You asked for changes in 3 shots, and I cannot make them yet:", do["for_human"])
+        for name in ("one", "two", "three"):
+            self.assertIn(f"`{name}.mp4` is no longer where it was", do["for_human"])
+
+    def test_the_other_video_that_answers_it_needs_its_own_file_and_not_the_one_of_the_shot(self):
+        ledger, paths = self.files("one", "two")
+        two = ledger.get("local:two")
+        two.update(shot="beat-one", source_url=LINK)
+        two["preview"]["contact_sheet_path"] = None
+        self.answer(ledger, one={"state": "alternative", "comment": "Another cup", "suggestion": LINK})
+        paths["one"].unlink()
+        do = self.status(ledger)["summary"]["do"]
+        args = self.parsed(do["command"])
+        self.assertEqual(("preview", "local:two", False), (args.command, args.candidate, do["blocking_human"]))
+        paths["two"].unlink()
+        do = self.status(ledger)["summary"]["do"]
+        self.assertEqual(("change-request", True, None), (do["step"], do["blocking_human"], do["command"]))
+        self.assertIn("“Title of two” (beat beat-one): its file `two.mp4` is no longer where it was", do["for_human"])
+        two["preview"]["contact_sheet_path"] = "previews/two.jpg"
+        self.assertEqual("reject", self.parsed(self.status(ledger)["summary"]["do"]["command"]).command)
 
 
 class NextStepTests(ChangeRequestCase):

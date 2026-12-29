@@ -3,12 +3,13 @@
 It only reads. The rules of what may be replaced or taken away are in `delivery` and `delivery_sweep`.
 """
 
-import os
 from pathlib import PurePosixPath
 
-from . import _paths, delivery_record, layout
-from .delivery_sweep import DELIVERY_DIR, delivered_name
+from . import _paths, delivery_plan, delivery_record, labels, layout, logs
+from .delivery_sweep import DELIVERY_DIR, Pristine, delivered_name
 from .ledger import digest
+from .shot_source import approved_clip_lost
+from .summaries import STAGE_TESTS
 
 
 def project_clips(project):
@@ -69,6 +70,84 @@ def left_behind(project, left_out, items):
     return found
 
 
-def can_be_taken(path):
-    """May a `deliver` take this file away? In a folder that nobody can write to, asking again changes nothing."""
-    return os.access(path.parent, os.W_OK)
+def undelivered(ledger, retired=frozenset()):
+    """Checked clips of approved shots that are not in `entrega/` as they are now.
+
+    A record without a `method` is from before the clip that is in the project now (`fetch` clears it).
+    A clip that no approval covers as it is now waits for the decision first: `deliver` leaves it out.
+    A clip of a retired beat (`retired`, ids from BRIEF.md) stays out of `entrega/` on
+    purpose: to count it here would leave the flow asking for `deliver` forever. So does one whose clip is no
+    longer in the project: `deliver` has nothing to put there.
+    """
+    project = ledger.root.parent
+    waiting = [
+        c
+        for c in ledger.data["items"]
+        if STAGE_TESTS["verified"](c)
+        and not (retired and c.get("shot") in retired)
+        and not approved_clip_lost(project, c)
+    ]
+    known = Pristine(project_clips(project))
+    return [c for c in waiting if not delivered_now(project, c, known)]
+
+
+def _left_out(ledger, retired):
+    """The shots that have nothing to do in `entrega/`: rejected, or of a beat that left the script."""
+    return [c for c in ledger.data["items"] if STAGE_TESTS["rejected"](c) or (retired and c.get("shot") in retired)]
+
+
+def _outdated(project, left_out):
+    """The clips of `entrega/` that are of a rejected shot, or of a beat that left the script: `deliver` removes them.
+
+    Only while the file is still a clip of the project: one that the person edited stays there, whatever they decide.
+    """
+    known = Pristine(project_clips(project))
+    files = [delivered_file(project, c.get("delivery") or {}) for c in left_out]
+    return [path for path in files if path and _paths.strict_lexists(path) and known(path)]
+
+
+def _moved(ledger, rules):
+    """The delivered clips that the plan puts under another name now: BRIEF.md changed, or a shot of the beat left."""
+    try:
+        with logs.handled():
+            groups, _skipped = delivery_plan.plan(ledger.root.parent, ledger.data["items"], [], rules, log_event=None)
+    except (ValueError, OSError):
+        return []  # a BRIEF.md that is not valid has a step of its own
+    places = delivery_plan.places(groups)
+    return [
+        c for c in ledger.data["items"] if delivered_name(c) and places.get(c["id"], "") not in ("", delivered_name(c))
+    ]
+
+
+def _stopped(ledger, rules=None):
+    """What makes `deliver` fail now, in its own words, or None: it would say the same until somebody changes it.
+
+    A dry run looks at the folder and writes nothing: a file of the person in the way, a folder that this user cannot
+    write to, or `entrega/` as a link. `deliver` itself asks this for its index before it writes the manifest: the
+    records in memory are what counts.
+    """
+    from .delivery import build_delivery
+
+    project = ledger.root.parent
+    try:
+        with logs.handled():
+            planned = build_delivery(project, dry_run=True, ledger=ledger, rules=rules)
+            return " ".join(planned.get("conflicts") or []) or None
+    except ValueError as exc:
+        return labels.message_of(exc, project=project)
+    except OSError as exc:
+        return labels.os_message(exc, project=project)
+
+
+def read(ledger, retired, rules):
+    """What `deliver` has to do, and what stops it; the folder is only looked at when there is something to do."""
+    project, left_out = ledger.root.parent, _left_out(ledger, retired)
+    missing, outdated = len(undelivered(ledger, retired)), len(_outdated(project, left_out))
+    behind = len(left_behind(project, left_out, ledger.data["items"]))
+    behind = behind or (0 if missing or outdated else len(_moved(ledger, rules)))
+    return {
+        "undelivered": missing,
+        "outdated": outdated,
+        "left_behind": behind,
+        "delivery_stopped": _stopped(ledger, rules) if missing or outdated or behind else None,
+    }

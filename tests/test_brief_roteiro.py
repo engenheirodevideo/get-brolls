@@ -351,6 +351,8 @@ class RetiredBeatLadderTests(unittest.TestCase):
             ledger = Ledger(self.project)
             resolved = brief.resolve_beat(data["defaults"], beat, 1)
             record_empty_searches(ledger, "c02", [(s, q) for s in sources for q in brief.search_queries(resolved)])
+        # The new brief gives the clips another place, and that is a step of its own.
+        delivery.build_delivery(str(self.project))
 
     def step(self):
         report = status_report(Ledger(self.project, recover=False), load_rules(str(self.project)))

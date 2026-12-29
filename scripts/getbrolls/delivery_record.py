@@ -46,12 +46,15 @@ def old_files(c):
 
 
 def slot_files(root, slot):
-    """Paths (relative to `entrega/`) of the generated files that are in this slot now."""
+    """Paths (relative to `entrega/`) of the generated files that are in this slot now, as far as anybody can see."""
     folder = root / slot[0]
     # lenient: link test after strict_is_dir on the same line
     if not strict_is_dir(folder) or folder.is_symlink():
         return set()
-    found = (f"{slot[0]}/{path.name}" for path in folder.iterdir())
+    try:
+        found = [f"{slot[0]}/{path.name}" for path in folder.iterdir()]
+    except PermissionError:
+        return set()  # `deliver` puts nothing in a folder that it cannot read, takes nothing out of it, and names it
     return {rel for rel in found if slot_of(rel) == slot}
 
 
@@ -65,10 +68,7 @@ def delivered_sheet(root, c):
         return None
     suffix = PurePath(str((c.get("preview") or {}).get("contact_sheet_path") or "")).suffix or ".jpg"
     name = f"{slot[0]}/{SHEET}{slot[1]}{suffix}"
-    try:
-        there = sorted(rel for rel in slot_files(root, slot) if is_sheet(rel))
-    except OSError:
-        return name  # a folder that cannot be read now says nothing else, and the sweep reports it
+    there = sorted(rel for rel in slot_files(root, slot) if is_sheet(rel))
     return name if name in there or not there else there[0]
 
 
@@ -116,14 +116,15 @@ def record_delivery(entry):
     return changed
 
 
-def settle(ctx, acc):
+def settle(ctx, acc, as_judged):
     """Make each record say where the files of its item are after the sweep. Returns the items whose record changed.
 
     `stopped` marks an item whose files wait for the person: something was in the way of them, or the clip is out of
     the plan (rejected, no longer verified, of a beat that left the script) and stayed there because it was changed.
     `status` then asks for `deliver`, and names the file. An item out of the plan whose media is not in `entrega/`, or
     whose name went to another clip, has no place any more: with a record of a file that does not exist, the flow
-    would never offer `deliver` for it again. What stayed in any other place goes into `old_files`.
+    would never offer `deliver` for it again. What stayed under any other name goes into `old_files`, as this run
+    judged it: `as_judged(file, what the record said of it)`.
     """
     changed = []
     for c in ctx.ledger.data["items"]:
@@ -134,22 +135,27 @@ def settle(ctx, acc):
             for rel, said in sorted(ctx.left_before[c["id"]].items())
             if rel not in acc["placed"] and still_there(ctx.root, rel)
         }
-        new = _settled(c, left, acc)
+        new = _settled(c, left, acc, delivered_sheet(ctx.root, c))
         if new != c["delivery"]:
             changed.append(c)
             if new:
+                if OLD_FILES in new:
+                    new[OLD_FILES] = {rel: as_judged(rel, said) for rel, said in new[OLD_FILES].items()}
                 c["delivery"] = new
             else:
                 del c["delivery"]
     return changed
 
 
-def _settled(c, left, acc):
-    """The record of `c` when these files were `left` where they were; `None` when it has nothing more to say."""
-    name, here, planned = delivered_name(c), delivered_slot(c), c["id"] in acc["planned"]
+def _settled(c, left, acc, sheet):
+    """The record of `c` when these files were `left` where they were; `None` when it has nothing more to say.
+
+    The record speaks of its clip and of its contact sheet (`sheet`): one with another extension is an old file too.
+    """
+    name, planned = delivered_name(c), c["id"] in acc["planned"]
     lost = name is None or (name in acc["placed"] and acc["placed"][name] != c["id"])
     lost = lost or (not planned and name not in left)
-    old = {rel: said for rel, said in left.items() if lost or slot_of(rel) != here}
+    old = {rel: said for rel, said in left.items() if lost or rel not in (name, sheet)}
     if lost and not old:
         return None
     kept = {key: value for key, value in c["delivery"].items() if key not in (OLD_FILES, STOPPED)}

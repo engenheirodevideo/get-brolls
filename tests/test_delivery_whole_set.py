@@ -254,10 +254,9 @@ class TogetherOrNotAtAllTests(WholeSetCase):
             before = self.left_behind()
             self.leaves("b")
             lock, refused = _locked_file(self.media("-2"))
-            with lock:
-                found = self.warnings_of(lambda: delivery.build_delivery(self.tmp))
+            with lock, self.assertRaisesRegex(ValueError, "Could not delete .*-2.mp4, which is no longer in the"):
+                delivery.build_delivery(self.tmp)
             self.assertTrue(refused)
-            self.assertEqual(["DELIVERY_SWEEP_UNLINK_FAILED"], [code for code, _ in found])
             self.assertEqual(before, self.left_behind())
             delivery.build_delivery(self.tmp)
             self.assertEqual(self.expected("a"), self.left_behind())

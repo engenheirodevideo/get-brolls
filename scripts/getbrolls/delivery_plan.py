@@ -6,6 +6,7 @@ besides reading BRIEF.md and RULES.md. `delivery` checks and places the files.
 
 import logging
 import os
+from pathlib import PurePath
 
 from . import delivery_slot, labels, logs
 from ._paths import strict_exists
@@ -54,7 +55,12 @@ OTHER_FILE_REASON = (
 )
 
 
-def _drop_retired(project, collected, retired=None, log_event="deliver_skipped"):
+def _log_skip(log_event, c, reason):
+    if log_event:
+        logs.event(log, logging.INFO, log_event, candidate=c["id"], reason=reason)
+
+
+def _drop_retired(project, collected, retired=None, log_event: str | None = "deliver_skipped"):
     """`collected` without the clips of retired beats; each one goes to `retired`, if it is a list.
 
     `log_event` names the log event of each clip left out (the export uses its own).
@@ -71,7 +77,7 @@ def _drop_retired(project, collected, retired=None, log_event="deliver_skipped")
             continue
         if retired is not None:
             retired.append({"id": c["id"], "shot": c["shot"], "reason": RETIRED_REASON})
-        logs.event(log, logging.INFO, log_event, candidate=c["id"], reason="retired_beat")
+        _log_skip(log_event, c, "retired_beat")
     return kept
 
 
@@ -97,7 +103,7 @@ def of_another_file(c):
     return (c.get("media") or {}).get("kind") == "image" and bool(collected and shown) and collected != shown
 
 
-def deliverable(project, items, retired=None, log_event="deliver_skipped"):
+def deliverable(project, items, retired=None, log_event: str | None = "deliver_skipped"):
     """(deliverable clips in manifest order, skipped ones with the reason): the predicate of `deliver`.
 
     A clip whose `shot` is a retired beat (`"retired": true`, written by the script
@@ -110,7 +116,7 @@ def deliverable(project, items, retired=None, log_event="deliver_skipped"):
     one that was approved. `reject` already clears `output`; the check here is an extra defense. An item without the key
     `verified` (old manifest) is still delivered as usual, by the same rule that `STAGE_TESTS["verified"]` uses in
     `summaries.py`. `log_event` names the log event of each skip (`deliver_skipped` in `deliver`, `export_skipped` in
-    the export).
+    the export; `None` for `status`, which skips nothing and only asks).
     """
     collected, skipped = [], []
     for c in items:
@@ -120,7 +126,7 @@ def deliverable(project, items, retired=None, log_event="deliver_skipped"):
         reason, why = _undecided(c)
         if reason:
             skipped.append({"id": c["id"], "reason": reason})
-            logs.event(log, logging.INFO, log_event, candidate=c["id"], reason=why)
+            _log_skip(log_event, c, why)
             continue
         if "verified" in output and not output["verified"]:
             skipped.append(
@@ -133,13 +139,13 @@ def deliverable(project, items, retired=None, log_event="deliver_skipped"):
                     ),
                 }
             )
-            logs.event(log, logging.INFO, log_event, candidate=c["id"], reason="unverified")
+            _log_skip(log_event, c, "unverified")
             continue
         if of_another_file(c):
             name = output["path"].rpartition("/")[2]
             reason = OTHER_FILE_REASON.format(name=name, id=delivery_slot.id_arg(c))
             skipped.append({"id": c["id"], "reason": reason})
-            logs.event(log, logging.INFO, log_event, candidate=c["id"], reason="other_file")
+            _log_skip(log_event, c, "other_file")
             continue
         collected.append(c)
     return _drop_retired(project, collected, retired, log_event), skipped
@@ -180,12 +186,12 @@ def _plan_beat_group(position, beat_id, beat, collected):
     }
 
 
-def plan(project, items, retired=None, rules=None):
+def plan(project, items, retired=None, rules=None, log_event: str | None = "deliver_skipped"):
     """One group per beat, in brief order; without a brief, in manifest order.
 
     `deliverable` decides who goes in (the same predicate as the export).
     """
-    collected, skipped = deliverable(project, items, retired)
+    collected, skipped = deliverable(project, items, retired, log_event)
     order, meta = _plan_group_order(project, collected, rules)
     groups = []
     for position, beat_id in enumerate(order, start=1):
@@ -204,6 +210,20 @@ def plan(project, items, retired=None, rules=None):
             }
         )
     return groups, skipped
+
+
+def places(groups):
+    """`{id: <beat folder>/<file>}`: where the plan puts the clip of each item."""
+    return {
+        c["id"]: f"{group['dir']}/{names(group['dir'], index, media_suffix(c), '')['media']}"
+        for group in groups
+        for index, c in enumerate(group["items"], start=1)
+    }
+
+
+def media_suffix(c):
+    """The extension of the clip of this item in `entrega/`."""
+    return PurePath(c["output"]["path"]).suffix or ".mp4"
 
 
 def names(group_dir, index, source_suffix, sheet_suffix):

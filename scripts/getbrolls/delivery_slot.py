@@ -8,6 +8,7 @@ of the same shot. The rules that say what may be replaced are in `delivery`, whi
 
 import contextlib
 import logging
+import os
 from pathlib import Path
 
 from . import delivery_files, delivery_sweep, effects, labels, logs
@@ -132,8 +133,76 @@ class FileInPlaceError(ValueError):
         )
 
 
+def usable(folder):
+    """May this user read and write in the folder? `deliver` does both in each folder that it puts something in."""
+    return os.access(folder, os.R_OK | os.W_OK | os.X_OK)
+
+
+class LockedFolderError(ValueError):
+    """This user cannot read, or cannot write in, a folder that `deliver` has to put something in."""
+
+    kind = "folder_locked"
+
+    def __init__(self, folder):
+        self.note = "this user cannot read and write in the folder: give the permission back, or give it another name"
+        super().__init__(
+            f"This user has no permission to read and write in {folder}, and `deliver` has to do both, so nothing was "
+            "changed there. Give the permission back, or give the folder another name, and run `deliver` again."
+        )
+
+
+class OrphanError(ValueError):
+    """A file of `deliver` outside the plan is not as it was left. The text never says to delete what may be an edit."""
+
+    kind = "foreign_file"
+
+    def __init__(self, shown, what, why):
+        self.note = f"no longer in the plan, and it is not the {what} delivered ({why}), so it was not deleted"
+        super().__init__(
+            f"{shown} is no longer in the delivery plan and is not the {what} that `deliver` left there ({why}), so "
+            "it was not deleted. Move this file out of `entrega/` and run `deliver` again."
+        )
+
+
+class OnlyCopyError(ValueError):
+    """A file outside the plan whose clip is missing from the project: it may be all that is left of it."""
+
+    kind = "clip_missing"
+
+    def __init__(self, shown, clip):
+        self.note = f"the clip `{clip}` is missing and this may be its only copy, so it was not deleted"
+        super().__init__(
+            f"{shown} is no longer in the delivery plan, and its clip is missing ({clip}). This file may be the only "
+            f"copy, so it was not deleted. Copy it back to {clip} and run `verify`, or move it out of `entrega/`; then "
+            "run `deliver` again."
+        )
+
+
+class UnreadableError(ValueError):
+    """What the sweep could not read, and so did not take away."""
+
+    def __init__(self, shown, why):
+        self.note = f"it could not be read ({why})"
+        super().__init__(
+            f"Could not read {shown} ({why}), so what is no longer in the delivery plan there was not taken out. Check "
+            "its permissions, or move it out of `entrega/`, and run `deliver` again."
+        )
+
+
+class UndeletableError(ValueError):
+    """A clip or a contact sheet that is no longer in the plan, and that the system does not let `deliver` delete."""
+
+    def __init__(self, shown, why):
+        self.note = f"no longer in the plan, and it could not be deleted ({why})"
+        super().__init__(
+            f"Could not delete {shown}, which is no longer in the delivery plan ({why}). Close it if it is open in an "
+            "editor, and check that you can write in its folder; or move it out of `entrega/`. Then run `deliver` "
+            "again."
+        )
+
+
 def refuse_root(root):
-    """Refuse `deliver` when `entrega/` is a symbolic link (the sweep would follow it) or a file."""
+    """Refuse `deliver` when `entrega/` is a symbolic link (the sweep would follow it), a file or a locked folder."""
     # lenient: refuses entrega/ as a link; a locked entrega/ fails in the sweep's strict_is_dir
     if root.is_symlink():
         logs.event(log, logging.WARNING, "deliver_refusal", reason="entrega_is_symlink")
@@ -144,6 +213,9 @@ def refuse_root(root):
     if strict_exists(root) and not strict_is_dir(root):
         logs.event(log, logging.WARNING, "deliver_refusal", reason="entrega_is_file")
         raise FileInPlaceError(labels.shown(root))
+    if strict_exists(root) and not usable(root):
+        logs.event(log, logging.WARNING, "deliver_refusal", reason="entrega_is_locked")
+        raise LockedFolderError(labels.shown(root))
 
 
 class WaitingError(ValueError):

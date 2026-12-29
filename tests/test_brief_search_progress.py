@@ -23,6 +23,7 @@ from test_brief import VALID, write_brief
 
 from getbrolls import _paths, cli, providers
 from getbrolls.cli import build_parser
+from getbrolls.empty_searches import record_empty_searches
 from getbrolls.ledger import Ledger
 from getbrolls.models import approve, candidate, set_segment
 
@@ -52,6 +53,14 @@ def run(command):
 
 
 class EmptySearchesMoveOn(unittest.TestCase):
+    def test_the_same_empty_search_is_recorded_once(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Ledger(tmp)
+            for shot in ("opening", "opening", "closing"):
+                record_empty_searches(ledger, shot, [("commons", "eclipse")])
+            recorded = Ledger(tmp, recover=False).data["empty_searches"]
+            self.assertEqual(["opening", "closing"], [entry["shot"] for entry in recorded])
+
     def test_following_do_through_two_empty_searches_reaches_the_person(self):
         with tempfile.TemporaryDirectory() as tmp:
             one_beat_brief(tmp, ["commons", "nasa"])

@@ -46,7 +46,7 @@ def _import_review_line(result):
 
     A shot left pending is not a decision, and neither is a comment written on a shot that was already decided.
     """
-    from .guidance import change_request_text
+    from .guidance_shots import change_request_text
 
     applied = result.get("applied") or []
     back = [row["id"] for row in applied if row["decision"] and row["state"] == "pending"]

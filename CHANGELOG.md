@@ -32,9 +32,12 @@ This version changes how `deliver` tells your files from its own. The first `del
 - `deliver` keeps what you put in `entrega/` also when it holds a clip of the project: two files that you swapped, one copied over another, or a link in the place of a file. It names each one and finishes the rest. This also holds for a link that you put there before a new `fetch`.
 - A beat folder that you replaced by a link or by a file gets nothing, wherever the link leads, and the message names it. A folder or a pipe that has the name of a clip or of a contact sheet is named too.
 - A beat folder that you duplicated inside `entrega/` under another name keeps all its files, also when the folder had what a killed `deliver` left. Its texts and contact sheets used to be removed. A folder of yours that has a copy of a clip keeps it too.
-- A download that is still running, or any other `.part` or `.tmp` of yours, is never replaced or deleted: the unfinished files of `deliver` have a random part in the name.
-- When a beat gets another name and a file of yours stays in its earlier folder, the next runs still know which of the other files are theirs, also after you reject the shot, take the beat out of the script or remove the `ORIGEM.md`.
-- An earlier beat folder that cannot be read is named, and the rest of the delivery is finished and recorded.
+- A download that is still running, or another `.part` or `.tmp` of yours, stays as it is, whatever its name. One goes away only when a `deliver` that was killed left it there: it is the beginning of a clip or of a preview of the project, or a text that nobody changed.
+- When a beat gets another name and a file of yours stays in its earlier folder, the next runs still know which of the other files are theirs, also after you reject the shot, take the beat out of the script or remove the `ORIGEM.md`. The same goes for a contact sheet with your notes when the new preview has another extension: each run names it until you move it.
+- A beat folder that you cannot read or write in, new or earlier, is named, and the rest of the delivery is finished and recorded. It used to stop everything.
+- A clip or a contact sheet that has to leave `entrega/` and that the system does not let `deliver` delete makes the command fail, with the name and the reason. It used to be only a warning. A text is still only a warning.
+- When only the target of a beat changed in `BRIEF.md`, `status` asks for the `deliver` that gives the folder its new name. It used to say that all was done.
+- `deliver --dry-run` says which `ORIGEM.md` or `README.md` with your notes will get another name, and when an interrupted write is not counted yet.
 - When the original of a delivered clip is no longer in the project, `deliver` says that the file may be the only copy, and never suggests deleting it, also when you wrote in its `ORIGEM.md` or removed that file.
 - A photo that is not the one you approved is left out of `deliver` and `export`, and `status` names the `fetch` that collects the right one.
 - `deliver` makes sure that it can save its record before it puts a new clip in `entrega/`.
@@ -45,7 +48,7 @@ This version changes how `deliver` tells your files from its own. The first `del
 - `fetch` says that the file is gone when a folder or a pipe is in its place. It used to wait for the pipe without end.
 - What a killed `deliver` left in the project is deleted by the next one.
 - `status` says `fetch` only when `fetch` can collect the shot. If the file that you gave was moved or edited, it asks you about it, after showing you what the file has now, when you have not seen it. If the downloaded file is gone, as in a project folder that you moved, the step is `preview`, which downloads it again.
-- The same goes for a shot that you have not seen yet: `status` names a `preview` only when its file is there as it was recorded, and otherwise asks you about it.
+- The same goes for a shot that you have not seen yet, and for one that you asked to change: `status` names a `preview` only when its file is there as it was recorded, and otherwise asks you about it.
 
 ### Fixed: search and sources
 
