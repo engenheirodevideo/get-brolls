@@ -335,25 +335,38 @@ def can_open(folder):
     return os.access(folder, os.R_OK | os.X_OK)
 
 
-def _listed(root, named):
+def _written(root, names, there):
+    """How to write each name of a file that is there and is one of `names`: in the letters of `names`.
+
+    A function: `None` for any other name. The file may have other letters on a disk that ignores the case.
+    """
+    names = {name for rel in names for name in (rel.partition("/")[0], rel)}
+    # lenient: a name that cannot be checked is no other name of a file that is there
+    others = {name.casefold(): name for name in names if name not in there and os.path.lexists(root / name)}
+    return lambda rel: rel if rel in names else others.get(rel.casefold())
+
+
+def _listed(root, planned, owned=()):
     """`(path, its name in entrega/)` of everything there, the deepest first, without what is in a closed folder.
 
     What nobody can see stops nothing else: the folder itself is in the list (`_sweep_empty_directory`). On a disk that
-    ignores the case, a beat folder that the person wrote in other letters is still the one that the plan or the records
-    name (`named`), and what is in it has its name in those letters.
+    ignores the case, a folder or a file that is there in other letters is still the one that the plan or, after it,
+    the records (`owned`) name, and it has that name here.
     """
-    closed, found, there = set(), [], names_in(root)
-    # lenient: a name that cannot be checked is no other name of a folder that is there
-    letters = {name.casefold(): name for name in named if name not in there and os.path.lexists(root / name)}
-    for path in sorted(root.rglob("*")):
+    paths = sorted(root.rglob("*"))
+    there, closed, found, names = {path.relative_to(root).as_posix() for path in paths}, set(), [], {root: ""}
+    of_the_plan, of_the_records = _written(root, planned, there), _written(root, owned, there)
+    for path in paths:
         if path.parent in closed:
             closed.add(path)
             continue
         if strict_is_dir(path) and not can_open(path):
             closed.add(path)
-        top, *rest = path.relative_to(root).parts
-        found.append((path, "/".join([letters.get(top.casefold(), top), *rest])))
-    return found[::-1]
+        rel = names[path.parent] + path.name
+        rel = of_the_plan(rel) or of_the_records(rel) or rel
+        names[path] = f"{rel}/"
+        found.append((root / rel, rel))
+    return sorted(found, reverse=True)
 
 
 def _made_folders(paths, named, pristine):
@@ -403,13 +416,14 @@ def _started(path, token, pristine):
 def _is_empty(path, rel, ctx):
     """The folder is empty, or will be: a dry run removes nothing, so what it already marked as gone counts.
 
-    `None` when nobody can say it: the folder cannot be read."""
+    By how many they are: the names may be in other letters. `None` when nobody can say it: it cannot be read."""
     if not can_open(path):
         return None
     try:
-        return all(ctx.dry_run and f"{rel}/{child.name}" in ctx.gone for child in path.iterdir())
+        there = len(names_in(path))
     except PermissionError:
         return None  # it is kept, and named when `deliver` made it
+    return there == (sum(name.rpartition("/")[0] == rel for name in ctx.gone) if ctx.dry_run else 0)
 
 
 def _sweep_empty_directory(path, rel, ctx):
@@ -466,6 +480,8 @@ def _leftover(path, whole, token, ctx):
     if _is_text(whole):
         kind = delivery_render.INDEX_TYPE if whole == INDEX else delivery_render.ORIGIN_TYPE
         return (bool(token) and path.stat().st_size == 0) or delivery_render.untouched(path, kind)
+    if token and ctx.left and ctx.left.was_placing(whole):
+        return True  # the preview that it was a copy of may have been made again since
     return _started(path, token, ctx.previews if is_sheet(whole) else ctx.pristine)
 
 
@@ -492,9 +508,11 @@ def _verdict(path, rel, ctx):
         # With no record that says that `deliver` left one here, a changed one is a file of the person.
         ours = _known(path, ctx)
     else:
-        # The same for a clip: with no record of one here, a file with such a name is a take of the person.
+        # The same for a clip: with no record of one here, a file with such a name is a take of the person. When it
+        # is a copy of a clip of the project, and neither a record nor the `ORIGEM.md` is about it, nothing is lost.
         clip, same_inode = ctx.pristine.match(path) or (None, False)
-        ours = clip is not None and not (ctx.left and ctx.left.foreign(path, clip))
+        named = ctx.left and (rel in ctx.owned or ctx.left.speaks_of(path))
+        ours = clip is not None and not (named and ctx.left.foreign(path, clip))
         if same_inode:
             # Deleting this name must not unlock the clip that shares the inode.
             ctx.linked[rel] = clip
@@ -618,8 +636,7 @@ def sweep(  # noqa: PLR0913 - one input per rule the sweep applies
     removed, kept = [], []
     if not strict_is_dir(root):
         return removed, kept
-    paths = _listed(root, {rel.partition("/")[0] for rel in (*expected, *owned)})
-    expected = {*expected, *in_other_letters(root, {rel for _, rel in paths}, expected)}
+    paths = _listed(root, expected, owned)
     pristine = Pristine(sources)
     ctx = _SweepContext(
         expected,

@@ -13,7 +13,7 @@ from pathlib import Path
 
 from . import delivery_files, delivery_render, delivery_sweep, effects, labels, logs
 from ._paths import quote_arg, strict_exists, strict_is_dir
-from .delivery_record import delivered_slot
+from .delivery_record import announce, delivered_slot
 
 log = logs.get("delivery")
 
@@ -57,6 +57,7 @@ class ClipChangedError(ValueError):
     kind = "clip_changed"
 
     def __init__(self, label, c):
+        self.changed = c["id"]
         self.note = (
             f"the clip `{label}` changed after it was collected (it may be your edit); run `verify` and then "
             f"`fetch --candidate {id_arg(c)}` to bring the collected clip back (the changed file is kept)"
@@ -214,9 +215,11 @@ def use_planned_letters(dest):
 
 
 def foresee(target, kind, aside):
-    """In a dry run: add to `aside` the text of the person at `target`, with the other name that it would get."""
+    """In a dry run: add to `aside` the text of the person at `target`, with the other name that it would get.
+
+    One that the system does not let go gets none: it is a conflict."""
     # lenient: a link in the place of the text counts as the person's, as in the real run
-    if os.path.lexists(target) and not delivery_render.untouched(target, kind):
+    if os.path.lexists(target) and not delivery_render.untouched(target, kind) and not held(target):
         aside.append((target, effects.aside(target).name))
 
 
@@ -352,19 +355,27 @@ class WaitingError(ValueError):
         )
 
 
-def prove_the_record_can_be_saved(ctx, entries):
-    """Write in `brolls/`, and take away, as much as the record of this delivery will need there.
+def say_what_goes_in(ctx, entries):
+    """Save in the manifest which files are about to go into `entrega/` (`delivery_record.placing`), before the first.
 
-    The manifest is saved at the end. If its folder takes no file (no permission, a full disk), the error comes now,
-    before a new clip is in `entrega/` with no record of it. With no new clip to place, there is nothing to prove.
+    What was delivered is recorded at the end. A run that is cut short leaves files that no record speaks of, and after
+    one more change of the project the next run would take them for the person's. If `brolls/` takes no file (no
+    permission, a full disk), the error comes now, with nothing placed.
     """
-    if ctx.dry_run or all(entry.conflict or entry.in_place for entry in entries):
-        return
-    ledger = ctx.ledger
-    # The journal of the write holds the manifest once more, and both stand there at the same time.
-    size = 2 * ledger.path.stat().st_size
-    with effects.temp_dir(prefix=effects.WORK_PREFIX, folder=ledger.root) as folder:
-        effects.write_bytes(Path(folder) / "manifest.json", b" " * size, target=ledger.root)
+    placed = []
+    for entry in entries:
+        if ctx.dry_run or entry.conflict:
+            continue
+        files = []
+        if not entry.in_place:
+            files.append((entry.media, entry.c["output"]["sha256"]))
+        if entry.new_sheet and not entry.unproven:
+            files.append((entry.sheet_to, entry.new_sheet))
+        if files:
+            announce(entry.c, files)
+            placed.append(entry.c)
+    if placed:
+        ctx.ledger.save_many("deliver-start", placed)
 
 
 class Replacement:
@@ -404,7 +415,7 @@ class Replacement:
 
     def placed(self, dest, source):
         """`dest` is new, made from `source`: it goes away again if the rest of the slot fails."""
-        self._placed.append((dest, source))
+        self._placed.append((dest, source, _identity(dest)))
 
     def __exit__(self, kind, _exc, _trace):
         if kind is None:
@@ -413,12 +424,23 @@ class Replacement:
                 with contextlib.suppress(OSError):
                     _remove(old, twin)
             return
-        for dest, source in reversed(self._placed):
+        for dest, source, made in reversed(self._placed):
             with contextlib.suppress(OSError):
-                _remove(dest, source)
-        for dest, old in [(dest, old) for dest, old, _twin in self._aside] + self._kept:
+                if _identity(dest) == made:
+                    _remove(dest, source)
+        for dest, old, _twin in self._aside:
+            # A file that somebody saved under this name in the meantime stays: the one of `deliver` is a leftover.
+            with contextlib.suppress(OSError):
+                effects.move_new(old, dest, operation="fs.replace")
+        for dest, old in self._kept:
             with contextlib.suppress(OSError):
                 effects.replace(old, dest)
+
+
+def _identity(path):
+    """What changes when somebody saves another file as `path`, or writes in it."""
+    info = path.lstat()
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns
 
 
 def _remove(path, twin):

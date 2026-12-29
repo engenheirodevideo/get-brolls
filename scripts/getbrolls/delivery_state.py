@@ -55,18 +55,22 @@ def delivered_file(project, record):
 
 
 def left_behind(project, left_out, items):
-    """What an earlier `deliver` could not take out of `entrega/` and is still there, as paths.
+    """What an earlier `deliver` could not take out of `entrega/`, or did not finish, and is still there, as paths.
 
-    `left_out`: the shots that were rejected, or whose beat left the script. The clip of one of them counts when a
-    `deliver` left it there (`stopped`, `delivery_record.settle`).
+    `left_out`: the shots that were rejected, or whose beat left the script; the clip of one of them is in `_outdated`.
+    A run that gets to its end leaves no record of a clip that it took out, and no `placing`: with one of them, what
+    was cut short counts, also with no clip there.
     """
     root, out = project / DELIVERY_DIR, {c["id"] for c in left_out}
+    taken = {delivery_record.delivered_slot(c) for c in items if c["id"] not in out}
     found = []
     for c in items:
         rels, name = set(delivery_record.old_files(c)), delivered_name(c)
-        if name and c["id"] in out and c["delivery"].get("stopped"):
-            rels.add(name)
+        if name and c["id"] in out:
+            slot = delivery_record.delivered_slot(c)
+            rels |= delivery_record.slot_files(root, slot) - {name} if slot not in taken else set()
         found += [root / rel for rel in sorted(rels) if delivery_record.still_there(root, rel)]
+        found += [root / rel for rel, _sha256 in delivery_record.placing(c)]
     return found
 
 

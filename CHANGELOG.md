@@ -40,7 +40,7 @@ This version changes how `deliver` tells your files from its own. A file that yo
 - When the original clip or preview is locked in the Finder, the copy in `entrega/` is not. `deliver` used to fail without end, and each run left one more unfinished file. The next run takes those away.
 - A clip that you changed in `entrega/` through its link to the original gets the same advice in every run, `verify` and then `fetch`. The second run used to ask you to move the file.
 - When you reject a shot whose delivered clip you edited, or one of a project that you moved, `status` says so right away. It used to say that all was done until the next `deliver`.
-- A beat folder that you renamed only in upper or lower case is still the one of `deliver`, on a disk that ignores the case. `status` used to ask for the same `deliver` without end.
+- A beat folder or a file that you renamed only in upper or lower case is still the one of `deliver`, on a disk that ignores the case. `status` used to ask for the same `deliver` without end.
 - A file that goes away while `deliver` is checking it stops only that clip, and not the whole delivery.
 - A file of yours with the name of the clip and another extension, such as `.mov` or `.srt`, stays in the folder, and the clip next to it can still leave.
 - `status` and `brief` work when a rejected clip is in a folder that you cannot open.
@@ -48,7 +48,9 @@ This version changes how `deliver` tells your files from its own. A file that yo
 - `deliver --dry-run` says which `ORIGEM.md` or `README.md` with your notes will get another name, and when an interrupted write is not counted yet.
 - When the original of a delivered clip is no longer in the project, `deliver` says that the file may be the only copy, and never suggests deleting it, also when you wrote in its `ORIGEM.md` or removed that file.
 - A photo that is not the one you approved is left out of `deliver` and `export`, and `status` names the `fetch` that collects the right one.
-- `deliver` makes sure that it can save its record before it puts a new clip in `entrega/`.
+- `deliver` saves which files it is going to put in `entrega/` before the first one goes in. When a run is killed, the next one recognizes these files, also if the script, the clip or the preview changed in between, and `status` asks for it. They used to be taken for yours. If the record cannot be saved, nothing goes in.
+- A file that you save in the place of a clip or of a contact sheet while `deliver` runs stays there, and is named.
+- When a clip of the project changed, only that shot has to be checked again. The shot that was going to take its name in `entrega/` lost its check too.
 - On a disk that ignores upper and lower case, a clip collected again as `.MP4` instead of `.mp4` stays in the delivery, under the new name.
 - A project delivered with symbolic links can be moved or copied without false conflicts, and a `deliver` that was interrupted there leaves no temporary link behind.
 - `export` names each clip that it leaves out, with the reason, and shows the warnings that came before it.

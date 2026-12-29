@@ -109,7 +109,8 @@ class _DeliverCtx:  # pylint: disable=too-few-public-methods,too-many-instance-a
             for left in self.left_before.values()
             for rel, said in left.items()
             if delivery_sweep.is_sheet(rel)
-        } - {None}
+        } | {sha256 for c in items for rel, sha256 in records.placing(c) if delivery_sweep.is_sheet(rel)}
+        self.sheets_left -= {None}
         self.previews = Pristine([path for path in (_sheet_file(ledger, c) for c in items) if path])
         # Which of the files that are there now are not as `deliver` left them, whatever their bytes.
         self.left = Left(root, self.link_roots, items, functools.partial(_sheet_file, ledger))
@@ -137,6 +138,8 @@ class _Entry:  # pylint: disable=too-few-public-methods,too-many-instance-attrib
         self.in_place = False
         self.method = None
         self.sheet_sha = None
+        # sha256 of the contact sheet when it still has to go in.
+        self.new_sheet = None
         # Does nothing on record say whether the preview that goes in has a note of the person (`Left.unproven_sheet`)?
         self.unproven = False
         # Files of the clip that had these names before, with no new one in their place.
@@ -280,7 +283,8 @@ def _as_judged(ctx, rel, said):
         return said
     if delivery_sweep.is_sheet(rel) and sha256 not in ctx.sheets_left:
         return said
-    return {**said, "sha256": sha256}
+    # lenient: link test of a file that was just compared; a link here is of `deliver`, whatever the record said
+    return {**said, "sha256": sha256, **({"method": "symlink"} if path.is_symlink() else {})}
 
 
 def _old_sheet(ctx, path):
@@ -322,7 +326,10 @@ def _check_media(ctx, entry):
     try:
         return _there(ctx, entry.source, dest, _old_media)
     except delivery_files.EditedError as exc:
-        raise _good_copy(ctx, dest, labels.shown(dest)) or _changed_here(ctx, entry.media) or exc from None
+        before = ctx.delivered.get(entry.media)
+        lost = _vanished_clip(ctx, before)
+        why = _good_copy(ctx, dest, labels.shown(dest)) or (lost and _orphan(ctx, entry.media, before))
+        raise why or _changed_here(ctx, entry.media) or exc from None
 
 
 def _check_neighbors(ctx, entry):
@@ -374,7 +381,8 @@ def _check(ctx, entry):
     if entry.sheet:
         try:
             sheet_there = _sheet_there(ctx, entry)
-            _read_sheet(entry)
+            sheet_sha = _read_sheet(entry)
+            entry.new_sheet = None if sheet_there else sheet_sha
             places = {entry.sheet_to, *records.sheets_there(ctx.root, entry.c)}
             entry.unproven = any(ctx.left.unproven_sheet(ctx.root / rel, entry.sheet) for rel in places)
         except ValueError as exc:
@@ -424,9 +432,11 @@ def _in_conflict(ctx, entry, exc, changed):
         kind = getattr(exc, "kind", None) or ("foreign_file" if "it looks like your edit" in conflict else "io_error")
     logs.event(log, logging.WARNING, "deliver_conflict", beat=entry.group["beat"] or "no_beat", kind=kind)
     entry.conflict = (conflict, getattr(exc, "rel", entry.media), getattr(exc, "note", None))
-    if isinstance(exc, ClipChangedError) and entry.c["output"].get("verified") and not ctx.dry_run:
+    mine = isinstance(exc, ClipChangedError) and exc.changed == entry.c["id"]
+    if mine and entry.c["output"].get("verified") and not ctx.dry_run:
         # What `verify` records for it: `status` then names `fetch`, which brings the clip back. Not when a good copy
-        # is in `entrega/`: the message says to put that one back.
+        # is in `entrega/`: the message says to put that one back. Nor when the clip that changed is another one, whose
+        # place this one was going to take.
         entry.c["output"]["verified"] = False
         if entry.c.get("state") == "verified":
             entry.c["state"] = "approved"
@@ -693,7 +703,7 @@ def _deliver_process_groups(ctx, groups, skipped, acc):
     while waiting := [entry for entry in entries if _must_wait(entry, held)]:
         for entry in waiting:
             _attempt(ctx, entry, _place, acc, held)  # it only says why: nothing is placed while it has to wait
-    delivery_slot.prove_the_record_can_be_saved(ctx, entries)
+    delivery_slot.say_what_goes_in(ctx, entries)
     for entry in delivery_slot.placing_order(entries):
         # A clip that is already in its place stays delivered when the problem is only its contact sheet.
         if entry.conflict and not (entry.in_place and _inside_delivery(ctx, ctx.root / entry.media)):

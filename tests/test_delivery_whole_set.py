@@ -203,6 +203,9 @@ class TextsWithNotesTests(WholeSetCase):
 
 
 class TogetherOrNotAtAllTests(WholeSetCase):
+    def records(self):
+        return [c["delivery"] for c in Ledger(self.tmp, recover=False).data["items"] if c.get("delivery")]
+
     def test_a_failure_halfway_gives_the_earlier_set_back(self):
         """The disk fills up between the media and the sheet, or at the text: nothing of the next clip stays."""
 
@@ -215,15 +218,17 @@ class TogetherOrNotAtAllTests(WholeSetCase):
                     self.setUp()
                     self.same_beat("a", "b")
                     files = {path.name: path.read_bytes() for path in self.folder().iterdir()}
-                    record = [c.get("delivery") for c in Ledger(self.tmp, recover=False).data["items"]]
+                    record = self.records()
                     self.leaves("a")
                     with patch.object(delivery, name, disk_is_full), self.assertRaises(OSError):
                         delivery.build_delivery(self.tmp)
                     self.assertEqual(files, {path.name: path.read_bytes() for path in self.folder().iterdir()})
-                    kept = [c.get("delivery") for c in Ledger(self.tmp, recover=False).data["items"]]
-                    self.assertEqual(record, kept)
+                    # Only what was about to go in is new, until a run gets to its end.
+                    kept = [{key: said[key] for key in said if key != "placing"} for said in self.records()]
+                    self.assertEqual((record, 1), (kept, sum("placing" in said for said in self.records())))
                     delivery.build_delivery(self.tmp)
                     self.assertEqual(self.expected("b"), self.left_behind())
+                    self.assertNotIn("placing", str(self.records()))
 
     def test_the_clips_after_a_conflict_wait_with_their_own_files(self):
         """The first clip left, but its cut has the edit of the person: no other clip takes a name that is in use."""

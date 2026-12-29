@@ -211,6 +211,17 @@
               "method": { "enum": ["hardlink", "symlink", "copy", "planned", null] }
             }
           }
+        },
+        "placing": {
+          "description": "The media and the contact sheet (`<beat folder>/<file>`, with the sha256 of each) that a `deliver` was about to put in `entrega/` for this item. It is saved before the first file goes in and taken out at the end, so it is only here when a run was cut short: the next one then knows that these files are not the person's. `path` and `method` of the item are `null` when it was the first delivery.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": { "type": "string" },
+              "sha256": { "type": "string" }
+            }
+          }
         }
       }
     },

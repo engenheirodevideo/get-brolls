@@ -280,11 +280,11 @@ class AnotherExtensionTests(LockedCase):
 
 
 class OtherLettersTests(LockedCase):
-    def in_capitals(self, data):
+    def in_capitals(self, data, name="a"):
         """`fetch` brings the clip again as `.MP4`."""
-        new = self.tmp / "brolls" / "clips" / "a-r2.MP4"
+        new = self.tmp / "brolls" / "clips" / f"{name}-r2.MP4"
         new.write_bytes(data)
-        self.change("a", lambda c: c["output"].update(path=f"clips/{new.name}", sha256=digest(new)))
+        self.change(name, lambda c: c["output"].update(path=f"clips/{new.name}", sha256=digest(new)))
 
     def test_a_clip_collected_again_in_capitals_is_delivered_once(self):
         """The same on a disk that ignores the case and on one that does not: one file, in the letters of the plan."""
@@ -316,6 +316,85 @@ class OtherLettersTests(LockedCase):
                 rename.assert_called_once_with(media, media.with_suffix(".MP4"))
                 self.assertTrue(media.exists())
 
+    def test_a_clip_that_cannot_change_its_letters_is_not_asked_for_again(self):
+        """It is locked, or open in a program: it is delivered, in the letters that it has."""
+        for world in self.each("a", "b", change=("nothing", "other beat", "rejected")):
+            with world as (_mode, change):
+                old = self.folder()
+                self.in_capitals(b"content of clips/a.mp4")
+                with patch.object(effects, "rename", side_effect=PermissionError(errno.EPERM, "refused")):
+                    delivery.build_delivery(self.tmp)
+                    self.assertEqual({}, self.old_files_of("a"))
+                    self.assertEqual("done", self.next_step()["step"])
+                self.after(change)
+                self.assertEqual("done" if change == "nothing" else "deliver", self.next_step()["step"])
+                planned = delivery.build_delivery(self.tmp, dry_run=True)
+                self.assertEqual(planned["removed"], delivery.build_delivery(self.tmp)["removed"])
+                self.assertEqual("done", self.next_step()["step"])
+                self.assertEqual(change != "other beat", old.exists())
+                if change == "rejected":
+                    self.assertEqual(self.expected("b"), self.left_behind())
+
+    def write_in_capitals(self, path, whole):
+        """The person changes the letters of a name. Is it still the same name on this disk?"""
+        path.rename(path.with_name(path.name.upper() if whole else f"{path.stem}{path.suffix.upper()}"))
+        return os.path.lexists(path)
+
+    def test_a_rejected_clip_in_other_letters_is_still_to_be_taken_out(self):
+        for whole in (True, False):
+            for world in self.each("a", "b", name=("", "contact-sheet.jpg")):
+                with world as (_mode, name), self.subTest(whole=whole):
+                    if not self.write_in_capitals(self.path(name), whole):
+                        continue
+                    self.assertEqual("done", self.next_step()["step"])
+                    self.reject("a")
+                    self.assertEqual("deliver", self.next_step()["step"])
+                    planned = delivery.build_delivery(self.tmp, dry_run=True)
+                    self.assertEqual(planned["removed"], delivery.build_delivery(self.tmp)["removed"])
+                    self.assertEqual("done", self.next_step()["step"])
+                    self.assertEqual(self.expected("b"), self.left_behind())
+
+    def test_a_clip_that_was_swapped_is_still_of_the_person_in_other_letters(self):
+        """The record of the rejected clip still names the file, so each run says the same of it."""
+        for world in self.each("a", "b"):
+            with world:
+                media, other = self.path(""), self.path("-2")
+                media.rename(media.with_name("between"))
+                other.rename(media)
+                media.with_name("between").rename(other)
+                held = media.read_bytes()
+                if not self.write_in_capitals(media, True):
+                    continue
+                self.in_capitals(b"new cut of b", "b")
+                self.reject("a")
+                self.assertEqual(self.all_refused(), self.all_refused())
+                self.assertEqual(held, media.read_bytes())
+
+    def test_two_names_are_of_one_file_only_when_the_disk_says_so(self):
+        root, small, other = self.tmp / "entrega", "01-opening/a.mp4", "01-opening/a.MP4"
+        (root / small).parent.mkdir(parents=True)
+        elsewhere = "01-Opening/a.mp4"
+        for rel in (small, other, elsewhere, elsewhere.replace("mp4", "MP4")):
+            (root / rel).parent.mkdir(exist_ok=True)
+            (root / rel).write_bytes(b"clip")
+        one = len(list((root / small).parent.iterdir())) == 1
+
+        def taker(name, rel):
+            return delivery_record._taker(root, {name.casefold(): name}, rel)
+
+        self.assertEqual(other if one else None, taker(other, small))
+        self.assertEqual(small, taker(small, small))
+        self.assertIsNone(taker("01-opening/b.mp4", small))
+        for name in (elsewhere, elsewhere.replace("mp4", "MP4")):
+            self.assertEqual(name if one else None, taker(name, small))
+        self.assertIsNone(taker("01-opening/B.mp4", "01-opening/b.mp4"), "it is not there")
+        with patch.object(delivery_record, "names_in", return_value={"a.mp4": False, "a.MP4": False}):
+            self.assertIsNone(taker(other, small))
+        with patch.object(Path, "samefile", return_value=False):
+            self.assertIsNone(taker(other, small), "another folder, on a disk that tells the letters apart")
+        written = delivery_sweep._written(root, {small}, {small, other})
+        self.assertEqual((small, None), (written(small), written(other)), "both are there: they are two files")
+
     def test_a_beat_folder_in_other_letters_is_still_the_one_of_deliver(self):
         """On a disk that ignores the case. On one that does not, it is another folder, and it stays."""
         for world in self.each("a", "b", change=("nothing", "new cut", "other beat", "rejected")):
@@ -327,6 +406,8 @@ class OtherLettersTests(LockedCase):
                 planned = delivery.build_delivery(self.tmp, dry_run=True)
                 self.assertEqual(planned["removed"], delivery.build_delivery(self.tmp)["removed"])
                 self.assertEqual("done", self.next_step()["step"])
+                if same:
+                    self.assertEqual(change != "other beat", folder.exists())
                 if same and change != "new cut":
                     self.assertEqual(self.expected(*("b" if change == "rejected" else "ab")), self.left_behind())
 
@@ -338,13 +419,24 @@ class OtherLettersTests(LockedCase):
         with patch.object(os.path, "lexists", return_value=False):
             self.assertEqual("01-Opening", delivery_sweep._listed(root, {"01-opening"})[0][1])
 
+    def test_a_name_in_other_letters_has_the_same_place_in_the_list(self):
+        """The dry run and the real run list what stays in the same order."""
+        root = self.tmp / "entrega"
+        (root / "01-opening").mkdir(parents=True)
+        for name in ("CONTACT-SHEET.JPG", "a note.txt"):
+            (root / "01-opening" / name).write_bytes(b"of the person")
+        names = [Path(rel) for _path, rel in delivery_sweep._listed(root, {"01-opening/contact-sheet.jpg"})]
+        self.assertEqual(sorted(names, reverse=True), names)
+
     def test_what_counts_as_still_there(self):
-        """The file itself, in these letters: not one of a linked folder, nor a folder, nor a name under a file."""
+        """The file itself, by any name that the disk finds: not one of a linked folder, nor a folder, nor a name under
+        a file."""
         for world in self.each("a", modes=(COPY,)):
             with world:
                 root, folder, rel = self.tmp / "entrega", self.folder(), f"{self.folder().name}/{self.path('').name}"
                 self.assertTrue(delivery_record.still_there(root, rel))
-                self.assertFalse(delivery_record.still_there(root, rel.replace(".mp4", ".MP4")))
+                capitals = rel.replace(".mp4", ".MP4")
+                self.assertEqual((root / capitals).exists(), delivery_record.still_there(root, capitals))
                 self.assertFalse(delivery_record.still_there(self.tmp, "entrega/README.txt"))
                 self.assertFalse(delivery_record.still_there(root, "README.md/README.md"))
                 self.assertFalse(delivery_record.still_there(self.tmp, f"entrega/{folder.name}"))
@@ -404,6 +496,20 @@ class HeldFileTests(LockedCase):
                 self.assertIn(file.name, self.index())
                 delivery.build_delivery(self.tmp)
                 self.assertEqual("done", self.next_step()["step"])
+
+    def test_a_text_that_cannot_be_moved_gets_no_other_name_in_the_dry_run(self):
+        for world in self.each("a", modes=(COPY,), name=("ORIGEM.md", "README.md")):
+            with world as (_mode, name):
+                text = self.path(name) if name == "ORIGEM.md" else self.tmp / "entrega" / name
+                text.write_text("notes of the person", encoding="utf-8")
+                with self.hold(text):
+                    planned = delivery.build_delivery(self.tmp, dry_run=True)
+                self.assertIn(name, " ".join(planned["conflicts"]))
+                self.assertNotIn("-changed", " ".join(planned["kept"]))
+                self.assertNotIn("aside", planned)
+                planned = delivery.build_delivery(self.tmp, dry_run=True)
+                self.assertEqual([(text, f"{text.stem}-changed.md")], planned["aside"])
+                self.assertEqual(planned["kept"], delivery.build_delivery(self.tmp)["kept"])
 
     def test_a_link_that_becomes_a_copy_gives_way_too(self):
         for world in self.each("a", modes=(HARDLINK,)):
@@ -559,17 +665,19 @@ class SameWordsTests(LockedCase):
                 self.assertTrue(sheet.exists())
 
     def test_a_folder_in_the_place_of_a_text_is_reported_the_same(self):
-        for world in self.each("a", modes=(COPY,)):
-            with world:
+        for world in self.each("a", modes=(COPY,), suffix=(".md", ".MD")):
+            with world as (_mode, suffix):
                 folder = self.folder().name
                 for origin in (self.path("ORIGEM.md"), self.tmp / "entrega" / "README.md"):
                     origin.unlink()
-                    origin.mkdir()
-                    (origin / "mine.txt").write_bytes(b"of the person")
+                    place = origin.with_suffix(suffix)
+                    place.mkdir()
+                    (place / "mine.txt").write_bytes(b"of the person")
+                    same = origin.exists()
                 for _ in range(2):
                     planned = delivery.build_delivery(self.tmp, dry_run=True)["kept"]
                     self.assertEqual(planned, delivery.build_delivery(self.tmp)["kept"])
-                    self.assertIn(f"{folder}/ORIGEM-changed.md/mine.txt", planned)
+                    self.assertIn(f"{folder}/ORIGEM{'-changed.md' if same else suffix}/mine.txt", planned)
 
     def test_a_folder_with_a_name_that_no_new_file_needs_stops_nothing(self):
         for world in self.each("a", change=("new cut", "rejected")):

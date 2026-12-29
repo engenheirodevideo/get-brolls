@@ -853,7 +853,7 @@
    "id": "op-lines-in-log",
    "list": "addition",
    "accepted_at": "2026-12-28",
-   "differences_sha256": "59034fc39c5b936f961fe1c16411f22de18dd3f9b2b7d0f85aa28ed20e56a561",
+   "differences_sha256": "fd95face50369137d3d4227705923ed11438736b8a603bf8b3dcb98b136329cb",
    "match": [
     {
      "case": [
@@ -1728,7 +1728,7 @@
    "id": "decision-already-on-record",
    "list": "addition",
    "accepted_at": "2026-12-27",
-   "differences_sha256": "ff5b5dd5bba9a2feb3bc8df8d8c9768be631c5e5f39d789ac9cb4d4ed382fb1e",
+   "differences_sha256": "a11ca07c8014a0a5b14eff1117cb4b001deb565841484e707368ede4d3d14e40",
    "match": [
     {
      "case": "fluxo/import_review",
@@ -1776,6 +1776,25 @@
      ],
      "where": "stdout/json/journal/*",
      "kind": "changed"
+    }
+   ]
+  },
+  {
+   "id": "deliver-start-event",
+   "list": "addition",
+   "accepted_at": "2026-12-29",
+   "differences_sha256": "0dc19a1fbbb62a78cb3a924b565ec49e417267ecfab9da4c70cd19d9ac8430dc",
+   "match": [
+    {
+     "case": "fluxo/verify",
+     "where": "appends/work/proj/brolls/events.jsonl/0/operation",
+     "kind": "changed",
+     "new": "deliver-start"
+    },
+    {
+     "case": "fluxo/verify",
+     "where": "appends/work/proj/brolls/events.jsonl/1/*",
+     "kind": "added"
     }
    ]
   }

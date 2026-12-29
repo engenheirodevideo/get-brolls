@@ -169,7 +169,8 @@ def _copy_whole(src, dest, editable=True, linked=None):
     final name, and the next run took it for the person's edit. Any failure
     deletes the unfinished file, whose name is new each time; the sweep takes the one of a killed run away.
     `editable=False` (`export`) keeps the mode that `copy2` brought. `linked` is the clip
-    that `dest` is still a hardlink of: the `.part` takes its place (`_take_name`).
+    that `dest` is still a hardlink of: the `.part` takes its place (`_take_name`). A file that somebody saved as
+    `dest` while the copy was made stays there, and is a conflict.
     """
     dest = Path(dest)
     part = delivery_sweep.unfinished(dest, delivery_sweep.PART_SUFFIX)
@@ -177,12 +178,17 @@ def _copy_whole(src, dest, editable=True, linked=None):
         effects.copy_file(src, part, metadata=True, target=dest)
         if editable:
             _writable(part, shown=dest)
-        _take_name(part, dest, linked)
-    except BaseException:
+        if linked is None:
+            effects.move_new(part, dest, operation="fs.replace")
+        else:
+            _take_name(part, dest, linked)
+    except BaseException as exc:
         with contextlib.suppress(OSError):
             # lenient: cleanup of our own unfinished file; must not mask the copy error
             if part.exists():
                 delivery_sweep.thaw_unlink(part)
+        if isinstance(exc, FileExistsError):
+            raise edited(dest) from None
         raise
 
 
@@ -192,13 +198,15 @@ def _take_name(part, dest, linked):
     On Windows the replace refuses a read-only destination (the frozen link of `linked`):
     only then does the name go away, without unlocking the clip, and the replace runs again.
     """
+    if strict_exists(dest) and not _compared(_same_file, dest, linked):
+        raise edited(dest)
     with effects.op("fs.replace", dest) as first:
         try:
             part.replace(dest)
             return
         except PermissionError:
             # lenient: inside except PermissionError; re-raises the original error
-            if linked is None or not dest.exists():
+            if not dest.exists():
                 raise
             # Only now is it known to be the Windows case (the frozen link in the way): the attempt was
             # refused as expected, and the replace runs again after the name is gone.
@@ -412,15 +420,17 @@ def link_or_copy(src, dest, read_only=False, allow_symlink=True, *, editable_cop
     effects.mkdir(dest.parent, parents=True, exist_ok=True)
     refused = None
     for method, make in methods:
+        made = False
         try:
             make(str(src), str(dest))
+            made = True
             if read_only:
                 _freeze(dest, method)
             return method
         except (OSError, NotImplementedError, AttributeError) as exc:
             refused = exc if isinstance(exc, PermissionError) else None
-            # lenient(2): cleanup after a failed link/copy; must not mask that error
-            if dest.is_symlink() or dest.exists():
+            # Only what this very step put there: when it failed, a file with this name is one that somebody saved.
+            if made:
                 delivery_sweep.thaw_unlink(dest)
     message = (
         f"Could not link or copy {labels.shown(src)} to {labels.shown(dest)}. Check the disk space and the "
