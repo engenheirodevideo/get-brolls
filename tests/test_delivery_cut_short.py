@@ -16,7 +16,7 @@ import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disabl
 from _cut_short import cut_short
 from _delivery_modes import COPY, HARDLINK, MODES, SYMLINK, delivery_mode
 from _symlink import needs_symlink
-from test_delivery_locked import LockedCase
+from test_delivery_locked import NOBODY_IS_REFUSED, LockedCase
 from test_delivery_right_file import clip
 
 from getbrolls import delivery, delivery_files, delivery_record, delivery_state, delivery_sweep, effects
@@ -538,6 +538,45 @@ class OldSheetTests(CutShortCase):
                 self.deliver()
                 self.assertEqual(b"content of previews/a.jpg", self.path("contact-sheet.jpg").read_bytes())
                 self.path("contact-sheet.png").rename(self.path("contact-sheet.PNG"))
+                self.deliver()
+                self.assertEqual(b"new preview", self.path("contact-sheet.png").read_bytes())
+                # Nor when the new one is gone, on a disk that ignores the case or not.
+                self.path("contact-sheet.png").unlink()
+                self.assertNotIn("conflicts", delivery.build_delivery(self.tmp, dry_run=True))
+                self.deliver()
+                self.assertEqual(b"new preview", self.path("contact-sheet.png").read_bytes())
+                self.assertEqual(b"content of previews/a.jpg", self.path("contact-sheet.jpg").read_bytes())
+
+    def test_a_sheet_that_the_person_saved_in_another_format_is_theirs(self):
+        """They note the sheet, export it as `.png` and take the `.jpg` away: nothing stops `deliver`."""
+        for world in self.each("a", preview=(b"content of previews/a.jpg", b"made again")):
+            with world as (_mode, preview):
+                saved = self.path("contact-sheet.png")
+                saved.write_bytes(b"notes of the person")
+                self.path("contact-sheet.jpg").unlink()
+                (self.tmp / "brolls" / "previews" / "a.jpg").write_bytes(preview)
+                self.assertNotIn("conflicts", delivery.build_delivery(self.tmp, dry_run=True))
+                for _run in range(2):
+                    self.deliver()
+                    self.assertEqual(b"notes of the person", saved.read_bytes())
+                    self.assertEqual(preview, self.path("contact-sheet.jpg").read_bytes())
+                self.assertNotIn("old_files", self.item("a")["delivery"])
+                # Next to another cut it could be the sheet of the earlier one: it is named, and stays.
+                self.new_cut("a")
+                self.assertIn(saved.name, self.all_refused())
+                self.assertEqual(b"notes of the person", saved.read_bytes())
+
+    @unittest.skipIf(NOBODY_IS_REFUSED, "needs a file that it cannot read")
+    def test_a_preview_that_cannot_be_read_does_not_say_which_sheet_was_delivered(self):
+        for world in self.each("a"):
+            with world:
+                preview = self.tmp / "brolls" / "previews" / "a.png"
+                preview.write_bytes(b"new preview")
+                self.change("a", lambda c: c["preview"].update(contact_sheet_path="previews/a.png"))
+                self.deliver()
+                self.path("contact-sheet.png").rename(self.path("contact-sheet.webp"))
+                with self.closed(preview, 0):
+                    self.assertIn("Could not", self.all_refused())
                 self.deliver()
                 self.assertEqual(b"new preview", self.path("contact-sheet.png").read_bytes())
 

@@ -426,7 +426,8 @@ class TheWholeSetTests(CutShortCase):
                 self.change("a", lambda c: c["preview"].update(contact_sheet_path="previews/a.JPG"))
                 same = sheet.with_suffix(".JPG").exists()
                 want = f"{sheet.parent.name}/contact-sheet{'.JPG' if same else '.jpg'}"
-                self.assertEqual(want, delivery_record.delivered_sheet(self.tmp / "entrega", self.item("a")))
+                said = delivery_record.delivered_sheet(self.tmp / "entrega", self.item("a"), lambda _c: False)
+                self.assertEqual(want, said)
 
     def test_a_sheet_in_other_letters_is_another_file_when_the_disk_says_so(self):
         for world in self.each("a"):

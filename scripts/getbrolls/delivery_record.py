@@ -153,10 +153,12 @@ def _leads_to(link, name):
         return False
 
 
-def delivered_sheet(root, c):
+def delivered_sheet(root, c, is_current):
     """The contact sheet that the record of `c` says that `deliver` left in `entrega/` (relative to it), or `None`.
 
     The record has no name for it. It is the one of the preview, unless the preview has another extension since then.
+    When that one is gone, a sheet with another extension is a file of the person: every version makes a `.jpg`, and a
+    preview that is still the one on record (`is_current(c)`) has the name that it had.
     """
     slot = delivered_slot(c)
     if not slot or not c["delivery"].get("sheet_sha256"):
@@ -164,7 +166,9 @@ def delivered_sheet(root, c):
     suffix = PurePath(str((c.get("preview") or {}).get("contact_sheet_path") or "")).suffix or ".jpg"
     name = f"{slot[0]}/{SHEET}{slot[1]}{suffix}"
     there = sorted(rel for rel in slot_files(root, slot) if is_sheet(rel))
-    return name if not there or still_there(root, name) else there[0]
+    if not there or still_there(root, name) or suffix == ".jpg" or is_current(c):
+        return name
+    return there[0]
 
 
 def sheets_there(root, c):
@@ -179,12 +183,12 @@ def delivered_files(root, c):
     return ({media} if media else set()) | (slot_files(root, slot) if slot else set())
 
 
-def files_left(root, c):
-    """`old_files` of `c`, and the media and the contact sheet at the place that its record names."""
+def files_left(root, c, is_current):
+    """`old_files` of `c`, and the media and the `delivered_sheet` at the place that its record names."""
     before = old_files(c)
     if not delivered_slot(c):
         return before
-    record, sheet = c["delivery"], delivered_sheet(root, c)
+    record, sheet = c["delivery"], delivered_sheet(root, c, is_current)
     method = record.get("method") or record.get("last_method")
     left = {delivered_name(c): {"sha256": record.get("sha256"), "method": method}}
     if sheet:
@@ -297,7 +301,7 @@ def settle(ctx, acc, as_judged):
         left = {**near, **left}
         of_c = {**acc, "taker": acc["placed"].get(_taker(ctx.root, placed, delivered_name(c) or "")), PLACING: said}
         of_c["emptied"] = _emptied(ctx.root, {*ctx.left_before[c["id"]], *_emptied_before(c)})
-        sheet = delivered_sheet(ctx.root, c)
+        sheet = delivered_sheet(ctx.root, c, ctx.is_current)
         new = _judged(_settled(c, left, of_c, sheet), left, sheet, as_judged)
         if new != c["delivery"]:
             changed.append(c)

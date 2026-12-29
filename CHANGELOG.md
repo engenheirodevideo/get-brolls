@@ -42,7 +42,7 @@ This version changes how `deliver` tells your files from its own. A file that yo
 - When you reject a shot whose delivered clip you edited, or one of a project that you moved, `status` says so right away. It used to say that all was done until the next `deliver`.
 - A beat folder or a file that you renamed only in upper or lower case is still the one of `deliver`, on a disk that ignores the case. `status` used to ask for the same `deliver` without end.
 - A file that goes away while `deliver` is checking it stops only that clip, and not the whole delivery.
-- A file of yours with the name of the clip and another extension, such as `.mov` or `.srt`, stays in the folder, and the clip next to it can still leave.
+- A file of yours with the name of the clip and another extension, such as `.mov` or `.srt`, stays in the folder, and the clip next to it can still leave. So does a contact sheet that you saved in another format, such as `.png`. When you took the `.jpg` away, each `deliver` used to stop at your file. Now only a new cut of that clip asks you to move it.
 - `status` and `brief` work when a rejected clip is in a folder that you cannot open.
 - When only the target of a beat changed in `BRIEF.md`, `status` asks for the `deliver` that gives the folder its new name. It used to say that all was done.
 - `deliver --dry-run` says which `ORIGEM.md` or `README.md` with your notes will get another name, and when an interrupted write is not counted yet.

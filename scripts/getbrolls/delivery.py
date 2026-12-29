@@ -105,9 +105,10 @@ class _DeliverCtx:  # pylint: disable=too-few-public-methods,too-many-instance-a
         self.pristine = Pristine(sources.mirrored_sources(ledger, items))
         # {file: item} of the media that the records say that was delivered, also read before they change.
         self.delivered = {rel: c for rel, c in ((delivered_name(c), c) for c in items) if rel}
+        self.is_current = functools.partial(sources.is_current, ledger)
         # {id: {file: its sha256 and method}} of the media and the sheets that `deliver` left, now or at an earlier
         # place, and {id: [(file, sha256)]} of what a run that was cut short was about to put there.
-        self.left_before = {c["id"]: records.files_left(root, c) for c in items}
+        self.left_before = {c["id"]: records.files_left(root, c, self.is_current) for c in items}
         self.placing_before = {c["id"]: records.placing(c) for c in items}
         # The ids of the clips that `deliver` has to put there: the ones of the plan, and the ones in two folders.
         self.planned = set()
@@ -140,7 +141,7 @@ class _Entry:  # pylint: disable=too-few-public-methods,too-many-instance-attrib
         )
         self.slot = delivery_sweep.slot_of(self.origin)
         # The sheet that was delivered with this clip stays when its preview is gone from the project.
-        left = records.delivered_sheet(ctx.root, c)
+        left = records.delivered_sheet(ctx.root, c, ctx.is_current)
         self.left_sheet = left if left and delivery_sweep.slot_of(left) == self.slot else None
         self.source = None
         # Is the media already this clip? Then a problem of the sheet alone does not undo the delivery.

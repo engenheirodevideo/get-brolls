@@ -48,6 +48,20 @@ def sheet_file(ledger, c):
     return path if ledger.root.resolve() in path.resolve().parents else None
 
 
+def is_current(ledger, c):
+    """Is the contact sheet of the project still the one that the record says that was delivered?
+
+    One that nobody can read proves nothing.
+    """
+    from .ledger import digest
+
+    try:
+        sheet = sheet_file(ledger, c)
+        return sheet is not None and digest(sheet) == c["delivery"].get("sheet_sha256")
+    except OSError:
+        return False
+
+
 def read_sheet(path):
     """sha256 of the contact sheet that goes in; one that cannot be read is a conflict of the item."""
     from .ledger import digest
