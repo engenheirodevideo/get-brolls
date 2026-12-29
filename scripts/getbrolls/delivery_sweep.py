@@ -39,13 +39,21 @@ PART_SUFFIX = ".part"
 OLD_SUFFIX = ".old" + PART_SUFFIX
 # What `effects.write_atomic` writes a text under, before it has its name.
 TEXT_SUFFIX = ".tmp"
-# `<name>.<token><suffix>`: the token, new in each run, makes the name one that no other program gives, so `deliver`
-# never writes over a file of the person and never needs a name that they took: `gb` and eight digits here, which no
-# date looks like, and the 32 digits of `effects.write_atomic`. Up to 2.6.6 there was no token, and a browser gives
-# `<name>.part` to a download too. A name is never the proof that a file may go: what is in it is.
+# `<name>.<token><suffix>`: the token makes the name one that no other program gives, so `deliver` never writes over a
+# file of the person and never needs a name that they took: `gb` and eight digits here, which no date looks like, and
+# the 32 digits of `effects.write_atomic`. Up to 2.6.6 there was no token, and a browser gives `<name>.part` to a
+# download too. The name alone is no proof that a file may go: what is in it is, or the record of the run that was about
+# to put a file there (`delivery_record.placing`). For a contact sheet on its way out, the digits are the start of its
+# sha256, so the name and what is in it are proof together.
 _UNFINISHED = re.compile(r"(.+?)(?:\.(gb[0-9a-f]{8}|[0-9a-f]{32}))?(\.tmp|\.old\.part|\.part)")
 # Only on Windows does a link have its own read-only attribute that blocks `unlink`; on POSIX its mode does not count.
 LINK_ATTRIBUTES = os.name == "nt"
+
+
+def identity(path):
+    """What changes when somebody saves another file as `path`, or writes in it."""
+    info = path.lstat()
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns
 
 
 def thaw_unlink(path):
@@ -167,9 +175,12 @@ def _is_text(rel):
     return is_origin(rel) or rel == INDEX
 
 
-def unfinished(dest, suffix):
-    """A new name for the file that is on its way to `dest`, or out of it (`_UNFINISHED`)."""
-    return dest.with_name(f"{dest.name}.gb{uuid.uuid4().hex[:8]}{suffix}")
+def unfinished(dest, suffix, digits=None):
+    """A new name for the file that is on its way to `dest`, or out of it, with these `digits` if it is free."""
+    named = dest.with_name(f"{dest.name}.gb{digits}{suffix}")
+    # lenient: a name that cannot be checked is not used
+    free = digits and not os.path.lexists(named)
+    return named if free else dest.with_name(f"{dest.name}.gb{uuid.uuid4().hex[:8]}{suffix}")
 
 
 def split_unfinished(rel):
@@ -317,9 +328,10 @@ def _same_start(part, whole):
 # `linked`: {path: clip} of the media outside the plan that is still a hardlink of a clip in `brolls/`.
 # `folders`: the beat folders that `deliver` made (`_made_folders`).
 # `refused`: where to say which files of the records the system did not let go, and why; `None` only warns.
+# `seen`: {path: `identity`} of each file outside the plan when `_verdicts` read it.
 _SweepContext = namedtuple(
     "_SweepContext",
-    "expected dry_run owned brolls_root real_root pristine previews known_sheet left linked gone folders refused",
+    "expected dry_run owned brolls_root real_root pristine previews known_sheet left linked gone folders refused seen",
 )
 
 
@@ -457,10 +469,10 @@ def _sweep_empty_directory(path, rel, ctx):
     return "removed"
 
 
-def _known(path, ctx):
-    """`ctx.known_sheet(path)`; a sheet that cannot be read is not proved to be ours."""
+def is_known_sheet(path, known_sheet):
+    """`known_sheet(path)`; a sheet that cannot be read is not proved to be ours."""
     try:
-        return ctx.known_sheet is not None and ctx.known_sheet(path)
+        return known_sheet is not None and known_sheet(path)
     except OSError:
         return False
 
@@ -473,7 +485,11 @@ def _our_link(path, whole, ctx):
 
 
 def _leftover(path, whole, token, ctx):
-    """Is it a text or a copy that a run did not finish? What is in it tells, whatever its name (`_UNFINISHED`)."""
+    """Is it a text or a copy that a run did not finish?
+
+    What is in it tells. For a copy, so does its name, with a token, next to the one that a run said that it was about
+    to place: nobody else gives such a name (`_UNFINISHED`).
+    """
     # lenient: link test of a swept entry, which the sweep already stat'ed with strict_is_dir
     if path.is_symlink() or not strict_is_file(path):
         return False
@@ -483,6 +499,16 @@ def _leftover(path, whole, token, ctx):
     if token and ctx.left and ctx.left.was_placing(whole):
         return True  # the preview that it was a copy of may have been made again since
     return _started(path, token, ctx.previews if is_sheet(whole) else ctx.pristine)
+
+
+def _proved_by_name(path, suffix, token):
+    """Is it the contact sheet that a run took for one of `deliver` when it gave it this name (`OLD_SUFFIX`)?"""
+    from .ledger import digest
+
+    try:
+        return suffix == OLD_SUFFIX and bool(token) and digest(path).startswith(token.removeprefix("gb"))
+    except OSError:
+        return False  # a file that cannot be read is not proved to be ours, and it is kept
 
 
 def _of_deliver(rel, whole, suffix, ctx):
@@ -506,7 +532,7 @@ def _verdict(path, rel, ctx):
         ours, changed = delivery_render.untouched(path, delivery_render.ORIGIN_TYPE), "kept"
     elif is_sheet(whole):
         # With no record that says that `deliver` left one here, a changed one is a file of the person.
-        ours = _known(path, ctx)
+        ours = _proved_by_name(path, suffix, token) or is_known_sheet(path, ctx.known_sheet)
     else:
         # The same for a clip: with no record of one here, a file with such a name is a take of the person. When it
         # is a copy of a clip of the project, and neither a record nor the `ORIGEM.md` is about it, nothing is lost.
@@ -531,9 +557,10 @@ def _verdicts(paths, ctx):
     (`"kept"`), with the origin and the conditions of use. A file of theirs in the place of the media keeps what is
     there and on no record. One next to a clip that goes, with another extension, keeps nothing.
     """
-    found = {
-        rel: _verdict(path, rel, ctx) for path, rel in paths if rel not in ctx.expected and not strict_is_dir(path)
-    }
+    outside = [(path, rel) for path, rel in paths if rel not in ctx.expected and not strict_is_dir(path)]
+    # Before the first byte is read: what somebody saves from here on is not the file of the verdict.
+    ctx.seen.update((rel, _seen(path)) for path, rel in outside)
+    found = {rel: _verdict(path, rel, ctx) for path, rel in outside}
     edited = {slot_of(rel) for rel, verdict in found.items() if verdict == "edited"} - {None}
     media = [(slot_of(rel), verdict) for rel, verdict in found.items() if _is_media(rel)]
     theirs = {slot for slot, verdict in media if verdict == "kept"} - {slot for slot, said in media if said == "remove"}
@@ -542,6 +569,21 @@ def _verdicts(paths, ctx):
         return slot_of(rel) in edited or (slot_of(rel) in theirs and rel not in ctx.owned)
 
     return {rel: "kept" if verdict == "remove" and stays(rel) else verdict for rel, verdict in found.items()}
+
+
+def _seen(path):
+    """`identity` of a file, or `None` when it is gone or cannot be seen."""
+    try:
+        return identity(path)
+    except OSError:
+        return None
+
+
+def _saved_since(path, rel, ctx):
+    """The verdict of a file that somebody saved after `_verdicts` read it; `None` for one that is still the same."""
+    if ctx.dry_run or _seen(path) in (None, ctx.seen[rel]):
+        return None
+    return "edited" if rel in ctx.owned else "kept"
 
 
 def let_go(path):
@@ -567,11 +609,14 @@ def _remove(path, rel, ctx):
             if not os.access(path.parent, os.W_OK):
                 raise PermissionError(errno.EACCES, os.strerror(errno.EACCES), str(path))
         elif linked is None:
-            if unfinished_copy:
+            # One that a run was giving its name to when it was cut short is also the file under that name.
+            if unfinished_copy and path.lstat().st_nlink == 1:
                 effects.unlock_copy(path)
             thaw_unlink(path)
         else:
             unlink_keeping_mode(path, linked)
+    except FileNotFoundError:
+        return "removed"  # somebody took it away first
     except OSError as exc:
         if rel in ctx.owned and ctx.refused is not None:
             ctx.refused.append((rel, labels.reason(exc)))
@@ -588,13 +633,21 @@ def _remove(path, rel, ctx):
 def _delete(paths, verdicts, ctx):
     """Delete what may go, the media of each clip first: when it cannot be deleted, its origin and its sheet stay.
 
-    The `ORIGEM.md` goes last: while one file of the clip is there, it says that `deliver` made the folder."""
+    The `ORIGEM.md` goes last: while one file of the clip is there, it says that `deliver` made the folder.
+
+    To compare a large delivery takes time, and the person may save a file of it meanwhile: each one is looked at once
+    more, all of them before the first goes and then each right before it goes."""
     files = [(path, rel) for path, rel in paths if verdicts.get(rel) == "remove"]
-    stuck = set()
-    for path, rel in sorted(files, key=lambda item: 2 * is_origin(item[1]) + is_sheet(item[1])):
+    files.sort(key=lambda item: 2 * is_origin(item[1]) + is_sheet(item[1]))
+    late = {rel: verdict for path, rel in files if (verdict := _saved_since(path, rel, ctx))}
+    verdicts.update(late)
+    stuck = {slot_of(rel) for rel in late if not is_origin(rel)} - {None}
+    for path, rel in files:
+        if rel in late:
+            continue
         slot = slot_of(rel)
-        verdicts[rel] = "kept" if slot and slot in stuck else _remove(path, rel, ctx)
-        if verdicts[rel] == "kept":
+        verdicts[rel] = "kept" if slot in stuck else _saved_since(path, rel, ctx) or _remove(path, rel, ctx)
+        if slot and verdicts[rel] != "removed":
             stuck.add(slot)
 
 
@@ -652,6 +705,7 @@ def sweep(  # noqa: PLR0913 - one input per rule the sweep applies
         set(),
         _made_folders(paths, (*expected, *owned), pristine),
         refused,
+        {},
     )
     verdicts = _verdicts(paths, ctx)
     _delete(paths, verdicts, ctx)

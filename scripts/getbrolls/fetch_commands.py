@@ -5,7 +5,7 @@ import logging
 import time
 from pathlib import Path
 
-from . import _paths, delivery_plan, delivery_sweep, effects, labels, layout, logs
+from . import _paths, delivery_plan, delivery_record, delivery_sweep, effects, labels, layout, logs
 from .acquisition import candidate_arg, record_photo_size
 from .errors import PrerequisiteError
 from .file_type import refuse_photo_as_video
@@ -371,7 +371,7 @@ def _publish_clip(ledger, c, staged, changed=()):
     exist. If it stops before the journal, the manifest does not know the cut and the provisional file goes away.
     """
     if c.get("delivery"):
-        delivery_sweep.out_of_date(c)
+        delivery_record.collected_again(ledger.root.parent / delivery_sweep.DELIVERY_DIR, c)
     try:
         for path in changed:
             _set_aside(ledger.root.parent, path)

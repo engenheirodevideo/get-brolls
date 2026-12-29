@@ -4,6 +4,7 @@ Nothing that `deliver` was placing is taken for the person's in the next run, wh
 and `status` asks for that run. A file of the person that comes in at the last moment stays, and is named.
 """
 
+import contextlib
 import copy
 import json
 import os
@@ -20,6 +21,7 @@ from test_delivery_right_file import clip
 
 from getbrolls import delivery, delivery_files, delivery_record, delivery_state, delivery_sweep, effects
 from getbrolls.ledger import Ledger, digest
+from getbrolls.models import id_stem
 
 FIRST = ("other beat", "rejected", "new cut", "new preview")
 THEN = ("nothing", "third beat", "b rejected", "new cut of b", "another preview")
@@ -28,6 +30,13 @@ ALL_CHANGES = 100
 
 
 class CutShortCase(LockedCase):
+    def setUp(self):
+        super().setUp()
+        # Nothing here depends on the disk having the bytes before the call returns, and there are many runs.
+        no_wait = patch.object(os, "fsync", lambda _file: None)
+        no_wait.start()
+        self.addCleanup(no_wait.stop)
+
     def then(self, change):
         """What changes in the project after the run that was cut short, and before the next one."""
         {
@@ -60,18 +69,19 @@ class CutShortCase(LockedCase):
         Ledger(self.tmp)
         return died
 
+    def cut_before_the_sweep(self):
+        """Everything is in its new place, and the record is still the earlier one."""
+        with (
+            patch.object(delivery, "_deliver_sweep", side_effect=KeyboardInterrupt),
+            self.assertRaises(KeyboardInterrupt),
+        ):
+            self.deliver()
+
     def records(self):
         return json.dumps([c.get("delivery") for c in Ledger(self.tmp, recover=False).data["items"]])
 
 
 class TheNextRunTests(CutShortCase):
-    def setUp(self):
-        super().setUp()
-        # Nothing here depends on the disk having the bytes before the call returns, and there are many runs.
-        no_wait = patch.object(os, "fsync", lambda _file: None)
-        no_wait.start()
-        self.addCleanup(no_wait.stop)
-
     def wanted(self, mode, first, then):
         """What is in `entrega/` after `first`, and after `then`, when no run is cut short."""
         with self.delivered(("a", "b"), mode, "whole", True):
@@ -172,7 +182,7 @@ class TheNextRunTests(CutShortCase):
         """A manifest that somebody edited, or of another version."""
         good = {"path": "01-x/01-x.mp4", "sha256": "ab"}
         bad = [
-            *(None, "text", {}, {"path": 1, "sha256": "ab"}, {"path": "01-x/01-x.mp4", "sha256": None}),
+            *(None, "text", {}, {"path": 1, "sha256": "ab"}, {"path": None, "sha256": "ab"}),
             *({"path": path, "sha256": "ab"} for path in ("", "../x.mp4", "01-x/mine.mp4", "01-x/ORIGEM.md")),
         ]
         for value in (None, "text", 3, bad, [*bad, good]):
@@ -183,6 +193,9 @@ class TheNextRunTests(CutShortCase):
                     else []
                 )
                 self.assertEqual(want, delivery_record.placing({"delivery": {"placing": value}}))
+        for unknown in ({}, {"sha256": None}, {"sha256": 1}):
+            said = {"delivery": {"placing": [{"path": good["path"], **unknown}]}}
+            self.assertEqual([(good["path"], None)], delivery_record.placing(said))
         self.assertEqual([[], []], [delivery_record.placing(c) for c in ({}, {"delivery": None})])
 
     def test_the_same_file_is_said_once_and_another_cut_of_it_too(self):
@@ -202,7 +215,10 @@ class TheNextRunTests(CutShortCase):
                 self.after(change)
                 self.assertIn(media.name, self.all_refused())
                 self.assertEqual(b"cut of the person", media.read_bytes())
-                self.assertNotIn("placing", self.records(), "this run got to its end")
+                self.assertEqual([(rel, sha256)], delivery_record.placing(self.item("a")))
+                media.rename(self.tmp / "mine.mp4")
+                self.deliver()
+                self.assertNotIn("placing", self.records(), "the clip is there, and no other file")
 
     @needs_symlink
     def test_a_link_of_the_person_to_a_copy_of_the_announced_file_stays(self):
@@ -218,14 +234,6 @@ class TheNextRunTests(CutShortCase):
                     self.after(change)
                     self.assertIn(file.name, self.all_refused())
                     self.assertTrue(file.is_symlink())
-
-    def cut_before_the_sweep(self):
-        """Everything is in its new place, and the record is still the earlier one."""
-        with (
-            patch.object(delivery, "_deliver_sweep", side_effect=KeyboardInterrupt),
-            self.assertRaises(KeyboardInterrupt),
-        ):
-            self.deliver()
 
     @needs_symlink
     def test_a_link_that_a_run_left_is_not_the_person_s(self):
@@ -278,31 +286,39 @@ class TheNextRunTests(CutShortCase):
                 self.deliver()
                 self.assertEqual(digest(self.path("contact-sheet.jpg")), self.item("a")["delivery"]["sheet_sha256"])
 
-    def test_a_sheet_that_may_have_notes_is_not_announced(self):
-        """Linked to the preview by an earlier version, with nothing on record that shows whether it has a note."""
-        for world in self.each("a", modes=(HARDLINK,)):
-            with world:
+    def test_a_sheet_that_may_have_notes_is_announced_by_its_name_alone(self):
+        """Linked to the preview by an earlier version, with nothing on record that shows whether it has a note.
+
+        That the name was announced proves nothing: a run that gets to its end leaves the sheet without a sha256 too.
+        """
+        for world in self.each("a", modes=(HARDLINK,), runs=(0, 1, 2)):
+            with world as (_mode, runs):
                 self.link_the_sheets(HARDLINK)
                 self.change("a", lambda c: c["delivery"].pop("sheet_sha256"))
                 old = self.path("contact-sheet.jpg")
                 old.write_bytes(b"notes of the person")
                 self.move_to_other_beat()
                 self.cut_before_the_sweep()
-                self.assertEqual([".mp4"], [Path(rel).suffix for rel, _sha in delivery_record.placing(self.item("a"))])
+                said = {Path(rel).suffix: sha256 for rel, sha256 in delivery_record.placing(self.item("a"))}
+                self.assertEqual({".mp4": self.item("a")["output"]["sha256"], ".jpg": None}, said)
+                self.assertEqual([["path", "sha256"], ["path"]], [[*s] for s in self.item("a")["delivery"]["placing"]])
                 sheet = next(path for path in self.folders() if path != old.parent) / old.name
+                for _ in range(runs):
+                    self.deliver()
+                    self.assertNotIn("sheet_sha256", self.item("a")["delivery"])
                 self.new_preview("a")
                 self.assertIn(sheet.parent.name, self.all_refused())
                 self.assertEqual(b"notes of the person", sheet.read_bytes())
 
-    def test_an_unfinished_sheet_goes_also_when_its_preview_was_made_again(self):
+    def test_an_unfinished_copy_goes_also_when_what_it_was_a_copy_of_was_made_again(self):
         for announced in (True, False):
-            for world in self.each("a", modes=(COPY,)):
-                with world, self.subTest(announced=announced):
+            for world in self.each("a", modes=(COPY,), name=("contact-sheet.jpg", "01-opening-main-stage.MP4")):
+                with world as (_mode, name), self.subTest(announced=announced):
                     sheet = self.path("contact-sheet.jpg")
-                    left = sheet.with_name(f"{sheet.name}.gb0a1b2c3d.part")
-                    left.write_bytes(sheet.read_bytes()[:4])
+                    left = sheet.with_name(f"{name}.gb0a1b2c3d.part")
+                    left.write_bytes(b"start of an earlier one")
                     if announced:
-                        said = [(f"{sheet.parent.name}/{sheet.name}", digest(sheet))]
+                        said = [(f"{sheet.parent.name}/{name}", digest(sheet))]
                         self.change("a", lambda c, said=said: delivery_record.announce(c, said))
                     self.new_preview("a")
                     self.deliver()
@@ -341,6 +357,73 @@ class WhatStatusSaysTests(CutShortCase):
                     self.take_away(self.path(name))
                 self.reject("a")
                 self.assertNotEqual("deliver", self.next_step()["step"])
+
+
+@needs_symlink
+class MovedProjectTests(CutShortCase):
+    """The folder of the project moves after a run that was cut short: the links that it had made lead nowhere."""
+
+    @contextlib.contextmanager
+    def moved(self):
+        before = self.tmp
+        self.tmp = before.with_name(f"{before.name}-moved")
+        before.rename(self.tmp)
+        try:
+            yield
+        finally:
+            self.tmp.rename(before)
+            self.tmp = before
+
+    def collected(self, name, revision):
+        """The clip of `name` gets the name that `fetch` gives to this revision."""
+
+        def collect(c):
+            before = self.tmp / "brolls" / c["output"]["path"]
+            after = before.with_name(f"{id_stem(c['id'])}-r{revision}.mp4")
+            after.write_bytes(before.read_bytes() + b" " * revision)
+            c["output"].update(path=f"clips/{after.name}", sha256=digest(after))
+
+        self.change(name, collect)
+
+    def before_the_run(self, first):
+        """A delivery of clips with the names of `fetch`, and what changed since then."""
+        for name in "ab":
+            self.collected(name, 1)
+        if first == "first delivery":
+            (self.tmp / "entrega").rename(self.tmp / "earlier")
+            for name in "ab":
+                self.change(name, lambda c: c.pop("delivery"))
+            return
+        self.deliver()
+        if first == "new cut":
+            self.collected("a", 2)
+        else:
+            self.after(first)
+
+    def test_a_link_that_was_going_in_is_not_the_person_s(self):
+        for earlier in (HARDLINK, SYMLINK):
+            for number, first in enumerate(("rejected", "new cut", "first delivery")):
+                for change in range(1 + number % 2, ALL_CHANGES, 2):
+                    with self.delivered(("a", "b"), earlier, "change", (first, change)):
+                        self.before_the_run(first)
+                        with delivery_mode(SYMLINK):
+                            died = self.cut_at(change)
+                            with self.moved():
+                                self.assertNotIn("conflicts", delivery.build_delivery(self.tmp, dry_run=True))
+                                self.deliver()
+                                self.assertNotEqual("deliver", self.next_step()["step"])
+                    if not died:
+                        break
+
+    def test_a_link_of_the_person_that_leads_nowhere_stays(self):
+        for world in self.each("a", modes=(HARDLINK, COPY)):
+            with world:
+                self.new_cut("a")
+                self.cut_before_the_sweep()
+                self.take_away(self.path(""))
+                self.path("").symlink_to(self.tmp / "takes" / "another.mp4")
+                self.all_refused()
+                self.assertTrue(self.path("").is_symlink())
 
 
 class RunsOfAnEarlierVersionTests(CutShortCase):
@@ -441,6 +524,22 @@ class LinksOfAnEarlierVersionTests(CutShortCase):
             self.deliver()
             self.assertFalse(os.path.lexists(sheet))
             self.assertEqual(b"new preview", self.path("contact-sheet.png").read_bytes())
+
+
+class OldSheetTests(CutShortCase):
+    def test_the_new_sheet_in_other_letters_is_not_the_old_one_next_to_it(self):
+        """A version up to 2.6.2 left no sha256 of its sheet: the `.jpg` stays, and the record speaks of the `.png`."""
+        for world in self.each("a"):
+            with world:
+                self.change("a", lambda c: c["delivery"].pop("sheet_sha256"))
+                (self.tmp / "brolls" / "previews" / "a.jpg").write_bytes(b"made again")
+                (self.tmp / "brolls" / "previews" / "a.png").write_bytes(b"new preview")
+                self.change("a", lambda c: c["preview"].update(contact_sheet_path="previews/a.png"))
+                self.deliver()
+                self.assertEqual(b"content of previews/a.jpg", self.path("contact-sheet.jpg").read_bytes())
+                self.path("contact-sheet.png").rename(self.path("contact-sheet.PNG"))
+                self.deliver()
+                self.assertEqual(b"new preview", self.path("contact-sheet.png").read_bytes())
 
 
 class SavedMeanwhileTests(CutShortCase):
@@ -561,6 +660,79 @@ class SavedMeanwhileTests(CutShortCase):
 
 
 class OneClipOnlyTests(CutShortCase):
+    def test_the_set_of_a_rejected_clip_stays_whole_while_the_next_one_cannot_take_its_place(self):
+        """Also its contact sheet with another extension, which is no name of the clip that waits."""
+        for world in self.each("a", "b"):
+            with world:
+                (self.tmp / "brolls" / "previews" / "a.png").write_bytes(b"new preview")
+                self.change("a", lambda c: c["preview"].update(contact_sheet_path="previews/a.png"))
+                self.deliver()
+                self.reject("a")
+                (self.tmp / "brolls" / "clips" / "b.mp4").rename(self.tmp / "b.mp4")
+                self.all_refused()
+                there = [self.path(name).name for name in ("", "ORIGEM.md", "contact-sheet.png")]
+                self.assertEqual(there, [name for name in there if os.path.lexists(self.path(name))])
+
+    def test_a_clip_that_only_waits_for_its_sheet_lets_its_earlier_place_go_in_the_same_run(self):
+        """The first shot comes back: the second one is still next to the changed sheet that kept it there."""
+        for world in self.each("a", "b"):
+            with world:
+                approved = copy.deepcopy(self.item("a"))
+                self.put("contact-sheet-2.jpg", b"notes of the person")
+                self.reject("a")
+                self.all_refused()
+                self.change("a", lambda c, item=approved: (c.clear(), c.update(item, delivery=None)))
+                said = self.all_refused()
+                self.assertIn("contact-sheet-2.jpg", said)
+                self.assertNotIn("still belongs to", said)
+                self.assertEqual(b"content of clips/a.mp4", self.path("").read_bytes())
+                self.assertEqual(b"content of clips/b.mp4", self.path("-2").read_bytes())
+                tree = self.tree()
+                self.assertEqual(said, self.all_refused())
+                self.assertEqual(tree, self.tree())
+
+    def test_the_record_keeps_the_proof_of_a_sheet_that_the_person_changed(self):
+        for world in self.each("a"):
+            with world:
+                before = self.item("a")["delivery"]
+                self.put("contact-sheet.jpg", b"notes of the person")
+                self.new_preview("a")
+                self.all_refused()
+                self.assertEqual({**before, "stopped": True}, self.item("a")["delivery"])
+
+    def test_the_sheet_changed_in_the_new_place_has_the_proof_of_that_place(self):
+        """The run was cut short there, and the record still speaks of the earlier place and of the earlier preview."""
+        for world in self.each("a"):
+            with world:
+                self.move_to_other_beat()
+                self.new_preview("a")
+                self.cut_before_the_sweep()
+                earlier, now = self.folders()
+                sheet = now / "contact-sheet.jpg"
+                self.take_away(sheet)
+                sheet.write_bytes(b"notes of the person")
+                self.assertIn(f"{now.name}/contact-sheet.jpg", self.all_refused())
+                record = self.item("a")["delivery"]
+                self.assertEqual(f"entrega/{now.name}/{now.name}.mp4", record["path"])
+                proof = {rel: said["sha256"] for rel, said in delivery_record.old_files(self.item("a")).items()}
+                self.assertEqual({f"{now.name}/contact-sheet.jpg": digest(self.tmp / "brolls/previews/a.jpg")}, proof)
+                self.assertFalse(earlier.exists())
+                self.assertIn(f"{now.name}/contact-sheet.jpg", self.all_refused())
+                sheet.rename(self.tmp / "notes.jpg")
+                self.deliver()
+                self.assertNotIn("old_files", self.records())
+                self.assertEqual(b"new preview", sheet.read_bytes())
+
+    def test_a_folder_that_only_the_listing_shows_to_be_closed_has_no_file_that_anybody_can_see(self):
+        """On Windows `os.access` does not look at the permissions of a folder."""
+        for world in self.each("a", modes=(COPY,)):
+            with world:
+                denied = PermissionError(13, "Access is denied")
+                slot = (self.folder().name, "")
+                self.assertEqual(3, len(delivery_record.slot_files(self.tmp / "entrega", slot)))
+                with patch.object(delivery_record, "names_in", side_effect=denied):
+                    self.assertEqual(set(), delivery_record.slot_files(self.tmp / "entrega", slot))
+
     def test_a_clip_changed_in_place_does_not_mark_the_ones_that_would_take_its_name(self):
         for world in self.each("a", "b", "c", modes=(HARDLINK,)):
             with world:

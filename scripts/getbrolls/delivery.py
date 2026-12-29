@@ -33,6 +33,7 @@ from pathlib import Path
 
 from . import delivery_files, delivery_plan, delivery_render, delivery_slot, delivery_sweep, effects, labels, logs
 from . import delivery_record as records
+from . import delivery_sources as sources
 from ._paths import strict_exists, strict_is_dir, strict_is_file
 from .delivery_left import Left
 from .delivery_slot import (
@@ -94,14 +95,17 @@ class _DeliverCtx:  # pylint: disable=too-few-public-methods,too-many-instance-a
         self.dry_run = dry_run
         items = ledger.data["items"]
         # Folders that a link of `entrega/` made by us may lead to.
-        self.link_roots = _clip_link_roots(ledger)
-        # The clips of `brolls/` (all revisions) that a file of `entrega/` may still be.
-        self.pristine = Pristine(_mirrored_sources(ledger, items))
+        self.link_roots = sources.clip_link_roots(ledger)
+        # The files of `entrega/` that the project has nowhere else, and the clips of `brolls/` (all revisions) that one
+        # may still be.
+        self.alone = sources.only_copies(ledger, items)
+        self.pristine = Pristine(sources.mirrored_sources(ledger, items, self.alone))
         # {file: item} of the media that the records say that was delivered, also read before they change.
         self.delivered = {rel: c for rel, c in ((delivered_name(c), c) for c in items) if rel}
         # {id: {file: its sha256 and method}} of the media and the sheets that `deliver` left, now or at an earlier
-        # place.
+        # place, and {id: [(file, sha256)]} of what a run that was cut short was about to put there.
         self.left_before = {c["id"]: records.files_left(root, c) for c in items}
+        self.placing_before = {c["id"]: records.placing(c) for c in items}
         # The contact sheets that a sheet of `entrega/` may still be: the ones that `deliver` left, of any item (read
         # before the records change), and the previews as they are now.
         self.sheets_left = {
@@ -111,9 +115,9 @@ class _DeliverCtx:  # pylint: disable=too-few-public-methods,too-many-instance-a
             if delivery_sweep.is_sheet(rel)
         } | {sha256 for c in items for rel, sha256 in records.placing(c) if delivery_sweep.is_sheet(rel)}
         self.sheets_left -= {None}
-        self.previews = Pristine([path for path in (_sheet_file(ledger, c) for c in items) if path])
+        self.previews = Pristine([path for path in (sources.sheet_file(ledger, c) for c in items) if path])
         # Which of the files that are there now are not as `deliver` left them, whatever their bytes.
-        self.left = Left(root, self.link_roots, items, functools.partial(_sheet_file, ledger))
+        self.left = Left(root, self.link_roots, items, functools.partial(sources.sheet_file, ledger))
 
 
 class _Entry:  # pylint: disable=too-few-public-methods,too-many-instance-attributes
@@ -123,7 +127,7 @@ class _Entry:  # pylint: disable=too-few-public-methods,too-many-instance-attrib
     def __init__(self, ctx, group, index, c):
         self.group, self.c = group, c
         # Without its file, there is no contact sheet to deliver.
-        self.sheet = _sheet_file(ctx.ledger, c)
+        self.sheet = sources.sheet_file(ctx.ledger, c)
         suffix = delivery_plan.media_suffix(c)
         names = delivery_plan.names(group["dir"], index, suffix, self.sheet.suffix if self.sheet else ".jpg")
         self.media, self.sheet_to, self.origin = (
@@ -138,29 +142,22 @@ class _Entry:  # pylint: disable=too-few-public-methods,too-many-instance-attrib
         self.in_place = False
         self.method = None
         self.sheet_sha = None
-        # sha256 of the contact sheet when it still has to go in.
-        self.new_sheet = None
+        # Does the clip still have to go in, and sha256 of the contact sheet when it has to? A link gives way to a copy.
+        self.new_media, self.new_sheet = False, None
         # Does nothing on record say whether the preview that goes in has a note of the person (`Left.unproven_sheet`)?
         self.unproven = False
         # Files of the clip that had these names before, with no new one in their place.
         self.cleared = []
         # (message, file in conflict, reason for the README or None), or None.
         self.conflict = None
+        # Does the clip leave the plan with this conflict? The next run finds its files there with no clip of the plan.
+        self.leaves = False
+        # The delivered file that stops this clip: it may be of another one, or of this one when it leaves the plan.
+        self.meets = None
 
     def files(self):
         """What the plan puts in `entrega/` for this clip."""
         return {self.media, self.origin} | {self.sheet_to if self.sheet else self.left_sheet} - {None}
-
-
-def _sheet_file(ledger, c):
-    """The contact sheet of this item, or `None`: only a file that is really inside `brolls/`."""
-    rel = (c.get("preview") or {}).get("contact_sheet_path")
-    if not isinstance(rel, str) or not rel:
-        return None
-    path = ledger.root / rel
-    if not strict_is_file(path) or is_linked_file(path):
-        return None
-    return path if ledger.root.resolve() in path.resolve().parents else None
 
 
 def _good_copy(ctx, path, shown):
@@ -225,16 +222,22 @@ def _check_clip(ctx, entry):
             "permissions and that the file is available, and run `deliver` again."
         ) from exc
     dest, label = ctx.root / entry.media, _clip_label(ctx, c, source)
+    # At its new place, or where it was before the beat or its number changed.
+    for rel in dict.fromkeys((entry.media, delivered_name(c))):
+        good = _good_copy(ctx, ctx.root / rel, labels.shown(ctx.root / rel)) if rel else None
+        if good and (rel == entry.media or isinstance(good, GoodCopyError)):
+            good.rel = rel
+            raise good
+    changed = ClipChangedError(label, c)
     if not strict_exists(dest):
-        raise ClipChangedError(label, c)
-    good = _good_copy(ctx, dest, labels.shown(dest))
-    if good:
-        raise good
+        raise changed
     try:
         delivery_files.refuse_if_edited(source, dest)
     except delivery_files.EditedError:
-        raise GoodCopyError(label, labels.shown(dest), False) from None
-    raise ClipChangedError(label, c)
+        if not _old_media(ctx, dest):
+            raise GoodCopyError(label, labels.shown(dest), False) from None
+        changed.changed = None  # an earlier cut, as `deliver` left it: it stays, and the clip stays in the plan
+    raise changed
 
 
 def _old_media(ctx, path):
@@ -255,13 +258,16 @@ def _known_sheet(ctx, path):
     """`path` still has the bytes of a contact sheet of this project: replacing or deleting it loses nothing.
 
     Of any item: when the first clip of a beat leaves, the second one takes its names. With no record that
-    matches (a delivery of an earlier version, a preview written again since), nothing proves it.
+    matches (a delivery of an earlier version, a preview written again since), nothing proves it. Nor is there any
+    other copy when the preview is only a link to this file.
     """
     from .ledger import digest
 
     # lenient: link test; the digest below raises for a file that cannot be read
     if path.is_symlink():
         return ctx.left.link(path)
+    if path.resolve() in ctx.alone:
+        return False
     return (ctx.previews(path) or digest(path) in ctx.sheets_left) and not ctx.left.foreign(path)
 
 
@@ -326,7 +332,7 @@ def _check_media(ctx, entry):
     try:
         return _there(ctx, entry.source, dest, _old_media)
     except delivery_files.EditedError as exc:
-        before = ctx.delivered.get(entry.media)
+        before, entry.meets = ctx.delivered.get(entry.media), entry.media
         lost = _vanished_clip(ctx, before)
         why = _good_copy(ctx, dest, labels.shown(dest)) or (lost and _orphan(ctx, entry.media, before))
         raise why or _changed_here(ctx, entry.media) or exc from None
@@ -340,21 +346,18 @@ def _check_neighbors(ctx, entry):
     for rel in sorted(records.slot_files(ctx.root, entry.slot) - entry.files() - {entry.origin}):
         path = ctx.root / rel
         if not (_old_sheet if delivery_sweep.is_sheet(rel) else _old_media)(ctx, path):
+            entry.meets = rel
             raise delivery_slot.NeighborError(_orphan(ctx, rel, ctx.delivered.get(rel)), rel)
 
 
-def _check_held(ctx, entry, sheet_there):
+def _check_held(ctx, entry):
     """Refuse a file that has to give way and that the system does not let go, before anything changes.
 
-    The `ORIGEM.md` is written again in every run. A hardlink gives way where a copy goes: a contact sheet of a version
-    up to 2.6.6, and a clip with `GB_DELIVERY_COPY`.
+    The `ORIGEM.md` is written again in every run.
     """
     names = {entry.origin} | (set() if entry.in_place else records.slot_files(ctx.root, entry.slot))
-    if entry.in_place and copies_forced() and entry.source.samefile(ctx.root / entry.media):
-        names.add(entry.media)
     names -= {entry.sheet_to if entry.sheet else entry.left_sheet}
-    if entry.sheet and (not sheet_there or entry.sheet.samefile(ctx.root / entry.sheet_to)):
-        names.add(entry.sheet_to)
+    names |= ({entry.media} if entry.new_media else set()) | ({entry.sheet_to} if entry.new_sheet else set())
     for rel in sorted(names):
         try:
             delivery_slot.refuse_if_held(ctx.root / rel)
@@ -377,17 +380,18 @@ def _check(ctx, entry):
     entry.in_place = _check_media(ctx, entry)
     if not entry.in_place:
         _check_neighbors(ctx, entry)
-    sheet_there = False
+    # A hardlink gives way where a copy goes: a clip with `GB_DELIVERY_COPY`, and a sheet of a version up to 2.6.6.
+    entry.new_media = not entry.in_place or (copies_forced() and entry.source.samefile(ctx.root / entry.media))
     if entry.sheet:
         try:
-            sheet_there = _sheet_there(ctx, entry)
-            sheet_sha = _read_sheet(entry)
-            entry.new_sheet = None if sheet_there else sheet_sha
+            there, sheet_sha = _sheet_there(ctx, entry), _read_sheet(entry)
+            whole = there and not entry.sheet.samefile(ctx.root / entry.sheet_to)
+            entry.new_sheet = None if whole else sheet_sha
             places = {entry.sheet_to, *records.sheets_there(ctx.root, entry.c)}
             entry.unproven = any(ctx.left.unproven_sheet(ctx.root / rel, entry.sheet) for rel in places)
         except ValueError as exc:
             raise delivery_slot.NeighborError(exc, entry.sheet_to) from exc
-    _check_held(ctx, entry, sheet_there)
+    _check_held(ctx, entry)
 
 
 def _sheet_there(ctx, entry):
@@ -431,9 +435,12 @@ def _in_conflict(ctx, entry, exc, changed):
     else:
         kind = getattr(exc, "kind", None) or ("foreign_file" if "it looks like your edit" in conflict else "io_error")
     logs.event(log, logging.WARNING, "deliver_conflict", beat=entry.group["beat"] or "no_beat", kind=kind)
-    entry.conflict = (conflict, getattr(exc, "rel", entry.media), getattr(exc, "note", None))
+    entry.conflict = (conflict, getattr(exc, "rel", None) or entry.media, getattr(exc, "note", None))
     mine = isinstance(exc, ClipChangedError) and exc.changed == entry.c["id"]
-    if mine and entry.c["output"].get("verified") and not ctx.dry_run:
+    entry.leaves = mine and bool(entry.c["output"].get("verified"))
+    if entry.leaves:
+        entry.meets = delivered_name(entry.c)
+    if entry.leaves and not ctx.dry_run:
         # What `verify` records for it: `status` then names `fetch`, which brings the clip back. Not when a good copy
         # is in `entrega/`: the message says to put that one back. Nor when the clip that changed is another one, whose
         # place this one was going to take.
@@ -445,7 +452,7 @@ def _in_conflict(ctx, entry, exc, changed):
 
 def _place(ctx, entry):
     """Put the clip, its contact sheet and its `ORIGEM.md` in place, together: an error gives the earlier set back."""
-    with delivery_slot.Replacement() as files:
+    with delivery_slot.Replacement(functools.partial(_proof_in_name, ctx)) as files:
         cleared, created = ([], None) if entry.in_place else _clear_neighbors(ctx, entry, files)
         entry.method = _place_media(ctx, entry, files)
         logs.event(
@@ -490,6 +497,20 @@ def _clear_neighbors(ctx, entry, files):
     created = delivery_render.created_in(origin)
     files.make_room(origin, "the one of another clip", ours)
     return cleared, created
+
+
+def _proof_in_name(ctx, path):
+    """The start of the sha256 of a contact sheet that the records prove, for its name on the way out; or `None`.
+
+    When the system does not let it go in this run, no record speaks of it in the next ones.
+    """
+    from .ledger import digest
+
+    # lenient: link test; where a link leads says whose it is, under any name
+    if not delivery_sweep.is_sheet(f"{path.parent.name}/{path.name}") or path.is_symlink():
+        return None
+    sha256 = digest(path)
+    return sha256[:8] if sha256 in ctx.sheets_left and _known_sheet(ctx, path) else None
 
 
 def _make_media_room(ctx, dest, what, files):
@@ -684,7 +705,9 @@ def _attempt(ctx, entry, step, acc, held):
         entry.method = None
         if not entry.conflict:
             _in_conflict(ctx, entry, delivery_slot.denied(exc) if isinstance(exc, OSError) else exc, acc["changed"])
-            for slot in (entry.slot, records.delivered_slot(entry.c)):
+            # A clip that is in its new place, with only the contact sheet in the way, needs nothing of the earlier one.
+            moved = entry.in_place and entry.conflict[1] == entry.sheet_to
+            for slot in (entry.slot, None if moved else records.delivered_slot(entry.c)):
                 _hold(ctx, entry.c, slot, held)
 
 
@@ -708,8 +731,9 @@ def _deliver_process_groups(ctx, groups, skipped, acc):
         # A clip that is already in its place stays delivered when the problem is only its contact sheet.
         if entry.conflict and not (entry.in_place and _inside_delivery(ctx, ctx.root / entry.media)):
             continue
-        if entry.left_sheet or entry.conflict:
-            # Until a new sheet is there, the record keeps what proves which one was delivered with this clip.
+        if entry.left_sheet or (entry.conflict and entry.sheet_to not in dict(ctx.placing_before[entry.c["id"]])):
+            # Until a new sheet is there, the record keeps what proves which one was delivered with this clip. The
+            # proof of one that a killed run was placing is in `placing`, and the record is of the earlier one.
             entry.sheet_sha = (entry.c.get("delivery") or {}).get("sheet_sha256")
         if ctx.dry_run:
             entry.method = "planned"
@@ -726,6 +750,20 @@ def _deliver_process_groups(ctx, groups, skipped, acc):
     return skipped
 
 
+def _noted_sheets(ctx, entry):
+    """The contact sheets with notes next to the file that stops this clip, when their clip has no place there.
+
+    Every run names the same files, whether it finds them by the clip that leaves the plan, by the one that takes the
+    names, or in the sweep.
+    """
+    slot, ident = delivery_sweep.slot_of(entry.meets or ""), entry.c["id"]
+    of_it = [left for c, left in ctx.left_before.items() if entry.meets in left and (c == ident) == entry.leaves]
+    there = records.slot_files(ctx.root, slot) if of_it else set()
+    sheets = {rel for left in of_it for rel in left if delivery_sweep.is_sheet(rel)}
+    known = functools.partial(_known_sheet, ctx)
+    return sorted(rel for rel in sheets & there if not delivery_sweep.is_known_sheet(ctx.root / rel, known))
+
+
 def _report(ctx, entry, acc):
     """Fill in the accumulators with what happened to one clip."""
     group, c = entry.group, entry.c
@@ -736,6 +774,9 @@ def _report(ctx, entry, acc):
         _add_conflict(acc, *entry.conflict)
         acc["stopped"].add(c["id"])
         acc["expected"].update(records.slot_files(ctx.root, entry.slot))
+        for rel in _noted_sheets(ctx, entry):
+            message, note = _edited_orphan(ctx, rel, c)
+            _add_conflict(acc, message, rel, note)
     if not entry.method:
         # We did not deliver this one: keeping the old record (or none) is what
         # keeps the item out of "delivered" in `status` and out of the table.
@@ -772,45 +813,8 @@ def _report(ctx, entry, acc):
 def _deliver_owned_paths(ctx, items):
     """Paths relative to `entrega/` that the manifest says that were delivered, now or before: media and sheets."""
     before = {rel for left in ctx.left_before.values() for rel in left}
+    before |= {rel for files in ctx.placing_before.values() for rel, _sha256 in files}
     return {delivered_name(c) for c in items} - {None} | set(ctx.delivered) | before
-
-
-def _clip_link_roots(ledger):
-    """Folders that a symlink of `entrega/` made by us may point to: `brolls/` and the clip folders."""
-    from . import layout
-
-    try:
-        with logs.handled():
-            return (ledger.root, *layout.clip_roots(ledger.root.parent))
-    except ValueError:
-        # Clips folder refused (a link): only `brolls/` counts, and no link to outside is ours.
-        return (ledger.root,)
-
-
-def _mirrored_sources(ledger, items):
-    """Clips of `brolls/` that the media of `entrega/` may mirror: every file of the clip folders.
-
-    Not only the current `output.path`: `reject`, a new cut, a change of format and the
-    `fetch` of another revision take the path out of the manifest, but the clip never leaves
-    `brolls/`, and the link (or the copy) left over from it in `entrega/` is still ours.
-    Also the manifest path, for an `output.path` outside `clips/`; with `..` or a
-    backslash, or one that leads out of `brolls/`, it is left out. A generator: it is only walked if there is
-    media to compare.
-    """
-    for folder in _clip_link_roots(ledger)[1:]:
-        try:
-            # lenient(2): best-effort mirror listing inside try/except OSError (see below)
-            if folder.is_dir() and not folder.is_symlink():
-                # A source that cannot be checked does not count as untouched: its mirror stays.
-                # lenient(2): the except OSError below catches it as on 3.11; its mirror is kept
-                yield from (p for p in folder.iterdir() if p.is_file() and not p.is_symlink())
-        except OSError:
-            continue
-    for c in items:
-        value = (c.get("output") or {}).get("path")
-        plain = isinstance(value, str) and value and "\\" not in value and ".." not in Path(value).parts
-        if plain and confined(ledger.root / value, ledger.root.resolve()):
-            yield ledger.root / value
 
 
 def _vanished_clip(ctx, c):
@@ -857,6 +861,8 @@ def _orphan(ctx, rel, c):
     path = ctx.root / rel
     shown = labels.shown(path)
     if delivery_sweep.is_sheet(rel):
+        if path.resolve() in ctx.alone:
+            return LastCopyError(shown, "contact sheet")
         return delivery_slot.OrphanError(shown, "contact sheet", "it may have your notes")
     vanished = _vanished_clip(ctx, c)
     if vanished:
@@ -878,7 +884,7 @@ def _deliver_sweep(ctx, items, acc):
             ctx.dry_run,
             _deliver_owned_paths(ctx, items),
             ctx.link_roots,
-            sources=_mirrored_sources(ctx.ledger, items),
+            sources=sources.mirrored_sources(ctx.ledger, items, ctx.alone),
             previews=ctx.previews,
             edited=edited,
             known_sheet=functools.partial(_known_sheet, ctx),
@@ -890,7 +896,8 @@ def _deliver_sweep(ctx, items, acc):
         path = Path(exc.filename or ctx.root)
         why = UnreadableError(labels.shown(path), labels.reason(exc))
         _add_conflict(acc, str(why), path.name, why.note)
-    for rel in edited:
+    # Each clip before its contact sheet, as when a clip of the plan is in conflict.
+    for rel in sorted(edited, key=lambda rel: (delivery_sweep.slot_of(rel) or (rel, ""), delivery_sweep.is_sheet(rel))):
         if strict_is_dir(ctx.root / rel):
             why = UnreadableError(labels.shown(ctx.root / rel), "it cannot be opened")
             _add_conflict(acc, str(why), rel, why.note)

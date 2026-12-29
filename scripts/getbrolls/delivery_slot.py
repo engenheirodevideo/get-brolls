@@ -92,6 +92,8 @@ class GoodCopyError(ValueError):
     The original is the damaged one: the text never suggests deleting what may be the only good copy.
     """
 
+    rel: str | None = None  # the name in `entrega/` of the file that it is about
+
     def __init__(self, label, delivered, intact, missing=False):
         self.kind = "clip_missing" if missing else "clip_changed"
         lost = "is missing" if missing else "changed after it was collected"
@@ -105,16 +107,17 @@ class GoodCopyError(ValueError):
 
 
 class LastCopyError(ValueError):
-    """The file is as `deliver` left it, but the clip that it was made from is no longer in the project."""
+    """The file is as `deliver` left it, but what it was made from is no longer in the project."""
 
     kind = "clip_missing"
+    rel: str | None = None  # as in `GoodCopyError`
 
-    def __init__(self, delivered):
+    def __init__(self, delivered, what="clip"):
         self.note = (
-            "the clip that this file was made from is no longer in the project: keep it, it may be the only copy"
+            f"the {what} that this file was made from is no longer in the project: keep it, it may be the only copy"
         )
         super().__init__(
-            f"{delivered} is an earlier clip whose original is no longer in the project. This file may be the only "
+            f"{delivered} is an earlier {what} whose original is no longer in the project. This file may be the only "
             "copy, so it was not touched. Move it out of `entrega/` and run `deliver` again."
         )
 
@@ -367,10 +370,11 @@ def say_what_goes_in(ctx, entries):
         if ctx.dry_run or entry.conflict:
             continue
         files = []
-        if not entry.in_place:
+        if entry.new_media:
             files.append((entry.media, entry.c["output"]["sha256"]))
-        if entry.new_sheet and not entry.unproven:
-            files.append((entry.sheet_to, entry.new_sheet))
+        if entry.new_sheet:
+            # One that may have a note goes by its name alone: the next run cannot take it for proved.
+            files.append((entry.sheet_to, None if entry.unproven else entry.new_sheet))
         if files:
             announce(entry.c, files)
             placed.append(entry.c)
@@ -379,10 +383,14 @@ def say_what_goes_in(ctx, entries):
 
 
 class Replacement:
-    """The files of one slot, put in place in a `with`: an error inside it gives the earlier set back, whole."""
+    """The files of one slot, put in place in a `with`: an error inside it gives the earlier set back, whole.
 
-    def __init__(self):
+    `proof_of(path)`: what goes into the name of an old file on its way out (`delivery_sweep.unfinished`), or `None`.
+    """
+
+    def __init__(self, proof_of=None):
         self._aside, self._placed, self._kept = [], [], []
+        self._proof_of = proof_of or (lambda _path: None)
 
     def __enter__(self):
         return self
@@ -395,8 +403,8 @@ class Replacement:
         an editor cannot be renamed (nor can one in a beat folder without write access, on any system): the `OSError`
         would abort `deliver` before the other beats, the manifest and the README.
         """
-        old = delivery_sweep.unfinished(dest, delivery_sweep.OLD_SUFFIX)
         try:
+            old = delivery_sweep.unfinished(dest, delivery_sweep.OLD_SUFFIX, self._proof_of(dest))
             effects.replace(dest, old, target=dest)
         except OSError as exc:
             raise ValueError(
@@ -415,7 +423,7 @@ class Replacement:
 
     def placed(self, dest, source):
         """`dest` is new, made from `source`: it goes away again if the rest of the slot fails."""
-        self._placed.append((dest, source, _identity(dest)))
+        self._placed.append((dest, source, delivery_sweep.identity(dest)))
 
     def __exit__(self, kind, _exc, _trace):
         if kind is None:
@@ -426,7 +434,7 @@ class Replacement:
             return
         for dest, source, made in reversed(self._placed):
             with contextlib.suppress(OSError):
-                if _identity(dest) == made:
+                if delivery_sweep.identity(dest) == made:
                     _remove(dest, source)
         for dest, old, _twin in self._aside:
             # A file that somebody saved under this name in the meantime stays: the one of `deliver` is a leftover.
@@ -435,12 +443,6 @@ class Replacement:
         for dest, old in self._kept:
             with contextlib.suppress(OSError):
                 effects.replace(old, dest)
-
-
-def _identity(path):
-    """What changes when somebody saves another file as `path`, or writes in it."""
-    info = path.lstat()
-    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns
 
 
 def _remove(path, twin):

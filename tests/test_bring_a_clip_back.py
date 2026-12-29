@@ -12,8 +12,11 @@ from pathlib import Path
 # The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
 import _isolation  # noqa: F401  (import side effect: defines GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli, run_suggested
+from _delivery_modes import SYMLINK, delivery_mode
 from _media import skip_unless_ffmpeg, synth_image, synth_video
+from _symlink import needs_symlink
 
+from getbrolls import delivery
 from getbrolls.ledger import digest
 from getbrolls.sdk import jsonschema, schemas
 
@@ -305,6 +308,34 @@ class DeliverAfterANewCollection(unittest.TestCase):
             self.assertNotIn("last_method", _item(root)["delivery"])
             self.assertEqual("done", _next_step(root)["do"]["step"])
             self.assertEqual(_item(root)["output"]["sha256"], digest(root / item["delivery"]["path"]))
+
+    @needs_symlink
+    def test_a_link_follows_the_clip_that_is_collected_again(self):
+        """Another version of FFmpeg gives other bytes to the same cut: the link of `deliver` leads to them."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            cid, item = _collected(root)
+            clip = root / "brolls" / item["output"]["path"]
+            _write_over(clip, b"the same cut, by another version of FFmpeg")
+            path = root / "brolls" / "manifest.json"
+            manifest = json.loads(path.read_text(encoding="utf-8"))
+            manifest["items"][0]["output"]["sha256"] = digest(clip)
+            path.write_text(json.dumps(manifest), encoding="utf-8")
+            with delivery_mode(SYMLINK):
+                delivery.build_delivery(root)
+            link = root / _item(root)["delivery"]["path"]
+            self.assertTrue(link.is_symlink())
+            _write_over(clip)
+            run_cli("verify", project=root, expect=1)
+            run_cli("fetch", "--candidate", cid, project=root)
+            self.assertEqual(digest(link), _item(root)["delivery"]["sha256"])
+            run_cli("preview", "--candidate", cid, "--start", 1, "--end", 2, project=root)
+            run_cli("approve", "--candidate", cid, "--by", "reviewer", "--statement", "Yes.", project=root)
+            run_cli("fetch", "--candidate", cid, project=root)
+            self.assertEqual([], jsonschema.errors(_item(root), schemas.load("candidate")))
+            run_cli("deliver", project=root)
+            self.assertEqual("done", _next_step(root)["do"]["step"])
+            self.assertEqual(_item(root)["output"]["sha256"], digest(link))
 
 
 if __name__ == "__main__":

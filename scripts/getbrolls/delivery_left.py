@@ -62,10 +62,12 @@ class Left:  # pylint: disable=too-many-instance-attributes
                 self._named.setdefault(slot, []).append((c, c["delivery"]))
         # What stayed at an earlier place has its own sha256 there, and not the one of the last delivery.
         self._old = {rel: (c, _record_there(rel, said)) for c in items for rel, said in old_files(c).items()}
-        # {file: {sha256}} of what a run that was cut short was about to put there.
+        # {file: [(item, sha256 or None)]} of what a run that was cut short was about to put there. Its name is in small
+        # letters: a clip collected again as `.MP4` may find there the `.mp4` that it was.
         self._placing = {}
-        for rel, sha256 in (said for c in items for said in placing(c)):
-            self._placing.setdefault(rel, set()).add(sha256)
+        for c in items:
+            for rel, sha256 in placing(c):
+                self._placing.setdefault(rel.casefold(), []).append((c, sha256))
         self._origins = {}
 
     @staticmethod
@@ -83,12 +85,26 @@ class Left:  # pylint: disable=too-many-instance-attributes
 
     def was_placing(self, rel):
         """Was a run that was cut short about to put a file at `rel`?"""
-        return rel in self._placing
+        return rel.casefold() in self._placing
+
+    def _announced(self, path):
+        """[(item, sha256 or None)] of what a run that was cut short was about to put at `path`."""
+        return self._placing.get(self._rel(path).casefold(), ())
 
     def _just_placed(self, path):
-        """Is `path` what a run that was cut short put there? Where a link leads is for `link` to say."""
-        said = self._placing.get(self._rel(path))
-        return bool(said) and _digest(path) in said
+        """Is `path` what a run that was cut short put there? Where a link leads is for `link` to say.
+
+        One that leads nowhere has no bytes that could say it: so it is when the project moved since then.
+        """
+        said = self._announced(path)
+        # lenient: link test of a file that the caller found there
+        if said and path.is_symlink() and not _paths.strict_exists(path):
+            return self._was_linking(path)
+        return bool(said) and _digest(path) in {sha256 for _c, sha256 in said if sha256}
+
+    def _was_linking(self, path):
+        """Does the link lead to the clip that a run that was cut short was about to put there?"""
+        return any(self._made(path, c, {}) for c, _sha256 in self._announced(path))
 
     def _in_project(self, path):
         return delivery_sweep.targets_brolls(path, self._link_roots)
@@ -174,7 +190,8 @@ class Left:  # pylint: disable=too-many-instance-attributes
         left, preview = record.get("sheet_sha256"), self._sheet_of(c)
         if not delivery_sweep.is_sheet(self._rel(path)):
             known = {record.get("sha256"), self._origin(path).get("sha256")} - {None}
-            changed = bool(known) and _digest(path) not in {None, *known}
+            # `fetch` may have collected the clip again, with other bytes, in the file where the link leads.
+            changed = bool(known) and _digest(path) not in {None, *known, (c.get("output") or {}).get("sha256")}
             return changed or not self._made(path, c, record)
         if not left or not _paths.strict_exists(path):
             return not self._made(path, c, record)  # a link that leads nowhere has nothing to lose
@@ -202,7 +219,8 @@ class Left:  # pylint: disable=too-many-instance-attributes
         """Is the sheet not the `preview` of `c` as it was made?
 
         With both names on one file, the time says it: `preview` writes the GIF, and the picture of the context, after
-        the sheet. One that is newer than them was changed. With none of them, nothing proves that it was not.
+        the sheet. One that is newer than them was changed. With none of them, nothing proves that it was not: a run
+        of that version that was cut short leaves the same as a note does, and the note is what could be lost.
         """
         if not path.samefile(preview):
             return digest(path) != digest(preview)
@@ -253,13 +271,13 @@ class Left:  # pylint: disable=too-many-instance-attributes
         if self.foreign(path):
             return False
         moved = any(self._made(path, c, record) for c, record in self._owners(path))
-        return moved or self._in_project(path)
+        return moved or self._was_linking(path) or self._in_project(path)
 
     def last_copy(self, path, held):
         """Is `path`, with the sha256 `held`, still the clip that `deliver` left there?
 
         The record says it too, when the `ORIGEM.md` is gone or has notes of the person."""
         recorded = {record.get("sha256") for _c, record in self._recorded(path)}
-        recorded |= self._placing.get(self._rel(path), set())
+        recorded |= {sha256 for _c, sha256 in self._announced(path)}
         # lenient: link test of a file that the caller just read
         return not path.is_symlink() and held in {self._origin(path).get("sha256"), *recorded}

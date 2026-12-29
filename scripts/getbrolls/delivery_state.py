@@ -58,8 +58,8 @@ def left_behind(project, left_out, items):
     """What an earlier `deliver` could not take out of `entrega/`, or did not finish, and is still there, as paths.
 
     `left_out`: the shots that were rejected, or whose beat left the script; the clip of one of them is in `_outdated`.
-    A run that gets to its end leaves no record of a clip that it took out, and no `placing`: with one of them, what
-    was cut short counts, also with no clip there.
+    A run that gets to its end leaves no record of a clip that it took out, and `placing` only of a clip that it could
+    not deliver, whose files are still there: with one of them, what was cut short counts, also with no clip there.
     """
     root, out = project / DELIVERY_DIR, {c["id"] for c in left_out}
     taken = {delivery_record.delivered_slot(c) for c in items if c["id"] not in out}
