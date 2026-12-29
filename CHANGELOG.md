@@ -2,7 +2,7 @@
 type: documentation
 status: current
 created: 2026-12-27
-updated: 2026-12-29
+updated: 2026-12-30
 tags: [get-brolls, documentation]
 ---
 
@@ -10,7 +10,7 @@ tags: [get-brolls, documentation]
 
 What changed for the people who use GET B-ROLLS, newest version first. The files of each version are in the [releases](https://github.com/engenheirodevideo/get-brolls/releases).
 
-## 2.6.7 (2026-12-29)
+## 2.6.7 (2026-12-30)
 
 This version changes how `deliver` tells your files from its own. A file that you changed, swapped or linked in `entrega/` is named, and stays there until you move it, also in a folder made by an earlier version. Only when that folder was made by 2.6.5 or older and has no `ORIGEM.md` any more, nothing says which clip was where, and swapped clips go back to their places.
 
