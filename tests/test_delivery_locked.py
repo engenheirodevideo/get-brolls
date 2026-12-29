@@ -324,7 +324,7 @@ class TheEarlierPlaceTests(LockedCase):
                 media.symlink_to(self.tmp / "brolls" / "clips" / "a.mp4")
                 self.after("other beat")
                 said = self.all_refused()
-                self.assertNotIn(media.name, said)
+                self.assertIn(media.name, said)
                 self.assertEqual(said, self.all_refused())
 
     def test_the_next_run_still_knows_the_link_to_the_earlier_cut(self):
@@ -367,9 +367,11 @@ class TheEarlierPlaceTests(LockedCase):
                 self.path("contact-sheet.jpg").write_bytes(b"notes of the person")
                 self.after("other beat")
                 said = self.all_refused()
-                self.assertNotIn(first.name, said)
+                for path in (first, second, old / "contact-sheet.jpg"):
+                    self.assertIn(path.relative_to(self.tmp).as_posix(), said)
                 self.assertEqual(said, self.all_refused())
-                (old / "contact-sheet.jpg").rename(self.tmp / "notes.jpg")
+                for number, path in enumerate((first, second, old / "contact-sheet.jpg")):
+                    path.rename(self.tmp / f"mine-{number}")
                 delivery.build_delivery(self.tmp)
                 self.assertFalse(old.exists())
 

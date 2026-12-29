@@ -55,6 +55,10 @@ Este arquivo é gerado por `deliver`. A pasta pode ser apagada.
 """
 
 
+# What an `ORIGEM.md` may be when somebody changed a file next to it.
+TEXTS = ("as it was", "changed", "gone", "of 2.6.4")
+
+
 class PersonCase(DeliveryCase):
     def each(self, *names, modes=MODES, **case):
         """One context per way of delivering and per value of the one case: a new project with the clips `names`."""
@@ -172,6 +176,15 @@ class PersonCase(DeliveryCase):
             c["delivery"].pop("sha256")
         ledger.save_many("test", ledger.data["items"])
 
+    def text_is(self, how):
+        """What became of the `ORIGEM.md` next to the first clip."""
+        if how == "of 2.6.4":
+            self.of_an_earlier_version()
+        elif how == "changed":
+            self.add_a_note()
+        elif how == "gone":
+            self.path("ORIGEM.md").unlink()
+
     def link_the_sheets(self, mode):
         """Up to 2.6.6 the contact sheet was delivered like the clip: a link to the preview, or a copy of it."""
         for tail, name in (("", "a"), ("-2", "b")):
@@ -259,22 +272,39 @@ class SwappedFilesTests(PersonCase):
             delivery.build_delivery(self.tmp)
         self.assertEqual(before, {path: path.read_bytes() for path in paths})
 
+    def test_a_whole_pair_that_changed_places_is_said_the_same_in_each_run(self):
+        """Clips and sheets, with no text that says whose they are: the first run moves the records, not the files."""
+        for text in ("as it was", "gone"):
+            for world in self.each("a", "b", change=("other beat", "rejected")):
+                with world as (_mode, change), self.subTest(text=text):
+                    if text == "gone":
+                        for origin in self.folder().glob("ORIGEM*.md"):
+                            origin.unlink()
+                    self.swap("", "-2")
+                    self.swap("contact-sheet.jpg", "contact-sheet-2.jpg")
+                    self.after(change)
+                    self.assertEqual(self.all_refused(), self.all_refused())
+
     def test_two_clips_that_changed_places_stay_where_the_person_put_them(self):
         """With the first shot rejected, the second one has its new place already: only the first is in the way."""
-        for world in self.each("a", "b", change=self.CHANGES):
-            with world as (_mode, change):
-                self.swap("", "-2")
-                paths = [self.path("-2")] if change == "rejected" else [self.path(""), self.path("-2")]
-                self.stay(change, *paths)
-                for path in paths:  # what the message says to do
-                    self.take_away(path)
-                delivery.build_delivery(self.tmp)
-                self.assertEqual(self.expected(*("b" if change == "rejected" else "ab")), self.left_behind())
+        for text in TEXTS:
+            for world in self.each("a", "b", change=self.CHANGES):
+                with world as (_mode, change), self.subTest(text=text):
+                    self.text_is(text)
+                    self.swap("", "-2")
+                    paths = [self.path("-2")] if change == "rejected" else [self.path(""), self.path("-2")]
+                    self.stay(change, *paths)
+                    for path in paths:  # what the message says to do
+                        self.take_away(path)
+                    delivery.build_delivery(self.tmp)
+                    self.assertEqual(self.expected(*("b" if change == "rejected" else "ab")), self.left_behind())
 
     def test_a_clip_copied_over_another_one_stays(self):
-        for world in self.each("a", "b", change=("nothing", "other beat")):
-            with world as (_mode, change):
-                self.stay(change, self.put("", b"content of clips/b.mp4"))
+        for text in TEXTS:
+            for world in self.each("a", "b", change=("nothing", "other beat", "new cut")):
+                with world as (_mode, change), self.subTest(text=text):
+                    self.text_is(text)
+                    self.stay(change, self.put("", b"content of clips/b.mp4"))
 
     def test_two_contact_sheets_that_changed_places_stay(self):
         for world in self.each("a", "b", change=self.CHANGES):
@@ -285,14 +315,37 @@ class SwappedFilesTests(PersonCase):
 
     def test_a_clip_edited_in_place_stays_when_the_shot_is_rejected(self):
         """The clip and its hardlink are one file: with the shot out of the plan, nothing else tells of the edit."""
-        for world in self.each("a", "b", modes=(HARDLINK,)):
-            with world:
+        for world in self.each("a", "b", modes=(HARDLINK,), text=TEXTS):
+            with world as (_mode, text):
+                self.text_is(text)
                 media = self.path("")
                 media.chmod(0o644)
                 media.write_bytes(b"cut of the person")
                 self.reject("a")
                 self.assertIn(media.name, self.all_refused())
                 self.assertEqual(b"cut of the person", media.read_bytes())
+
+    def test_a_clip_edited_in_place_gets_the_same_advice_in_each_run(self):
+        for names in (("a",), ("a", "b")):
+            for world in self.each(*names, modes=(HARDLINK,), text=TEXTS):
+                with world as (_mode, text), self.subTest(names=names):
+                    self.text_is(text)
+                    media = self.path("")
+                    media.chmod(0o644)
+                    media.write_bytes(b"cut of the person")
+                    said = self.all_refused()
+                    self.assertIn("Run `verify` and then `fetch", said)
+                    self.assertEqual(said, self.all_refused())
+                    (self.tmp / "brolls" / clip("a")).unlink()
+                    self.assertIn("missing", self.all_refused())
+
+    def test_an_edited_copy_has_to_move_also_when_the_original_changed(self):
+        for world in self.each("a", modes=(COPY,)):
+            with world:
+                self.put("", b"cut of the person")
+                (self.tmp / "brolls" / clip("a")).write_bytes(b"changed too")
+                self.change("a", lambda c: c["output"].update(verified=False))
+                self.assertIn("Move this file out of `entrega/`", self.all_refused())
 
     def test_the_changed_clip_that_fetch_kept_aside_gives_way_to_the_clip_collected_again(self):
         """`verify` and `fetch` after an edit in place: the edit is safe in `<name>-changed.mp4`, and all goes on."""
@@ -307,14 +360,14 @@ class SwappedFilesTests(PersonCase):
                 delivery.build_delivery(self.tmp)
                 self.assertEqual(self.expected("a", "b"), self.left_behind())
 
-    def test_in_the_folder_of_an_earlier_version_the_clips_go_back_to_their_places(self):
-        """Nothing there says which clip `deliver` left under each name, and no clip is lost: the first run goes on."""
-        for world in self.each("a", "b", change=self.CHANGES):
-            with world as (mode, change):
-                self.link_the_sheets(mode)
+    def test_with_nothing_that_says_which_clip_was_there_they_go_back_to_their_places(self):
+        """A record of 2.6.5 has no sha256 of the clip, and the texts are gone. No clip is lost: the run goes on."""
+        for world in self.each("a", "b", modes=(HARDLINK, COPY), change=self.CHANGES):
+            with world as (_mode, change):
                 self.of_an_earlier_version()
+                for name in ("ORIGEM.md", "ORIGEM-2.md"):
+                    self.path(name).unlink()
                 self.swap("", "-2")
-                self.swap("contact-sheet.jpg", "contact-sheet-2.jpg")
                 self.after(change)
                 self.assertNotIn("conflicts", delivery.build_delivery(self.tmp, dry_run=True))
                 delivery.build_delivery(self.tmp)

@@ -99,19 +99,11 @@ def _left_out(ledger, retired):
 def _outdated(project, left_out):
     """The clips of `entrega/` that are of a rejected shot, or of a beat that left the script: `deliver` removes them.
 
-    Only while the file is still a clip of the project: one that the person edited stays there, whatever they decide.
-    One in a folder that cannot be opened counts: `deliver` has to say so (`_stopped`).
+    One that the person edited counts too, and so does one in a folder that cannot be opened: `deliver` leaves it there
+    and says so (`_stopped`).
     """
-    known = Pristine(project_clips(project))
-
-    def ours(path):
-        try:
-            return _paths.strict_lexists(path) and known(path)
-        except PermissionError:
-            return True
-
-    files = [delivered_file(project, c.get("delivery") or {}) for c in left_out]
-    return [path for path in files if path and ours(path)]
+    root, names = project / DELIVERY_DIR, [name for c in left_out if (name := delivered_name(c))]
+    return [root / name for name in names if delivery_record.still_there(root, name)]
 
 
 def _moved(ledger, rules):

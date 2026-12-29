@@ -464,7 +464,7 @@ class OrphanMessageUsesSlashes(unittest.TestCase):
         """The conflict of `a/b.mp4`, in a project that is the one of the running command."""
         # pylint: disable-next=consider-using-with
         root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
-        ctx = SimpleNamespace(root=root / "entrega")
+        ctx = SimpleNamespace(root=root / "entrega", delivered={})
         with (
             patch.object(delivery, "_vanished_clip", return_value=vanished),
             patch.object(logs, "project_root", return_value=root),

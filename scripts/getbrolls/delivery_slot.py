@@ -11,8 +11,9 @@ import logging
 import os
 from pathlib import Path
 
-from . import delivery_files, delivery_sweep, effects, labels, logs
+from . import delivery_files, delivery_render, delivery_sweep, effects, labels, logs
 from ._paths import quote_arg, strict_exists, strict_is_dir
+from .delivery_record import delivered_slot
 
 log = logs.get("delivery")
 
@@ -204,12 +205,35 @@ def use_planned_letters(dest):
 
     A clip collected again as `.MP4` with the same bytes is still the `.mp4` that it was. The record says one name.
     """
-    names = [path.name for path in dest.parent.iterdir()]
-    for name in names:
-        if dest.name not in names and name.casefold() == dest.name.casefold():
+    names = delivery_sweep.names_in(dest.parent)
+    for name in [] if dest.name in names else names:
+        if name.casefold() == dest.name.casefold():
             # The clip is delivered under either name.
             with contextlib.suppress(OSError):
                 effects.rename(dest.with_name(name), dest)
+
+
+def foresee(target, kind, aside):
+    """In a dry run: add to `aside` the text of the person at `target`, with the other name that it would get."""
+    # lenient: a link in the place of the text counts as the person's, as in the real run
+    if os.path.lexists(target) and not delivery_render.untouched(target, kind):
+        aside.append((target, effects.aside(target).name))
+
+
+def with_aside(root, kept, acc):
+    """`kept` as the real run reports it: the texts of the person under their other name, before it writes the index."""
+    index = root / delivery_sweep.INDEX
+    found = set(kept)
+    for target, name in acc["aside"]:
+        old, new = (path.relative_to(root).as_posix() for path in (target, target.with_name(name)))
+        if strict_is_dir(target):  # what is in it gets the other name too
+            found = {new + rel.removeprefix(old) if rel.startswith(f"{old}/") else rel for rel in found}
+        else:
+            found.add(new)
+    foresee(index, delivery_render.INDEX_TYPE, acc["aside"])
+    if exc := held(index):
+        acc["conflicts"].append(str(unwritable(index, exc)))
+    return sorted(found, key=Path, reverse=True)
 
 
 class NeighborError(ValueError):
@@ -221,8 +245,10 @@ class NeighborError(ValueError):
 
 
 def denied(exc):
-    """The conflict for a `PermissionError` that no check foresaw: the file, without the path of this computer."""
+    """The conflict for an `OSError` of one file that no check foresaw: the file, without the path of this computer."""
     where = labels.shown(exc.filename) if exc.filename else "a file of this clip"
+    if isinstance(exc, FileNotFoundError):
+        return ValueError(f"{where} went away while `deliver` was running. Run `deliver` again.")
     return ValueError(
         f"Could not access {where} ({labels.reason(exc)}). Close it if it is open in an editor, check its permissions, "
         "and run `deliver` again."
@@ -294,6 +320,23 @@ def refuse_root(root):
     if strict_exists(root) and not usable(root):
         logs.event(log, logging.WARNING, "deliver_refusal", reason="entrega_is_locked")
         raise LockedFolderError(labels.shown(root))
+
+
+def placing_order(entries):
+    """Each clip after the one that has to leave its names: what was delivered is replaced only when it is safe.
+
+    When a clip leaves a beat, or a new one comes in, the others move one number down or up.
+    """
+    leaving = {delivered_slot(entry.c): entry for entry in entries}
+    order, seen = [], set()
+    for entry in entries:
+        chain, step = [], entry
+        while step and step.slot not in seen:
+            seen.add(step.slot)
+            chain.append(step)
+            step = leaving.get(step.slot)
+        order += reversed(chain)
+    return order
 
 
 class WaitingError(ValueError):

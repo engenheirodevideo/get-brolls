@@ -249,7 +249,8 @@ class Pristine:
                     continue
         return self._stats
 
-    def _digest_of(self, path):
+    def digest_of(self, path):
+        """sha256 of one of the collected files, read only once."""
         from .ledger import digest
 
         if path not in self._digests:
@@ -293,7 +294,7 @@ class Pristine:
             if not same_size:
                 return None
             mine = digest(path)
-            return next(((source, False) for source in same_size if mine == self._digest_of(source)), None)
+            return next(((source, False) for source in same_size if mine == self.digest_of(source)), None)
         # lenient: without reading the file there is no proof it is ours: kept, never removed
         except OSError:
             # Without being able to read it, there is no proof that it is ours: it stays.
@@ -322,23 +323,36 @@ _SweepContext = namedtuple(
 )
 
 
+def names_in(folder):
+    """{name: is it a folder?} of what is in `folder`. Without a `Path` for each one: a beat may have many clips."""
+    with os.scandir(folder) as found:
+        # lenient: the listing already says it; the caller raises, or not, for a folder that cannot be read
+        return {entry.name: entry.is_dir(follow_symlinks=False) for entry in found}
+
+
 def can_open(folder):
     """May this user see what is in the folder? Without one of the two permissions, `rglob` or the `stat` fails."""
     return os.access(folder, os.R_OK | os.X_OK)
 
 
-def _listed(root):
+def _listed(root, named):
     """`(path, its name in entrega/)` of everything there, the deepest first, without what is in a closed folder.
 
-    What nobody can see stops nothing else: the folder itself is in the list (`_sweep_empty_directory`)."""
-    closed, found = set(), []
+    What nobody can see stops nothing else: the folder itself is in the list (`_sweep_empty_directory`). On a disk that
+    ignores the case, a beat folder that the person wrote in other letters is still the one that the plan or the records
+    name (`named`), and what is in it has its name in those letters.
+    """
+    closed, found, there = set(), [], names_in(root)
+    # lenient: a name that cannot be checked is no other name of a folder that is there
+    letters = {name.casefold(): name for name in named if name not in there and os.path.lexists(root / name)}
     for path in sorted(root.rglob("*")):
         if path.parent in closed:
             closed.add(path)
             continue
         if strict_is_dir(path) and not can_open(path):
             closed.add(path)
-        found.append((path, path.relative_to(root).as_posix()))
+        top, *rest = path.relative_to(root).parts
+        found.append((path, "/".join([letters.get(top.casefold(), top), *rest])))
     return found[::-1]
 
 
@@ -526,13 +540,17 @@ def _remove(path, rel, ctx):
     A clip or a contact sheet that is on record goes into `refused`: it is not finished while one of them is there.
     Any other file (a text, a copy that was cut short) is only a warning.
     """
-    linked = ctx.linked.get(rel)
+    linked, unfinished_copy = ctx.linked.get(rel), split_unfinished(rel)[1] == PART_SUFFIX
     try:
         if ctx.dry_run:
-            let_go(path)
+            # A copy that did not finish may have the lock of its original, which `deliver` takes off.
+            if not unfinished_copy:
+                let_go(path)
             if not os.access(path.parent, os.W_OK):
                 raise PermissionError(errno.EACCES, os.strerror(errno.EACCES), str(path))
         elif linked is None:
+            if unfinished_copy:
+                effects.unlock_copy(path)
             thaw_unlink(path)
         else:
             unlink_keeping_mode(path, linked)
@@ -600,7 +618,7 @@ def sweep(  # noqa: PLR0913 - one input per rule the sweep applies
     removed, kept = [], []
     if not strict_is_dir(root):
         return removed, kept
-    paths = _listed(root)
+    paths = _listed(root, {rel.partition("/")[0] for rel in (*expected, *owned)})
     expected = {*expected, *in_other_letters(root, {rel for _, rel in paths}, expected)}
     pristine = Pristine(sources)
     ctx = _SweepContext(

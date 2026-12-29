@@ -7,18 +7,25 @@ same as the real run, `status` does not ask twice for what changes nothing, and 
 
 import errno
 import os
+import shutil
 import stat
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import call, patch
 
 import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
-from _delivery_modes import COPY, HARDLINK
+from _delivery_modes import COPY, HARDLINK, SYMLINK
+from _symlink import needs_symlink
 from test_delivery_locked import CHANGES, NOBODY_IS_REFUSED, LockedCase
+from test_delivery_person_changes import TEXTS
+from test_delivery_right_file import clip
 
 from getbrolls import delivery, delivery_files, delivery_record, delivery_slot, delivery_sweep, effects
 from getbrolls.ledger import Ledger, digest
+from getbrolls.models import id_stem
+from getbrolls.runtime import force_rmtree
 
 NOTES = b"NOTES OF THE PERSON"
 CAN_LOCK = hasattr(os, "chflags") and hasattr(stat, "UF_IMMUTABLE")
@@ -29,12 +36,7 @@ class NotesOnAnOldSheetTests(LockedCase):
 
     def with_notes(self, text):
         self.link_the_sheets(HARDLINK)
-        if text == "of 2.6.4":
-            self.of_an_earlier_version()
-        elif text == "changed":
-            self.add_a_note()
-        else:
-            self.path("ORIGEM.md").unlink()
+        self.text_is(text)
         sheet = self.path("contact-sheet.jpg")
         sheet.write_bytes(NOTES)
         return sheet
@@ -68,6 +70,20 @@ class NotesOnAnOldSheetTests(LockedCase):
                 self.assertIn(sheet.name, self.all_refused())
                 self.assertEqual(NOTES, sheet.read_bytes())
 
+    def test_an_old_sheet_in_a_folder_that_no_record_names_stops_nothing(self):
+        """Only a text with the mark of today says whose sheet is next to it: the record is of the new place."""
+        for world in self.each("a", modes=(COPY,), text=("of 2.6.4", "changed")):
+            with world as (_mode, text):
+                self.text_is(text)
+                old = self.folder()
+                away = old.rename(self.tmp / "away")
+                self.after("other beat")
+                self.new_preview("a")
+                delivery.build_delivery(self.tmp)
+                away.rename(old)
+                delivery.build_delivery(self.tmp)
+                self.assertEqual("done", self.next_step()["step"])
+
     def test_a_sheet_that_no_record_knows_never_becomes_one_of_deliver(self):
         """Up to 2.6.2 the record had no sha256 of the sheet: a note in it cannot be told from the preview."""
         for world in self.each("a", modes=(HARDLINK,)):
@@ -83,6 +99,108 @@ class NotesOnAnOldSheetTests(LockedCase):
                 sheet.rename(self.tmp / "notes.jpg")
                 delivery.build_delivery(self.tmp)
                 self.assertEqual(digest(sheet), self.item("a")["delivery"]["sheet_sha256"])
+
+    def test_the_notes_survive_in_a_sheet_that_was_a_link(self):
+        """The note is in the preview, and in the copy that takes the place of the link: the next preview has none."""
+        for recorded in (True, False):
+            for world in self.each("a", modes=(HARDLINK, SYMLINK), text=TEXTS):
+                with world as (mode, text), self.subTest(recorded=recorded):
+                    self.link_the_sheets(mode)
+                    self.text_is(text)
+                    if not recorded:  # an earlier version was cut short before it saved the record
+                        self.change("a", lambda c: c.pop("delivery"))
+                    elif mode == HARDLINK:
+                        continue  # the record says that the note is not of `deliver` (`with_notes`)
+                    sheet = self.path("contact-sheet.jpg")
+                    sheet.write_bytes(NOTES)
+                    for _ in range(2):
+                        delivery.build_delivery(self.tmp)
+                        self.assertNotIn("sheet_sha256", self.item("a")["delivery"])
+                        self.assertEqual((NOTES, False), (sheet.read_bytes(), sheet.is_symlink()))
+                    self.new_preview("a")
+                    self.assertIn(sheet.name, self.all_refused())
+                    self.assertEqual(NOTES, sheet.read_bytes())
+                    sheet.rename(self.tmp / "notes.jpg")
+                    delivery.build_delivery(self.tmp)
+                    self.assertEqual(digest(sheet), self.item("a")["delivery"]["sheet_sha256"])
+
+    def test_the_notes_in_a_linked_sheet_go_along_to_another_beat(self):
+        """The sheet of the new place is a copy of the preview, where the note is: the next preview has none."""
+        for recorded in (True, False):
+            for world in self.each("a", "b", modes=(HARDLINK, SYMLINK)):
+                with world as (mode, _case), self.subTest(recorded=recorded):
+                    self.link_the_sheets(mode)
+                    if not recorded:
+                        self.change("a", lambda c: c["delivery"].pop("sheet_sha256"))
+                    elif mode == HARDLINK:
+                        continue  # the record says that the note is not of `deliver` (`with_notes`)
+                    self.path("contact-sheet.jpg").write_bytes(NOTES)
+                    self.after("other beat")
+                    delivery.build_delivery(self.tmp)
+                    sheet = self.path("contact-sheet.jpg")
+                    self.assertNotIn("sheet_sha256", self.item("a")["delivery"])
+                    self.new_preview("a")
+                    self.assertIn(sheet.name, self.all_refused())
+                    self.assertEqual(NOTES, sheet.read_bytes())
+
+    def preview_r(self, revision, data):
+        """`preview` writes the sheet of this revision, with the name that it gives to one."""
+        name = f"previews/{id_stem(self.item('a')['id'])}-r{revision}-sheet.jpg"
+        (self.tmp / "brolls" / name).write_bytes(data)
+        self.change("a", lambda c: c["preview"].update(contact_sheet_path=name))
+        return self.tmp / "brolls" / name
+
+    @needs_symlink
+    def test_a_link_to_an_earlier_preview_stays_only_with_notes(self):
+        for notes, recorded in ((True, True), (False, True), (False, False)):
+            for world in self.each("a", modes=(SYMLINK,), change=("nothing", "other beat", "rejected")):
+                with world as (_mode, change), self.subTest(notes=notes, recorded=recorded):
+                    first, sheet = self.preview_r(1, b"first preview"), self.path("contact-sheet.jpg")
+                    delivery.build_delivery(self.tmp)
+                    sheet.unlink()
+                    sheet.symlink_to(first)
+                    if not recorded:
+                        self.change("a", lambda c: c["delivery"].pop("sheet_sha256"))
+                    if notes:
+                        sheet.write_bytes(NOTES)
+                    self.preview_r(2, b"second preview")
+                    self.after(change)
+                    if notes:
+                        self.assertIn(sheet.name, self.all_refused())
+                        self.assertEqual(NOTES, sheet.read_bytes())
+                        continue
+                    delivery.build_delivery(self.tmp)
+                    left = self.item("a").get("delivery", {}).get("sheet_sha256")
+                    self.assertEqual(
+                        None if change == "rejected" else digest(self.preview_r(2, b"second preview")), left
+                    )
+
+    @needs_symlink
+    def test_a_link_to_a_preview_that_was_made_again_gives_way(self):
+        for world in self.each("a", "b", modes=(SYMLINK,), change=("nothing", "other beat", "rejected")):
+            with world as (_mode, change):
+                self.link_the_sheets(SYMLINK)
+                self.new_preview("a")
+                self.after(change)
+                self.assertNotIn("conflicts", delivery.build_delivery(self.tmp, dry_run=True))
+                delivery.build_delivery(self.tmp)
+                self.assertEqual("done", self.next_step()["step"])
+
+    def test_two_records_of_one_place(self):
+        """Up to 2.6.5 a rejected shot kept its record, and another clip took its names."""
+        for change in ("nothing", "new cut", "other beat", "rejected"):
+            for world in self.each("b", "a"):
+                with world as (mode, _case), self.subTest(change=change):
+                    self.reject("b")
+                    delivery.build_delivery(self.tmp)
+                    stale = {**self.item("a")["delivery"], "method": COPY if mode == SYMLINK else SYMLINK}
+                    stale["sha256"] = digest(self.tmp / "brolls" / clip("b"))
+                    self.change("b", lambda c, stale=stale: c.update(delivery=stale))
+                    self.path("ORIGEM.md").unlink()
+                    self.after(change)
+                    self.assertNotIn("conflicts", delivery.build_delivery(self.tmp, dry_run=True))
+                    delivery.build_delivery(self.tmp)
+                    self.assertEqual("done", self.next_step()["step"])
 
     def test_a_sheet_that_a_run_cut_short_left_is_put_on_record(self):
         for world in self.each("a"):
@@ -198,13 +316,47 @@ class OtherLettersTests(LockedCase):
                 rename.assert_called_once_with(media, media.with_suffix(".MP4"))
                 self.assertTrue(media.exists())
 
-    def test_a_file_in_a_folder_that_became_a_link_is_not_there(self):
+    def test_a_beat_folder_in_other_letters_is_still_the_one_of_deliver(self):
+        """On a disk that ignores the case. On one that does not, it is another folder, and it stays."""
+        for world in self.each("a", "b", change=("nothing", "new cut", "other beat", "rejected")):
+            with world as (_mode, change):
+                folder = self.folder()
+                folder.rename(folder.with_name(folder.name.replace("main", "Main")))
+                same = folder.exists()
+                self.after(change)
+                planned = delivery.build_delivery(self.tmp, dry_run=True)
+                self.assertEqual(planned["removed"], delivery.build_delivery(self.tmp)["removed"])
+                self.assertEqual("done", self.next_step()["step"])
+                if same and change != "new cut":
+                    self.assertEqual(self.expected(*("b" if change == "rejected" else "ab")), self.left_behind())
+
+    def test_a_folder_is_only_the_same_when_the_disk_says_so(self):
+        root = self.tmp / "entrega"
+        (root / "01-Opening").mkdir(parents=True)
+        there = delivery_sweep._listed(root, {"01-opening"})[0][1]
+        self.assertEqual("01-opening" if (root / "01-opening").exists() else "01-Opening", there)
+        with patch.object(os.path, "lexists", return_value=False):
+            self.assertEqual("01-Opening", delivery_sweep._listed(root, {"01-opening"})[0][1])
+
+    def test_what_counts_as_still_there(self):
+        """The file itself, in these letters: not one of a linked folder, nor a folder, nor a name under a file."""
         for world in self.each("a", modes=(COPY,)):
             with world:
-                root, rel = self.tmp / "entrega", f"{self.folder().name}/{self.path('').name}"
+                root, folder, rel = self.tmp / "entrega", self.folder(), f"{self.folder().name}/{self.path('').name}"
                 self.assertTrue(delivery_record.still_there(root, rel))
                 self.assertFalse(delivery_record.still_there(root, rel.replace(".mp4", ".MP4")))
                 self.assertFalse(delivery_record.still_there(self.tmp, "entrega/README.txt"))
+                self.assertFalse(delivery_record.still_there(root, "README.md/README.md"))
+                self.assertFalse(delivery_record.still_there(self.tmp, f"entrega/{folder.name}"))
+
+    @needs_symlink
+    def test_a_file_in_a_folder_that_became_a_link_is_not_there(self):
+        for world in self.each("a", modes=(COPY,)):
+            with world:
+                root, folder, rel = self.tmp / "entrega", self.folder(), f"{self.folder().name}/{self.path('').name}"
+                folder.rename(self.tmp / "moved")
+                folder.symlink_to(self.tmp / "moved", target_is_directory=True)
+                self.assertFalse(delivery_record.still_there(root, rel))
 
 
 class HeldFileTests(LockedCase):
@@ -284,6 +436,57 @@ class HeldFileTests(LockedCase):
                     self.assertIn(f"{mine.parent.name}/{mine.name}", delivery.build_delivery(self.tmp)["kept"])
 
     @unittest.skipUnless(CAN_LOCK, "needs BSD file flags")
+    def test_a_locked_original_is_delivered_and_the_copy_has_no_lock(self):
+        chflags, locked = getattr(os, "chflags"), getattr(stat, "UF_IMMUTABLE")  # noqa: B009
+
+        def is_locked(path):
+            return bool(getattr(path.lstat(), "st_flags", 0) & locked)
+
+        for world in self.each("a", change=("other beat", "new preview")):
+            with world as (_mode, change):
+                self.after(change)
+                part = self.path(f"{self.folder().name}.mp4.gb01234567.part")
+                shutil.copy2(self.tmp / "brolls" / clip("a"), part)
+                originals = [self.tmp / "brolls" / name for name in (clip("a"), "previews/a.jpg")]
+                for path in (*originals, part):
+                    chflags(path, locked)
+                try:
+                    # A link to a locked clip cannot leave its earlier place either.
+                    if change == "other beat" and is_locked(self.path("")):
+                        self.assertRegex(self.all_refused(), "unlock it")
+                        continue
+                    planned = delivery.build_delivery(self.tmp, dry_run=True)
+                    self.assertEqual(planned["removed"], delivery.build_delivery(self.tmp)["removed"])
+                    self.assertFalse(part.exists())
+                    copies = [path for path in self.folder().iterdir() if not path.samefile(originals[0])]
+                    self.assertEqual([], [path.name for path in copies if is_locked(path)])
+                finally:
+                    for path in originals:
+                        chflags(path, 0)
+                self.assertEqual("done", self.next_step()["step"])
+
+    def test_a_clip_that_is_read_only_already_needs_no_change(self):
+        """The system refuses any `chmod` of a locked file, also one that changes nothing."""
+        for world in self.each("a", modes=(HARDLINK,)):
+            with (
+                world,
+                patch.object(Path, "chmod", side_effect=PermissionError(errno.EPERM, "locked")),
+                patch.object(delivery_files, "record_warning") as warned,
+            ):
+                delivery.build_delivery(self.tmp)
+                warned.assert_not_called()
+
+    def test_the_lock_leaves_a_new_copy_and_its_other_flags_stay(self):
+        copied = self.tmp / "copy"
+        for flags, left in ((stat.UF_IMMUTABLE | stat.UF_HIDDEN, stat.UF_HIDDEN), (stat.UF_HIDDEN, None)):
+            with (
+                patch.object(Path, "stat", return_value=SimpleNamespace(st_flags=flags)),
+                patch.object(os, "chflags", create=True) as chflags,
+            ):
+                effects.unlock_copy(copied)
+            self.assertEqual([] if left is None else [call(copied, left)], chflags.call_args_list)
+
+    @unittest.skipUnless(CAN_LOCK, "needs BSD file flags")
     def test_a_file_that_the_finder_locked(self):
         # `os.chflags` only exists on macOS/BSD: through `getattr` neither pyright nor pylint infers a missing member.
         chflags = getattr(os, "chflags")  # noqa: B009
@@ -316,6 +519,71 @@ class HeldFileTests(LockedCase):
                     delivery.build_delivery(self.tmp)
                 item = self.item("a")
                 self.assertEqual(item["output"]["sha256"], item["delivery"]["sha256"])
+
+
+class SameWordsTests(LockedCase):
+    """`status`, the dry run and each real run say the same of what is on the disk."""
+
+    @needs_symlink
+    def test_a_rejected_clip_of_a_project_that_moved_is_still_to_be_taken_out(self):
+        for world in self.each("a", modes=(SYMLINK, HARDLINK)):
+            with world:
+                moved = self.tmp.with_name(f"{self.tmp.name}-moved")
+                self.tmp.rename(moved)
+                self.tmp = moved
+                self.addCleanup(force_rmtree, moved)
+                media = self.path("")
+                self.reject("a")
+                self.assertEqual("deliver", self.next_step()["step"])
+                delivery.build_delivery(self.tmp)
+                self.assertFalse(os.path.lexists(media))
+                self.assertEqual("done", self.next_step()["step"])
+
+    def test_a_file_that_goes_away_during_the_check_is_a_conflict_of_that_clip_alone(self):
+        real = delivery._read_sheet
+        for world in self.each("a", "b"):
+            with world:
+                sheet = self.path("contact-sheet.jpg")
+
+                def read_sheet(entry, sheet=sheet):
+                    if entry.sheet_to.endswith(sheet.name):
+                        sheet.unlink(missing_ok=True)
+                    return real(entry)
+
+                self.new_cut("b")
+                with patch.object(delivery, "_read_sheet", read_sheet), self.assertRaises(ValueError) as caught:
+                    delivery.build_delivery(self.tmp)
+                self.assertRegex(str(caught.exception), f"{sheet.name} went away .* Run `deliver` again")
+                self.assertEqual(b"new cut of b", self.path("-2").read_bytes())
+                delivery.build_delivery(self.tmp)
+                self.assertTrue(sheet.exists())
+
+    def test_a_folder_in_the_place_of_a_text_is_reported_the_same(self):
+        for world in self.each("a", modes=(COPY,)):
+            with world:
+                folder = self.folder().name
+                for origin in (self.path("ORIGEM.md"), self.tmp / "entrega" / "README.md"):
+                    origin.unlink()
+                    origin.mkdir()
+                    (origin / "mine.txt").write_bytes(b"of the person")
+                for _ in range(2):
+                    planned = delivery.build_delivery(self.tmp, dry_run=True)["kept"]
+                    self.assertEqual(planned, delivery.build_delivery(self.tmp)["kept"])
+                    self.assertIn(f"{folder}/ORIGEM-changed.md/mine.txt", planned)
+
+    def test_a_folder_with_a_name_that_no_new_file_needs_stops_nothing(self):
+        for world in self.each("a", change=("new cut", "rejected")):
+            with world as (_mode, change):
+                sheet = self.path("contact-sheet.jpg")
+                sheet.unlink()
+                sheet.mkdir()
+                preview = self.tmp / "brolls" / "previews" / "a.png"
+                preview.write_bytes(b"another preview")
+                self.change("a", lambda c: c["preview"].update(contact_sheet_path="previews/a.png"))
+                self.after(change)
+                delivery.build_delivery(self.tmp)
+                self.assertTrue(sheet.is_dir())
+                self.assertEqual("done", self.next_step()["step"])
 
 
 class ClosedFolderTests(LockedCase):
@@ -370,9 +638,10 @@ class ClosedFolderTests(LockedCase):
                 with (
                     patch.object(effects, "link", side_effect=PermissionError(errno.EACCES, "refused")),
                     patch.object(effects, "copy_file", side_effect=refused),
-                    self.assertRaisesRegex(OSError, "Could not link or copy"),
+                    self.assertRaisesRegex(OSError, "Could not link or copy") as caught,
                 ):
                     delivery_files.link_or_copy(self.tmp / "BRIEF.md", self.tmp / "copy.md")
+                self.assertNotIsInstance(caught.exception, PermissionError)
 
 
 if __name__ == "__main__":

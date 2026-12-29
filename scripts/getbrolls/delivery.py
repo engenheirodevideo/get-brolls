@@ -137,6 +137,8 @@ class _Entry:  # pylint: disable=too-few-public-methods,too-many-instance-attrib
         self.in_place = False
         self.method = None
         self.sheet_sha = None
+        # Does nothing on record say whether the preview that goes in has a note of the person (`Left.unproven_sheet`)?
+        self.unproven = False
         # Files of the clip that had these names before, with no new one in their place.
         self.cleared = []
         # (message, file in conflict, reason for the README or None), or None.
@@ -263,9 +265,9 @@ def _known_sheet(ctx, path):
 def _as_judged(ctx, rel, said):
     """What to record of a file that stays at an earlier place, where the record `said` something of it.
 
-    When this run took it for one of `deliver`, what it is: the next run has to say the same of it, also when the
-    record speaks of another clip, or of a copy where there is a link now, and the `ORIGEM.md` says nothing. Never a
-    contact sheet that only the preview of today vouches for: a note may be in both.
+    When this run took it for one of `deliver`, its sha256: the next run has to say the same of it, also when the
+    record speaks of another clip and the `ORIGEM.md` says nothing. Never a contact sheet that only the preview of
+    today vouches for: a note may be in both.
     """
     from .ledger import digest
 
@@ -276,11 +278,9 @@ def _as_judged(ctx, rel, said):
         sha256 = digest(path)
     except OSError:
         return said
-    linked = is_link(path)
-    if delivery_sweep.is_sheet(rel) and not linked and sha256 not in ctx.sheets_left:
+    if delivery_sweep.is_sheet(rel) and sha256 not in ctx.sheets_left:
         return said
-    same = said["sha256"] in (None, sha256) and not (linked and said["method"] != "symlink")
-    return {"sha256": sha256, "method": said["method"] if same else None}
+    return {**said, "sha256": sha256}
 
 
 def _old_sheet(ctx, path):
@@ -322,7 +322,7 @@ def _check_media(ctx, entry):
     try:
         return _there(ctx, entry.source, dest, _old_media)
     except delivery_files.EditedError as exc:
-        raise _good_copy(ctx, dest, labels.shown(dest)) or exc from None
+        raise _good_copy(ctx, dest, labels.shown(dest)) or _changed_here(ctx, entry.media) or exc from None
 
 
 def _check_neighbors(ctx, entry):
@@ -375,6 +375,8 @@ def _check(ctx, entry):
         try:
             sheet_there = _sheet_there(ctx, entry)
             _read_sheet(entry)
+            places = {entry.sheet_to, *records.sheets_there(ctx.root, entry.c)}
+            entry.unproven = any(ctx.left.unproven_sheet(ctx.root / rel, entry.sheet) for rel in places)
         except ValueError as exc:
             raise delivery_slot.NeighborError(exc, entry.sheet_to) from exc
     _check_held(ctx, entry, sheet_there)
@@ -520,7 +522,7 @@ def _place_sheet(ctx, entry, files):
     copy_sheet(entry.sheet, dest)
     if not there:
         files.placed(dest, None)
-    return None if there and ctx.left.unproven_sheet(dest) else _read_sheet(entry)
+    return None if entry.unproven else _read_sheet(entry)
 
 
 def _clip_source(ctx, c):
@@ -545,14 +547,6 @@ def _write_text(target, kind, files, text, created=None):
         atomic_write(target, text(created), unique=True)
     except PermissionError as exc:
         raise delivery_slot.unwritable(target, exc) from exc
-
-
-def _foresee(ctx, rel, kind, acc):
-    """In a dry run: say which text of the person `_write_text` would keep under another name."""
-    target = ctx.root / rel
-    # lenient: a link in the place of the text counts as the person's, as in `_write_text`
-    if os.path.lexists(target) and not delivery_render.untouched(target, kind):
-        acc["aside"].append((target, effects.aside(target).name))
 
 
 def _write_origin(ctx, entry, files, created):
@@ -667,7 +661,8 @@ def _must_wait(entry, held):
 def _attempt(ctx, entry, step, acc, held):
     """Run one step of a clip; its `ValueError` is a conflict of the item, and `deliver` goes on with the others.
 
-    So is a file or a folder that the system does not let this user touch. A full disk stops everything.
+    So is a file or a folder that the system does not let this user touch, or that somebody takes away meanwhile. A
+    full disk stops everything.
     """
     try:
         # The refusal that reaches the log carries no `error_code` (`logs.handled`).
@@ -675,29 +670,12 @@ def _attempt(ctx, entry, step, acc, held):
             if step is not _check and _must_wait(entry, held):
                 raise WaitingError(entry.media, entry.c, held[entry.slot])
             step(ctx, entry)
-    except (ValueError, PermissionError) as exc:
+    except (ValueError, PermissionError, FileNotFoundError) as exc:
         entry.method = None
         if not entry.conflict:
             _in_conflict(ctx, entry, delivery_slot.denied(exc) if isinstance(exc, OSError) else exc, acc["changed"])
             for slot in (entry.slot, records.delivered_slot(entry.c)):
                 _hold(ctx, entry.c, slot, held)
-
-
-def _placing_order(entries):
-    """Each clip after the one that has to leave its names: what was delivered is replaced only when it is safe.
-
-    When a clip leaves a beat, or a new one comes in, the others move one number down or up.
-    """
-    leaving = {records.delivered_slot(entry.c): entry for entry in entries}
-    order, seen = [], set()
-    for entry in entries:
-        chain, step = [], entry
-        while step and step.slot not in seen:
-            seen.add(step.slot)
-            chain.append(step)
-            step = leaving.get(step.slot)
-        order += reversed(chain)
-    return order
 
 
 def _deliver_process_groups(ctx, groups, skipped, acc):
@@ -716,7 +694,7 @@ def _deliver_process_groups(ctx, groups, skipped, acc):
         for entry in waiting:
             _attempt(ctx, entry, _place, acc, held)  # it only says why: nothing is placed while it has to wait
     delivery_slot.prove_the_record_can_be_saved(ctx, entries)
-    for entry in _placing_order(entries):
+    for entry in delivery_slot.placing_order(entries):
         # A clip that is already in its place stays delivered when the problem is only its contact sheet.
         if entry.conflict and not (entry.in_place and _inside_delivery(ctx, ctx.root / entry.media)):
             continue
@@ -725,7 +703,7 @@ def _deliver_process_groups(ctx, groups, skipped, acc):
             entry.sheet_sha = (entry.c.get("delivery") or {}).get("sheet_sha256")
         if ctx.dry_run:
             entry.method = "planned"
-            _foresee(ctx, entry.origin, delivery_render.ORIGIN_TYPE, acc)
+            delivery_slot.foresee(ctx.root / entry.origin, delivery_render.ORIGIN_TYPE, acc["aside"])
         else:
             _attempt(ctx, entry, _place, acc, held)
     for entry in entries:
@@ -837,6 +815,22 @@ def _vanished_clip(ctx, c):
     return None if strict_exists(source) else _clip_label(ctx, c, source)
 
 
+def _changed_here(ctx, rel):
+    """`ClipChangedError` when `rel` is another name of an approved clip that was changed through it, or `None`.
+
+    The run that finds the change takes the clip out of the plan until `fetch`: the next ones say the same.
+    """
+    c = ctx.delivered.get(rel)
+    try:
+        with logs.handled():
+            source = _clip_source(ctx, c) if c and approval_in_force(c) else None
+        if source and source.samefile(ctx.root / rel) and ctx.pristine.digest_of(source) != c["output"].get("sha256"):
+            return ClipChangedError(_clip_label(ctx, c, source), c)
+    except (OSError, ValueError):
+        pass
+    return None
+
+
 def _edited_orphan(ctx, rel, c):
     """(error message, reason for the README) of a file of ours, outside the plan, that is not as `deliver` left it."""
     why = _orphan(ctx, rel, c)
@@ -857,7 +851,8 @@ def _orphan(ctx, rel, c):
     vanished = _vanished_clip(ctx, c)
     if vanished:
         return delivery_slot.OnlyCopyError(shown, vanished)
-    return _good_copy(ctx, path, shown) or delivery_slot.OrphanError(shown, "clip", "it may be your edit")
+    known = _good_copy(ctx, path, shown) or _changed_here(ctx, rel)
+    return known or delivery_slot.OrphanError(shown, "clip", "it may be your edit")
 
 
 def _deliver_sweep(ctx, items, acc):
@@ -901,15 +896,6 @@ def _deliver_sweep(ctx, items, acc):
     if acc["cleared"]:
         removed = sorted({*removed, *acc["cleared"]}, key=Path, reverse=True)
     return removed, kept
-
-
-def _with_aside(ctx, kept, acc):
-    """`kept` with the texts that the real run finds there under their other name, before it writes the index."""
-    texts = {(target.parent / name).relative_to(ctx.root).as_posix() for target, name in acc["aside"]}
-    _foresee(ctx, INDEX, delivery_render.INDEX_TYPE, acc)
-    if exc := delivery_slot.held(ctx.root / INDEX):
-        acc["conflicts"].append(str(delivery_slot.unwritable(ctx.root / INDEX, exc)))
-    return sorted({*kept, *texts}, key=Path, reverse=True) if texts else kept
 
 
 def build_delivery(project, dry_run=False, ledger=None, for_human=None, rules=None):
@@ -958,7 +944,7 @@ def build_delivery(project, dry_run=False, ledger=None, for_human=None, rules=No
         "changed": [],
         "conflicts": [],
         "conflicted": [],
-        # [(text of the person, the name that it would get)], in a dry run (`_foresee`).
+        # [(text of the person, the name that it would get)], in a dry run (`delivery_slot.foresee`).
         "aside": [],
     }
     skipped = _deliver_process_groups(ctx, groups, skipped, acc)
@@ -966,7 +952,7 @@ def build_delivery(project, dry_run=False, ledger=None, for_human=None, rules=No
     # The sweep comes before the index: the edited copy that it preserves goes into "Conflicts".
     removed, kept = _deliver_sweep(ctx, items, acc)
     if dry_run:
-        kept = _with_aside(ctx, kept, acc)
+        kept = delivery_slot.with_aside(root, kept, acc)
     else:
         _note_change(acc["changed"], *records.settle(ctx, acc, functools.partial(_as_judged, ctx)))
         effects.mkdir(root, parents=True, exist_ok=True)

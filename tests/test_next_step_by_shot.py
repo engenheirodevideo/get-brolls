@@ -845,9 +845,17 @@ class WhatIsInTheDelivery(ShotsCase):
         for left, outdated in (("gone", 1), ("other", 0)):
             self.assertEqual(outdated, delivery_state.read(self.ledger, frozenset({left}), None)["outdated"])
 
-    def test_the_edit_of_the_person_in_a_rejected_shot_asks_for_nothing(self):
-        c, _ = self.delivered(content=b"cut again by hand")
+    def test_the_edit_of_the_person_in_a_rejected_shot_is_named_until_it_leaves(self):
+        c, file = self.delivered(content=b"cut again by hand")
         mark_rejected(c, "no")
+        for _ in range(2):
+            do = self.do()
+            self.assertEqual(("deliver", True), (do["step"], do["blocking_human"]))
+            self.assertIn(file.name, do["for_human"])
+            with self.assertRaises(ValueError):
+                build_delivery(self.root, ledger=self.ledger)
+        file.unlink()
+        build_delivery(self.root, ledger=self.ledger)
         self.assertEqual("search", self.do()["step"])
 
     def test_the_readme_written_by_the_same_run_does_not_count_the_clip_that_left(self):

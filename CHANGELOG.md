@@ -12,11 +12,11 @@ What changed for the people who use GET B-ROLLS, newest version first. The files
 
 ## 2.6.7 (2026-12-29)
 
-This version changes how `deliver` tells your files from its own. The first `deliver` over a folder made by 2.6.5 or older cannot know which files you swapped there, and puts them back. Move them out of `entrega/` first if you want to keep them.
+This version changes how `deliver` tells your files from its own. A file that you changed, swapped or linked in `entrega/` is named, and stays there until you move it, also in a folder made by an earlier version. Only when that folder was made by 2.6.5 or older and has no `ORIGEM.md` any more, nothing says which clip was where, and swapped clips go back to their places.
 
 ### Changed
 
-- **The contact sheet in `entrega/` is always a copy.** You can write notes on it, and they no longer reach the preview of the project. When a sheet from an earlier version has notes, `deliver` names it and waits until you move it: the next `preview` used to lose them. Versions up to 2.6.2 left no record of the sheet, so after a new `preview` such a sheet is named even without notes.
+- **The contact sheet in `entrega/` is always a copy.** You can write notes on it, and they no longer reach the preview of the project. When a sheet from an earlier version has notes, `deliver` names it and waits until you move it: the next `preview` used to lose them. When nothing on record can show a note, such as after an interrupted `deliver` or in a delivery made of symbolic links, the sheet becomes a copy, and `deliver` names it before a new preview takes its place. Versions up to 2.6.2 left no record of the sheet, so after a new `preview` such a sheet is named even without notes.
 - **The title of a Wikimedia Commons file is its name**, without `File:` and without the extension. The link and the credits still go to the page of the file. An item that you already have shows the clean title too, and its approval and the name of its delivered folder stay.
 - `status` counts as delivered and verified only the shots whose approval still holds, as `deliver` does.
 - For whoever develops a fork: the check that comes before a push also runs the tests on Python 3.11, with the coverage targets.
@@ -29,14 +29,19 @@ This version changes how `deliver` tells your files from its own. The first `del
 
 ### Fixed: delivery
 
-- `deliver` keeps what you put in `entrega/` also when it holds a clip of the project: two files that you swapped, one copied over another, or a link in the place of a file. It names each one and finishes the rest. This also holds for a link that you put there before a new `fetch`.
+- `deliver` keeps what you put in `entrega/` also when it holds a clip of the project: two files that you swapped, one copied over another, or a link in the place of a file. It names each one and finishes the rest. This also holds for a link that you put there before a new `fetch`, and when you wrote in the `ORIGEM.md` next to the file, or removed it.
 - A beat folder that you replaced by a link or by a file gets nothing, wherever the link leads, and the message names it. A folder or a pipe that has the name of a clip or of a contact sheet is named too.
 - A beat folder that you duplicated inside `entrega/` under another name keeps all its files, also when the folder had what a killed `deliver` left. Its texts and contact sheets used to be removed. A folder of yours that has a copy of a clip keeps it too.
 - A download that is still running, or another `.part` or `.tmp` of yours, stays as it is, whatever its name. One goes away only when a `deliver` that was killed left it there: it is the beginning of a clip or of a preview of the project, or a text that nobody changed.
 - When a beat gets another name and a file of yours stays in its earlier folder, the next runs still know which of the other files are theirs, also after you reject the shot, take the beat out of the script or remove the `ORIGEM.md`. The same goes for a contact sheet with your notes when the new preview has another extension: each run names it until you move it.
 - A beat folder that you cannot read or write in, new or earlier, is named, and the rest of the delivery is finished and recorded. It used to stop everything.
 - A clip or a contact sheet that has to leave `entrega/` and that the system does not let `deliver` delete makes the command fail, with the name and the reason. It used to be only a warning. A text is still only a warning.
-- A file that is locked, or open in a program on Windows, is named before anything changes, in `deliver --dry-run` and in `status` too. It used to be found halfway, and `status` asked for the same `deliver` again.
+- A file that is locked, or open in a program on Windows, and that has to give way, is named before anything changes, in `deliver --dry-run` too, and in `status` when there is something to deliver. It used to be found halfway, and `status` asked for the same `deliver` again.
+- When the original clip or preview is locked in the Finder, the copy in `entrega/` is not. `deliver` used to fail without end, and each run left one more unfinished file. The next run takes those away.
+- A clip that you changed in `entrega/` through its link to the original gets the same advice in every run, `verify` and then `fetch`. The second run used to ask you to move the file.
+- When you reject a shot whose delivered clip you edited, or one of a project that you moved, `status` says so right away. It used to say that all was done until the next `deliver`.
+- A beat folder that you renamed only in upper or lower case is still the one of `deliver`, on a disk that ignores the case. `status` used to ask for the same `deliver` without end.
+- A file that goes away while `deliver` is checking it stops only that clip, and not the whole delivery.
 - A file of yours with the name of the clip and another extension, such as `.mov` or `.srt`, stays in the folder, and the clip next to it can still leave.
 - `status` and `brief` work when a rejected clip is in a folder that you cannot open.
 - When only the target of a beat changed in `BRIEF.md`, `status` asks for the `deliver` that gives the folder its new name. It used to say that all was done.

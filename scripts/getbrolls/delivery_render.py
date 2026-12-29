@@ -130,16 +130,10 @@ _FACTS = {
 
 
 def origin_facts(path):
-    """What an `ORIGEM.md` says of its clip, when it is still as `deliver` wrote it; otherwise `{}`.
-
-    `marked` tells whether its own mark proves that: the text of an earlier version has none.
-    """
-    text = _text_of(path)
-    if text is None or not untouched(path, ORIGIN_TYPE):
-        return {}
+    """What an `ORIGEM.md` says of its clip, also when somebody wrote in it or when an earlier version made it."""
+    text = _text_of(path) or ""
     found = {name: label.search(text) for name, label in _FACTS.items()}
-    marked = f"\n{_MARK}" in text.partition("\n---\n")[0]
-    return {name: match[1] for name, match in found.items() if match} | {"marked": marked}
+    return {name: match[1] for name, match in found.items() if match}
 
 
 def _frontmatter(kind, created, tags):

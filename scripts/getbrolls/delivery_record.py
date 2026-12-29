@@ -12,11 +12,11 @@ import stat
 from pathlib import PurePath
 
 from ._paths import strict_is_dir
-from .delivery_sweep import DELIVERY_DIR, delivered_name, is_origin, is_sheet, slot_of
+from .delivery_sweep import DELIVERY_DIR, delivered_name, is_origin, is_sheet, names_in, slot_of
 
 OLD_FILES = "old_files"
 STOPPED = "stopped"
-SHEET = "contact-sheet"
+ORIGIN, SHEET = "ORIGEM", "contact-sheet"
 
 
 def _text(value):
@@ -46,15 +46,21 @@ def old_files(c):
 
 
 def slot_files(root, slot):
-    """Paths (relative to `entrega/`) of the generated files that are in this slot now, as far as anybody can see."""
-    folder = root / slot[0]
+    """Paths (relative to `entrega/`) of the generated files that are in this slot now, as far as anybody can see.
+
+    Never a folder: `deliver` makes none with these names, so it is the person's.
+    """
+    folder, stems = root / slot[0], {f"{stem}{slot[1]}" for stem in (ORIGIN, SHEET, slot[0])}
     # lenient: link test after strict_is_dir on the same line
     if not strict_is_dir(folder) or folder.is_symlink():
         return set()
     try:
-        found = [f"{slot[0]}/{path.name}" for path in folder.iterdir()]
+        there = names_in(folder)
     except PermissionError:
         return set()  # `deliver` puts nothing in a folder that it cannot read, takes nothing out of it, and names it
+    found = [
+        f"{slot[0]}/{name}" for name, is_folder in there.items() if name.rpartition(".")[0] in stems and not is_folder
+    ]
     return {rel for rel in found if slot_of(rel) == slot}
 
 
@@ -70,6 +76,12 @@ def delivered_sheet(root, c):
     name = f"{slot[0]}/{SHEET}{slot[1]}{suffix}"
     there = sorted(rel for rel in slot_files(root, slot) if is_sheet(rel))
     return name if name in there or not there else there[0]
+
+
+def sheets_there(root, c):
+    """The contact sheets that are where the record of `c` says that it was delivered, with or without a sha256."""
+    slot = delivered_slot(c)
+    return {rel for rel in slot_files(root, slot) if is_sheet(rel)} if slot else set()
 
 
 def files_left(root, c):
@@ -93,7 +105,7 @@ def still_there(root, rel):
     try:
         if stat.S_ISLNK(path.parent.lstat().st_mode) or stat.S_ISDIR(path.lstat().st_mode):
             return False
-        return any(child.name == path.name for child in path.parent.iterdir())
+        return path.name in names_in(path.parent)
     except (FileNotFoundError, NotADirectoryError):
         return False
     # lenient: a file that cannot be seen now is still on record, for when its folder can be read again

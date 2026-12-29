@@ -123,7 +123,8 @@ def _freeze(path, method):
         return
     try:
         mode = Path(path).stat().st_mode
-        Path(path).chmod(mode & ~0o222)
+        if mode & 0o222:
+            Path(path).chmod(mode & ~0o222)
     except OSError as exc:
         record_warning(
             "DELIVERY_FREEZE_FAILED",
@@ -364,6 +365,18 @@ _LINK_FALLBACK = (
 )
 
 
+class NoPermissionError(PermissionError):
+    """Neither a link nor a copy is allowed at `dest`. It is about this folder alone: `deliver` names the file, and
+    goes on with the other clips. The text has no path of this computer."""
+
+    def __init__(self, refused, dest, message):
+        super().__init__(refused.errno, refused.strerror, str(dest))
+        self._message = message
+
+    def __str__(self):
+        return self._message
+
+
 def link_or_copy(src, dest, read_only=False, allow_symlink=True, *, editable_copy=True):
     """Link `dest` to `src` in the cheapest way that the system accepts.
 
@@ -409,13 +422,13 @@ def link_or_copy(src, dest, read_only=False, allow_symlink=True, *, editable_cop
             # lenient(2): cleanup after a failed link/copy; must not mask that error
             if dest.is_symlink() or dest.exists():
                 delivery_sweep.thaw_unlink(dest)
-    if refused:
-        # No permission is about this folder alone: `deliver` names it, and goes on with the other clips.
-        raise PermissionError(refused.errno, refused.strerror, str(dest))
-    raise OSError(
+    message = (
         f"Could not link or copy {labels.shown(src)} to {labels.shown(dest)}. Check the disk space and the "
         "write permission of the project folder."
     )
+    if refused:
+        raise NoPermissionError(refused, dest, message)
+    raise OSError(message)
 
 
 def copy_sheet(src, dest):
