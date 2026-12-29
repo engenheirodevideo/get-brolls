@@ -45,9 +45,12 @@ from .delivery_slot import (
     LastCopyError,
     LinkedFolderError,
     LockedFolderError,
+    TwoEditsError,
     UndeletableError,
     UnreadableError,
     WaitingError,
+    hold,
+    must_wait,
 )
 from .delivery_sweep import DELIVERY_DIR, INDEX, Pristine, confined, delivered_name
 from .delivery_sweep import sweep as _sweep
@@ -166,10 +169,13 @@ def _good_copy(ctx, path, shown):
     """`GoodCopyError` when `path` is the intact copy of a clip that is missing or changed in the project, or `None`.
 
     Of any item: a clip that left the plan may have its last good copy under a name that another clip takes. One that
-    no record names now (rejected, or an earlier cut) and that is not in the project either is a `LastCopyError`.
+    no record names now (rejected, or an earlier cut) and that is not in the project either is a `LastCopyError`; one
+    that the project only has a link to is an `OnlyLinkError`.
     """
     from .ledger import digest
 
+    if linked := sources.only_link(ctx.ledger, ctx.alone, path):
+        return linked
     try:
         held = digest(path)
     except OSError:
@@ -183,7 +189,7 @@ def _good_copy(ctx, path, shown):
                 source = _clip_source(ctx, c)
             missing = not strict_exists(source)
             if missing or digest(source) != held:
-                return GoodCopyError(sources.clip_label(ctx.ledger, c, source), shown, True, missing)
+                return GoodCopyError(sources.clip_label(ctx.ledger, c, source), shown, missing)
         except (OSError, ValueError):
             continue
     if ctx.left.last_copy(path, held) and not ctx.pristine(path):
@@ -233,9 +239,7 @@ def _why_changed(ctx, entry, label):
             delivery_files.refuse_if_edited(entry.source, places[rel])
         except delivery_files.EditedError:
             if not _old_media(ctx, places[rel]):
-                edited = GoodCopyError(label, labels.shown(places[rel]), False)
-                edited.rel = rel
-                return edited
+                return TwoEditsError(label, labels.shown(places[rel]), entry.c, rel)
             changed.changed = None  # an earlier cut, as `deliver` left it: it stays, and the clip stays in the plan
         except (OSError, ValueError):
             if rel == entry.media:
@@ -347,11 +351,17 @@ def _check_media(ctx, entry):
 def _stops_its_clip(ctx, rel):
     """Is the clip of the project only a link to this file of `entrega/`, and in the plan too?
 
-    That one is in conflict and keeps the file, and a clip that takes its names waits for it (`_must_wait`). To move the
+    That one is in conflict and keeps the file, and a clip that takes its names waits for it (`must_wait`). To move the
     file, as when no clip of the plan needs it, would only break the link.
     """
-    before = ctx.delivered.get(rel)
-    return bool(before) and before["id"] in ctx.planned & ctx.alone.get(sources.real(ctx.root / rel), set())
+    before, links = ctx.delivered.get(rel), sources.links_to(ctx.alone, ctx.root / rel)
+    if not links or before is None or before["id"] not in ctx.planned:
+        return False
+    try:
+        with logs.handled():
+            return _clip_source(ctx, before) in links
+    except ValueError:
+        return True  # it is in two folders, which is a conflict of its own
 
 
 def _check_neighbors(ctx, entry):
@@ -414,7 +424,10 @@ def _check(ctx, entry):
 def _sheet_there(ctx, entry):
     """`_there` of the contact sheet, which is a file of its own: a link to the preview gives way to a copy of it."""
     dest = ctx.root / entry.sheet_to
-    there = _there(ctx, entry.sheet, dest, _old_sheet)
+    try:
+        there = _there(ctx, entry.sheet, dest, _old_sheet)
+    except delivery_files.EditedError as exc:
+        raise sources.only_link(ctx.ledger, ctx.alone, dest, sheet=True) or exc from None
     # lenient: link test of a file that was just compared
     if there and dest.is_symlink():
         return False
@@ -602,12 +615,6 @@ def _write_origin(ctx, entry, files, created):
     )
 
 
-def _hold(ctx, c, slot, held):
-    """The files that are in `slot` now stay there: no other clip takes these names while `c` is in conflict."""
-    if slot and records.slot_files(ctx.root, slot):
-        held.setdefault(slot, c["id"])
-
-
 def _unresolved_conflicts(ctx, skipped, held):
     """(skipped items, conflicts) where a clip that `verify` refused for being in two folders is a conflict.
 
@@ -628,7 +635,7 @@ def _unresolved_conflicts(ctx, skipped, held):
                 _clip_source(ctx, c)
         except ClipConflictError as exc:
             conflicts.append((c, labels.reason(exc)))
-            _hold(ctx, c, records.delivered_slot(c), held)
+            hold(ctx, c, records.delivered_slot(c), held)
             logs.event(log, logging.WARNING, "deliver_conflict", beat=c.get("shot") or "no_beat", kind="clip_conflict")
             continue
         except ValueError:
@@ -668,12 +675,6 @@ def _deliver_write_index(ctx, for_human, acc):
         acc["conflicts"].append(str(exc))
 
 
-def _must_wait(entry, held):
-    """The names of this clip still belong to another one, which is in conflict and keeps its earlier files."""
-    ident = entry.c["id"]
-    return not entry.conflict and not entry.in_place and held.get(entry.slot, ident) != ident
-
-
 def _attempt(ctx, entry, step, acc, held):
     """Run one step of a clip; its `ValueError` is a conflict of the item, and `deliver` goes on with the others.
 
@@ -683,7 +684,7 @@ def _attempt(ctx, entry, step, acc, held):
     try:
         # The refusal that reaches the log carries no `error_code` (`logs.handled`).
         with logs.handled():
-            if step is not _check and _must_wait(entry, held):
+            if step is not _check and must_wait(entry, held):
                 raise WaitingError(entry.media, entry.c, held[entry.slot])
             step(ctx, entry)
     except (ValueError, PermissionError, FileNotFoundError) as exc:
@@ -693,7 +694,7 @@ def _attempt(ctx, entry, step, acc, held):
             # A clip that is in its new place, with only the contact sheet in the way, needs nothing of the earlier one.
             moved = entry.in_place and entry.conflict[1] == entry.sheet_to
             for slot in (entry.slot, None if moved else records.delivered_slot(entry.c)):
-                _hold(ctx, entry.c, slot, held)
+                hold(ctx, entry.c, slot, held)
 
 
 def _deliver_process_groups(ctx, groups, skipped, acc):
@@ -709,7 +710,7 @@ def _deliver_process_groups(ctx, groups, skipped, acc):
     acc["expected"].update(group["dir"] for group in groups)
     for entry in entries:
         _attempt(ctx, entry, _check, acc, held)
-    while waiting := [entry for entry in entries if _must_wait(entry, held)]:
+    while waiting := [entry for entry in entries if must_wait(entry, held)]:
         for entry in waiting:
             _attempt(ctx, entry, _place, acc, held)  # it only says why: nothing is placed while it has to wait
     delivery_slot.say_what_goes_in(ctx, entries)
@@ -860,9 +861,8 @@ def _orphan(ctx, rel, c):
     path = ctx.root / rel
     shown = labels.shown(path)
     if delivery_sweep.is_sheet(rel):
-        if sources.real(path) in ctx.alone:
-            return LastCopyError(shown, "contact sheet")
-        return delivery_slot.OrphanError(shown, "contact sheet", "it may have your notes")
+        edited = delivery_slot.OrphanError(shown, "contact sheet", "it may have your notes")
+        return sources.only_link(ctx.ledger, ctx.alone, path, sheet=True) or edited
     vanished = _vanished_clip(ctx, c)
     if vanished:
         return delivery_slot.OnlyCopyError(shown, vanished)

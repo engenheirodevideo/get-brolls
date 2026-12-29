@@ -137,6 +137,7 @@ class SameNamesTests(EveryRunCase):
                     self.assertEqual(1, len(set(runs)), runs)
                     self.assertIn("The clip brolls/clips/a.mp4 changed after it was collected", runs[0])
                     self.assertEqual(edit != MINE, f"{media.name} is different from it too" in runs[0], runs[0])
+                    self.assertIn("Run `verify` and then `fetch --candidate local:a", runs[0])
                     # The notes wait for the media next to them, as when only that one is in the way.
                     self.assertEqual(edit == MINE and noted, sheet.name in runs[0], runs[0])
                     if edit != MINE:
@@ -424,6 +425,12 @@ class CollectedAgainTests(EveryRunCase):
 class OnlyCopyTests(EveryRunCase):
     """The person keeps only the file of `entrega/`, and a link to it in the project."""
 
+    @staticmethod
+    def move_to_the_link(file, link):
+        """What the message says to do: the file itself goes to the place of the link."""
+        link.unlink()
+        file.rename(link)
+
     def leaves(self, change):
         {
             "retired": self.retire,
@@ -454,49 +461,139 @@ class OnlyCopyTests(EveryRunCase):
                         self.assertIsNone(self.item("a")["output"]["path"])
                     runs = self.runs()
                     self.assertEqual(1, len(set(runs)))
-                    self.assertIn(
-                        f"{file.parent.name}/{file.name} is an earlier {'contact sheet' if name else 'clip'}", runs[0]
+                    self.assertRegex(
+                        runs[0], f"^brolls/{source.parent.name}/{source.name} is only a link to .*/{file.name}"
                     )
                     self.assertIn("may be the only copy", runs[0])
                     self.assertEqual(data, source.read_bytes())
-                    file.rename(self.tmp / file.name)
+                    self.move_to_the_link(file, source)
                     self.deliver()
                     self.assertFalse(file.parent.exists())
+                    self.assertEqual(data, source.read_bytes())
 
     @needs_symlink
     def test_the_sheet_stays_too_when_its_clip_goes_to_another_beat(self):
         for world in self.each("a", "b"):
             with world:
-                sheet = self.path("contact-sheet.jpg")
-                self.put_a_link(self.tmp / "brolls" / "previews" / "a.jpg", sheet)
+                sheet, preview = self.path("contact-sheet.jpg"), self.tmp / "brolls" / "previews" / "a.jpg"
+                self.put_a_link(preview, sheet)
                 self.move_to_other_beat()
                 for said in self.runs():
-                    self.assertIn(f"{sheet.parent.name}/{sheet.name} is an earlier contact sheet", said)
+                    self.assertRegex(said, f"brolls/previews/a.jpg is only a link to .*/{sheet.name}")
                 self.assertEqual(b"content of previews/a.jpg", sheet.read_bytes())
+
+    @needs_symlink
+    def test_a_sheet_that_only_a_link_leads_to_goes_to_the_place_of_the_link(self):
+        """To move it anywhere else, the preview of one shot would show the sheet of the other."""
+        for world in self.each("a", "b", suffix=(".jpg", ".png")):
+            with world as (_mode, suffix):
+                approved = self.item("a")["approval"]
+                self.not_approved("a")
+                self.deliver()
+                sheet, previews = self.path("contact-sheet.jpg"), self.tmp / "brolls" / "previews"
+                self.put_a_link(previews / "b.jpg", sheet)
+                (previews / "a.jpg").rename(previews / f"a{suffix}")
+                self.change("a", lambda c, approved=approved: c.update(approval=approved))
+                self.change("a", lambda c, suffix=suffix: c["preview"].update(contact_sheet_path=f"previews/a{suffix}"))
+                runs = self.runs()
+                self.assertEqual(1, len(set(runs)), runs)
+                self.assertRegex(runs[0], f"brolls/previews/b.jpg is only a link to .*/{sheet.name}")
+                self.assertNotIn("looks like your edit", runs[0])
+                self.move_to_the_link(sheet, previews / "b.jpg")
+                self.deliver()
+                sheets = [self.path(f"contact-sheet{end}").read_bytes() for end in (suffix, "-2.jpg")]
+                self.assertEqual([b"content of previews/a.jpg", b"content of previews/b.jpg"], sheets)
+                self.assertEqual("done", self.next_step()["step"])
+
+    @needs_symlink
+    def test_a_preview_that_leads_to_an_edited_clip_changes_nothing_in_its_message(self):
+        for world in self.each("a", "b"):
+            with world:
+                approved = self.item("a")["approval"]
+                self.not_approved("a")
+                self.deliver()
+                media = self.path("")
+                self.save(media)
+                self.put_a_link(self.tmp / "brolls" / "previews" / "b.jpg", media)
+                self.change("a", lambda c, approved=approved: c.update(approval=approved))
+                runs = self.runs()
+                self.assertEqual(1, len(set(runs)), runs)
+                self.assertIn(f"{media.name} already exists and differs", runs[0])
+                self.assertEqual(MINE, media.read_bytes())
 
     @needs_symlink
     def test_a_clip_that_takes_the_name_waits_for_the_one_that_is_only_a_link(self):
         """To move the file away would break the link: the advice is the one for the link."""
-        for world in self.each("a", "b", modes=(COPY, HARDLINK), suffix=(".mp4", ".mov")):
-            with world as (_mode, suffix):
+        cases = tuple(itertools.product((".mp4", ".mov"), ("brolls/clips", "broll")))
+        for world in self.each("a", "b", modes=(COPY, HARDLINK), case=cases):
+            with world as (_mode, (suffix, folder)):
                 self.leaves("not approved")
+                if folder == "broll":
+                    layout.write_project(self.tmp, layout.new_project_doc())
+                    (self.tmp / "brolls" / "clips").rename(self.tmp / folder)
                 self.deliver()
-                file = self.path("")
-                self.put_a_link(self.clip_of("b"), file)
+                file, clips = self.path(""), self.tmp / folder
+                self.put_a_link(clips / "b.mp4", file)
                 approved = self.item("b")["approval"]
                 self.change("a", lambda c, approved=approved: c.update(approval=approved))
-                clip = self.clip_of("a").rename(self.clip_of("a").with_suffix(suffix))
-                self.change("a", lambda c, clip=clip: c["output"].update(path=f"clips/{clip.name}"))
+                (clips / "a.mp4").rename(clips / f"a{suffix}")
+                self.change("a", lambda c, suffix=suffix: c["output"].update(path=f"clips/a{suffix}"))
                 runs = self.runs()
                 self.assertEqual(1, len(set(runs)), runs)
                 self.assertIn("still belongs to `local:b", runs[0])
                 self.assertIn("put the file in the place of the link", runs[0])
                 self.assertNotIn("Move it out", runs[0])
                 data = file.read_bytes()
-                self.take_away(self.clip_of("b"))
-                self.clip_of("b").write_bytes(data)
+                self.move_to_the_link(file, clips / "b.mp4")
                 self.deliver()
                 self.assertEqual(data, self.path("-2").read_bytes())
+
+    @needs_symlink
+    def test_a_clip_waits_too_for_one_that_is_in_two_folders_and_only_a_link_in_one(self):
+        for world in self.each("a", "b", modes=(COPY,)):
+            with world:
+                self.leaves("not approved")
+                self.deliver()
+                file = self.path("")
+                self.save(file)
+                layout.write_project(self.tmp, layout.new_project_doc())
+                (self.tmp / "broll").mkdir()
+                self.clip_of("b").rename(self.tmp / "broll" / "b.mp4")
+                self.save(self.tmp / "broll" / "b.mp4", b"another export")
+                self.clip_of("b").symlink_to(file)
+                approved = self.item("b")["approval"]
+                self.change("a", lambda c, approved=approved: c.update(approval=approved))
+                runs = self.runs()
+                self.assertEqual(1, len(set(runs)), runs)
+                self.assertIn("exists in broll/ and brolls/clips/", runs[0])
+                self.assertIn("still belongs to `local:b", runs[0])
+                self.assertNotIn("only a link", runs[0])
+                self.assertEqual(MINE, file.read_bytes())
+
+    @needs_symlink
+    def test_a_link_that_is_not_the_clip_of_the_record_stops_the_one_that_takes_the_name(self):
+        """An earlier cut is only a link to the file, or no record speaks of the file."""
+        for world in self.each("a", "b", modes=(COPY, HARDLINK), how=("another", "no record")):
+            with world as (_mode, how):
+                approved = self.item("a")["approval"]
+                self.not_approved("a")
+                self.deliver()
+                file, link = self.path(""), self.clip_of("b")
+                self.save(file)
+                if how == "another":
+                    link = link.with_name("earlier.mp4")
+                    link.symlink_to(file)
+                else:
+                    self.put_a_link(link, file)
+                    self.not_approved("b")
+                    self.change("b", lambda c: c.pop("delivery"))
+                self.change("a", lambda c, approved=approved: c.update(approval=approved))
+                runs = self.runs()
+                self.assertEqual(1, len(set(runs)), runs)
+                self.assertRegex(runs[0], f"brolls/{link.parent.name}/{link.name} is only a link to .*/{file.name}")
+                self.move_to_the_link(file, link)
+                self.deliver()
+                self.assertEqual((b"content of clips/a.mp4", MINE), (file.read_bytes(), link.read_bytes()))
 
     @needs_symlink
     def test_the_only_copy_of_a_clip_out_of_the_plan_is_named_once(self):
@@ -515,6 +612,18 @@ class OnlyCopyTests(EveryRunCase):
                 self.assertIn("may be the only copy", runs[0])
 
     @needs_symlink
+    def test_a_rejected_clip_in_a_circle_is_not_called_the_only_copy(self):
+        cases = tuple(itertools.product(("", "contact-sheet.jpg"), (True, False)))
+        for world in self.each("a", modes=(SYMLINK,), case=cases):
+            with world as (_mode, (name, both)):
+                source = self.tmp / "brolls" / "previews" / "a.jpg" if name else self.clip_of("a")
+                self.put_a_link(self.path(name), source if both else self.path(name))
+                self.put_a_link(source, self.path(name))
+                self.reject("a")
+                planned = " ".join(delivery.build_delivery(self.tmp, dry_run=True).get("conflicts", []))
+                self.assertNotIn("only copy", planned)
+
+    @needs_symlink
     def test_a_link_in_a_circle_is_a_file_that_is_missing(self):
         cases = tuple(itertools.product(("nothing", "other beat"), ("a", "b")))
         for world in self.each("a", "b", modes=(SYMLINK,), case=cases):
@@ -525,6 +634,20 @@ class OnlyCopyTests(EveryRunCase):
                 self.assertEqual(1, len(set(runs)), runs)
                 self.assertIn(f"The clip brolls/clips/{name}.mp4 is missing", runs[0])
                 self.assertIn(self.next_step()["step"], ("deliver", "done"))
+
+    @needs_symlink
+    def test_a_folder_or_a_delivered_file_in_a_circle_is_no_error_of_the_program(self):
+        """Up to Python 3.12, to follow such a link is a `RuntimeError`."""
+        places = ("brolls/clips", "brolls/previews", "", "contact-sheet.jpg", "ORIGEM.md")
+        cases = tuple(itertools.product(places, ("nothing", "other beat", "rejected")))
+        for world in self.each("a", "b", case=cases):
+            with world as (_mode, (place, change)):
+                path = self.tmp / place if place.startswith("brolls/") else self.path(place)
+                self.after(change)
+                path.rename(self.tmp / "away")
+                path.symlink_to(path.name)
+                planned = " ".join(delivery.build_delivery(self.tmp, dry_run=True).get("conflicts", []))
+                self.assertEqual(place == "brolls/clips", "b.mp4 is missing" in planned, planned)
 
     @needs_symlink
     def test_a_preview_linked_in_a_circle_stops_nothing(self):

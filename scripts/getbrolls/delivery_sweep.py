@@ -141,7 +141,7 @@ def targets_brolls(path, brolls_root):
     try:
         target = path.resolve()
         reals = [Path(root).resolve() for root in roots]
-    except OSError:
+    except (OSError, RuntimeError):  # up to 3.12, links in a circle are a `RuntimeError`
         return False
     return any(target == real or real in target.parents for real in reals)
 
@@ -228,7 +228,7 @@ def confined(path, real_root):
     """
     try:
         parent_real = path.parent.resolve()
-    except OSError:
+    except (OSError, RuntimeError):
         return False
     return parent_real == real_root or real_root in parent_real.parents
 

@@ -2,7 +2,7 @@
 
 What `deliver` takes out of `entrega/` has to be somewhere else: the clip in the clips folder, and the contact sheet
 with the previews. A link that leads back into `entrega/` is no other copy (`only_copies`): the file there is the only
-one.
+one, and its place is where that link is.
 
 It only reads.
 """
@@ -11,24 +11,30 @@ from pathlib import Path
 
 from . import labels, layout, logs
 from ._paths import strict_is_file
+from .delivery_slot import OnlyLinkError
 from .delivery_sweep import DELIVERY_DIR, confined
 
 
 def real(path):
-    """Where `path` leads in the end; `None` when nobody can say it: links in a circle, or a folder that is closed."""
+    """The file that `path` leads to; `None` when there is none, or nobody can say it (a circle, a closed folder)."""
     try:
-        return path.resolve()
+        return path.resolve(strict=True)
     except (OSError, RuntimeError):
+        return None
+
+
+def label(ledger, path):
+    """`path` relative to the project, for the message; `None` for one that is not in it."""
+    try:
+        # The folder, and not the file: a link in the place of the clip is named, and not where it leads.
+        return (path.parent.resolve() / path.name).relative_to(ledger.root.parent.resolve()).as_posix()
+    except (OSError, RuntimeError, ValueError):
         return None
 
 
 def clip_label(ledger, c, source):
     """Where the clip should be, relative to the project, for the message."""
-    try:
-        # The folder, and not the file: a link in the place of the clip is named, and not where it leads.
-        return (source.parent.resolve() / source.name).relative_to(ledger.root.parent.resolve()).as_posix()
-    except (OSError, ValueError):
-        return f"brolls/{c['output']['path']}"
+    return label(ledger, source) or f"brolls/{c['output']['path']}"
 
 
 def sheet_file(ledger, c):
@@ -75,16 +81,36 @@ def _path_in_brolls(ledger, value):
 def only_copies(ledger, items):
     """The files of `entrega/` that a clip or a contact sheet of the project is only a link to.
 
-    `{file: ids}`: the items with that link.
+    `{file: {link: is it the one of a contact sheet?}}`. The links of the clips come from their folders: a rejected
+    shot, or an earlier cut, has no path of a clip on record.
     """
     root, found = (ledger.root.parent / DELIVERY_DIR).resolve(), {}
-    for c in items:
-        for key, name in (("output", "path"), ("preview", "contact_sheet_path")):
-            path = _path_in_brolls(ledger, (c.get(key) or {}).get(name))
-            target = real(path) if path and _is_link(path) else None
-            if target and root in target.parents:
-                found.setdefault(target, set()).add(c["id"])
+    clips = [path for folder in clip_link_roots(ledger)[1:] for path in _files_of(folder)]
+    previews = [_path_in_brolls(ledger, (c.get("preview") or {}).get("contact_sheet_path")) for c in items]
+    for path, sheet in [*((path, False) for path in clips), *((path, True) for path in previews)]:
+        target = real(path) if path and _is_link(path) else None
+        if target and root in target.parents:
+            found.setdefault(target, {})[path] = sheet
     return found
+
+
+def links_to(alone, path, *, sheet=False):
+    """The clips of the project, or the previews with `sheet`, that are only a link to this file of `entrega/`."""
+    return sorted(link for link, of_sheet in alone.get(real(path), {}).items() if of_sheet is sheet)
+
+
+def only_link(ledger, alone, path, *, sheet=False):
+    """`OnlyLinkError` when a clip of the project, or a preview with `sheet`, is only a link to `path`, or `None`."""
+    links = links_to(alone, path, sheet=sheet)
+    return OnlyLinkError(labels.shown(path), label(ledger, links[0]) or links[0].name) if links else None
+
+
+def _files_of(folder):
+    """What is in a folder of the clips; one that cannot be read has nothing that anybody could name."""
+    try:
+        return list(folder.iterdir())
+    except OSError:
+        return []
 
 
 def _is_link(path):

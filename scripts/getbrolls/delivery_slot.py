@@ -13,7 +13,7 @@ from pathlib import Path
 
 from . import delivery_files, delivery_render, delivery_sweep, effects, labels, logs
 from ._paths import quote_arg, strict_exists, strict_is_dir
-from .delivery_record import announce, delivered_slot
+from .delivery_record import announce, delivered_slot, slot_files
 
 log = logs.get("delivery")
 
@@ -51,6 +51,15 @@ class ClipMissingError(ValueError):
         )
 
 
+def _collect_again(c):
+    """What to do with a clip that changed, for one who has the original file and for one who does not."""
+    return (
+        f"Run `verify` and then `fetch --candidate {id_arg(c)}`: the clip is collected again and the changed file is "
+        "kept next to it, under another name. If you have the original file, put it back in its place and run "
+        "`verify`. Then run `deliver` again."
+    )
+
+
 class ClipChangedError(ValueError):
     """The clip in the project is not the file that was collected: its bytes do not have the recorded sha256."""
 
@@ -64,9 +73,7 @@ class ClipChangedError(ValueError):
         )
         super().__init__(
             f"The clip {label} changed after it was collected (it may be your edit), so it was not delivered as the "
-            f"approved cut. Run `verify` and then `fetch --candidate {id_arg(c)}`: the clip is collected again and the "
-            "changed file is kept next to it, under another name. If you have the original file, put it back in its "
-            "place and run `verify`. Then run `deliver` again."
+            f"approved cut. {_collect_again(c)}"
         )
 
 
@@ -87,22 +94,38 @@ class ClipUnprovenError(ValueError):
 
 
 class GoodCopyError(ValueError):
-    """The clip in the project is missing or changed, and the file in `entrega/` may be what is left of it.
+    """The clip in the project is missing or changed, and the file in `entrega/` is its intact copy.
 
     The original is the damaged one: the text never suggests deleting what may be the only good copy.
     """
 
     rel: str | None = None  # the name in `entrega/` of the file that it is about
 
-    def __init__(self, label, delivered, intact, missing=False):
+    def __init__(self, label, delivered, missing):
         self.kind = "clip_missing" if missing else "clip_changed"
         lost = "is missing" if missing else "changed after it was collected"
-        what = "is the intact copy" if intact else "is different from it too (it may be your edit)"
-        repair = f"copy it over `{label}`" if intact else f"put the collected file back in `{label}`"
-        self.note = f"the clip `{label}` {lost}, and this file {what}: keep it, {repair} and run `verify`"
+        repair = f"copy it over `{label}` and run `verify`"
+        self.note = f"the clip `{label}` {lost}, and this file is the intact copy: keep it, {repair}"
         super().__init__(
-            f"The clip {label} {lost}, and {delivered} {what}, so it was not touched. "
-            f"Keep it, {repair} and run `verify`; then run `deliver` again."
+            f"The clip {label} {lost}, and {delivered} is the intact copy, so it was not touched. "
+            f"Keep it, {repair}; then run `deliver` again."
+        )
+
+
+class TwoEditsError(ValueError):
+    """The clip in the project changed, and its file in `entrega/` has another change."""
+
+    kind = "clip_changed"
+
+    def __init__(self, label, delivered, c, rel):
+        self.rel = rel
+        self.note = (
+            f"the clip `{label}` changed after it was collected, and this file is different from it too (it may be "
+            f"your edit): keep it, run `verify` and then `fetch --candidate {id_arg(c)}`"
+        )
+        super().__init__(
+            f"The clip {label} changed after it was collected, and {delivered} is different from it too (it may be "
+            f"your edit), so it was not touched. Keep it. {_collect_again(c)}"
         )
 
 
@@ -112,13 +135,32 @@ class LastCopyError(ValueError):
     kind = "clip_missing"
     rel: str | None = None  # as in `GoodCopyError`
 
-    def __init__(self, delivered, what="clip"):
+    def __init__(self, delivered):
         self.note = (
-            f"the {what} that this file was made from is no longer in the project: keep it, it may be the only copy"
+            "the clip that this file was made from is no longer in the project: keep it, it may be the only copy"
         )
         super().__init__(
-            f"{delivered} is an earlier {what} whose original is no longer in the project. This file may be the only "
+            f"{delivered} is an earlier clip whose original is no longer in the project. This file may be the only "
             "copy, so it was not touched. Move it out of `entrega/` and run `deliver` again."
+        )
+
+
+class OnlyLinkError(ValueError):
+    """What the project has in the place of a clip, or of a preview, is only a link to this file of `entrega/`.
+
+    To move the file anywhere else would break that link, and the preview would then show the next file with this name.
+    """
+
+    kind = "only_link"
+    rel: str | None = None  # as in `GoodCopyError`
+
+    def __init__(self, delivered, link):
+        self.note = (
+            f"`{link}` is only a link to this file, which may be the only copy: move it to the place of that link"
+        )
+        super().__init__(
+            f"{link} is only a link to {delivered}. This file may be the only copy, so it was not touched. Move it to "
+            "the place of that link, and run `deliver` again."
         )
 
 
@@ -356,6 +398,21 @@ class WaitingError(ValueError):
             f"`{c['id']}` was not delivered: `{name}` still belongs to `{other}`, which is in conflict and keeps its "
             "earlier files. Solve that conflict, then run `deliver` again."
         )
+
+
+def must_wait(entry, taken):
+    """The names of this clip still belong to another one, which is in conflict and keeps its earlier files.
+
+    `taken`: {slot: id of the clip in conflict}, from `hold`.
+    """
+    ident = entry.c["id"]
+    return not entry.conflict and not entry.in_place and taken.get(entry.slot, ident) != ident
+
+
+def hold(ctx, c, slot, taken):
+    """The files that are in `slot` now stay there: no other clip takes these names while `c` is in conflict."""
+    if slot and slot_files(ctx.root, slot):
+        taken.setdefault(slot, c["id"])
 
 
 def say_what_goes_in(ctx, entries):

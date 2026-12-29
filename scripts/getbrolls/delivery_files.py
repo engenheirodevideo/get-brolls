@@ -265,7 +265,7 @@ def _settle_existing(src, dest, read_only, forced, editable):
         try:
             if dest.resolve() == src.resolve() and not forced:
                 return "symlink"
-        except OSError:
+        except (OSError, RuntimeError):
             pass
         _refuse_foreign_link(src, dest)
         delivery_sweep.thaw_unlink(dest)
