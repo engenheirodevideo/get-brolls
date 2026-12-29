@@ -18,6 +18,8 @@ from test_delivery_locked import NOBODY_IS_REFUSED
 from getbrolls import (
     delivery,
     delivery_record,
+    delivery_render,
+    delivery_slot,
     delivery_sources,
     delivery_sweep,
     effects,
@@ -667,6 +669,41 @@ class OnlyCopyTests(EveryRunCase):
             with world, self.closed(self.tmp / "brolls" / "clips", 0):
                 planned = " ".join(delivery.build_delivery(self.tmp, dry_run=True)["conflicts"])
                 self.assertEqual([1, 1], [min(1, planned.count(name)) for name in ("a.mp4", "b.mp4")], planned)
+
+    @needs_symlink
+    @unittest.skipIf(NOBODY_IS_REFUSED, "needs a folder without permission")
+    def test_a_folder_that_nobody_can_list_does_not_take_the_only_copy(self):
+        """Each file in it still opens by its name: the clip, a link, has the same bytes as the delivered one."""
+        opened, changes = 0o700, ("rejected", "not approved", "not checked")
+        cases = tuple(itertools.product(changes, (0o300, 0o100, opened)))
+        for world in self.each("a", "b", modes=(COPY, HARDLINK), case=cases):
+            with world as (_mode, (change, mode)):
+                file, clip = self.path(""), self.clip_of("a")
+                data = file.read_bytes()
+                self.put_a_link(clip, file)
+                self.leaves(change)
+                with self.closed(clip.parent, mode):
+                    runs = self.runs()
+                self.assertEqual(1, len(set(runs)), runs)
+                self.assertIn("may be the only copy", runs[0])
+                self.assertEqual(change in changes[1:] or mode == opened, "clips/a.mp4 is only a link" in runs[0], runs)
+                self.assertEqual(data, file.read_bytes())
+
+    @needs_symlink
+    def test_the_name_of_a_link_is_only_text_in_the_readme(self):
+        """Nobody checked the name of a file that the person put with the clips."""
+        for world in self.each("a", modes=(COPY,)):
+            with world:
+                link = self.clip_of("a").with_name("x`![i](y)`.mp4")
+                self.put_a_link(self.clip_of("a"), self.path(""))
+                self.clip_of("a").rename(link)
+                self.reject("a")
+                self.assertIn(f"brolls/clips/{link.name} is only a link to", self.all_refused())
+                self.assertIn(f": `` brolls/clips/{link.name} `` is only a link to this file", self.index())
+        for name, shown in (("a.mp4", "`a.mp4`"), ("a\n# b\x1b[31m", "`a # b [31m`"), ("``", "``` `` ```")):
+            with self.subTest(name=name):
+                self.assertEqual(shown, delivery_render.code(name))
+        self.assertTrue(str(delivery_slot.OnlyLinkError("a.mp4", "b\nc\u202e.mp4")).startswith("b c.mp4 is only"))
 
     @needs_symlink
     def test_the_only_copy_of_a_sheet_has_no_proof_in_its_name(self):

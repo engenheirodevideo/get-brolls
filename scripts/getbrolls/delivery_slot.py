@@ -155,12 +155,14 @@ class OnlyLinkError(ValueError):
     rel: str | None = None  # as in `GoodCopyError`
 
     def __init__(self, delivered, link):
+        # Any name of a file that somebody put with the clips: the manifest did not check it.
         self.note = (
-            f"`{link}` is only a link to this file, which may be the only copy: move it to the place of that link"
+            f"{delivery_render.code(link)} is only a link to this file, which may be the only copy: move it to the "
+            "place of that link"
         )
         super().__init__(
-            f"{link} is only a link to {delivered}. This file may be the only copy, so it was not touched. Move it to "
-            "the place of that link, and run `deliver` again."
+            f"{delivery_render.one_line(link)} is only a link to {delivered}. This file may be the only copy, so "
+            "it was not touched. Move it to the place of that link, and run `deliver` again."
         )
 
 

@@ -102,7 +102,7 @@ class _DeliverCtx:  # pylint: disable=too-few-public-methods,too-many-instance-a
         # The files of `entrega/` that the project has nowhere else, and the clips of `brolls/` (all revisions) that one
         # may still be.
         self.alone = sources.only_copies(ledger, items)
-        self.pristine = Pristine(sources.mirrored_sources(ledger, items, self.alone))
+        self.pristine = Pristine(sources.mirrored_sources(ledger, items))
         # {file: item} of the media that the records say that was delivered, also read before they change.
         self.delivered = {rel: c for rel, c in ((delivered_name(c), c) for c in items) if rel}
         # {id: {file: its sha256 and method}} of the media and the sheets that `deliver` left, now or at an earlier
@@ -883,7 +883,7 @@ def _deliver_sweep(ctx, items, acc):
             ctx.dry_run,
             records.owned(ctx, items),
             ctx.link_roots,
-            sources=sources.mirrored_sources(ctx.ledger, items, ctx.alone),
+            sources=sources.mirrored_sources(ctx.ledger, items),
             previews=ctx.previews,
             edited=edited,
             known_sheet=functools.partial(_known_sheet, ctx),

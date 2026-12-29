@@ -243,6 +243,14 @@ def inert(value, plugin):
     return _AUTOLINK_WWW.sub(r"\1\\.", text)
 
 
+def code(value):
+    """`value`, such as the name of a file, as code in Markdown: on one line, and with no markup that works."""
+    text = one_line(value)
+    longest = max(map(len, re.findall("`+", text)), default=0)
+    fence = "`" * (longest + 1)
+    return f"{fence} {text} {fence}" if longest else f"`{text}`"
+
+
 def evidence_line(evidence, plugin):
     """Evidence items joined by `"; "`. In a plugin candidate, the text after the
     prefix that the core put on a plugin record (license, preset conditions) comes out
@@ -390,9 +398,9 @@ def render_index(rows, for_human=None, created=None, conflicts=(), copies=False)
                 ),
                 "",
             ]
-            lines += [f"- `{item}`" for item in edited]
+            lines += [f"- {code(item)}" for item in edited]
         if other:
             lines += [*([""] if edited else []), "These clips were left out for the reason given on each line:", ""]
-            lines += [f"- `{path}`: {note}" for path, note in other]
+            lines += [f"- {code(path)}: {note}" for path, note in other]
     lines += ["", "## Next step", "", for_human or "Nothing pending here.", ""]
     return _marked(lines)

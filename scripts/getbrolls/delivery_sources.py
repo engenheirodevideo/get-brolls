@@ -81,11 +81,13 @@ def _path_in_brolls(ledger, value):
 def only_copies(ledger, items):
     """The files of `entrega/` that a clip or a contact sheet of the project is only a link to.
 
-    `{file: {link: is it the one of a contact sheet?}}`. The links of the clips come from their folders: a rejected
-    shot, or an earlier cut, has no path of a clip on record.
+    `{file: {link: is it the one of a contact sheet?}}`. The links of the clips come from their folders, because a
+    rejected shot, or an earlier cut, has no path of a clip on record; and from the record, for a folder that opens
+    each file by its name and does not let anybody list it.
     """
     root, found = (ledger.root.parent / DELIVERY_DIR).resolve(), {}
     clips = [path for folder in clip_link_roots(ledger)[1:] for path in _files_of(folder)]
+    clips += [_path_in_brolls(ledger, (c.get("output") or {}).get("path")) for c in items]
     previews = [_path_in_brolls(ledger, (c.get("preview") or {}).get("contact_sheet_path")) for c in items]
     for path, sheet in [*((path, False) for path in clips), *((path, True) for path in previews)]:
         target = real(path) if path and _is_link(path) else None
@@ -121,15 +123,16 @@ def _is_link(path):
         return False
 
 
-def mirrored_sources(ledger, items, alone):
+def mirrored_sources(ledger, items):
     """Clips of `brolls/` that the media of `entrega/` may mirror: every file of the clip folders.
 
     Not only the current `output.path`: `reject`, a new cut, a change of format and the
     `fetch` of another revision take the path out of the manifest, but the clip never leaves
     `brolls/`, and the link (or the copy) left over from it in `entrega/` is still ours.
-    Also the manifest path, for an `output.path` outside `clips/`; one that is only a link to a file of `entrega/`
-    (`alone`, from `only_copies`) is left out. A generator: it is only walked if there is media to compare.
+    Also the manifest path, for an `output.path` outside `clips/`; one that leads into `entrega/` is no other copy of
+    the file there, and is left out. A generator: it is only walked if there is media to compare.
     """
+    root = (ledger.root.parent / DELIVERY_DIR).resolve()
     for folder in clip_link_roots(ledger)[1:]:
         try:
             # lenient(2): best-effort mirror listing inside try/except OSError (see below)
@@ -141,5 +144,6 @@ def mirrored_sources(ledger, items, alone):
             continue
     for c in items:
         path = _path_in_brolls(ledger, (c.get("output") or {}).get("path"))
-        if path and real(path) not in alone:
+        target = real(path) if path else None
+        if target and root not in target.parents:
             yield path
