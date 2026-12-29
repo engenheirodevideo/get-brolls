@@ -13,7 +13,7 @@ from pathlib import Path
 
 import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _delivery_modes import COPY, HARDLINK, MODES, SYMLINK, delivery_mode
-from _portable import unlink_frozen
+from _portable import link_target, unlink_frozen
 from _symlink import needs_symlink
 from test_delivery_right_file import DeliveryCase, clip
 from test_delivery_safety import SUGGESTS_DELETING
@@ -22,7 +22,6 @@ from getbrolls import delivery, delivery_render
 from getbrolls.commands import mark_rejected
 from getbrolls.ledger import Ledger, digest
 from getbrolls.models import id_stem
-from getbrolls.runtime import force_rmtree
 
 # What `ORIGEM.md` looked like up to 2.6.5: other labels, and no mark.
 OLD_ORIGIN = """---
@@ -85,11 +84,8 @@ class PersonCase(DeliveryCase):
         return path
 
     def take_away(self, path):
-        """Remove a name of the delivery without following a link nor unlocking the clip of the project."""
-        if path.is_symlink():
-            path.unlink()
-        else:
-            unlink_frozen(path)
+        """Remove a name of the delivery without following a link."""
+        unlink_frozen(path)
 
     def item(self, name):
         return next(c for c in Ledger(self.tmp, recover=False).data["items"] if c["source_id"] == name)
@@ -393,10 +389,10 @@ class LinksOfThePersonTests(PersonCase):
             for world in self.each("a", "b", modes=(HARDLINK, COPY), case=cases):
                 with world as (_mode, case), self.subTest(change=change):
                     path = self.linked(*case)
-                    target = path.readlink()
+                    target = link_target(path)
                     self.after(change)
                     self.assertIn(path.name, self.all_refused())
-                    self.assertEqual(target, path.readlink())
+                    self.assertEqual(target, link_target(path))
                     path.unlink()  # what the message says to do
                     delivery.build_delivery(self.tmp)
                     self.assertEqual(self.expected(*("b" if change == "rejected" else "ab")), self.left_behind())
@@ -430,7 +426,7 @@ class LinksOfThePersonTests(PersonCase):
                     path.symlink_to(target)
                     self.after("nothing" if change == "fetch" else change)
                     self.assertIn(path.name, self.all_refused())
-                    self.assertEqual(target, path.readlink())
+                    self.assertEqual(target, link_target(path))
 
     def test_a_link_in_the_place_of_a_text_is_never_deleted(self):
         for world in self.each("a", "b"):
@@ -456,7 +452,7 @@ class LinksOfThePersonTests(PersonCase):
                     delivery.build_delivery(self.tmp)
                     self.assertEqual(self.expected(*("b" if change == "rejected" else "ab")), self.left_behind())
                     for path in self.folder().glob("*.mp4"):
-                        self.assertIn(moved, path.readlink().parents)
+                        self.assertIn(moved, link_target(path).parents)
 
     def test_the_links_of_a_moved_project_give_way_to_a_new_clip_and_with_notes_in_the_text(self):
         """`fetch` takes the method out of the record, and a note takes the mark out of `ORIGEM.md`: the link stays."""
@@ -479,22 +475,19 @@ class LinksOfThePersonTests(PersonCase):
                     self.after(change)
                     # A link of an earlier revision has the name of the shot and another number.
                     link = old / f"{old.name}.mp4"
-                    link.unlink()
+                    self.take_away(link)
                     link.symlink_to(self.tmp.with_name("gone") / f"brolls/clips/{id_stem(self.item('a')['id'])}-r1.mp4")
                     self.assertNotIn("conflicts", delivery.build_delivery(self.tmp, dry_run=True))
                     delivery.build_delivery(self.tmp)
                     media = next(path for path in self.folders()[-1].glob("*.mp4") if "-2." not in path.name)
-                    self.assertIn(moved, media.readlink().parents)
+                    self.assertIn(moved, link_target(media).parents)
 
     def test_a_beat_folder_that_is_a_link_gets_nothing_wherever_it_leads(self):
         for where in ("entrega/mine", "outside", "nowhere"):
             for world in self.each("a", "b", change=("nothing", "new cut")):
                 with world as (_mode, change), self.subTest(where=where):
                     folder, target = self.folder(), self.tmp / where
-                    if where == "nowhere":
-                        force_rmtree(folder)
-                    else:
-                        folder.rename(target)
+                    folder.rename(self.tmp / "taken away" if where == "nowhere" else target)
                     folder.symlink_to(target, target_is_directory=True)
                     before = sorted(target.rglob("*")), [p.read_bytes() for p in sorted(target.rglob("*.mp4"))]
                     if change == "new cut":

@@ -43,7 +43,8 @@ class SavedWhileTheSweepRunsTests(CutShortCase):
         else:
             new = path.with_name("export.tmp-of-the-editor")
             new.write_bytes(MINE)
-            new.replace(path)
+            self.take_away(path)
+            new.rename(path)
 
     def saving(self, name, path, before, in_place=False):
         """The person saves `path` when the sweep calls `name` for a file that `before(rel)` chooses."""
@@ -133,7 +134,7 @@ class SavedWhileTheSweepRunsTests(CutShortCase):
 
                     def gone(what, *args, path=path, real=real, step=step):
                         if step == "_delete" or what == path:
-                            path.unlink()
+                            self.take_away(path)
                         return real(what, *args)
 
                     with patch.object(delivery_sweep, step, gone):
@@ -149,7 +150,7 @@ class CollectedAgainTests(CutShortCase):
         for world in self.each("a", "b", modes=(SYMLINK,), change=("nothing", "other beat", "rejected")):
             with world as (_mode, change):
                 source = self.tmp / "brolls" / "clips" / "a.mp4"
-                source.unlink()
+                self.take_away(source)
                 source.write_bytes(b"content of clips/a.mp4, encoded again")
                 self.change("a", lambda c, source=source: c["output"].update(sha256=digest(source)))
                 self.change("a", delivery_sweep.out_of_date)
@@ -230,7 +231,7 @@ class WhatWasAnnouncedStaysOnRecordTests(CutShortCase):
                 self.assertEqual(said, delivery_record.placing(self.item("a")))
                 self.new_preview("a")
                 self.reject("a")
-                self.path("").unlink()
+                self.take_away(self.path(""))
                 runs = {self.all_refused() for _ in range(3)}
                 self.assertEqual(1, len(runs))
                 self.assertIn(f"{sheet.parent.name}/{sheet.name}", *runs)

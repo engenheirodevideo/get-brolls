@@ -11,7 +11,7 @@ from unittest.mock import patch
 import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _delivery_modes import SYMLINK, delivery_mode
 from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
-from _portable import unlink_frozen
+from _portable import link_target, unlink_frozen
 from _symlink import needs_symlink
 from test_delivery_safety import fetched, project
 
@@ -134,7 +134,7 @@ class UserSymlinkInAPlannedSlotTests(TempCase):
                 ledger = project(self.tmp, [fetched("a", "Stage", shot="opening")])
                 delivery.build_delivery(self.tmp)
                 media, older = media_of(self.tmp), ledger.root / "clips" / "x.mp4"
-                self.assertEqual(older, media.readlink())
+                self.assertEqual(older, link_target(media))
                 newer = older.with_name("x-r2.mp4")
                 newer.write_bytes(b"the new cut")
                 ledger = Ledger(self.tmp)
@@ -143,7 +143,7 @@ class UserSymlinkInAPlannedSlotTests(TempCase):
                 if gone:
                     unlink_frozen(older)
                 delivery.build_delivery(self.tmp)
-                self.assertEqual(newer, media.readlink())
+                self.assertEqual(newer, link_target(media))
                 self.assertEqual(gone, not older.exists())
 
     def test_a_link_to_another_clip_or_to_no_clip_is_the_persons_in_a_delivery_of_hardlinks(self):
@@ -157,7 +157,7 @@ class UserSymlinkInAPlannedSlotTests(TempCase):
                 with self.assertRaises(ValueError) as caught:
                     delivery.build_delivery(self.tmp)
                 self.assertIn(media.name, str(caught.exception))
-                self.assertEqual(target, media.readlink())
+                self.assertEqual(target, link_target(media))
 
     def test_a_link_to_a_file_that_is_not_there_now_is_still_the_persons(self):
         """The media of the person may be on a disk that is not connected: in the plan and out of it, the link stays."""

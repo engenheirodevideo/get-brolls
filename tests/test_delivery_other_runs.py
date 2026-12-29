@@ -15,6 +15,7 @@ from unittest.mock import patch
 import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli
 from _delivery_modes import COPY, HARDLINK, SYMLINK, delivery_mode
+from _portable import link_target
 from _posix import POSIX_OS
 from test_delivery_person_changes import PersonCase
 from test_delivery_right_file import clip
@@ -468,7 +469,7 @@ class WhatStaysOfAnotherRunTests(PersonCase):
                 self.new_cut("a")
                 self.change("a", lambda c, mode=mode: c["delivery"].update(method=None, last_method=mode))
                 self.assertIn(media.name, self.all_refused())
-                self.assertEqual(there, media.readlink())
+                self.assertEqual(there, link_target(media))
 
     def test_a_link_that_a_run_cut_short_made_on_another_disk_gives_way(self):
         """Delivered by hardlink; `fetch` brought a new cut, and `deliver` on a disk with symbolic links was killed."""

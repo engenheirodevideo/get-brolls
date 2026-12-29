@@ -162,7 +162,7 @@ class TheNextRunTests(CutShortCase):
         for world in self.each("a", "b"):
             with world:
                 self.put("", b"cut of the person")
-                (self.tmp / "brolls" / "clips" / "a.mp4").unlink()
+                self.take_away(self.tmp / "brolls" / "clips" / "a.mp4")
                 self.new_cut("b")
                 with (
                     patch.object(delivery, "_deliver_sweep", side_effect=KeyboardInterrupt),
@@ -259,7 +259,7 @@ class TheNextRunTests(CutShortCase):
                 self.cut_before_the_sweep()
                 media = self.path("")
                 self.path("ORIGEM.md").unlink()
-                (self.tmp / "brolls" / "clips" / "a-r2.mp4").unlink()
+                self.take_away(self.tmp / "brolls" / "clips" / "a-r2.mp4")
                 self.reject("a")
                 self.assertIn("may be the only copy", self.all_refused())
                 self.assertEqual(b"new cut of a", media.read_bytes())
@@ -512,7 +512,7 @@ class LinksOfAnEarlierVersionTests(CutShortCase):
         for media, _sheet in self.linked("a"):
             self.new_cut("a")
             self.path("ORIGEM.md").unlink()
-            (self.tmp / "brolls" / "clips" / "a.mp4").unlink()
+            self.take_away(self.tmp / "brolls" / "clips" / "a.mp4")
             self.deliver()
             self.assertEqual(b"new cut of a", media.read_bytes())
 
@@ -565,6 +565,24 @@ class OldSheetTests(CutShortCase):
                 self.new_cut("a")
                 self.assertIn(saved.name, self.all_refused())
                 self.assertEqual(b"notes of the person", saved.read_bytes())
+
+    def test_a_sheet_with_notes_is_named_in_every_run_until_the_person_moves_it(self):
+        """The preview has another format since then, and the shot was rejected: no run forgets the sheet."""
+        for world in self.each("a"):
+            with world:
+                noted = self.path("contact-sheet.jpg")
+                noted.write_bytes(b"notes of the person")
+                (self.tmp / "brolls" / "previews" / "a.png").write_bytes(b"new preview")
+                self.change("a", lambda c: c["preview"].update(contact_sheet_path="previews/a.png"))
+                self.assertIn(noted.name, self.all_refused())
+                self.path("contact-sheet.png").unlink()
+                self.reject("a")
+                for _run in range(3):
+                    self.assertIn(noted.name, self.all_refused())
+                    self.assertEqual(b"notes of the person", noted.read_bytes())
+                noted.rename(self.tmp / "kept by the person")
+                self.deliver()
+                self.assertFalse(noted.parent.exists())
 
     @unittest.skipIf(NOBODY_IS_REFUSED, "needs a file that it cannot read")
     def test_a_preview_that_cannot_be_read_does_not_say_which_sheet_was_delivered(self):
