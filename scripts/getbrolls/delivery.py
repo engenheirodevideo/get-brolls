@@ -264,7 +264,8 @@ def _as_judged(ctx, rel, said):
     """What to record of a file that stays at an earlier place, where the record `said` something of it.
 
     When this run took it for one of `deliver`, what it is: the next run has to say the same of it, also when the
-    record speaks of another clip, or of a copy where there is a link now, and the `ORIGEM.md` says nothing.
+    record speaks of another clip, or of a copy where there is a link now, and the `ORIGEM.md` says nothing. Never a
+    contact sheet that only the preview of today vouches for: a note may be in both.
     """
     from .ledger import digest
 
@@ -275,7 +276,10 @@ def _as_judged(ctx, rel, said):
         sha256 = digest(path)
     except OSError:
         return said
-    same = said["sha256"] in (None, sha256) and not (is_link(path) and said["method"] != "symlink")
+    linked = is_link(path)
+    if delivery_sweep.is_sheet(rel) and not linked and sha256 not in ctx.sheets_left:
+        return said
+    same = said["sha256"] in (None, sha256) and not (linked and said["method"] != "symlink")
     return {"sha256": sha256, "method": said["method"] if same else None}
 
 
@@ -329,15 +333,26 @@ def _check_neighbors(ctx, entry):
     for rel in sorted(records.slot_files(ctx.root, entry.slot) - entry.files() - {entry.origin}):
         path = ctx.root / rel
         if not (_old_sheet if delivery_sweep.is_sheet(rel) else _old_media)(ctx, path):
-            raise _NeighborError(_orphan(ctx, rel, ctx.delivered.get(rel)), rel)
+            raise delivery_slot.NeighborError(_orphan(ctx, rel, ctx.delivered.get(rel)), rel)
 
 
-class _NeighborError(ValueError):
-    """A file of the slot that is not the planned media is in conflict: `rel` is its name for the README."""
+def _check_held(ctx, entry, sheet_there):
+    """Refuse a file that has to give way and that the system does not let go, before anything changes.
 
-    def __init__(self, why, rel):
-        self.note, self.kind, self.rel = getattr(why, "note", None), getattr(why, "kind", None), rel
-        super().__init__(str(why))
+    The `ORIGEM.md` is written again in every run. A hardlink gives way where a copy goes: a contact sheet of a version
+    up to 2.6.6, and a clip with `GB_DELIVERY_COPY`.
+    """
+    names = {entry.origin} | (set() if entry.in_place else records.slot_files(ctx.root, entry.slot))
+    if entry.in_place and copies_forced() and entry.source.samefile(ctx.root / entry.media):
+        names.add(entry.media)
+    names -= {entry.sheet_to if entry.sheet else entry.left_sheet}
+    if entry.sheet and (not sheet_there or entry.sheet.samefile(ctx.root / entry.sheet_to)):
+        names.add(entry.sheet_to)
+    for rel in sorted(names):
+        try:
+            delivery_slot.refuse_if_held(ctx.root / rel)
+        except delivery_slot.HeldError as exc:
+            raise delivery_slot.NeighborError(exc, rel) from exc
 
 
 def _check(ctx, entry):
@@ -355,12 +370,14 @@ def _check(ctx, entry):
     entry.in_place = _check_media(ctx, entry)
     if not entry.in_place:
         _check_neighbors(ctx, entry)
+    sheet_there = False
     if entry.sheet:
         try:
-            _sheet_there(ctx, entry)
+            sheet_there = _sheet_there(ctx, entry)
             _read_sheet(entry)
         except ValueError as exc:
-            raise _NeighborError(exc, entry.sheet_to) from exc
+            raise delivery_slot.NeighborError(exc, entry.sheet_to) from exc
+    _check_held(ctx, entry, sheet_there)
 
 
 def _sheet_there(ctx, entry):
@@ -443,7 +460,11 @@ def _clear_neighbors(ctx, entry, files):
     Before the clip goes in, so that it never stands next to the origin or the sheet of another shot: a file that
     cannot go stops it. Returns the names with no new file in their place, and the date of the `ORIGEM.md`.
     """
-    stale = sorted(records.slot_files(ctx.root, entry.slot) - entry.files())
+    names = records.slot_files(ctx.root, entry.slot)
+    # The planned file in other letters (`.mp4` for `.MP4`) is replaced, and not one name less.
+    same = delivery_sweep.in_other_letters(ctx.root, names, entry.files())
+    stale = sorted(names - entry.files())
+    cleared = [rel for rel in stale if rel not in same]
     for rel in stale:
         if delivery_sweep.is_sheet(rel):
             files.make_room(ctx.root / rel, "another clip", functools.partial(_old_sheet, ctx))
@@ -453,10 +474,10 @@ def _clear_neighbors(ctx, entry, files):
     ours = functools.partial(delivery_render.untouched, kind=delivery_render.ORIGIN_TYPE)
     # lenient: one that is not ours stays until its new text is ready, and a locked folder fails there
     if not os.path.lexists(origin) or not ours(origin):
-        return stale, None
+        return cleared, None
     created = delivery_render.created_in(origin)
     files.make_room(origin, "the one of another clip", ours)
-    return stale, created
+    return cleared, created
 
 
 def _make_media_room(ctx, dest, what, files):
@@ -477,7 +498,9 @@ def _place_media(ctx, entry, files):
             _make_media_room(ctx, dest, "the new revision", files)
         # Only hardlink/symlink are frozen: a copy is independent.
         method = link_or_copy(entry.source, dest, read_only=True)
-        if not there:
+        if there:
+            delivery_slot.use_planned_letters(dest)
+        else:
             files.placed(dest, entry.source)
     return method
 
@@ -487,7 +510,7 @@ def _place_sheet(ctx, entry, files):
 
     People write notes on it, and `preview` makes the one of the project again: with a link, a note would change that
     one too, and the next `preview` would lose it. What was in `entrega/` is only the old preview while it still has
-    the bytes that a `deliver` left there.
+    the bytes that a `deliver` left there. `None` for one that nothing on record proves.
     """
     dest = ctx.root / entry.sheet_to
     there = _sheet_there(ctx, entry)
@@ -497,7 +520,7 @@ def _place_sheet(ctx, entry, files):
     copy_sheet(entry.sheet, dest)
     if not there:
         files.placed(dest, None)
-    return _read_sheet(entry)
+    return None if there and ctx.left.unproven_sheet(dest) else _read_sheet(entry)
 
 
 def _clip_source(ctx, c):
@@ -507,35 +530,21 @@ def _clip_source(ctx, c):
     return layout.output_file(ctx.ledger.root.parent, c["output"]["path"], sha256=c["output"].get("sha256"))
 
 
-def _canonical_label(ctx, entry):
-    """Where the original is, relative to the project, only when it is not `brolls/<logical path>`."""
-    project = ctx.ledger.root.parent
-    if entry.source == ctx.ledger.root / entry.c["output"]["path"]:
-        return None
-    try:
-        return entry.source.relative_to(project).as_posix()
-    except ValueError:
-        return None
-
-
 def _write_text(target, kind, files, text, created=None):
     """Write a text of `entrega/` again, keeping its creation date; one that the person changed gets another name."""
     from .ledger import atomic_write
 
-    # lenient: a link in the place of the text counts as the person's; writing raises for a locked folder
-    if os.path.lexists(target):
-        if delivery_render.untouched(target, kind):
-            created = delivery_render.created_in(target)
-        else:
-            kept = files.keep_aside(target)
-            record_warning("DELIVERY_KEPT_ASIDE", delivery_render.aside_text(target, kept.name))
     try:
+        # lenient: a link in the place of the text counts as the person's; writing raises for a locked folder
+        if os.path.lexists(target):
+            if delivery_render.untouched(target, kind):
+                created = delivery_render.created_in(target)
+            else:
+                kept = files.keep_aside(target)
+                record_warning("DELIVERY_KEPT_ASIDE", delivery_render.aside_text(target, kept.name))
         atomic_write(target, text(created), unique=True)
     except PermissionError as exc:
-        raise ValueError(
-            f"Could not write {labels.shown(target)} ({labels.reason(exc)}). If it is open in an editor, close it and "
-            "run `deliver` again."
-        ) from exc
+        raise delivery_slot.unwritable(target, exc) from exc
 
 
 def _foresee(ctx, rel, kind, acc):
@@ -557,7 +566,7 @@ def _write_origin(ctx, entry, files, created):
             entry.media.rpartition("/")[2],
             created,
             entry.method or "hardlink",
-            canonical=_canonical_label(ctx, entry),
+            canonical=delivery_slot.canonical_label(ctx.ledger.root, entry),
         ),
         created,
     )
@@ -669,18 +678,9 @@ def _attempt(ctx, entry, step, acc, held):
     except (ValueError, PermissionError) as exc:
         entry.method = None
         if not entry.conflict:
-            _in_conflict(ctx, entry, _denied(exc) if isinstance(exc, OSError) else exc, acc["changed"])
+            _in_conflict(ctx, entry, delivery_slot.denied(exc) if isinstance(exc, OSError) else exc, acc["changed"])
             for slot in (entry.slot, records.delivered_slot(entry.c)):
                 _hold(ctx, entry.c, slot, held)
-
-
-def _denied(exc):
-    """The conflict for a `PermissionError` that no check foresaw: the file, without the path of this computer."""
-    where = labels.shown(exc.filename) if exc.filename else "a file of this clip"
-    return ValueError(
-        f"Could not access {where} ({labels.reason(exc)}). Close it if it is open in an editor, check its permissions, "
-        "and run `deliver` again."
-    )
 
 
 def _placing_order(entries):
@@ -907,6 +907,8 @@ def _with_aside(ctx, kept, acc):
     """`kept` with the texts that the real run finds there under their other name, before it writes the index."""
     texts = {(target.parent / name).relative_to(ctx.root).as_posix() for target, name in acc["aside"]}
     _foresee(ctx, INDEX, delivery_render.INDEX_TYPE, acc)
+    if exc := delivery_slot.held(ctx.root / INDEX):
+        acc["conflicts"].append(str(delivery_slot.unwritable(ctx.root / INDEX, exc)))
     return sorted({*kept, *texts}, key=Path, reverse=True) if texts else kept
 
 

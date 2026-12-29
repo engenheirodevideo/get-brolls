@@ -46,8 +46,12 @@ class Left:
         self._root, self._link_roots, self._sheet_of = root, link_roots, sheet_of
         # Each item with the record that it had before this run, by its id and by the slot that the record names.
         self._items = {one_line(c["id"]): (c, c.get("delivery") or {}) for c in items}
-        named = ((delivery_sweep.slot_of(delivery_sweep.delivered_name(c) or ""), c) for c in items)
-        self._named = {slot: (c, c["delivery"]) for slot, c in named if slot}
+        # {slot: [(item, its record)]}: a record of an earlier version may still name the slot of another clip.
+        self._named = {}
+        for c in items:
+            slot = delivery_sweep.slot_of(delivery_sweep.delivered_name(c) or "")
+            if slot:
+                self._named.setdefault(slot, []).append((c, c["delivery"]))
         # What stayed at an earlier place has its own sha256 there, and not the one of the last delivery.
         self._old = {rel: (c, _record_there(rel, said)) for c in items for rel, said in old_files(c).items()}
         self._origins = {}
@@ -62,8 +66,7 @@ class Left:
 
     def _recorded(self, path):
         """`(item, its record)` of the last delivery whose record names the slot of `path`; `(None, {})` for no one."""
-        slot = self._slot(path)
-        return self._old.get(self._rel(path)) or (self._named.get(slot, (None, {})) if slot else (None, {}))
+        return self._old.get(self._rel(path)) or self._named.get(self._slot(path), [(None, {})])[-1]
 
     def _origin(self, path):
         """What the `ORIGEM.md` next to `path` says; `{}` when there is none, or it is not as `deliver` wrote it."""
@@ -110,30 +113,48 @@ class Left:
         compared.
         """
         c, record = self._owner(path)
-        if c is None:
-            return False
         if path.name.endswith(delivery_sweep.OLD_SUFFIX):
             return False  # on its way out: it was checked under its own name
         # lenient: link test of a file that the caller found there
         if path.is_symlink():
             return not self._made(path, c, record) if _method(record) == "symlink" else self.never_linked(path)
         if delivery_sweep.is_sheet(f"{path.parent.name}/{path.name}"):
-            return self._another_sheet(path, record.get("sheet_sha256"), self._sheet_of(c))
+            return self._another_sheet(path, c, record)
+        if c is None:
+            return False
         if clip and _KEPT_ASIDE.search(clip.stem) and path.samefile(clip):
             # Changed here, through the hardlink: the change is safe in that file, and the clip was collected again.
             return False
         left = {self._origin(path).get("sha256"), self._old.get(self._rel(path), (None, {}))[1].get("sha256")} - {None}
         return bool(left) and _digest(path) not in {None, *left}
 
-    @staticmethod
-    def _another_sheet(path, left, preview):
-        """Neither the contact sheet that was delivered (`left`) nor the preview as it is now.
+    def _sheet_records(self, path):
+        """[(item, its record)] of the contact sheet that a `deliver` left under this name."""
+        old = self._old.get(self._rel(path))
+        return [old] if old else self._named.get(self._slot(path), [])
 
-        Up to 2.6.6 the sheet was a hardlink of the preview, and a change made in it is in both.
+    def _another_sheet(self, path, c, record):
+        """Neither the contact sheet that was delivered here nor the preview as it is now.
+
+        Up to 2.6.6 the sheet was a hardlink of the preview, and a change made in it is in both: then the preview proves
+        nothing. When no `ORIGEM.md` says whose sheet it is (`c`), it may be any one on record.
         """
-        if not left or digest(path) == left:
+        records = [(c, record)] if c else self._sheet_records(path)
+        if not any(said.get("sheet_sha256") for _c, said in records):
             return False
-        return not preview or path.samefile(preview) or digest(path) != digest(preview)
+        known = records if c else (*self._items.values(), *self._old.values())
+        if digest(path) in {said.get("sheet_sha256") for _c, said in known}:
+            return False
+        previews = [preview for item, _said in records if (preview := self._sheet_of(item))]
+        return all(path.samefile(preview) or digest(path) != digest(preview) for preview in previews)
+
+    def unproven_sheet(self, path):
+        """Is this the contact sheet of a version up to 2.6.2, whose record has no sha256 of it?
+
+        Nobody can say whether it has a note of the person: it goes on without a sha256 on record.
+        """
+        records = self._sheet_records(path)
+        return bool(records) and not any(said.get("sheet_sha256") for _c, said in records)
 
     def _made(self, path, c, record):
         """Does the link lead to the file that `deliver` linked there? By the end of the path: the project may move."""

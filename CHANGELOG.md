@@ -2,7 +2,7 @@
 type: documentation
 status: current
 created: 2026-12-27
-updated: 2026-12-28
+updated: 2026-12-29
 tags: [get-brolls, documentation]
 ---
 
@@ -10,13 +10,13 @@ tags: [get-brolls, documentation]
 
 What changed for the people who use GET B-ROLLS, newest version first. The files of each version are in the [releases](https://github.com/engenheirodevideo/get-brolls/releases).
 
-## 2.6.7 (2026-12-28)
+## 2.6.7 (2026-12-29)
 
 This version changes how `deliver` tells your files from its own. The first `deliver` over a folder made by 2.6.5 or older cannot know which files you swapped there, and puts them back. Move them out of `entrega/` first if you want to keep them.
 
 ### Changed
 
-- **The contact sheet in `entrega/` is always a copy.** You can write notes on it, and they no longer reach the preview of the project.
+- **The contact sheet in `entrega/` is always a copy.** You can write notes on it, and they no longer reach the preview of the project. When a sheet from an earlier version has notes, `deliver` names it and waits until you move it: the next `preview` used to lose them. Versions up to 2.6.2 left no record of the sheet, so after a new `preview` such a sheet is named even without notes.
 - **The title of a Wikimedia Commons file is its name**, without `File:` and without the extension. The link and the credits still go to the page of the file. An item that you already have shows the clean title too, and its approval and the name of its delivered folder stay.
 - `status` counts as delivered and verified only the shots whose approval still holds, as `deliver` does.
 - For whoever develops a fork: the check that comes before a push also runs the tests on Python 3.11, with the coverage targets.
@@ -36,12 +36,15 @@ This version changes how `deliver` tells your files from its own. The first `del
 - When a beat gets another name and a file of yours stays in its earlier folder, the next runs still know which of the other files are theirs, also after you reject the shot, take the beat out of the script or remove the `ORIGEM.md`. The same goes for a contact sheet with your notes when the new preview has another extension: each run names it until you move it.
 - A beat folder that you cannot read or write in, new or earlier, is named, and the rest of the delivery is finished and recorded. It used to stop everything.
 - A clip or a contact sheet that has to leave `entrega/` and that the system does not let `deliver` delete makes the command fail, with the name and the reason. It used to be only a warning. A text is still only a warning.
+- A file that is locked, or open in a program on Windows, is named before anything changes, in `deliver --dry-run` and in `status` too. It used to be found halfway, and `status` asked for the same `deliver` again.
+- A file of yours with the name of the clip and another extension, such as `.mov` or `.srt`, stays in the folder, and the clip next to it can still leave.
+- `status` and `brief` work when a rejected clip is in a folder that you cannot open.
 - When only the target of a beat changed in `BRIEF.md`, `status` asks for the `deliver` that gives the folder its new name. It used to say that all was done.
 - `deliver --dry-run` says which `ORIGEM.md` or `README.md` with your notes will get another name, and when an interrupted write is not counted yet.
 - When the original of a delivered clip is no longer in the project, `deliver` says that the file may be the only copy, and never suggests deleting it, also when you wrote in its `ORIGEM.md` or removed that file.
 - A photo that is not the one you approved is left out of `deliver` and `export`, and `status` names the `fetch` that collects the right one.
 - `deliver` makes sure that it can save its record before it puts a new clip in `entrega/`.
-- On a disk that ignores upper and lower case, a clip collected again as `.MP4` instead of `.mp4` stays in the delivery.
+- On a disk that ignores upper and lower case, a clip collected again as `.MP4` instead of `.mp4` stays in the delivery, under the new name.
 - A project delivered with symbolic links can be moved or copied without false conflicts, and a `deliver` that was interrupted there leaves no temporary link behind.
 - `export` names each clip that it leaves out, with the reason, and shows the warnings that came before it.
 - When a file of yours is in the way of `deliver`, `status` says which one and what to do. It used to ask for the same `deliver` again, or to say that all was done.

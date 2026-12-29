@@ -194,7 +194,7 @@
           "type": "string"
         },
         "sheet_sha256": {
-          "description": "sha256 of the contact sheet that `deliver` put next to the media. Only a sheet in `entrega/` that still has these bytes is replaced by the new preview; any other content is the person's edit and becomes a conflict. Absent when the item has no sheet or was delivered by an earlier version.",
+          "description": "sha256 of the contact sheet that `deliver` put next to the media. Only a sheet in `entrega/` that still has these bytes is replaced by the new preview; any other content is the person's edit and becomes a conflict. Absent when the item has no sheet, or when it was delivered by a version up to 2.6.2 and the sheet is still that one: nobody can say whether it has notes.",
           "type": "string"
         },
         "stopped": {

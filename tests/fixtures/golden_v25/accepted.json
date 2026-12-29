@@ -727,7 +727,7 @@
    "id": "delivery-sheet-sha256",
    "list": "addition",
    "accepted_at": "2026-12-27",
-   "differences_sha256": "13a882f85551758fe43d61f1894437da41be67ce4919f969ebed5562d3761fac",
+   "differences_sha256": "30162eb5cf307414dd9b971be4d238699e38f616248221f42e3992706637416d",
    "match": [
     {
      "case": "fluxo/verify",

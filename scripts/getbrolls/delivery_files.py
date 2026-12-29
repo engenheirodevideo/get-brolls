@@ -397,16 +397,21 @@ def link_or_copy(src, dest, read_only=False, allow_symlink=True, *, editable_cop
     if settled is not None:
         return settled
     effects.mkdir(dest.parent, parents=True, exist_ok=True)
+    refused = None
     for method, make in methods:
         try:
             make(str(src), str(dest))
             if read_only:
                 _freeze(dest, method)
             return method
-        except (OSError, NotImplementedError, AttributeError):
+        except (OSError, NotImplementedError, AttributeError) as exc:
+            refused = exc if isinstance(exc, PermissionError) else None
             # lenient(2): cleanup after a failed link/copy; must not mask that error
             if dest.is_symlink() or dest.exists():
                 delivery_sweep.thaw_unlink(dest)
+    if refused:
+        # No permission is about this folder alone: `deliver` names it, and goes on with the other clips.
+        raise PermissionError(refused.errno, refused.strerror, str(dest))
     raise OSError(
         f"Could not link or copy {labels.shown(src)} to {labels.shown(dest)}. Check the disk space and the "
         "write permission of the project folder."

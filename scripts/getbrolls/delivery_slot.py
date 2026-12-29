@@ -22,6 +22,16 @@ def id_arg(c):
     return quote_arg(str(c.get("id")))
 
 
+def canonical_label(brolls, entry):
+    """Where the original is, relative to the project, only when it is not `brolls/<logical path>`."""
+    if entry.source == brolls / entry.c["output"]["path"]:
+        return None
+    try:
+        return entry.source.relative_to(brolls.parent).as_posix()
+    except ValueError:
+        return None
+
+
 class ClipMissingError(ValueError):
     """The manifest says that the clip was collected and checked, but the file is not on disk."""
 
@@ -151,6 +161,74 @@ class LockedFolderError(ValueError):
         )
 
 
+class HeldError(ValueError):
+    """A file that has to give way, and that the system does not let `deliver` rename or delete."""
+
+    kind = "file_held"
+
+    def __init__(self, shown, why):
+        self.note = f"it could not be changed ({why}): close it if it is open in an editor, or unlock it"
+        super().__init__(
+            f"Could not remove {shown} from entrega/ to put a new one there ({why}). If it is open in an editor, "
+            "close it; if it is locked, unlock it. Then run `deliver` again."
+        )
+
+
+def held(path):
+    """The `OSError` that stops this file from giving way (`delivery_sweep.let_go`), or `None`: it changes nothing."""
+    try:
+        delivery_sweep.let_go(path)
+    except FileNotFoundError:
+        return None
+    except OSError as exc:
+        return exc
+    return None
+
+
+def refuse_if_held(path):
+    """`HeldError` for a file that has to give way and cannot, before anything changes."""
+    if exc := held(path):
+        raise HeldError(labels.shown(path), labels.reason(exc)) from exc
+
+
+def unwritable(target, exc):
+    """The conflict for a text of `entrega/` that cannot be written again."""
+    return ValueError(
+        f"Could not write {labels.shown(target)} ({labels.reason(exc)}). If it is open in an editor, close it; if it "
+        "is locked, unlock it. Then run `deliver` again."
+    )
+
+
+def use_planned_letters(dest):
+    """Give the planned name to a file that is there in other letters, on a disk that ignores the case.
+
+    A clip collected again as `.MP4` with the same bytes is still the `.mp4` that it was. The record says one name.
+    """
+    names = [path.name for path in dest.parent.iterdir()]
+    for name in names:
+        if dest.name not in names and name.casefold() == dest.name.casefold():
+            # The clip is delivered under either name.
+            with contextlib.suppress(OSError):
+                effects.rename(dest.with_name(name), dest)
+
+
+class NeighborError(ValueError):
+    """A file of the slot that is not the planned media is in conflict: `rel` is its name for the README."""
+
+    def __init__(self, why, rel):
+        self.note, self.kind, self.rel = getattr(why, "note", None), getattr(why, "kind", None), rel
+        super().__init__(str(why))
+
+
+def denied(exc):
+    """The conflict for a `PermissionError` that no check foresaw: the file, without the path of this computer."""
+    where = labels.shown(exc.filename) if exc.filename else "a file of this clip"
+    return ValueError(
+        f"Could not access {where} ({labels.reason(exc)}). Close it if it is open in an editor, check its permissions, "
+        "and run `deliver` again."
+    )
+
+
 class OrphanError(ValueError):
     """A file of `deliver` outside the plan is not as it was left. The text never says to delete what may be an edit."""
 
@@ -196,8 +274,8 @@ class UndeletableError(ValueError):
         self.note = f"no longer in the plan, and it could not be deleted ({why})"
         super().__init__(
             f"Could not delete {shown}, which is no longer in the delivery plan ({why}). Close it if it is open in an "
-            "editor, and check that you can write in its folder; or move it out of `entrega/`. Then run `deliver` "
-            "again."
+            "editor, unlock it if it is locked, and check that you can write in its folder; or move it out of "
+            "`entrega/`. Then run `deliver` again."
         )
 
 
@@ -269,7 +347,7 @@ class Replacement:
         except OSError as exc:
             raise ValueError(
                 f"Could not remove {labels.shown(dest)} from entrega/ to put {what} there ({labels.reason(exc)}). "
-                "If it is open in an editor, close it and run `deliver` again."
+                "If it is open in an editor, close it; if it is locked, unlock it. Then run `deliver` again."
             ) from exc
         self._aside.append((dest, old, twin))
         if not ours(old):

@@ -496,16 +496,28 @@ def _verdicts(paths, ctx):
     """{path: verdict} of each file outside the plan, reading only.
 
     It comes before any `unlink`: a clip whose media or contact sheet the person edited keeps all its files
-    (`"kept"`), with the origin and the conditions of use. So does one that has a file of theirs in the place of the
-    media.
+    (`"kept"`), with the origin and the conditions of use. A file of theirs in the place of the media keeps what is
+    there and on no record. One next to a clip that goes, with another extension, keeps nothing.
     """
     found = {
         rel: _verdict(path, rel, ctx) for path, rel in paths if rel not in ctx.expected and not strict_is_dir(path)
     }
-    whole = {
-        slot_of(rel) for rel, verdict in found.items() if verdict == "edited" or (verdict == "kept" and _is_media(rel))
-    } - {None}
-    return {rel: "kept" if verdict == "remove" and slot_of(rel) in whole else verdict for rel, verdict in found.items()}
+    edited = {slot_of(rel) for rel, verdict in found.items() if verdict == "edited"} - {None}
+    media = [(slot_of(rel), verdict) for rel, verdict in found.items() if _is_media(rel)]
+    theirs = {slot for slot, verdict in media if verdict == "kept"} - {slot for slot, said in media if said == "remove"}
+
+    def stays(rel):
+        return slot_of(rel) in edited or (slot_of(rel) in theirs and rel not in ctx.owned)
+
+    return {rel: "kept" if verdict == "remove" and stays(rel) else verdict for rel, verdict in found.items()}
+
+
+def let_go(path):
+    """Raise the `OSError` of a rename, or a delete, of this file: it is locked, or open in a program (on Windows).
+
+    It gets the name that it already has, and nothing changes.
+    """
+    path.rename(path)  # effect-exempt: a file that gets its own name stays as it is
 
 
 def _remove(path, rel, ctx):
@@ -517,6 +529,7 @@ def _remove(path, rel, ctx):
     linked = ctx.linked.get(rel)
     try:
         if ctx.dry_run:
+            let_go(path)
             if not os.access(path.parent, os.W_OK):
                 raise PermissionError(errno.EACCES, os.strerror(errno.EACCES), str(path))
         elif linked is None:
@@ -549,12 +562,11 @@ def _delete(paths, verdicts, ctx):
             stuck.add(slot)
 
 
-def _in_other_letters(root, paths, expected):
-    """The names on disk that are planned ones in other letters: the same file, on a disk that ignores the case.
+def in_other_letters(root, names, expected):
+    """The `names` on disk that are planned ones in other letters: the same file, on a disk that ignores the case.
 
-    A photo collected again as `.JPG` stays there as the `.jpg` that it was: taking that name away takes the file.
+    A photo collected again as `.JPG` may be there as the `.jpg` that it was: taking that name away takes the file.
     """
-    names = {rel for _, rel in paths}
     # lenient: a planned name that cannot be checked is no other name of a file that is there
     planned = {rel.casefold() for rel in expected if rel not in names and os.path.lexists(root / rel)}
     return {rel for rel in names if rel.casefold() in planned}
@@ -589,7 +601,7 @@ def sweep(  # noqa: PLR0913 - one input per rule the sweep applies
     if not strict_is_dir(root):
         return removed, kept
     paths = _listed(root)
-    expected = {*expected, *_in_other_letters(root, paths, expected)}
+    expected = {*expected, *in_other_letters(root, {rel for _, rel in paths}, expected)}
     pristine = Pristine(sources)
     ctx = _SweepContext(
         expected,

@@ -85,10 +85,15 @@ def files_left(root, c):
 
 
 def still_there(root, rel):
-    """Is there still a file (or a link) with this name, in a folder that is no link? One that nobody can see counts."""
+    """Is there still a file (or a link) with this name, in a folder that is no link? One that nobody can see counts.
+
+    In these very letters: on a disk that ignores the case, `.mp4` also finds the `.MP4` that took its place.
+    """
     path = root / rel
     try:
-        return not stat.S_ISLNK(path.parent.lstat().st_mode) and not stat.S_ISDIR(path.lstat().st_mode)
+        if stat.S_ISLNK(path.parent.lstat().st_mode) or stat.S_ISDIR(path.lstat().st_mode):
+            return False
+        return any(child.name == path.name for child in path.parent.iterdir())
     except (FileNotFoundError, NotADirectoryError):
         return False
     # lenient: a file that cannot be seen now is still on record, for when its folder can be read again
