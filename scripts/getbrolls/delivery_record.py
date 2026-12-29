@@ -61,6 +61,25 @@ def old_files(c):
     }
 
 
+def _emptied_before(c):
+    """The beat folders, each as its `ORIGEM.md`, that a run emptied for `c` and that the system did not let go."""
+    record = c.get("delivery")
+    old = record.get(OLD_FILES) if isinstance(record, dict) else None
+    return {rel for rel in old if isinstance(rel, str) and is_origin(rel)} if isinstance(old, dict) else set()
+
+
+def owned(ctx, items):
+    """Paths relative to `entrega/` that the manifest says that were delivered, now or before: media and sheets.
+
+    And the `ORIGEM.md` of a folder that is empty since then: the folder is of `deliver`, and no file that somebody
+    saves in it.
+    """
+    before = {rel for left in ctx.left_before.values() for rel in left}
+    before |= {rel for files in ctx.placing_before.values() for rel, _sha256 in files}
+    before |= {rel for c in items for rel in _emptied_before(c)}
+    return {delivered_name(c) for c in items} - {None} | set(ctx.delivered) | before
+
+
 def placing(c):
     """`[(<beat folder>/<file>, sha256)]` of what a run that was cut short was about to put in `entrega/` for `c`.
 
@@ -120,11 +139,18 @@ def collected_again(root, c):
     if name := delivered_name(c):
         said[name] = record
     for rel, of_it in said.items():
-        link = root / rel
         made = of_it.get("method") or of_it.get("last_method")
-        # lenient: link test of a file that may be gone; `fetch` changes nothing there
-        if made == "symlink" and link.is_symlink() and link.readlink().name == PurePath(output["path"]).name:
+        if made == "symlink" and _leads_to(root / rel, PurePath(output["path"]).name):
             of_it["sha256"] = output["sha256"]
+
+
+def _leads_to(link, name):
+    """Is it a link to a file with this name? Not when nobody can see it: `fetch` brings the clip back all the same."""
+    try:
+        # lenient: link test of a file that may be gone; the except OSError below is the answer of 3.14
+        return link.is_symlink() and link.readlink().name == name
+    except OSError:
+        return False
 
 
 def delivered_sheet(root, c):
@@ -145,6 +171,12 @@ def sheets_there(root, c):
     """The contact sheets that are where the record of `c` says that it was delivered, with or without a sha256."""
     slot = delivered_slot(c)
     return {rel for rel in slot_files(root, slot) if is_sheet(rel)} if slot else set()
+
+
+def delivered_files(root, c):
+    """Paths (relative to `entrega/`) of what was already delivered of this item: media, ORIGEM and contact sheet."""
+    media, slot = delivered_name(c), delivered_slot(c)
+    return ({media} if media else set()) | (slot_files(root, slot) if slot else set())
 
 
 def files_left(root, c):
@@ -175,11 +207,18 @@ def still_there(root, rel):
         return True
 
 
-def _emptied(root, rel):
-    """Is the beat folder of `rel` there with nothing in it? So is one that the sweep emptied and could not delete."""
-    folder = root / rel.partition("/")[0]
-    # lenient: link test after strict_is_dir on the same line
-    return strict_is_dir(folder) and not folder.is_symlink() and can_open(folder) and not names_in(folder)
+def _emptied(root, rels):
+    """The beat folders of `rels` that are there with nothing in them, as `old_files`: the system did not let them go.
+
+    Each one as its `ORIGEM.md`, which is there no more either: a clip that somebody saves there since then is theirs.
+    """
+
+    def empty(folder):
+        # lenient: link test after strict_is_dir on the same line
+        return strict_is_dir(folder) and not folder.is_symlink() and can_open(folder) and not names_in(folder)
+
+    folders = {rel.partition("/")[0] for rel in rels}
+    return {f"{name}/{ORIGIN}.md": {"sha256": None, "method": None} for name in sorted(folders) if empty(root / name)}
 
 
 def _taker(root, placed, rel):
@@ -217,6 +256,20 @@ def record_delivery(entry):
     return changed
 
 
+def add_conflict(acc, message, name, note=None):
+    """A conflict for the error of the command (`message`) and for the README (`name` of the file and the reason)."""
+    if message not in acc["conflicts"]:  # the same folder can be in the way of all the clips of a beat
+        acc["conflicts"].append(message)
+    acc["conflicted"].append((name, note) if note else name)
+
+
+def note_change(changed, *items):
+    """Add each of `items` to the ones to save, once."""
+    for c in items:
+        if all(c is not other for other in changed):
+            changed.append(c)
+
+
 def settle(ctx, acc, as_judged):
     """Make each record say where the files of its item are after the sweep. Returns the items whose record changed.
 
@@ -243,7 +296,7 @@ def settle(ctx, acc, as_judged):
         near = {rel: {"sha256": sha256, "method": None} for rel, sha256 in said if sha256 and slot_of(rel) == slot}
         left = {**near, **left}
         of_c = {**acc, "taker": acc["placed"].get(_taker(ctx.root, placed, delivered_name(c) or "")), PLACING: said}
-        of_c["emptied"] = {rel: said for rel, said in ctx.left_before[c["id"]].items() if _emptied(ctx.root, rel)}
+        of_c["emptied"] = _emptied(ctx.root, {*ctx.left_before[c["id"]], *_emptied_before(c)})
         sheet = delivered_sheet(ctx.root, c)
         new = _judged(_settled(c, left, of_c, sheet), left, sheet, as_judged)
         if new != c["delivery"]:

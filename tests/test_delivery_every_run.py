@@ -24,6 +24,7 @@ from getbrolls import (
     fetch_commands,
     layout,
 )
+from getbrolls.layout import ClipConflictError
 from getbrolls.ledger import Ledger, digest
 
 MINE, NOTES = b"export of the person", b"notes of the person"
@@ -91,6 +92,127 @@ class SameNamesTests(EveryRunCase):
                     self.assertEqual(1, said.count("contact-sheet.jpg"), said)
                     conflicts = self.index().split("## Conflicts", 1)[1]
                     self.assertEqual(1, conflicts.count("contact-sheet.jpg"), conflicts)
+
+    def spoil(self, name, how):
+        """The clip of `name` in the project is not the approved one any more."""
+        clip = self.clip_of(name)
+        if how == "changed":
+            return self.save(clip, NOTES)
+        away = clip.rename(self.tmp / clip.name)
+        return clip.symlink_to(away) if how == "link" else None
+
+    @needs_symlink
+    def test_a_changed_clip_is_named_in_every_run_when_the_next_one_has_a_problem_too(self):
+        """The next clip takes the names of the changed one, and stops before anything looks at what is there."""
+        cases = tuple(itertools.product(("missing", "changed", "link"), (True, False)))
+        for world in self.each("a", "b", modes=LINKED, case=cases):
+            with world as (_mode, (how, noted)):
+                media, sheet = self.path(""), self.path("contact-sheet.jpg")
+                self.write_in_place(self.clip_of("a"))
+                if noted:
+                    sheet.write_bytes(NOTES)
+                self.spoil("b", how)
+                runs = self.runs()
+                self.assertEqual(1, len(set(runs)), runs)
+                names = ("a.mp4 changed after it was collected", *([sheet.name] if noted else []), "clips/b.mp4")
+                places = [runs[0].find(name) for name in names]
+                self.assertEqual(sorted(places), places)
+                self.assertNotIn(-1, places)
+                self.assertEqual(int(noted), runs[0].count(sheet.name))
+                self.assertEqual(MINE, media.read_bytes())
+
+    def test_a_clip_edited_in_the_project_and_in_the_delivery_is_named_with_both_in_every_run(self):
+        """Independent copies, with two edits or with the same one, at the place of the clip or at an earlier one."""
+        cases = tuple(itertools.product(("nothing", "other beat"), (MINE, b"another export"), (True, False)))
+        for names in (("a",), ("a", "b")):
+            for world in self.each(*names, modes=(COPY,), case=cases):
+                with world as (_mode, (change, edit, noted)), self.subTest(names=names):
+                    media, sheet = self.path(""), self.path("contact-sheet.jpg")
+                    self.save(self.clip_of("a"))
+                    self.save(media, edit)
+                    if noted:
+                        self.save(sheet, NOTES)
+                    self.after(change)
+                    runs = self.runs()
+                    self.assertEqual(1, len(set(runs)), runs)
+                    self.assertIn("The clip brolls/clips/a.mp4 changed after it was collected", runs[0])
+                    self.assertEqual(edit != MINE, f"{media.name} is different from it too" in runs[0], runs[0])
+                    # The notes wait for the media next to them, as when only that one is in the way.
+                    self.assertEqual(edit == MINE and noted, sheet.name in runs[0], runs[0])
+                    if edit != MINE:
+                        self.assertIn(f"- `{media.parent.name}/{media.name}`", self.index().split("## Conflicts", 1)[1])
+                    self.assertEqual(edit, media.read_bytes())
+
+    def test_a_folder_at_the_earlier_place_does_not_hide_the_changed_clip(self):
+        """At the place where the clip goes, the folder is what is in the way."""
+        for world in self.each("a", modes=(COPY,), change=("nothing", "other beat")):
+            with world as (_mode, change):
+                media = self.path("")
+                self.take_away(media)
+                media.mkdir()
+                (media / "mine.txt").write_bytes(MINE)
+                self.save(self.clip_of("a"))
+                self.after(change)
+                said = self.all_refused()
+                self.assertEqual(change == "other beat", "a.mp4 changed after it was collected" in said, said)
+                self.assertEqual(change == "nothing", media.name in said, said)
+                self.assertEqual(MINE, (media / "mine.txt").read_bytes())
+
+    def test_a_clip_in_two_folders_answers_for_its_own_files(self):
+        """`verify` refused it, so it is out of the plan too, but its conflict is the one that says what to do."""
+        source = delivery._clip_source
+
+        def two_copies(ctx, c):
+            if c["source_id"] == "b":
+                raise ClipConflictError("The clip clips/b.mp4 exists in broll/ and brolls/clips/")
+            return source(ctx, c)
+
+        for world in self.each("a", "b", modes=(COPY,)):
+            with world:
+                approval = self.item("a")["approval"]
+                self.not_approved("a")
+                self.deliver()
+                self.save(self.path(""))
+                self.change("a", lambda c, approval=approval: c.update(approval=approval))
+                self.change("b", lambda c: c["output"].update(verified=False))
+                self.spoil("a", "missing")
+                with patch.object(delivery, "_clip_source", two_copies):
+                    runs = self.runs()
+                self.assertEqual(1, len(set(runs)), runs)
+                self.assertIn("clips/b.mp4 exists in", runs[0])
+                self.assertNotIn(self.path("").name, runs[0])
+                self.assertEqual(MINE, self.path("").read_bytes())
+
+    def test_only_the_changed_files_of_a_clip_out_of_the_plan_are_named(self):
+        """In the place of a clip that is missing: the ones that are as `deliver` left them stop nothing."""
+        for world in self.each("a", "b", "c", modes=(COPY,), changed=(None, "", "contact-sheet.jpg")):
+            with world as (_mode, changed):
+                if changed is not None:
+                    self.save(self.path(changed))
+                self.reject("a")
+                self.spoil("b", "missing")
+                there = {path: path.read_bytes() for path in (self.path(""), self.path("contact-sheet.jpg"))}
+                runs = self.runs()
+                self.assertEqual(1, len(set(runs)), runs)
+                named = [path.name for path in there if f"/{path.name} " in runs[0]]
+                self.assertEqual([] if changed is None else [self.path(changed).name], named)
+                self.assertEqual(there, {path: path.read_bytes() for path in there})
+
+    def test_a_clip_that_is_already_at_its_new_place_is_not_a_file_of_another_one(self):
+        """The person copied the clip over the one before it, and that one was rejected: only the notes stop it."""
+        for world in self.each("a", "b"):
+            with world:
+                media, data = self.path(""), self.path("-2").read_bytes()
+                self.put("", data)
+                self.put("contact-sheet.jpg", NOTES)
+                self.reject("a")
+                runs = self.runs()
+                self.assertEqual(1, len(set(runs)), runs)
+                self.assertIn("contact-sheet.jpg", runs[0])
+                self.assertNotIn(media.name, runs[0])
+                self.path("contact-sheet.jpg").rename(self.tmp / "mine.jpg")
+                self.deliver()
+                self.assertEqual(data, media.read_bytes())
 
     def test_the_last_copy_of_an_earlier_cut_does_not_hide_the_changed_clip(self):
         """The changed clip comes first, and leaves the plan with it; then the file that nothing else is a copy of."""
@@ -186,6 +308,32 @@ class SameNamesTests(EveryRunCase):
                 self.deliver()
                 self.assertFalse(old.parent.exists())
 
+    def test_the_last_copy_at_the_place_of_the_changed_clip_goes_first(self):
+        for world in self.each("a", modes=(COPY, HARDLINK)):
+            with world:
+                media, data = self.path(""), self.path("").read_bytes()
+                self.take_away(self.clip_of("a"))
+                self.new_cut("a")
+                self.write_in_place(self.clip_of("a"))
+                runs = self.runs()
+                self.assertEqual(1, len(set(runs)), runs)
+                self.assertIn(f"{media.name} is an earlier clip", runs[0])
+                self.assertEqual(data, media.read_bytes())
+                media.rename(self.tmp / media.name)
+                self.assertIn("a-r2.mp4 changed after it was collected", self.all_refused())
+
+    def test_an_earlier_cut_of_deliver_at_an_earlier_place_waits_for_the_changed_clip(self):
+        for world in self.each("a", "b"):
+            with world:
+                old, data = self.path(""), self.path("").read_bytes()
+                self.new_cut("a")
+                self.write_in_place(self.clip_of("a"))
+                self.move_to_other_beat()
+                runs = self.runs()
+                self.assertEqual(1, len(set(runs)), runs)
+                self.assertIn("a-r2.mp4 changed after it was collected", runs[0])
+                self.assertEqual(data, old.read_bytes())
+
     def test_an_earlier_cut_of_deliver_is_not_called_an_edit(self):
         for world in self.each("a", "b"):
             with world:
@@ -244,6 +392,19 @@ class CollectedAgainTests(EveryRunCase):
                 sheet.rename(self.tmp / "mine.jpg")
                 self.deliver()
                 self.assertFalse(old.parent.exists())
+
+    @needs_symlink
+    @unittest.skipIf(NOBODY_IS_REFUSED, "needs a folder without permission")
+    def test_a_closed_beat_folder_does_not_stop_the_clip_from_coming_back(self):
+        cases = tuple(itertools.product(("a.mp4", "a-r2.mp4"), (0, 0o400, 0o600)))
+        for world in self.each("a", modes=(SYMLINK,), case=cases):
+            with world as (_mode, (clip, mode)):
+                self.clip_of("a").rename(self.tmp / "away.mp4")
+                with self.closed(self.folder(), mode):
+                    self.collect("a", clip, b"encoded again")
+                self.assertEqual([clip], [path.name for path in self.clip_of("a").parent.iterdir()])
+                self.deliver()
+                self.assertEqual(b"encoded again", self.path("").read_bytes())
 
     @needs_symlink
     def test_the_record_of_any_other_file_stays_as_it_was(self):
@@ -312,6 +473,77 @@ class OnlyCopyTests(EveryRunCase):
                 for said in self.runs():
                     self.assertIn(f"{sheet.parent.name}/{sheet.name} is an earlier contact sheet", said)
                 self.assertEqual(b"content of previews/a.jpg", sheet.read_bytes())
+
+    @needs_symlink
+    def test_a_clip_that_takes_the_name_waits_for_the_one_that_is_only_a_link(self):
+        """To move the file away would break the link: the advice is the one for the link."""
+        for world in self.each("a", "b", modes=(COPY, HARDLINK), suffix=(".mp4", ".mov")):
+            with world as (_mode, suffix):
+                self.leaves("not approved")
+                self.deliver()
+                file = self.path("")
+                self.put_a_link(self.clip_of("b"), file)
+                approved = self.item("b")["approval"]
+                self.change("a", lambda c, approved=approved: c.update(approval=approved))
+                clip = self.clip_of("a").rename(self.clip_of("a").with_suffix(suffix))
+                self.change("a", lambda c, clip=clip: c["output"].update(path=f"clips/{clip.name}"))
+                runs = self.runs()
+                self.assertEqual(1, len(set(runs)), runs)
+                self.assertIn("still belongs to `local:b", runs[0])
+                self.assertIn("put the file in the place of the link", runs[0])
+                self.assertNotIn("Move it out", runs[0])
+                data = file.read_bytes()
+                self.take_away(self.clip_of("b"))
+                self.clip_of("b").write_bytes(data)
+                self.deliver()
+                self.assertEqual(data, self.path("-2").read_bytes())
+
+    @needs_symlink
+    def test_the_only_copy_of_a_clip_out_of_the_plan_is_named_once(self):
+        for world in self.each("a", "b", modes=(COPY, HARDLINK)):
+            with world:
+                approved = self.item("a")["approval"]
+                self.not_approved("a")
+                self.deliver()
+                file = self.path("")
+                self.put_a_link(self.clip_of("b"), file)
+                self.change("a", lambda c, approved=approved: c.update(approval=approved))
+                self.not_approved("b")
+                runs = self.runs()
+                self.assertEqual(1, len(set(runs)), runs)
+                self.assertEqual(1, runs[0].count(file.name), runs[0])
+                self.assertIn("may be the only copy", runs[0])
+
+    @needs_symlink
+    def test_a_link_in_a_circle_is_a_file_that_is_missing(self):
+        cases = tuple(itertools.product(("nothing", "other beat"), ("a", "b")))
+        for world in self.each("a", "b", modes=(SYMLINK,), case=cases):
+            with world as (_mode, (change, name)):
+                self.put_a_link(self.clip_of(name), self.path("" if name == "a" else "-2"))
+                self.after(change)
+                runs = self.runs()
+                self.assertEqual(1, len(set(runs)), runs)
+                self.assertIn(f"The clip brolls/clips/{name}.mp4 is missing", runs[0])
+                self.assertIn(self.next_step()["step"], ("deliver", "done"))
+
+    @needs_symlink
+    def test_a_preview_linked_in_a_circle_stops_nothing(self):
+        for world in self.each("a", modes=(SYMLINK,), change=("nothing", "other beat")):
+            with world as (_mode, change):
+                sheet, preview = self.path("contact-sheet.jpg"), self.tmp / "brolls" / "previews" / "a.jpg"
+                self.put_a_link(sheet, preview)
+                self.put_a_link(preview, sheet)
+                self.after(change)
+                self.deliver()
+                self.assertTrue(self.path("").exists())
+                self.assertEqual("done", self.next_step()["step"])
+
+    @unittest.skipIf(NOBODY_IS_REFUSED, "needs a folder without permission")
+    def test_a_closed_folder_of_the_clips_stops_each_clip_by_its_name(self):
+        for world in self.each("a", "b", modes=(COPY,)):
+            with world, self.closed(self.tmp / "brolls" / "clips", 0):
+                planned = " ".join(delivery.build_delivery(self.tmp, dry_run=True)["conflicts"])
+                self.assertEqual([1, 1], [min(1, planned.count(name)) for name in ("a.mp4", "b.mp4")], planned)
 
     @needs_symlink
     def test_the_only_copy_of_a_sheet_has_no_proof_in_its_name(self):
@@ -409,6 +641,23 @@ class WhatCouldNotGoTests(EveryRunCase):
                 (old / "notes.txt").unlink()
                 self.deliver()
                 self.assertTrue(old.exists())
+
+    def test_a_file_that_the_person_saves_in_the_empty_folder_is_theirs(self):
+        """With a name that `deliver` used there, too: it took its own files away."""
+        for world in self.each("a", modes=(COPY, HARDLINK), name=("", "contact-sheet.jpg", "ORIGEM.md")):
+            with world as (_mode, name):
+                old, saved = self.folder(), self.path(name)
+                self.move_to_other_beat()
+                with self.refusing("rmdir", lambda path, old=old: path == old):
+                    for _ in range(2):
+                        self.deliver()
+                self.assertEqual([f"{old.name}/ORIGEM.md"], list(self.item("a")["delivery"]["old_files"]))
+                saved.write_bytes(MINE)
+                for _ in range(2):
+                    self.assertEqual("done", self.next_step()["step"])
+                    self.assertIn(f"{old.name}/{saved.name}", delivery.build_delivery(self.tmp)["kept"])
+                    self.assertNotIn("old_files", self.records())
+                self.assertEqual(MINE, saved.read_bytes())
 
     @needs_symlink
     def test_a_folder_that_became_a_link_is_not_the_empty_one(self):

@@ -22,7 +22,15 @@ from test_delivery_locked import CHANGES, NOBODY_IS_REFUSED, LockedCase
 from test_delivery_person_changes import TEXTS
 from test_delivery_right_file import clip
 
-from getbrolls import delivery, delivery_files, delivery_record, delivery_slot, delivery_sweep, effects
+from getbrolls import (
+    delivery,
+    delivery_files,
+    delivery_record,
+    delivery_slot,
+    delivery_sources,
+    delivery_sweep,
+    effects,
+)
 from getbrolls.ledger import Ledger, digest
 from getbrolls.models import id_stem
 from getbrolls.runtime import force_rmtree
@@ -646,18 +654,18 @@ class SameWordsTests(LockedCase):
                 self.assertEqual("done", self.next_step()["step"])
 
     def test_a_file_that_goes_away_during_the_check_is_a_conflict_of_that_clip_alone(self):
-        real = delivery._read_sheet
+        real = delivery_sources.read_sheet
         for world in self.each("a", "b"):
             with world:
                 sheet = self.path("contact-sheet.jpg")
 
-                def read_sheet(entry, sheet=sheet):
-                    if entry.sheet_to.endswith(sheet.name):
+                def read_sheet(preview, sheet=sheet):
+                    if preview.name == "a.jpg":
                         sheet.unlink(missing_ok=True)
-                    return real(entry)
+                    return real(preview)
 
                 self.new_cut("b")
-                with patch.object(delivery, "_read_sheet", read_sheet), self.assertRaises(ValueError) as caught:
+                with patch.object(delivery_sources, "read_sheet", read_sheet), self.assertRaises(ValueError) as caught:
                     delivery.build_delivery(self.tmp)
                 self.assertRegex(str(caught.exception), f"{sheet.name} went away .* Run `deliver` again")
                 self.assertEqual(b"new cut of b", self.path("-2").read_bytes())

@@ -202,7 +202,7 @@
           "type": "boolean"
         },
         "old_files": {
-          "description": "The media and the contact sheet of this item that are still where an earlier `deliver` put them in `entrega/` (`<beat folder>/<file>`), under a name that the plan no longer has, because a file that the person changed stopped the cleaning there, or that were in a folder that is empty and that the system did not let go. `sha256` is what `deliver` left under that name, and `method` how the clip was linked (`null` when the record does not know): the next `deliver` takes the file away while it is still that one. Absent when there is none. `path` and `method` of the item are `null` when these are all that is left of it.",
+          "description": "The media and the contact sheet of this item that are still where an earlier `deliver` put them in `entrega/` (`<beat folder>/<file>`), under a name that the plan no longer has, because a file that the person changed stopped the cleaning there. A `<beat folder>/ORIGEM.md` here stands for a folder that is empty and that the system did not let go: the next `deliver` takes it away. `sha256` is what `deliver` left under that name, and `method` how the clip was linked (`null` when the record does not know): the next `deliver` takes the file away while it is still that one. Absent when there is none. `path` and `method` of the item are `null` when these are all that is left of it.",
           "type": "object",
           "additionalProperties": {
             "type": "object",

@@ -469,7 +469,7 @@ class OrphanMessageUsesSlashes(unittest.TestCase):
             patch.object(delivery, "_vanished_clip", return_value=vanished),
             patch.object(logs, "project_root", return_value=root),
         ):
-            message, _note = delivery._edited_orphan(ctx, "a/b.mp4", None)
+            message, _rel, _note = delivery._edited_orphan(ctx, "a/b.mp4", None)
         self.assertTrue(message.startswith("<project>/entrega/a/b.mp4 is no longer in the delivery plan"), message)
         self.assertNotIn("\\", message)
         self.assertNotIn(root.as_posix(), message)
