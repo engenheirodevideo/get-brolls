@@ -242,19 +242,29 @@ def settle(ctx, acc, as_judged):
         said, slot = [file for file in ctx.placing_before[c["id"]] if stayed(file[0])], delivered_slot(c)
         near = {rel: {"sha256": sha256, "method": None} for rel, sha256 in said if sha256 and slot_of(rel) == slot}
         left = {**near, **left}
-        emptied = {rel: said for rel, said in ctx.left_before[c["id"]].items() if _emptied(ctx.root, rel)}
-        taker = _taker(ctx.root, placed, delivered_name(c) or "")
-        of_c = {**acc, "taker": acc["placed"].get(taker), PLACING: said, "emptied": emptied}
-        new = _settled(c, left, of_c, delivered_sheet(ctx.root, c))
+        of_c = {**acc, "taker": acc["placed"].get(_taker(ctx.root, placed, delivered_name(c) or "")), PLACING: said}
+        of_c["emptied"] = {rel: said for rel, said in ctx.left_before[c["id"]].items() if _emptied(ctx.root, rel)}
+        sheet = delivered_sheet(ctx.root, c)
+        new = _judged(_settled(c, left, of_c, sheet), left, sheet, as_judged)
         if new != c["delivery"]:
             changed.append(c)
             if new:
-                if OLD_FILES in new:
-                    new[OLD_FILES] = {rel: as_judged(rel, said) for rel, said in new[OLD_FILES].items()}
                 c["delivery"] = new
             else:
                 del c["delivery"]
     return changed
+
+
+def _judged(new, left, sheet, as_judged):
+    """The `new` record, if any, saying of each file that stays what this run took it for (`as_judged`)."""
+    if not new:
+        return None
+    if OLD_FILES in new:
+        new[OLD_FILES] = {rel: as_judged(rel, said) for rel, said in new[OLD_FILES].items()}
+    if new.get(STOPPED) and sheet in left and new.get("sheet_sha256") == left[sheet]["sha256"]:
+        # The contact sheet of another clip may be there, and the record of that clip may go away in this run.
+        new["sheet_sha256"] = as_judged(sheet, left[sheet])["sha256"]
+    return new
 
 
 def _settled(c, left, acc, sheet):

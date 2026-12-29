@@ -127,6 +127,24 @@ class SameNamesTests(EveryRunCase):
                 self.assertEqual([1, 1], [runs[0].count(path.name) for path in sheets])
                 self.assertEqual(swapped, [path.read_bytes() for path in sheets])
 
+    def test_the_sheet_of_a_rejected_shot_over_another_one_is_never_taken_for_notes(self):
+        """The record of the rejected shot, the only one that knows the copy, goes away in the first run."""
+        for world in self.each("a", "b", "c", stopped=(False, True)):
+            with world as (_mode, stopped):
+                for origin in self.folder().glob("ORIGEM*.md"):
+                    self.take_away(origin)
+                self.put("", MINE)
+                self.reject("a")
+                if stopped:
+                    self.all_refused()
+                copied, own = self.path("contact-sheet-2.jpg").read_bytes(), self.path("contact-sheet.jpg")
+                self.take_away(own)
+                own.write_bytes(copied)
+                self.reject("b")
+                runs = self.runs()
+                self.assertEqual(1, len(set(runs)), runs)
+                self.assertNotIn(own.name, runs[0])
+
     def test_the_file_that_takes_the_place_with_another_extension_names_the_whole_set_too(self):
         for world in self.each("a", "b", modes=(COPY,)):
             with world:
