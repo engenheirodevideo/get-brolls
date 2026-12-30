@@ -23,6 +23,7 @@ from urllib.parse import quote, urlsplit
 
 from . import __version__, assets, delivery
 from .export_voice import ProbeMissingError, probe_voice, timed_words
+from .models import shown_title
 from .roteiro import END_ANCHOR, fold
 from .roteiro_plan import plan_version
 from .runtime import one_line
@@ -109,7 +110,7 @@ def _is_web_link(url):
 
 
 def _clip_credit(c):
-    title = one_line(c.get("title") or c["id"])
+    title = one_line(shown_title(c) or c["id"])
     url = c.get("source_url")
     if not url:
         where = "local original"
@@ -267,11 +268,21 @@ class _Collector:
             return f"not a file of {root.relative_to(self.project).as_posix()}/"
         return None
 
+    def _deliverable(self, items):
+        """The clips that `deliver` would take; each one that it leaves out becomes a warning with the same reason."""
+        retired: list[dict] = []
+        collected, skipped = delivery.deliverable(self.project, items, retired, log_event="export_skipped")
+        shots = {c["id"]: c.get("shot") for c in items}
+        for row in skipped + retired:
+            self.warnings.append(
+                f"{shots[row['id']] or 'no beat'}: clip {row['id']} left out of the export ({row['reason']})"
+            )
+        return collected
+
     def clips_by_beat(self, items):
         """{beat: [clip ids]} in the order of the manifest: first the ones that exist, then the ones that changed."""
-        collected, _ = delivery.deliverable(self.project, items, log_event="export_skipped")
         good, changed = {}, {}
-        for c in collected:
+        for c in self._deliverable(items):
             media_id = f"clip:{c['id']}"
             shot = c.get("shot")
             if not valid_media_id(media_id):

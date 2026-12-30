@@ -3,6 +3,7 @@
 # pylint: disable=missing-function-docstring,too-many-branches,missing-class-docstring
 # Legacy: occurrences that already existed (body identical to the code before 2.6.0).
 
+import errno
 import hashlib
 import json
 import uuid
@@ -11,11 +12,14 @@ from typing import Any
 
 from . import effects, json_read, versioning
 from ._paths import plain_name, strict_exists, strict_is_file, strict_lexists
-from .models import change_asked, id_stem, invalidate_approval, now, undecided
+from .models import MEDIA_NAME_RULE, change_asked, id_stem, invalidate_approval, is_media_path, now, undecided
 from .sdk import jsonschema, schemas
 
 
 def digest(path):
+    # lenient: the test for a pipe, which would wait for ever; opening the file raises for everything else
+    if Path(path).is_fifo():
+        raise OSError(errno.EINVAL, "It is a pipe, not a file", str(path))
     h = hashlib.sha256()
     with Path(path).open("rb") as f:
         for block in iter(lambda: f.read(1024 * 1024), b""):
@@ -74,24 +78,28 @@ def _read_state(path, refusal, non_finite=None) -> Any:
         raise ValueError(non_finite if non_finite and exc.reason == "non_finite" else refusal) from None
 
 
-def _check_clip_path(c):
-    """`output.path` is the name of one file of the clip folder, or nothing was collected yet."""
+_PREVIEW_FILES = ("poster_path", "gif_path", "contact_sheet_path", "context_path")
+
+
+def _check_media_paths(c):
+    """Every file that the record names is one the Storyboard can show; the clip is one file of the clip folder."""
     from .layout import CLIPS_PREFIX
 
-    path = c["output"]["path"]
-    if path is None or (
-        isinstance(path, str) and path.startswith(CLIPS_PREFIX) and plain_name(path.removeprefix(CLIPS_PREFIX))
-    ):
-        return
-    raise ManifestPathError(
-        f"manifest.json is not valid: in the record {c['id']!r}, `output.path` is {path!r}, and it must be "
-        "clips/<file>, one file name with no folder. Put the name of the clip back, or restore a valid copy; "
-        "no data was reset."
-    )
+    files = {f"preview.{name}": (c["preview"].get(name), "a file in previews/ or in clips/") for name in _PREVIEW_FILES}
+    files["output.path"] = (c["output"]["path"], "clips/<file>, one file name with no folder")
+    for field, (path, place) in files.items():
+        if path is None or (
+            is_media_path(path) and (field != "output.path" or (path.startswith(CLIPS_PREFIX) and path.count("/") == 1))
+        ):
+            continue
+        raise ManifestPathError(
+            f"manifest.json is not valid: in the record {c['id']!r}, `{field}` is {path!r}, and it must be {place}. "
+            f"{MEDIA_NAME_RULE}. Put the right name back, or restore a valid copy; no data was reset."
+        )
 
 
 class ManifestPathError(ValueError):
-    """A record that names a clip outside the clip folder. The message says which one, so that it can be corrected."""
+    """A record that names a file no page can show. The message says which one, so that it can be corrected."""
 
 
 _MOST_SECONDS = 1e9
@@ -168,23 +176,7 @@ def validate_manifest(data):  # noqa: C901, PLR0912 - existing size; validator w
                 for value in (c["output"]["sha256"], delivery.get("sha256"), delivery.get("sheet_sha256"))
             ):
                 raise TypeError
-            _check_clip_path(c)
-            for value in [
-                c["preview"].get(k)
-                for k in (
-                    "poster_path",
-                    "gif_path",
-                    "contact_sheet_path",
-                    "context_path",
-                )
-            ]:
-                if value is not None and (
-                    not isinstance(value, str)
-                    or not value.startswith(("previews/", "clips/"))
-                    or ".." in Path(value).parts
-                    or "\\" in value
-                ):
-                    raise ValueError
+            _check_media_paths(c)
     except ManifestPathError:
         raise
     except (ValueError, TypeError, KeyError):
@@ -275,7 +267,8 @@ def _correct_type(old, new):
             said = f"What the person asked for on the Storyboard was about the {was}: the comment is kept. " + said
     old.update(asset_type=new["asset_type"], media=new["media"], preview=new["preview"])
     old["segment"] = {**new["segment"], "revision": old["segment"]["revision"] + 1}
-    old.pop("scan", None)
+    for measured in ("scan", "output_media"):
+        old.pop(measured, None)
     record_warning(
         "FILE_TYPE_CORRECTED",
         f"{old['id']} is a {kind}, and version 2.6.5 or older recorded it as a {was}. The record was corrected. {said}",

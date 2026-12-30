@@ -382,6 +382,20 @@ file):
 Media roles (`role`): `aroll`, `broll`, `footage`, `music`, `sfx`,
 `narration`, `title`, `animation` and `unknown`.
 
+### `pattern`
+
+`$` in a `pattern` is only the end of the text, as JSON Schema defines it. A value with a line break after its last
+character is refused, and the message names the field.
+
+### File names in the manifest
+
+`output.path` is `clips/<file>`, one file name with no folder. `preview.poster_path`, `preview.gif_path`,
+`preview.contact_sheet_path` and `preview.context_path` are files inside `previews/` (a path inside `clips/` is accepted
+too). The Storyboard shows these files by their URL, and a project goes from one system to another, so a name cannot start
+with a dot or a space, end with a space, or have a line break or any of `\ % ? # ; : * < > " |`. A manifest with another
+name is refused with `INVALID_DATA`; the message says the record, the field and this rule. Letters with accents, any
+alphabet and spaces in the middle are accepted.
+
 ### Component license
 
 `<name>.licenca.json`, next to the component, is read with the keys in Portuguese

@@ -15,7 +15,7 @@ import unicodedata
 from pathlib import Path
 
 from . import delivery_sweep, effects, labels
-from ._paths import strict_exists
+from ._paths import strict_exists, strict_is_dir, strict_is_file
 from .runtime import record_warning
 
 # A folder name that still fits in Finder/Explorer without an ellipsis.
@@ -123,7 +123,8 @@ def _freeze(path, method):
         return
     try:
         mode = Path(path).stat().st_mode
-        Path(path).chmod(mode & ~0o222)
+        if mode & 0o222:
+            Path(path).chmod(mode & ~0o222)
     except OSError as exc:
         record_warning(
             "DELIVERY_FREEZE_FAILED",
@@ -162,29 +163,32 @@ def _single_name(path):
 
 
 def _copy_whole(src, dest, editable=True, linked=None):
-    """Copy `src` to `dest` through a `<dest>.part` next to it; only the whole file gets the name.
+    """Copy `src` to `dest` through an unfinished file next to it; only the whole one gets the name.
 
     A copy cut off halfway (Ctrl+C, full disk) used to leave a truncated file under the
     final name, and the next run took it for the person's edit. Any failure
-    deletes the `.part`; a leftover of a killed run goes away before the new copy.
+    deletes the unfinished file, whose name is new each time; the sweep takes the one of a killed run away.
     `editable=False` (`export`) keeps the mode that `copy2` brought. `linked` is the clip
-    that `dest` is still a hardlink of: the `.part` takes its place (`_take_name`).
+    that `dest` is still a hardlink of: the `.part` takes its place (`_take_name`). A file that somebody saved as
+    `dest` while the copy was made stays there, and is a conflict.
     """
     dest = Path(dest)
-    part = dest.with_name(dest.name + ".part")
-    # lenient(2): leftover .part of a killed run; if its folder is locked, copy2 below raises the EACCES
-    if part.is_symlink() or part.exists():
-        delivery_sweep.thaw_unlink(part)
+    part = delivery_sweep.unfinished(dest, delivery_sweep.PART_SUFFIX)
     try:
-        effects.copy_file(src, part, metadata=True)
+        effects.copy_file(src, part, metadata=True, target=dest)
         if editable:
             _writable(part, shown=dest)
-        _take_name(part, dest, linked)
-    except BaseException:
+        if linked is None:
+            effects.move_new(part, dest, operation="fs.replace")
+        else:
+            _take_name(part, dest, linked)
+    except BaseException as exc:
         with contextlib.suppress(OSError):
-            # lenient(2): cleanup of our own .part; must not mask the copy error
-            if part.is_symlink() or part.exists():
+            # lenient: cleanup of our own unfinished file; must not mask the copy error
+            if part.exists():
                 delivery_sweep.thaw_unlink(part)
+        if isinstance(exc, FileExistsError):
+            raise edited(dest) from None
         raise
 
 
@@ -194,13 +198,15 @@ def _take_name(part, dest, linked):
     On Windows the replace refuses a read-only destination (the frozen link of `linked`):
     only then does the name go away, without unlocking the clip, and the replace runs again.
     """
+    if strict_exists(dest) and not _compared(_same_file, dest, linked):
+        raise edited(dest)
     with effects.op("fs.replace", dest) as first:
         try:
             part.replace(dest)
             return
         except PermissionError:
             # lenient: inside except PermissionError; re-raises the original error
-            if linked is None or not dest.exists():
+            if not dest.exists():
                 raise
             # Only now is it known to be the Windows case (the frozen link in the way): the attempt was
             # refused as expected, and the replace runs again after the name is gone.
@@ -259,13 +265,14 @@ def _settle_existing(src, dest, read_only, forced, editable):
         try:
             if dest.resolve() == src.resolve() and not forced:
                 return "symlink"
-        except OSError:
+        except (OSError, RuntimeError):
             pass
         _refuse_foreign_link(src, dest)
         delivery_sweep.thaw_unlink(dest)
         return None
     if not strict_exists(dest):
         return None
+    _refuse_folder(dest)
     if _compared(_same_file, dest, src):
         if not forced:
             if read_only:
@@ -291,8 +298,44 @@ def edited(dest):
     """The error for a `dest` that the person changed: the same text in the real run and in the dry run."""
     return EditedError(
         f"{labels.shown(dest)} already exists and differs from the collected file: it looks like your edit, "
-        "so it was not overwritten. Rename or delete it and run `deliver` again."
+        "so it was not overwritten. Rename it, or move it out of `entrega/`, and run `deliver` again."
     )
+
+
+class LinkInPlaceError(EditedError):
+    """`dest` is a link that `deliver` did not make: the person put it in the place of the delivered file."""
+
+    kind = "foreign_file"
+
+    def __init__(self, dest):
+        self.note = "it is a link that `deliver` did not make: rename or delete it and run `deliver` again"
+        super().__init__(
+            f"{labels.shown(dest)} is a link that `deliver` did not make, so it was not replaced. Rename or delete it "
+            "and run `deliver` again."
+        )
+
+
+class FolderInPlaceError(ValueError):
+    """A folder (or a pipe) has the name of a file that `deliver` writes: it never takes that away."""
+
+    kind = "file_is_folder"
+
+    def __init__(self, path, what):
+        self.note = f"`{path.name}` is {what}: move it, or give it another name"
+        super().__init__(
+            f"{labels.shown(path)} is {what}, and `deliver` needs that name for a file. Move it, or give it another "
+            "name, and run `deliver` again."
+        )
+
+
+def _refuse_folder(path):
+    # lenient: link test; strict_is_dir raises for a locked folder
+    if path.is_symlink():
+        return
+    if strict_is_dir(path):
+        raise FolderInPlaceError(path, "a folder")
+    if strict_exists(path) and not strict_is_file(path):
+        raise FolderInPlaceError(path, "a pipe or a device, not a file")
 
 
 def refuse_if_edited(src, dest):
@@ -308,6 +351,7 @@ def refuse_if_edited(src, dest):
         return True
     if not strict_exists(dest):
         return False
+    _refuse_folder(dest)
     if _compared(_same_file, dest, src) or _compared(_same_bytes, dest, src):
         return True
     raise edited(dest)
@@ -327,6 +371,18 @@ _LINK_FALLBACK = (
     errno.ENOSYS,
     errno.EACCES,
 )
+
+
+class NoPermissionError(PermissionError):
+    """Neither a link nor a copy is allowed at `dest`. It is about this folder alone: `deliver` names the file, and
+    goes on with the other clips. The text has no path of this computer."""
+
+    def __init__(self, refused, dest, message):
+        super().__init__(refused.errno, refused.strerror, str(dest))
+        self._message = message
+
+    def __str__(self):
+        return self._message
 
 
 def link_or_copy(src, dest, read_only=False, allow_symlink=True, *, editable_copy=True):
@@ -362,17 +418,32 @@ def link_or_copy(src, dest, read_only=False, allow_symlink=True, *, editable_cop
     if settled is not None:
         return settled
     effects.mkdir(dest.parent, parents=True, exist_ok=True)
+    refused = None
     for method, make in methods:
+        made = False
         try:
             make(str(src), str(dest))
+            made = True
             if read_only:
                 _freeze(dest, method)
             return method
-        except (OSError, NotImplementedError, AttributeError):
-            # lenient(2): cleanup after a failed link/copy; must not mask that error
-            if dest.is_symlink() or dest.exists():
+        except (OSError, NotImplementedError, AttributeError) as exc:
+            refused = exc if isinstance(exc, PermissionError) else None
+            # Only what this very step put there: when it failed, a file with this name is one that somebody saved.
+            if made:
                 delivery_sweep.thaw_unlink(dest)
-    raise OSError(
+    message = (
         f"Could not link or copy {labels.shown(src)} to {labels.shown(dest)}. Check the disk space and the "
         "write permission of the project folder."
     )
+    if refused:
+        raise NoPermissionError(refused, dest, message)
+    raise OSError(message)
+
+
+def copy_sheet(src, dest):
+    """Put a copy of `src` at `dest`, never a link: `dest` is free, already has the bytes, or is a hardlink of `src`."""
+    src, dest = Path(src), Path(dest)
+    if _settle_existing(src, dest, read_only=False, forced=True, editable=True) is None:
+        effects.mkdir(dest.parent, parents=True, exist_ok=True)
+        _copy_whole(src, dest)

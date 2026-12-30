@@ -114,7 +114,8 @@ class FilesOfThePersonTests(WholeSetCase):
         except OSError:
             self.skipTest("this system does not create symlinks")
         before = {path.name: path.stat().st_mtime_ns for path in elsewhere.iterdir()}
-        self.assertIn("leads out of the delivery folder", self.refused())
+        self.assertIn(f"{folder.name} is a link, so nothing was written there", self.refused())
+        self.assertIn("the beat folder is a link", self.index())
         self.assertEqual(before, {path.name: path.stat().st_mtime_ns for path in elsewhere.iterdir()})
         folder.unlink()  # what the message says to do
         delivery.build_delivery(self.tmp)
@@ -202,33 +203,32 @@ class TextsWithNotesTests(WholeSetCase):
 
 
 class TogetherOrNotAtAllTests(WholeSetCase):
+    def records(self):
+        return [c["delivery"] for c in Ledger(self.tmp, recover=False).data["items"] if c.get("delivery")]
+
     def test_a_failure_halfway_gives_the_earlier_set_back(self):
         """The disk fills up between the media and the sheet, or at the text: nothing of the next clip stays."""
-        real = delivery.link_or_copy
 
-        def no_sheet(src, dest, **options):
-            if dest.name.startswith("contact-sheet"):
-                raise OSError(28, "No space left on device")
-            return real(src, dest, **options)
-
-        def no_text(*_args, **_options):
+        def disk_is_full(*_args, **_options):
             raise OSError(28, "No space left on device")
 
         for env in BOTH:
-            for name, broken in (("link_or_copy", no_sheet), ("render_origin", no_text)):
+            for name in ("copy_sheet", "render_origin"):
                 with self.subTest(env=env, name=name), patch.dict(os.environ, env):
                     self.setUp()
                     self.same_beat("a", "b")
                     files = {path.name: path.read_bytes() for path in self.folder().iterdir()}
-                    record = [c.get("delivery") for c in Ledger(self.tmp, recover=False).data["items"]]
+                    record = self.records()
                     self.leaves("a")
-                    with patch.object(delivery, name, broken), self.assertRaises(OSError):
+                    with patch.object(delivery, name, disk_is_full), self.assertRaises(OSError):
                         delivery.build_delivery(self.tmp)
                     self.assertEqual(files, {path.name: path.read_bytes() for path in self.folder().iterdir()})
-                    kept = [c.get("delivery") for c in Ledger(self.tmp, recover=False).data["items"]]
-                    self.assertEqual(record, kept)
+                    # Only what was about to go in is new, until a run gets to its end.
+                    kept = [{key: said[key] for key in said if key != "placing"} for said in self.records()]
+                    self.assertEqual((record, 1), (kept, sum("placing" in said for said in self.records())))
                     delivery.build_delivery(self.tmp)
                     self.assertEqual(self.expected("b"), self.left_behind())
+                    self.assertNotIn("placing", str(self.records()))
 
     def test_the_clips_after_a_conflict_wait_with_their_own_files(self):
         """The first clip left, but its cut has the edit of the person: no other clip takes a name that is in use."""
@@ -259,10 +259,9 @@ class TogetherOrNotAtAllTests(WholeSetCase):
             before = self.left_behind()
             self.leaves("b")
             lock, refused = _locked_file(self.media("-2"))
-            with lock:
-                found = self.warnings_of(lambda: delivery.build_delivery(self.tmp))
+            with lock, self.assertRaisesRegex(ValueError, "Could not delete .*-2.mp4, which is no longer in the"):
+                delivery.build_delivery(self.tmp)
             self.assertTrue(refused)
-            self.assertEqual(["DELIVERY_SWEEP_UNLINK_FAILED"], [code for code, _ in found])
             self.assertEqual(before, self.left_behind())
             delivery.build_delivery(self.tmp)
             self.assertEqual(self.expected("a"), self.left_behind())

@@ -47,7 +47,8 @@ class DeliveryCase(unittest.TestCase):
         return delivery.build_delivery(self.tmp)
 
     def folder(self):
-        return next(path for path in (self.tmp / "entrega").iterdir() if path.is_dir())
+        """The beat folder. Next to the one of an earlier target, which stays when it has notes, it is the last one."""
+        return max(path for path in (self.tmp / "entrega").iterdir() if path.is_dir())
 
     def left_behind(self):
         """{number of the name: (media, sheet, title in ORIGEM.md)} of the beat folder."""

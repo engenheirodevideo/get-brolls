@@ -2,7 +2,7 @@
   "id": "hyperframes",
   "name": "HyperFrames bridge",
   "description": "Official getbrolls bridge to HyperFrames: writes the request for the package and reads the project state from its files. It does not compose or render.",
-  "version": "2.6.6",
+  "version": "2.6.7",
   "sdk_api": 1,
   "requires_getbrolls": ">=2.6,<2.7",
   "entry": "plugin.py",

@@ -310,7 +310,7 @@ class StatusCommandTests(unittest.TestCase):
             done["rights"]["status"] = "permitted"
             done["rights"]["evidence"] = ["Synthetic evidence"]
             done["output"] = {"path": "clips/b.mp4", "sha256": "0" * 64, "verified": True}
-            done["delivery"] = {"path": "entrega/00-b/b.mp4", "method": "hardlink"}
+            done["delivery"] = {"path": "entrega/00-sem-beat/00-sem-beat.mp4", "method": "hardlink"}
             done["state"] = "verified"
             put_in_delivery(tmp, done)
             # A rejected item without a preview must not hold the ladder at "generate previews".
@@ -333,7 +333,7 @@ class StatusCommandTests(unittest.TestCase):
             done["rights"]["status"] = "permitted"
             done["rights"]["evidence"] = ["Synthetic evidence"]
             done["output"] = {"path": "clips/b.mp4", "sha256": "0" * 64, "verified": True}
-            done["delivery"] = {"path": "entrega/00-b/b.mp4", "method": "hardlink"}
+            done["delivery"] = {"path": "entrega/00-sem-beat/00-sem-beat.mp4", "method": "hardlink"}
             done["state"] = "verified"
             put_in_delivery(tmp, done)
             # A candidate that the agent left along the way: no preview, no duration, no decision.

@@ -11,12 +11,15 @@ the words they said, the real evidence), the command has a place in UPPERCASE fo
 
 from . import _paths, labels
 from .guidance_shots import (
+    BROKEN_CLIP_TEXTS,
+    copy_texts,
     deliver_texts,
     link_for_command,
+    newer_texts,
     nothing_left_texts,
-    request_how,
+    request_texts,
     same_footage,
-    shot_name,
+    stopped_request_texts,
     stopped_texts,
 )
 from .runtime import one_line
@@ -363,17 +366,6 @@ def _board_phrase(url):
     )
 
 
-def change_request_text(row):
-    """What the person asked for in the Storyboard about one shot, in their own words and on one line."""
-    link = f", with the link {one_line(row['suggestion'])}" if row.get("suggestion") else ""
-    return f"“{one_line(row['comment'])}”{link}"
-
-
-def _request_line(row):
-    kind = ", another video" if row["state"] == "alternative" else ""
-    return f"{shot_name(row)}{kind}: {change_request_text(row)}"
-
-
 def _preview_of(state, row):
     """The `preview` command of one shot, with its range; a photo has none."""
     step = ("preview-image" if row.get("image") else "preview") + ("-reference" if row.get("fetch_only") else "")
@@ -396,27 +388,21 @@ def _change_request_command(state, row):
 
 
 def _change_request_action(state, requests, waiting):
-    """Step of the shots that the person sent back: the work is of the agent, and it comes before any new question."""
-    first, listed = requests[0], requests[:MAX_BLOCKED_LISTED]
-    rest = len(requests) - len(listed)
-    if len(requests) == 1:
-        asked = f"You asked for a change in the shot {_request_line(first)}. I will do it and show you the result."
+    """Step of the shots that the person sent back: the work is of the agent, and it comes before any new question.
+
+    It is a question only when no request can go on: the file of each shot is gone, or has another content."""
+    ready = [row for row in requests if not row.get("stopped")]
+    if ready:
+        why, asked = request_texts(ready, len(requests) - len(ready), MAX_BLOCKED_LISTED)
     else:
-        asked = "\n".join(
-            [
-                f"You asked for changes in {len(requests)} shots:",
-                *(f"- {_request_line(row)}" for row in listed),
-                *([f"- (+{rest} more, in `change_requests` of `status`)"] if rest else []),
-                "I will do them and show you the result.",
-            ]
-        )
+        why, asked = stopped_request_texts(requests, MAX_BLOCKED_LISTED)
     return _action(
         "change-request",
-        f"The person asked for a change in {len(requests)} shot(s), and that comes before any new question to them. "
-        f"For {first['id']}, {change_request_text(first)}: {request_how(first)}.",
+        why,
         asked + (f" {waiting} more shot(s) still wait for your decision." if waiting else ""),
         state,
-        command=_change_request_command(state, first),
+        blocking_human=not ready,
+        command=_change_request_command(state, ready[0]) if ready else None,
     )
 
 
@@ -454,7 +440,7 @@ def _approve_action(state, pending=0):
 def _approved_work(state, counts):
     """Does an approved shot still miss something on its way to `entrega/` (permit, fetch, verify, deliver)?"""
     return any(_lacking(state, counts).values()) or any(
-        state.get(key) for key in ("undelivered", "outdated", "broken_clip", "stopped")
+        state.get(key) for key in ("undelivered", "outdated", "left_behind", "broken_clip", "stopped", "lost_copy")
     )
 
 
@@ -784,8 +770,20 @@ def _ladder_before_candidates(state, counts, brief, conflicts):
     return None
 
 
+def _named_preview_action(shot, texts, state):
+    """`preview` of a shot that is not the one of the usual turn, with its own range and its own `texts`."""
+    step = "preview-image" if shot["image"] else "preview"
+    command = command_for(step, state["project"], shot["id"], span=(shot["start_s"], shot["end_s"]))
+    why, for_human = texts(shot)
+    return _action("preview", why, for_human, state, command=command)
+
+
 def _check_action(state):
-    """Step for the collected clips: `verify`, or `fetch` for one that is missing or that `verify` found changed."""
+    """Step for the collected clips: `verify`, or `fetch` for one that is missing, changed or not the approved one.
+
+    First, the shots whose downloaded file is gone: `fetch` needs it."""
+    if state.get("lost_copy"):
+        return _named_preview_action(state["lost_copy"], copy_texts, state)
     broken = state.get("broken_clip")
     if not broken:
         return _action(
@@ -795,26 +793,15 @@ def _check_action(state):
             state,
         )
     # `verify` has already said it, or would say it, and has nothing else to offer: `fetch` brings the clip back.
-    name, changed = broken["file"], broken["state"] == "changed"
+    why, for_human = (text.format(name=broken["file"]) for text in BROKEN_CLIP_TEXTS[broken["state"]])
     return _action(
         "fetch",
-        (
-            f"The collected clip `{name}` changed after it was collected: `fetch` collects it again and keeps the "
-            "changed file next to it, under another name."
-            if changed
-            else f"The collected clip `{name}` is missing from the project: `fetch` brings it back."
-        ),
-        (
-            f"The clip `{name}` changed after I collected it: it may be your edit. Shall I bring the collected clip "
-            "back? Your file stays next to it, under another name."
-            if changed
-            else f"The clip `{name}` is no longer in the project. I will bring it back now. If you have the file "
-            "somewhere else and prefer it, put it back in its place first."
-        ),
+        why,
+        for_human,
         state,
         command=command_for("fetch", state["project"], broken["id"]),
         # A changed file may be the person's work: the choice is theirs.
-        blocking_human=changed,
+        blocking_human=broken["state"] == "changed",
     )
 
 
@@ -846,16 +833,35 @@ def _approved_chain_action(state, counts):
             "Everything is decided and permitted. I will collect the final cuts now.",
             state,
         )
-    if state.get("broken_clip") or lacking["verify"]:
+    if state.get("lost_copy") or state.get("broken_clip") or lacking["verify"]:
         return _check_action(state)
-    if state.get("undelivered") or state.get("outdated"):
-        why, for_human = deliver_texts(state.get("undelivered"), state.get("outdated"))
-        return _action("deliver", why, for_human, state)
-    if state.get("stopped"):
-        # Only after what can go on: nothing here is ready to run, the shot waits for an answer.
-        why, for_human = stopped_texts(list(state["stopped"]), MAX_BLOCKED_LISTED)
-        return _action("approved-stopped", why, for_human, state, blocking_human=True)
-    return None
+    stopped = state.get("delivery_stopped")
+    ready = state.get("undelivered") or state.get("outdated") or (state.get("left_behind") and not stopped)
+    # Only after what can go on: nothing here is ready to run, the shot waits for an answer.
+    if state.get("stopped") and not ready:
+        return _stopped_action(state)
+    if not ready and not state.get("left_behind"):
+        return None
+    why, for_human = deliver_texts(state.get("undelivered"), state.get("outdated"), stopped)
+    return _action("deliver", why, for_human, state, blocking_human=bool(stopped))
+
+
+def _drafts_action(state, pending):
+    """What comes next for the shots that nobody has seen: a preview, a question about their files, or None."""
+    if pending:
+        return _pending_preview_action(state)
+    if not state.get("stopped_drafts"):
+        return None
+    why, for_human = stopped_texts(list(state["stopped_drafts"]), MAX_BLOCKED_LISTED, drafts=True)
+    return _action("draft-stopped", why, for_human, state, blocking_human=True)
+
+
+def _stopped_action(state):
+    """The question about the approved shots that stopped, after the person has seen the new version of a file."""
+    if state.get("newer_version"):
+        return _named_preview_action(state["newer_version"], newer_texts, state)
+    why, for_human = stopped_texts(list(state["stopped"]), MAX_BLOCKED_LISTED)
+    return _action("approved-stopped", why, for_human, state, blocking_human=True)
 
 
 def _preview_command(step, state):
@@ -937,15 +943,13 @@ def _ladder_after_candidates(state, counts):
         # The human state comes before the agent's draft: with the delivery ready and
         # checked, telling the person to inspect a discarded candidate would say that their
         # video is not finished when it is. A beat with no shot is not finished: the person has not seen what it has.
-        return _pending_preview_action(state) if state.get("unseen_beats") else _done_action(state, counts)
+        return _drafts_action(state, state.get("unseen_beats")) or _done_action(state, counts)
     # An approved shot goes on to permit/fetch/verify/deliver before any new
     # preview: what was left without a frame is the agent's draft (see `flow_complete`), and
     # asking for its preview left the approved shot stuck halfway.
-    action = _approved_chain_action(state, counts)
+    action = _approved_chain_action(state, counts) or _drafts_action(state, _pending_preview(state, counts) > 0)
     if action is not None:
         return action
-    if _pending_preview(state, counts) > 0:
-        return _pending_preview_action(state)
     if counts["approved"]:
         return _done_action(state, counts)
     # A state with the shots of each step has already answered: with a decision pending, it never gets here. An old
@@ -957,10 +961,9 @@ def _ladder_after_candidates(state, counts):
 def next_action(state):
     """The only step that makes sense now, with the sentence to pass on without paraphrasing.
 
-    `state` = {project, counts, lacking, candidates, stopped, format_pending, brief, review_page, board_url,
-    rights_mode, rules_error, duration_unknown, inspect_candidate, preview_range}, as `status` reads it
-    (`status_report._flow_state`). `board_url` only
-    comes filled in when the Storyboard server is up. `brief` is None
+    `state` is what `status_report._flow_state` reads from the project, which names every key. `project` and `counts`
+    are always there; a state without one of the others (made by hand, or for another command) goes by the totals.
+    `board_url` only comes filled in when the Storyboard server is up. `brief` is None
     when the file does not even exist, `{"error": "..."}` when it exists but does not pass
     validation, and {beats, covered, missing[{id, search}], conflicts[], template[]} when
     it is valid.

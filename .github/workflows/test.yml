@@ -17,7 +17,8 @@ jobs:
   test:
     name: test (${{ matrix.os }}, ${{ matrix.python-version }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 90
+    # The suite alone takes from 70 to 110 minutes on Windows, depending on the machine that the job gets.
+    timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:
@@ -185,7 +186,7 @@ jobs:
     # The real wheel: builds it from a clean checkout to a folder outside the root, installs it in a new
     # venv and runs the smoke test and the whole suite against the installed package (GB_TEST_CLI=wheel).
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 90
+    timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:

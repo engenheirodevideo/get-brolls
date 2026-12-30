@@ -63,7 +63,6 @@ from .status_report import (  # noqa: F401 -- reexported: importers and tests ke
     _uninspected,
     brief_state,
     deliver_report,
-    record_empty_searches,
     status_journal,
     status_references,
     status_report,
@@ -563,6 +562,6 @@ def execute(args):
     # manifest, not even indirectly.
     if cmd not in READ_ONLY_CONSULTS and not dry_run:
         sync_formats(ledger, rules, confirm=getattr(args, "confirm_format_change", False))
-    if cmd in unfinished.COMMANDS:
+    if cmd in unfinished.COMMANDS and not dry_run:
         unfinished.sweep(ledger.root)
     return _execute_project_command(cmd, args, config, rules, ledger)

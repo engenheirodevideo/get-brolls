@@ -18,7 +18,7 @@ Do not open a public issue about a vulnerability, and leave secrets and client d
 
 ## Check where a package came from
 
-The workflow [`release.yml`](../.github/workflows/release.yml) builds and publishes the packages, from a tag on `main`. It uses trusted publishing, so no PyPI or npm token is stored in the repository. PyPI records which workflow published each file, and npm has the same record since 2.6.6. The npm versions 2.6.4 and 2.6.5 were published by hand and have no record.
+The workflow [`release.yml`](../.github/workflows/release.yml) builds and publishes the packages, from a tag on `main`. It uses trusted publishing, so no PyPI or npm token is stored in the repository. The jobs that run the tests or install tools can only read: they cannot change a release, sign or publish. PyPI records which workflow published each file, and npm has the same record since 2.6.6. The npm versions 2.6.4 and 2.6.5 were published by hand and have no record.
 
 Replace `VERSION` with the number (these commands need `curl` and `jq`):
 
@@ -132,7 +132,7 @@ code does. Only enable plugins whose code you have read and that you trust.
 
 Plugin routes bring the file, but the core decides the rest: the route writes only to the
 work folder that the core creates in `.getbrolls-sources/` (and deletes at the end, or in
-the next `preview`, `inspect` or `fetch` if the run was killed), and the
+the next `preview`, `inspect`, `fetch` or `deliver` if the run was killed), and the
 file it returns is refused if it is outside that folder, is a symbolic link, is empty, is
 larger than 512 MB or cannot be read by `ffprobe`. A route that consumes a license or quota
 (`stage="fetch"`) never runs in `inspect`, `preview` or a sweep: only in

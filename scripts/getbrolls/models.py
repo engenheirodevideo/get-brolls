@@ -5,6 +5,7 @@
 import hashlib
 import json
 import math
+import re
 from datetime import UTC, datetime
 
 from . import vocab
@@ -115,6 +116,20 @@ def id_stem(candidate_id):
     return hashlib.sha256(candidate_id.encode()).hexdigest()[:16]
 
 
+# What a URL, a Markdown link or a file system of any computer reads as something other than a part of a name.
+_UNSAFE_IN_NAME = r'\\%?#;:*<>"|/\x00-\x1f\x7f-\x9f\u2028\u2029\ud800-\udfff'
+_MEDIA_PATH = re.compile(rf"(?:previews|clips)(?:/(?![. ])[^{_UNSAFE_IN_NAME}]+(?<! ))+")
+MEDIA_NAME_RULE = (
+    "A name cannot start with a dot or a space, end with a space, or have a line break or any of these characters: "
+    '\\ % ? # ; : * < > " |'
+)
+
+
+def is_media_path(value):
+    """Can the Storyboard show the file at `value`: named files inside `previews/` or `clips/`, and nothing else?"""
+    return isinstance(value, str) and _MEDIA_PATH.fullmatch(value) is not None
+
+
 def undecided(c):
     """Nobody approved, rejected or commented on this item: what the approval signs may still change."""
     return c["approval"].get("status") == "pending" and not c.get("review")
@@ -122,8 +137,16 @@ def undecided(c):
 
 def empty_output():
     """Shape shared by every path that stops a manifest item pointing at a clip:
-    `invalidate_approval` and `rejected_output` here."""
+    `forget_clip` and `rejected_output` here."""
     return {"path": None, "sha256": None, "verified": False}
+
+
+def forget_clip(c):
+    """Take the clip of `c` out of the record, with the size and the length that `fetch` measured in it.
+
+    The file stays on disk. A rejection keeps both (`rejected_output`): the same clip may come back."""
+    c["output"] = empty_output()
+    c.pop("output_media", None)
 
 
 def cut_source(c):
@@ -158,7 +181,7 @@ def invalidate_approval(c, bump_revision=False):
     c.pop("review", None)
     # `rejection` exists if and only if the approval was rejected: going back to pending undoes it.
     c.pop("rejection", None)
-    c["output"] = empty_output()
+    forget_clip(c)
     c["state"] = "awaiting_approval"
     if bump_revision:
         c["segment"]["revision"] += 1
@@ -277,3 +300,19 @@ def require_fetch(c):
         )
     if c["acquisition"]["status"] != "available":
         raise ValueError("This source is view only; provide an authorized local original.")
+
+
+def commons_title(page):
+    """The title for people of a Commons page: the name of its file, without `File:` and without the extension."""
+    name = page.removeprefix("File:")
+    stem, _dot, extension = name.rpartition(".")
+    if name == page or not stem.strip() or not extension.isalnum():
+        return name.strip() or page
+    return stem.strip()
+
+
+def shown_title(item):
+    """The title of `item` for people. Up to version 2.6.6, a Commons file was recorded with the name of its page,
+    and the approval signs that title: it stays in the project, and only what is shown changes."""
+    title = item.get("title")
+    return commons_title(title) if item.get("provider") == "commons" and isinstance(title, str) else title

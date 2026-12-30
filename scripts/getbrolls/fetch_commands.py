@@ -5,8 +5,8 @@ import logging
 import time
 from pathlib import Path
 
-from . import _paths, delivery_sweep, effects, labels, layout, logs
-from .acquisition import candidate_arg
+from . import _paths, delivery_plan, delivery_record, delivery_sweep, effects, labels, layout, logs
+from .acquisition import candidate_arg, record_photo_size
 from .errors import PrerequisiteError
 from .file_type import refuse_photo_as_video
 from .ledger import digest
@@ -39,15 +39,26 @@ def _sha256_prefix(value):
     return value[:12] if isinstance(value, str) and value else None
 
 
-def _fetch_local_source(c):
-    """Confirm that the imported local original still matches the recorded hash."""
-    if original_digest(c) != c["local_sha256"]:
+def _refuse_changed_original(c, sha256):
+    """Refuse when `sha256` is not the one of the local original that the person approved."""
+    if sha256 != c["local_sha256"] and c["provider"] != "local":
+        raise ValueError(
+            f"The working copy `{Path(c['local_path']).name}` of {c['id']} changed after it was downloaded. Move that "
+            f"file out of `.getbrolls-sources/`, run `preview --candidate {candidate_arg(c)}` with the same options as "
+            "before to download it again, and then run `fetch` again."
+        )
+    if sha256 != c["local_sha256"]:
         raise ValueError(
             "The local original changed. If the new version is the one to use, record it with `resolve --file`, "
             "generate its preview, approve it, and then run "
             f"`reject --candidate {candidate_arg(c)}` for the old one. If not, put the file that was approved back in "
             "its place and run `fetch` again."
         )
+
+
+def _fetch_local_source(c):
+    """Confirm that the imported local original still matches the recorded hash."""
+    _refuse_changed_original(c, original_digest(c))
     return c["local_path"]
 
 
@@ -57,12 +68,15 @@ def _changed_clips(ledger, c):
     `verify` found them changed, or a rejection took the clip out of the record and they are not it
     (`_rejected_clip_back`). While the record still says `verified` (only `verify` reports a change, but anybody sees
     a link), and when a copy has the recorded sha256 (the person put the file back), the clip is there and `fetch`
-    refuses as always: only a link to a file that is gone moves aside then, because the clip is missing.
+    refuses as always: only a link to a file that is gone moves aside then, because the clip is missing. A photo that
+    is not the approved one is never the clip, whatever the record says.
     """
     output, project = c["output"], ledger.root.parent
     if not output["path"]:
         return [path for _, path in _clips_of_the_range(project, c)]
     found = layout.clip_copies(project, output["path"], broken_links=True)
+    if delivery_plan.of_another_file(c):
+        return found
     if layout.clip_state(project, output, compare=not output["verified"]) != "changed":
         return [path for path in found if not _paths.strict_exists(path)]
     return found
@@ -75,22 +89,37 @@ def _clips_of_the_range(project, c):
     return [(rel, path) for rel in names for path in layout.clip_copies(project, rel, broken_links=True)]
 
 
-def _rejected_clip_back(ledger, c):
-    """Put back in the record the clip that a rejection took out of it; say whether it is there again.
+def _clip_of_a_rejection(ledger, c):
+    """The logical path of the clip that a rejection took out of the record and that is still there, or None.
 
-    The person approved the same range again, so neither the source nor its license is used again. Only a file with
-    the recorded sha256 counts, cut from the file that the person approved now (a source may give another video under
-    the same address): any other one with that name is moved aside when the new clip is ready.
+    Only a file with the recorded sha256 counts, cut from the file that the person approved now (a source may give
+    another video under the same address): any other one with that name is moved aside when the new clip is ready.
     """
     sha256 = c["output"]["sha256"]
     if c["output"]["path"] or not sha256 or c["output"].get("cut_from") != cut_source(c):
+        return None
+    if delivery_plan.of_another_file(c):
+        return None
+    found = _clips_of_the_range(ledger.root.parent, c)
+    return next((rel for rel, path in found if _paths.strict_is_file(path) and digest(path) == sha256), None)
+
+
+def _rejected_clip_back(ledger, c):
+    """Put back in the record the clip that a rejection took out of it; say whether it is there again.
+
+    The person approved the same range again, so neither the source nor its license is used again.
+    """
+    rel = _clip_of_a_rejection(ledger, c)
+    if rel is None:
         return False
-    for rel, path in _clips_of_the_range(ledger.root.parent, c):
-        if _paths.strict_is_file(path) and digest(path) == sha256:
-            c["output"] = {"path": rel, "sha256": sha256, "verified": True}
-            c["state"] = "verified"
-            return True
-    return False
+    c["output"] = {"path": rel, "sha256": c["output"]["sha256"], "verified": True}
+    c["state"] = "verified"
+    return True
+
+
+def reads_the_source(ledger, c):
+    """Would `fetch` need the file that this shot comes from? Not while its clip, or a copy in `entrega/`, is there."""
+    return _clip_of_a_rejection(ledger, c) is None and _delivered_copy(ledger, c, _changed_clips(ledger, c)) is None
 
 
 def _set_aside(project, path):
@@ -98,9 +127,9 @@ def _set_aside(project, path):
     kept = effects.move_aside(path)
     record_warning(
         "CLIP_KEPT_ASIDE",
-        f"`{layout.clip_label(project, path)}` is not the clip that was collected (it may be your edit), so it was "
-        f"not overwritten: it is now `{layout.clip_label(project, kept)}`, and the clip was collected again under "
-        "its own name.",
+        f"`{layout.clip_label(project, path)}` is not the clip of this shot (it may be your edit, or another "
+        f"file that the source gave), so it was not overwritten: it is now `{layout.clip_label(project, kept)}`, and "
+        "the clip was collected again under its own name.",
     )
 
 
@@ -113,7 +142,7 @@ def _taken(ledger, rel, changed):
 
 def _delivered_copy(ledger, c, changed):
     """The file of `entrega/` that still has the bytes recorded for this clip, when the clip is missing or `changed`."""
-    if not c["output"]["path"]:
+    if not c["output"]["path"] or delivery_plan.of_another_file(c):
         return None
     if not changed and layout.clip_state(ledger.root.parent, c["output"], compare=False) != "missing":
         return None
@@ -289,7 +318,17 @@ def _fetch_image_output(ledger, c, source):
     finally:
         if temp:
             effects.unlink(temp, missing_ok=True)
-    c["output"] = {"path": rel, "sha256": digest(staged), "verified": True}
+    sha256 = digest(staged)
+    if c.get("local_path"):
+        # The copy, and not only its source: the file can change after `_fetch_local_source` read it.
+        try:
+            _refuse_changed_original(c, sha256)
+        except ValueError:
+            effects.unlink(staged, missing_ok=True)
+            raise
+    else:
+        record_photo_size(c, staged)
+    c["output"] = {"path": rel, "sha256": sha256, "verified": True}
     c["state"] = "verified"
     return staged, dest
 
@@ -332,7 +371,7 @@ def _publish_clip(ledger, c, staged, changed=()):
     exist. If it stops before the journal, the manifest does not know the cut and the provisional file goes away.
     """
     if c.get("delivery"):
-        c["delivery"]["method"] = None
+        delivery_record.collected_again(ledger.root.parent / delivery_sweep.DELIVERY_DIR, c)
     try:
         for path in changed:
             _set_aside(ledger.root.parent, path)

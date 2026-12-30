@@ -3,11 +3,11 @@ name: get-brolls
 description: 'The video engineer''s B-roll tool for AI video editing: finds, previews and delivers B-roll with human review, recorded origin and conditions of use. Use when someone asks for B-roll, supporting footage or images, cutaways, inserts, stock video, screen grabs, "a clip of X talking about Y", a screenshot of a website or a news story, or footage to illustrate a video, Reel or lesson, from YouTube, Instagram, TikTok, Wikimedia Commons, NASA or stock libraries (Pexels, Pixabay). Also writes and organizes Reels scripts (`ROTEIRO.md`) with human review and exports the project to editors through plugins. Does not render or edit the finished video. Em português: vídeos de apoio, imagens de apoio, "um corte do X falando Y", um print da tela de um site ou de uma notícia, material para ilustrar um vídeo; também escreve e organiza roteiros de reels e exporta o projeto para editores. Não renderiza nem edita o vídeo final. Also: 台本のBロール, 대본 B롤, 脚本视频素材, B-roll para guion.'
 license: AGPL-3.0-only
 metadata:
-  version: "2.6.6"
+  version: "2.6.7"
   type: "skill"
   status: "current"
   created: "2026-09-15"
-  updated: "2026-12-27"
+  updated: "2026-12-28"
   tags: "b-roll, ai-video-editing, ai-agents, storyboard, footage, cutaways, youtube, instagram, tiktok"
 ---
 

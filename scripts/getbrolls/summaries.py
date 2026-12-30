@@ -46,7 +46,7 @@ def _import_review_line(result):
 
     A shot left pending is not a decision, and neither is a comment written on a shot that was already decided.
     """
-    from .guidance import change_request_text
+    from .guidance_shots import change_request_text
 
     applied = result.get("applied") or []
     back = [row["id"] for row in applied if row["decision"] and row["state"] == "pending"]
@@ -291,8 +291,13 @@ def summary_next(do, state):
         return PENDING_DECISION_NEXT if counts["pending"] else APPROVE_NEXT
     if step == "done":
         return FLOW_COMPLETE_NEXT + leftover_aside(leftovers(state, counts))
-    if step == "fetch" and state.get("broken_clip") and not _lacking(state, _counts(state))["fetch"]:
-        return do.get("why")  # a clip that was already collected: the generic text speaks of a first collection
+    # Three steps whose generic text would be wrong: a clip that was already collected (the text speaks of a first
+    # collection), a file that has to be downloaded again (it speaks of a shot that nobody saw), and a `deliver`
+    # that would fail again (what is in the way comes first).
+    again = step == "fetch" and state.get("broken_clip") and not _lacking(state, _counts(state))["fetch"]
+    again = again or (step == "preview" and state.get("lost_copy"))
+    if again or (step == "deliver" and state.get("delivery_stopped")):
+        return do.get("why")
     by_step = {
         "search": NOTHING_LEFT_NEXT if counts.get("candidates") else SEARCH_NEXT,
         "inspect": INSPECT_NEXT,
@@ -349,8 +354,9 @@ STAGE_TESTS = {
     "approved": approval_in_force,
     "rejected": lambda c: _stage_status(c, "approval") == "rejected",
     "permitted": lambda c: _stage_status(c, "rights") == "permitted",
-    "delivered": lambda c: bool((c.get("output") or {}).get("path")),
-    "verified": lambda c: bool((c.get("output") or {}).get("verified")),
+    # `deliver` leaves out the clip of a shot that no approval covers as it is now: here it does not count either.
+    "delivered": lambda c: approval_in_force(c) and bool((c.get("output") or {}).get("path")),
+    "verified": lambda c: approval_in_force(c) and bool((c.get("output") or {}).get("verified")),
 }
 
 

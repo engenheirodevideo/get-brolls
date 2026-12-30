@@ -3,19 +3,24 @@
 # pylint: disable=missing-function-docstring
 # Legacy: occurrences that already existed (body identical to the code before 2.6.0).
 
+import errno
 import hashlib
 import json
 
+from ._paths import strict_is_file
 from .file_type import refuse_photo_as_video
 from .ledger import digest
 from .media import image_preview, review_preview
-from .models import id_stem
+from .models import id_stem, shown_title
 
 
 def original_digest(c):
     """The hash of the working file of `c`; when the file is gone, the error says how to bring it back."""
     src = c["local_path"]
     try:
+        # A FIFO would make the read wait for ever, and a folder has no bytes: the file is not there.
+        if not strict_is_file(src):
+            raise FileNotFoundError(errno.ENOENT, "not a file", src)
         return digest(src)
     except FileNotFoundError as exc:
         fix = (
@@ -83,7 +88,7 @@ def prepare_preview(ledger, c, start, end, config):
             config,
             # Labels and cell times in source time, not in the time of the working file.
             label={
-                "title": c.get("title"),
+                "title": shown_title(c),
                 "id": c["id"],
                 "offset": c["segment"]["start_s"] - start,
                 "duration": c["media"].get("duration_s"),

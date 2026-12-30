@@ -50,6 +50,45 @@ class WarningsOfTheResultTests(unittest.TestCase):
         )
         self.assertEqual([long], self.result([long["message"]], long.values()))
 
+    def test_a_warning_recorded_twice_comes_once_in_the_result_in_the_error_and_in_the_log(self):
+        def execute(args):
+            for _ in range(2):
+                runtime.record_warning("YTDLP_WARNING", "slow")
+            runtime.record_warning("YTDLP_WARNING", "slower")
+            if args.command == "fetch":
+                raise ValueError("no clip")
+            return {}
+
+        expected = [{"code": "YTDLP_WARNING", "message": text} for text in ("slow", "slower")]
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "brolls").mkdir()
+            self.assertEqual(expected, audited(argparse.Namespace(command="preview", project=tmp), execute)["warnings"])
+            with self.assertRaises(runtime.OperationError) as caught:
+                audited(argparse.Namespace(command="fetch", project=tmp), execute)
+            self.assertEqual(expected, caught.exception.payload["warnings"])
+            lines = (Path(tmp) / "brolls" / "diagnostics.jsonl").read_text(encoding="utf-8").splitlines()
+            self.assertEqual([2, 2], [len(json.loads(line)["warnings"]) for line in lines])
+
+    def test_the_warning_about_the_log_is_text_in_a_list_of_texts(self):
+        """`export` says all its warnings as text; the other commands give the code too."""
+
+        def execute(args):
+            if args.command == "export":
+                (runtime.ACTIVE.get() or {})["warnings_in_result"] = True
+            return {"warnings": ["the key is missing"]}
+
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.object(runtime, "_append_diagnostic_line", side_effect=OSError("disk full")),
+        ):
+            (Path(tmp) / "brolls").mkdir()
+            said = {
+                command: audited(argparse.Namespace(command=command, project=tmp), execute)["warnings"]
+                for command in ("export", "roteiro")
+            }
+        self.assertEqual(["the key is missing", "Could not write diagnostics.jsonl"], [w[:33] for w in said["export"]])
+        self.assertEqual("LOG_UNAVAILABLE", said["roteiro"][1]["code"])
+
 
 class InternalErrorClassificationTests(unittest.TestCase):
     def _args(self, project):

@@ -471,6 +471,7 @@ class SweepTests(TempProject):
             self.project / "entrega",
             expected=set(),
             dry_run=True,
+            owned={"01-opening/"},
             brolls_root=(self.project / "brolls", *layout.clip_roots(self.project)),
         )
         self.assertIn("01-opening/01-opening.mp4", removed)

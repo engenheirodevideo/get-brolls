@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "getbrolls Candidate v1",
-  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.6/schemas/candidate.schema.json",
+  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.7/schemas/candidate.schema.json",
   "additionalProperties": false,
   "type": "object",
   "required": [
@@ -155,7 +155,7 @@
       }
     },
     "delivery": {
-      "description": "Derived layer written by `deliver`. `path` is relative to the PROJECT ROOT (it starts with `entrega/`), unlike `output.path`, which is relative to `brolls/`. `method` says how the file was linked to the original; `null` when `fetch` collected the clip again after that delivery, so `deliver` has to run again.",
+      "description": "Derived layer written by `deliver`. `path` is relative to the PROJECT ROOT (it starts with `entrega/`), unlike `output.path`, which is relative to `brolls/`. `method` says how the file was linked to the original; `null` when `fetch` collected the clip again after that delivery, so `deliver` has to run again, and `last_method` keeps the earlier value.",
       "type": [
         "object",
         "null"
@@ -180,13 +180,48 @@
             null
           ]
         },
+        "last_method": {
+          "description": "The `method` of the last delivery, while `method` is `null`: it says whether a link in `entrega/` can be the one that `deliver` made. Absent after a `deliver`.",
+          "enum": [
+            "hardlink",
+            "symlink",
+            "copy",
+            "planned"
+          ]
+        },
         "sha256": {
           "description": "sha256 of the cut that `deliver` put in `entrega/` (the `output.sha256` of that moment). When it is not the current `output.sha256`, the file in `entrega/` is an earlier cut and `deliver` has to run again. Absent when the item was delivered by a version up to 2.6.5, or has no recorded sha256.",
           "type": "string"
         },
         "sheet_sha256": {
-          "description": "sha256 of the contact sheet that `deliver` put next to the media. Only a sheet in `entrega/` that still has these bytes is replaced by the new preview; any other content is the person's edit and becomes a conflict. Absent when the item has no sheet or was delivered by an earlier version.",
+          "description": "sha256 of the contact sheet that `deliver` put next to the media. Only a sheet in `entrega/` that still has these bytes is replaced by the new preview; any other content is the person's edit and becomes a conflict. Absent when the item has no sheet, or when nothing shows whether the one there has notes: it was delivered by a version up to 2.6.2, or it was a link to the preview and no record had its sha256.",
           "type": "string"
+        },
+        "stopped": {
+          "description": "`true` when the last `deliver` left the files of this item waiting for the person: a file is in the way, or a clip that is out of the plan was changed. `status` then asks for `deliver` and names the file. Absent otherwise.",
+          "type": "boolean"
+        },
+        "old_files": {
+          "description": "The media and the contact sheet of this item that are still where an earlier `deliver` put them in `entrega/` (`<beat folder>/<file>`), under a name that the plan no longer has, because a file that the person changed stopped the cleaning there. A `<beat folder>/ORIGEM.md` here stands for a folder that is empty and that the system did not let go: the next `deliver` takes it away. `sha256` is what `deliver` left under that name, and `method` how the clip was linked (`null` when the record does not know): the next `deliver` takes the file away while it is still that one. Absent when there is none. `path` and `method` of the item are `null` when these are all that is left of it.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "sha256": { "type": ["string", "null"] },
+              "method": { "enum": ["hardlink", "symlink", "copy", "planned", null] }
+            }
+          }
+        },
+        "placing": {
+          "description": "The media and the contact sheet (`<beat folder>/<file>`, with the sha256 of each) that a `deliver` was about to put in `entrega/` for this item. It is saved before the first file goes in and taken out at the end, so it is only here after a run was cut short: the next runs then know that these files are not the person's. Each one stays here while there is a file with its name in `entrega/`, also when the clip is somewhere else by then, until a run puts another file there. A contact sheet without a sha256 may have notes that nothing on record shows. `path` and `method` of the item are `null` when it was the first delivery.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": { "type": "string" },
+              "sha256": { "type": "string" }
+            }
+          }
         }
       }
     },

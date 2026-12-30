@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "getbrolls project v1",
-  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.6/schemas/project.schema.json",
+  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.7/schemas/project.schema.json",
   "description": "The project.json file at the root of a layout 1 project. Layout 0 is never written: it is the absence of this file, and the project goes on with brolls/clips/ as always. The id is the same as the project_id of brolls/manifest.json, a single identity per project. The version of the file lives in schema (getbrolls.project/<N>); readers refuse an N higher than the one they know. Checked in code, beyond this schema: id as a canonical uuid (lowercase), NaN and Infinity refused anywhere, and canvas/fps only with positive integers. Open objects: a new optional field is additive; what does not belong to the core goes in ext.",
   "type": "object",
   "required": ["schema", "id", "layout", "client", "recipe", "canvas", "fps", "created"],

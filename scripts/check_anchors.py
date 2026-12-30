@@ -30,8 +30,7 @@ GUIDE_PATH = ROOT / "docs" / "GUIDE.md"
 TARGET_FILES = [
     ROOT / "SKILL.md",
     ROOT / "skills" / "get-brolls" / "SKILL.md",
-    ROOT / "README.pt-BR.md",
-    ROOT / "README.md",
+    *sorted(ROOT.glob("README*.md")),
     *sorted((ROOT / "docs").glob("*.md")),
     *sorted((ROOT / "commands").glob("*.md")),
     *sorted((ROOT / "references").glob("*.md")),

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "getbrolls rules block v1",
-  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.6/schemas/rules_block.schema.json",
+  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.7/schemas/rules_block.schema.json",
   "description": "The ```json block of a RULES.md (the template of the installation, the global one in $GB_HOME, the one from GB_RULES_FILE and the one of the project), after the layers are merged. The person edits the file; init-rules and the project seed write it from the template. The code (scripts/getbrolls/rules.py) is the authority for the messages and also checks what this schema does not express: known sources in preferred_providers, domains in lowercase, the fields of the user_declaration mode and the pacing block. An absent version counts as 1; a number higher than the supported one is refused with the standard sentence. Open object: an unknown key is ignored (as in 2.5).",
   "type": "object",
   "properties": {

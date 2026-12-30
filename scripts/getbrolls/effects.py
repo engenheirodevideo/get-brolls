@@ -642,14 +642,33 @@ def move_new(src, dst, *, operation="fs.rename", target=None):
             src.unlink()
 
 
-def move_aside(path):
-    """Rename a file that is the person's to `<name>-changed[-N]<ext>`, in the same folder; returns the new path."""
+def aside(path):
+    """The name that `move_aside` gives to `path`: `<name>-changed[-N]<ext>`, the first free one.
+
+    Or the one that already is this very file: a run that was killed between the two steps of `move_new` left both.
+    """
     path = Path(path)
     number, kept = 1, path.with_name(f"{path.stem}-changed{path.suffix}")
-    while _paths.strict_lexists(kept):
+    while _paths.strict_lexists(kept) and not _same_name(path, kept):
         number += 1
         kept = path.with_name(f"{path.stem}-changed-{number}{path.suffix}")
-    move_new(path, kept)
+    return kept
+
+
+def _same_name(path, kept):
+    """Are the two names one file, and neither of them a link?"""
+    one, other = path.lstat(), kept.lstat()
+    return stat.S_ISREG(one.st_mode) and os.path.samestat(one, other)
+
+
+def move_aside(path):
+    """Rename a file that is the person's to the name that `aside` gives, in the same folder; returns the new path."""
+    path = Path(path)
+    kept = aside(path)
+    if _paths.strict_lexists(kept):
+        unlink(path, operation="fs.rename", target=kept)
+    else:
+        move_new(path, kept)
     return kept
 
 
@@ -785,9 +804,24 @@ def write_atomic(  # noqa: PLR0913 - one keyword per way of writing the same fil
 
 
 def copy_file(src, dst, *, metadata=False, operation="fs.copy", target=None):
-    """`shutil.copy2` (`metadata=True`) or `shutil.copyfile`; the target is `dst`."""
+    """`shutil.copy2` (`metadata=True`, `unlock_copy`) or `shutil.copyfile`; the target is `dst`."""
     with op(operation, dst if target is None else target):
-        return Path(shutil.copy2(src, dst) if metadata else shutil.copyfile(src, dst))
+        copied = Path(shutil.copy2(src, dst) if metadata else shutil.copyfile(src, dst))
+        if metadata:
+            unlock_copy(copied)
+        return copied
+
+
+def unlock_copy(path):
+    """Take the lock of the Finder off a new copy: `copy2` and `cp -c` bring it from the original.
+
+    Nobody can rename or delete a locked file, and that includes the next step of whoever made the copy.
+    """
+    locks = getattr(stat, "UF_IMMUTABLE", 0) | getattr(stat, "UF_APPEND", 0)
+    flags = getattr(Path(path).stat(), "st_flags", 0)
+    if flags & locks:
+        # `os.chflags` only exists on macOS/BSD: through `getattr` neither pyright nor pylint infers a missing member.
+        getattr(os, "chflags")(path, flags & ~locks)  # noqa: B009
 
 
 def link(src, dst, *, symbolic=False, target=None, fallback=()):

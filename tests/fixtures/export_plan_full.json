@@ -745,6 +745,8 @@
     }
   },
   "warnings": [
+    "c02: clip pexels:3 left out of the export (the candidate was rejected: it is left out of the delivery.)",
+    "c02: clip pexels:4 left out of the export (the clip in the project is missing or is no longer the file that was collected: run `fetch --candidate pexels:4` to bring it back (a changed file is kept under another name), or put the original file back in its place and run `verify`.)",
     "c02: script line without a recorded narration (record aroll/c02.mp4|mov|m4v)",
     "c02: the directive [other:glow] is not handled by the exporter exporter_example",
     "c03: B-roll without a collected clip (beat c03-a)",

@@ -149,6 +149,7 @@ def clone_or_copy(src, dest):
             done = None
         # lenient(2): post-condition of our own clone or copy into the staging folder
         if done is not None and done.returncode == 0 and dest.is_file() and not dest.is_symlink():
+            effects.unlock_copy(dest)
             return method
         effects.unlink(dest, missing_ok=True)
     effects.copy_file(src, dest, metadata=True)

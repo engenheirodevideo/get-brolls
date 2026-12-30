@@ -148,6 +148,7 @@ class StabilityTests(unittest.TestCase):
             cfg["scope"] = "broll"
             with (
                 patch("getbrolls.previewing.digest", return_value="sha"),
+                patch("getbrolls.previewing.strict_is_file", return_value=True),
                 patch(
                     "getbrolls.previewing.review_preview",
                     return_value={

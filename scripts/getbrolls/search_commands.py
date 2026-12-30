@@ -4,6 +4,7 @@ import logging
 import re
 
 from . import _paths, labels, logs
+from .empty_searches import record_empty_searches
 from .errors import PrerequisiteError
 from .fetch_commands import fill_remote_metadata
 from .file_type import UNSUPPORTED_PHOTO, file_kind, name_mismatch, sniff_suffix, unsupported_photo
@@ -12,7 +13,7 @@ from .media import check_whole, probe
 from .models import candidate
 from .redaction import one_line
 from .runtime import record_warning
-from .status_report import record_empty_searches, retired_beat_message
+from .status_report import retired_beat_message
 from .summaries import _count, provider_error_text
 
 _log = logs.get("commands")
@@ -44,7 +45,9 @@ def _search_row(c):
     shortcuts for whoever consumes the search; putting them in the stored candidate would change the
     schema of the manifest without need.
     """
-    row = dict(c)
+    from .models import shown_title
+
+    row = {**c, "title": shown_title(c)}
     channel = ((c.get("creator") or {}).get("name") or "").strip()
     if channel:
         row["channel"] = channel
@@ -504,6 +507,15 @@ def _resolve_shot_suffix(c, args):
     c["shot"] = args.shot
 
 
+def _keep_recorded_title(ledger, c):
+    """The same file, recorded with the title that an older version gave it, is not a file with other metadata."""
+    from .models import shown_title
+
+    old = next((item for item in ledger.data["items"] if item["id"] == c["id"]), None)
+    if old is not None and shown_title(old) == c.get("title"):
+        c["title"] = old["title"]
+
+
 def _execute_resolve(args, rules, ledger):
     """`resolve`: record a candidate from a public URL or a local file that is already authorized."""
     from getbrolls.rules import allowed, format_report
@@ -527,6 +539,7 @@ def _execute_resolve(args, rules, ledger):
     if not allowed(c, rules):
         raise ValueError("This source or asset type is blocked by your rules.")
     c["format"] = format_report(c, rules)
+    _keep_recorded_title(ledger, c)
     c = ledger.add(c, creator_given=bool((args.creator or "").strip()))
     ledger.save("resolve", c)
     logs.event(

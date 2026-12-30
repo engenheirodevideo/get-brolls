@@ -113,6 +113,16 @@ def record_delivery_conflicts():
         current["delivery_conflicts"] = True
 
 
+def record_skipped(rows):
+    """The command is about to fail because it skipped every item: `rows` is the `skipped` list of its result.
+
+    The error JSON carries the list whole, because the message, which says the same, has a limit. Only the response:
+    `diagnostics.jsonl` keeps the message."""
+    current = ACTIVE.get()
+    if current is not None:
+        current["skipped"] = rows
+
+
 def record_recovered():
     """Before it ran, the command finished the interrupted write of an earlier command.
 
@@ -365,6 +375,7 @@ def _classify_audited_error(event, exc, log, project=None):
 
 def _audited_error_failure(args, event, log, app_log):
     """Build the `OperationError` of a failure or an interruption, already described in `event`."""
+    _say_once(event)
     # Traceback and repr never go to the person, in any command: they stay only in the
     # event that `audited` writes to diagnostics.jsonl.
     payload = {k: v for k, v in event.items() if k not in ("traceback", "repr", "delivery_conflicts")}
@@ -444,6 +455,11 @@ def _append_diagnostic_line(log, line):
         stream.write(line + "\n")
 
 
+def _say_once(event):
+    """Leave one of each warning that a command recorded more than once, in the order they came."""
+    event["warnings"] = list({(row["code"], row["message"]): row for row in event["warnings"]}.values())
+
+
 def _with_recorded(own, recorded):
     """The list that the command returned, followed by the warnings recorded in the event; nothing comes twice."""
     said = {row["message"] for row in recorded}
@@ -454,7 +470,7 @@ def _with_recorded(own, recorded):
 def _write_audit_log(event, log, failure, result):
     """Write the JSONL line of the event; if the write fails, attach the warning where there is room."""
     try:
-        _append_diagnostic_line(log, diagnostic_line(event))
+        _append_diagnostic_line(log, diagnostic_line({k: v for k, v in event.items() if k != "skipped"}))
     except OSError:
         warning = {
             "code": "LOG_UNAVAILABLE",
@@ -463,7 +479,9 @@ def _write_audit_log(event, log, failure, result):
         if failure is not None:
             failure.payload.setdefault("warnings", []).append(warning)
         elif isinstance(result, dict):
-            result.setdefault("warnings", []).append(warning)
+            # The list of `export` is all text (see `warnings_in_result` in `audited`).
+            said = warning["message"] if event.get("warnings_in_result") else warning
+            result.setdefault("warnings", []).append(said)
         else:
             # `result` isn't a dict (e.g. None, or a non-mapping success value), so
             # the warning has nowhere to live in the response; it must not vanish.
@@ -542,6 +560,7 @@ def audited(args, execute):
             if not getattr(args, "project_not_operated", False):
                 _surface_layout_shape(args.command, project, getattr(args, "project_typed", None))
             result = execute(args)
+            _say_once(event)
             event["status"] = "success"
             # A command that already put the warnings of the event in its own list (`export`) marks the event;
             # the warnings stay in the event, and so in diagnostics.jsonl.

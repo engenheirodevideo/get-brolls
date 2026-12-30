@@ -15,7 +15,7 @@ from . import http, page_video, route_hint, stream_check
 from .config import env_is_set
 from .errors import RouteRefusal
 from .http import ProviderError, encoded_url, get_json, public_url
-from .models import candidate
+from .models import candidate, commons_title
 from .runtime import record_warning
 from .sdk import guard
 from .sdk.contracts import CORE, ProviderCapabilities
@@ -393,7 +393,7 @@ def _commons(query, limit, media="any"):
 
 def _commons_item(row, info):
     """A Commons file becomes a candidate: the same reading in the search and on its own page."""
-    item = _base("commons", row["pageid"], row["title"], info.get("descriptionurl"))
+    item = _base("commons", row["pageid"], commons_title(row["title"]), info.get("descriptionurl"))
     metadata = info.get("extmetadata", {})
 
     def field(key, metadata=metadata):

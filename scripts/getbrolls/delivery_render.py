@@ -10,8 +10,11 @@ Markdown of a plugin: nothing from outside becomes an image, a link or emphasis.
 
 import hashlib
 import re
+import stat
 from datetime import date
 
+from . import labels
+from .models import shown_title
 from .runtime import one_line
 
 # Note in ORIGEM.md when the file is an independent copy.
@@ -55,6 +58,8 @@ _OLD_TEXTS = {
     ),
 }
 _MARK = "fingerprint: "
+# Far more than any of these texts has: a longer file is another thing, and it is not read.
+_LONGEST_TEXT = 16 * 1024 * 1024
 
 
 def _fingerprint(text):
@@ -70,20 +75,65 @@ def _marked(lines):
     return text.replace("\n---\n", f"\n{_MARK}{_fingerprint(text)}\n---\n", 1)
 
 
-def untouched(path, kind):
-    """Is `path` still the text that `deliver` wrote there? A link, a folder and a file that cannot be read are not."""
+def _text_of(path):
+    """The text of the file `path`; None for a link, a folder, a pipe, a file that is no text or that nobody can read.
+
+    Such a file is not proved to be ours, and it is kept. So is one that is too long to be a text of `deliver`.
+    """
     try:
-        # lenient: link test; a file that cannot be read is not proved to be ours, and it is kept
-        if path.is_symlink():
-            return False
-        text = path.read_text(encoding="utf-8-sig")
+        info = path.lstat()
+        if not stat.S_ISREG(info.st_mode) or info.st_size > _LONGEST_TEXT:
+            return None
+        return path.read_text(encoding="utf-8-sig")
+    # lenient: a file that cannot be read, or that is no text, is not proved to be ours, and it is kept
     except (OSError, UnicodeDecodeError):
+        return None
+
+
+def untouched(path, kind):
+    """Is `path` still the text that `deliver` wrote there?"""
+    text = _text_of(path)
+    if text is None:
         return False
     head = text.partition("\n---\n")[0].split("\n")
     mark = next((line.removeprefix(_MARK) for line in head if line.startswith(_MARK)), None)
     if mark is None:
         return bool(_OLD_TEXTS[kind].fullmatch(text))
     return f"type: {kind}" in head and mark.strip() == _fingerprint(text)
+
+
+def aside_text(target, name, planned=False):
+    """The warning about a text that the person changed: it gets this other `name`, and is never overwritten."""
+    what = (
+        f"`deliver` will keep it as `{name}`, in the same folder, and write a new `{target.name}`."
+        if planned
+        else f"it was not overwritten: it is now `{name}`, in the same folder, and a new `{target.name}` was written."
+    )
+    return f"{labels.shown(target)} is not as `deliver` wrote it (it may have your notes), so {what}"
+
+
+_MEDIA = re.compile(r"^- (?:File|Arquivo): `(.*)`$", re.MULTILINE)
+
+
+def media_named(path):
+    """The file that an `ORIGEM.md` describes, also when the person changed the text; None when it says none."""
+    found = _MEDIA.search(_text_of(path) or "")
+    return found and found[1]
+
+
+# What `Left` reads back from an `ORIGEM.md`, under the labels of today and the ones of 2.4 to 2.6.5.
+_FACTS = {
+    "candidate": re.compile(r"^- (?:Candidate|Candidato): `(.*)`$", re.MULTILINE),
+    "sha256": re.compile(r"^- sha256 (?:of the collected file|do arquivo coletado): `([0-9a-f]{64})`$", re.MULTILINE),
+    "original": re.compile(r"^- (?:Canonical original|Original canônico): `(.*)`$", re.MULTILINE),
+}
+
+
+def origin_facts(path):
+    """What an `ORIGEM.md` says of its clip, also when somebody wrote in it or when an earlier version made it."""
+    text = _text_of(path) or ""
+    found = {name: label.search(text) for name, label in _FACTS.items()}
+    return {name: match[1] for name, match in found.items() if match}
 
 
 def _frontmatter(kind, created, tags):
@@ -102,12 +152,9 @@ def _frontmatter(kind, created, tags):
 
 def created_in(path):
     """Keep the `created` of a file already generated: running again does not change the history."""
-    try:
-        for line in path.read_text(encoding="utf-8").splitlines()[:8]:
-            if line.startswith("created:"):
-                return line.split(":", 1)[1].strip()
-    except (OSError, UnicodeDecodeError):
-        pass
+    for line in (_text_of(path) or "").splitlines()[:8]:
+        if line.startswith("created:"):
+            return line.split(":", 1)[1].strip()
     return None
 
 
@@ -196,6 +243,14 @@ def inert(value, plugin):
     return _AUTOLINK_WWW.sub(r"\1\\.", text)
 
 
+def code(value):
+    """`value`, such as the name of a file, as code in Markdown: on one line, and with no markup that works."""
+    text = one_line(value)
+    longest = max(map(len, re.findall("`+", text)), default=0)
+    fence = "`" * (longest + 1)
+    return f"{fence} {text} {fence}" if longest else f"`{text}`"
+
+
 def evidence_line(evidence, plugin):
     """Evidence items joined by `"; "`. In a plugin candidate, the text after the
     prefix that the core put on a plugin record (license, preset conditions) comes out
@@ -243,7 +298,7 @@ def render_origin(c, media_name, created=None, method="hardlink", canonical=None
         "",
         f"- File: `{one_line(media_name)}`",
         f"- Candidate: `{one_line(c['id'])}`",
-        f"- Title at the source: {inert(c.get('title') or 'not provided', plugin)}",
+        f"- Title at the source: {inert(shown_title(c) or 'not provided', plugin)}",
         f"- Source: {one_line(source_label(c, plugin))}",
         f"- Creator: {inert(_author(c), plugin)}",
         f"- Range used: {_segment_label(c)}",
@@ -339,13 +394,13 @@ def render_index(rows, for_human=None, created=None, conflicts=(), copies=False)
                 (
                     "These clips were not rebuilt because the file in `entrega/` differs from the "
                     "collected original: it looks like your edit, so it was not overwritten. "
-                    "Rename or delete the file and run `deliver` again:"
+                    "Rename the file, or move it out of `entrega/`, and run `deliver` again:"
                 ),
                 "",
             ]
-            lines += [f"- `{item}`" for item in edited]
+            lines += [f"- {code(item)}" for item in edited]
         if other:
             lines += [*([""] if edited else []), "These clips were left out for the reason given on each line:", ""]
-            lines += [f"- `{path}`: {note}" for path, note in other]
+            lines += [f"- {code(path)}: {note}" for path, note in other]
     lines += ["", "## Next step", "", for_human or "Nothing pending here.", ""]
     return _marked(lines)

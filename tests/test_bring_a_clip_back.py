@@ -12,9 +12,13 @@ from pathlib import Path
 # The skill's personal folder goes to a temp dir: no test touches ~/.getbrolls.
 import _isolation  # noqa: F401  (import side effect: defines GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli, run_suggested
+from _delivery_modes import SYMLINK, delivery_mode
 from _media import skip_unless_ffmpeg, synth_image, synth_video
+from _symlink import needs_symlink
 
+from getbrolls import delivery
 from getbrolls.ledger import digest
+from getbrolls.sdk import jsonschema, schemas
 
 EDIT = b"the edit of the person"
 
@@ -228,6 +232,60 @@ class BringAClipBack(unittest.TestCase):
         self.assertEqual(EDIT, clip.read_bytes())
         self.assertEqual([clip.name], [path.name for path in clip.parent.iterdir()])
 
+    def of_another_file(self):
+        """A project whose record has another photo than the approved one, as versions up to 2.6.5 could leave it.
+
+        Returns the id, the place of the photo and the bytes of the other file."""
+        cid, item = _collected(self.root, photo=True)
+        clip = self.clip(item)
+        synth_image(self.elsewhere / "other.png", "blue")
+        other = (self.elsewhere / "other.png").read_bytes()
+        _write_over(clip, other)
+        path = self.root / "brolls" / "manifest.json"
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        manifest["items"][0]["output"]["sha256"] = digest(clip)
+        path.write_text(json.dumps(manifest), encoding="utf-8")
+        return cid, clip, other
+
+    def assert_the_approved_photo_is_collected(self, clip, other):
+        self.assertEqual((self.root / "photo.png").read_bytes(), clip.read_bytes())
+        self.assertEqual(other, clip.with_name(clip.stem + "-changed.png").read_bytes())
+
+    def test_the_steps_of_status_collect_and_deliver_the_approved_photo(self):
+        cid, clip, other = self.of_another_file()
+        skipped = run_cli("deliver", project=self.root)["skipped"]
+        self.assertEqual([cid], [row["id"] for row in skipped])
+        summary = _next_step(self.root)
+        self.assertEqual("fetch", summary["do"]["step"])
+        self.assertIn(f"{clip.name}` is not the one that was approved", summary["next"])
+        self.assertIn("is not the one that you approved", summary["do"]["for_human"])
+        self.assertFalse(summary["do"]["blocking_human"], "it is not a file of the person")
+        results = self.follow_status()
+        self.assertEqual(["fetch", "deliver"], list(results))
+        self.assertIn("another file that the source gave", results["fetch"]["warnings"][0]["message"])
+        self.assert_the_approved_photo_is_collected(clip, other)
+        self.assertEqual([], run_cli("deliver", project=self.root)["skipped"])
+
+    def test_the_other_photo_does_not_come_back_after_a_rejection(self):
+        cid, clip, other = self.of_another_file()
+        run_cli("reject", "--candidate", cid, "--reason", "Let me look again.", project=self.root)
+        run_cli("approve", "--candidate", cid, "--by", "reviewer", "--statement", "Yes.", project=self.root)
+        run_cli("fetch", "--candidate", cid, project=self.root)
+        self.assert_the_approved_photo_is_collected(clip, other)
+
+    def test_a_copy_of_the_other_photo_in_the_delivery_is_not_used(self):
+        cid, clip, other = self.of_another_file()
+        path = self.root / "brolls" / "manifest.json"
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        delivered = self.root / "entrega" / "01-photo" / f"01-photo{clip.suffix}"
+        delivered.parent.mkdir(parents=True)
+        delivered.write_bytes(other)
+        relative = delivered.relative_to(self.root).as_posix()
+        manifest["items"][0]["delivery"] = {"path": relative, "method": "copy", "sha256": digest(delivered)}
+        path.write_text(json.dumps(manifest), encoding="utf-8")
+        run_cli("fetch", "--candidate", cid, project=self.root)
+        self.assert_the_approved_photo_is_collected(clip, other)
+
 
 @skip_unless_ffmpeg
 class DeliverAfterANewCollection(unittest.TestCase):
@@ -241,10 +299,43 @@ class DeliverAfterANewCollection(unittest.TestCase):
             run_cli("preview", "--candidate", cid, "--start", 1, "--end", 2, project=root)
             run_cli("approve", "--candidate", cid, "--by", "reviewer", "--statement", "Yes.", project=root)
             run_cli("fetch", "--candidate", cid, project=root)
+            waiting = _item(root)
+            self.assertIsNone(waiting["delivery"]["method"])
+            self.assertEqual(item["delivery"]["method"], waiting["delivery"]["last_method"])
+            self.assertEqual([], jsonschema.errors(waiting, schemas.load("candidate")))
             self.assertEqual("deliver", _next_step(root)["do"]["step"])
             run_cli("deliver", project=root)
+            self.assertNotIn("last_method", _item(root)["delivery"])
             self.assertEqual("done", _next_step(root)["do"]["step"])
             self.assertEqual(_item(root)["output"]["sha256"], digest(root / item["delivery"]["path"]))
+
+    @needs_symlink
+    def test_a_link_follows_the_clip_that_is_collected_again(self):
+        """Another version of FFmpeg gives other bytes to the same cut: the link of `deliver` leads to them."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            cid, item = _collected(root)
+            clip = root / "brolls" / item["output"]["path"]
+            _write_over(clip, b"the same cut, by another version of FFmpeg")
+            path = root / "brolls" / "manifest.json"
+            manifest = json.loads(path.read_text(encoding="utf-8"))
+            manifest["items"][0]["output"]["sha256"] = digest(clip)
+            path.write_text(json.dumps(manifest), encoding="utf-8")
+            with delivery_mode(SYMLINK):
+                delivery.build_delivery(root)
+            link = root / _item(root)["delivery"]["path"]
+            self.assertTrue(link.is_symlink())
+            _write_over(clip)
+            run_cli("verify", project=root, expect=1)
+            run_cli("fetch", "--candidate", cid, project=root)
+            self.assertEqual(digest(link), _item(root)["delivery"]["sha256"])
+            run_cli("preview", "--candidate", cid, "--start", 1, "--end", 2, project=root)
+            run_cli("approve", "--candidate", cid, "--by", "reviewer", "--statement", "Yes.", project=root)
+            run_cli("fetch", "--candidate", cid, project=root)
+            self.assertEqual([], jsonschema.errors(_item(root), schemas.load("candidate")))
+            run_cli("deliver", project=root)
+            self.assertEqual("done", _next_step(root)["do"]["step"])
+            self.assertEqual(_item(root)["output"]["sha256"], digest(link))
 
 
 if __name__ == "__main__":

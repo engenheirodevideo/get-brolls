@@ -50,12 +50,9 @@ function hasTerminal(proc) {
   return [proc.stdin, proc.stdout, proc.stderr].some((stream) => Boolean(stream && stream.isTTY));
 }
 
-function pathVariable(env, platform) {
-  if (platform !== 'win32') {
-    return env.PATH;
-  }
-  const key = Object.keys(env).find((name) => name.toUpperCase() === 'PATH');
-  return key === undefined ? undefined : env[key];
+/** The name of the `PATH` variable: Windows keeps the letter case that it was set with, usually `Path`. */
+function pathName(env, platform) {
+  return (platform === 'win32' && Object.keys(env).find((name) => name.toUpperCase() === 'PATH')) || 'PATH';
 }
 
 function isExecutableFile(file, platform) {
@@ -91,8 +88,9 @@ function splitWindowsPath(value) {
   return entries;
 }
 
-function inNodeModulesBin(resolved) {
-  const parts = resolved.split(/[\\/]+/);
+/** Whether the path has a `node_modules/.bin`, in any letter case: a volume that ignores it can hold either. */
+function inNodeModulesBin(value) {
+  const parts = value.toLowerCase().split(/[\\/]+/);
   return parts.some((part, index) => part === 'node_modules' && parts[index + 1] === '.bin');
 }
 
@@ -108,57 +106,80 @@ function realpathOnDisk(value) {
   }
 }
 
+/** The `node_modules/.bin` of `folder` and of every folder above it, which npm puts on the `PATH`. */
+function npmBinsUpward(folder, pathModule) {
+  const bin = pathModule.join(folder, 'node_modules', '.bin');
+  const parent = pathModule.dirname(folder);
+  return parent === folder ? [bin] : [bin, ...npmBinsUpward(parent, pathModule)];
+}
+
 /**
- * Walks `PATH` and returns the absolute path of the first `name` that is an executable file, or `null`.
+ * Walks `PATH` and returns `{ file, childEnv }`: the absolute path of the first `name` that is an executable file (or
+ * `null`), and the environment for it, with a `PATH` without the skipped entries, so that it does not find there the
+ * programs that it needs either (`uvx` looks for a Python on the `PATH`).
+ *
  * Skipped: empty, relative and current-directory entries (a file planted in the working directory is never
- * picked; Windows looks there first for a bare name), every `node_modules/.bin` entry (npm puts the project's
- * own ones first) and any executable whose real path is inside a `node_modules/.bin` or in the current
- * directory tree while its PATH entry is not. On Windows only `<name>.exe` counts.
+ * picked; Windows looks there first for a bare name), every npm folder (npm puts the project's own ones first) and
+ * every entry whose real path cannot be read, a missing one included. An npm folder is a `node_modules/.bin`, any
+ * folder below it, and the folder that it leads to when it is a link: of the current directory, of the ones above it
+ * and of the `PATH`. An executable is skipped too when its real path cannot be read, is in an npm folder, or is in the
+ * current directory tree while its PATH entry is not. On Windows only `<name>.exe` counts.
  */
-function findExecutable(name, options = {}) {
+function locate(name, options = {}) {
   const platform = options.platform || process.platform;
   const pathModule = options.pathModule || nodePath;
   const env = options.env || process.env;
   const isExecutable = options.isExecutable || ((file) => isExecutableFile(file, platform));
   const windows = platform === 'win32';
   const realpath = options.realpath || realpathOnDisk;
+  const compared = (value) => (windows ? value.toLowerCase() : value);
   const canonical = (value) => {
-    let resolved = pathModule.resolve(value);
     try {
-      resolved = realpath(resolved);
+      return compared(realpath(pathModule.resolve(value)));
     } catch {
-      // A path that does not exist keeps its lexical form.
+      return null;
     }
-    return windows ? resolved.toLowerCase() : resolved;
   };
   const inside = (child, parent) => {
     const relative = pathModule.relative(parent, child);
     // `..` is the way out only as a whole component: `..tools` is a folder of the parent.
     return relative.split(pathModule.sep, 1)[0] !== '..' && !pathModule.isAbsolute(relative);
   };
-  const here = canonical(options.cwd || process.cwd());
+  const cwd = pathModule.resolve(options.cwd || process.cwd());
+  const here = canonical(cwd) || compared(cwd);
   const file = windows ? `${name}.exe` : name;
-  const value = pathVariable(env, platform) || '';
-  const entries = windows ? splitWindowsPath(value) : value.split(pathModule.delimiter);
-  for (const entry of entries) {
-    if (entry === '' || !pathModule.isAbsolute(entry)) {
-      continue;
-    }
-    const directory = canonical(entry);
-    if (directory === here || inNodeModulesBin(windows ? entry.toLowerCase() : entry) || inNodeModulesBin(directory)) {
-      continue;
-    }
-    const candidate = pathModule.join(entry, file);
-    if (!isExecutable(candidate)) {
-      continue;
-    }
-    const target = canonical(candidate);
-    if (inNodeModulesBin(target) || (inside(target, here) && !inside(directory, here))) {
-      continue;
-    }
-    return candidate;
-  }
-  return null;
+  const variable = pathName(env, platform);
+  const value = env[variable] || '';
+  const entries = (windows ? splitWindowsPath(value) : value.split(pathModule.delimiter)).filter(
+    (entry) => entry !== '' && pathModule.isAbsolute(entry),
+  );
+  const npmBins = new Set([...npmBinsUpward(cwd, pathModule), ...entries.filter(inNodeModulesBin)].map(canonical));
+  const isNpmFolder = (folder) => inNodeModulesBin(folder) || npmBins.has(folder);
+  const isUsable = (candidate, directory) => {
+    const target = isExecutable(candidate) ? canonical(candidate) : null;
+    return (
+      target !== null &&
+      !isNpmFolder(pathModule.dirname(target)) &&
+      (inside(directory, here) || !inside(target, here))
+    );
+  };
+  const kept = entries
+    .map((entry) => ({ entry, directory: canonical(entry) }))
+    .filter(
+      ({ entry, directory }) =>
+        directory !== null && directory !== here && !inNodeModulesBin(entry) && !isNpmFolder(directory),
+    );
+  const found = kept.find(({ entry, directory }) => isUsable(pathModule.join(entry, file), directory));
+  const childPath = kept.map(({ entry }) => (windows && entry.includes(';') ? `"${entry}"` : entry));
+  return {
+    file: found ? pathModule.join(found.entry, file) : null,
+    childEnv: { ...env, [variable]: childPath.join(pathModule.delimiter) },
+  };
+}
+
+/** The absolute path of the first usable `name` of the `PATH`, or `null`: see `locate`. */
+function findExecutable(name, options) {
+  return locate(name, options).file;
 }
 
 function exitCodeFor(signal) {
@@ -170,11 +191,11 @@ function exitCodeFor(signal) {
  * `{ missing: true }` when the executable does not exist, `{ error }` for any other failure to start,
  * `{ code, signal }` once it exits. The command is never run through a shell and the arguments are untouched.
  */
-function attempt(runner, { spawnFn, proc, plan }) {
+function attempt(runner, { spawnFn, proc, plan, env }) {
   return new Promise((resolve) => {
     let child;
     try {
-      child = spawnFn(runner.command, runner.args, { stdio: 'inherit', shell: false });
+      child = spawnFn(runner.command, runner.args, { stdio: 'inherit', shell: false, env });
     } catch (error) {
       resolve(error.code === 'ENOENT' ? { missing: true } : { error });
       return;
@@ -219,11 +240,11 @@ async function main({ version, args, spawnFn = spawn, proc = process, stderr = p
   const terminal = host.terminal === undefined ? hasTerminal(proc) : host.terminal;
   const plan = signalPlan({ platform, terminal });
   for (const runner of runners(version, args)) {
-    const file = findExecutable(runner.command, host);
+    const { file, childEnv } = locate(runner.command, host);
     if (file === null) {
       continue;
     }
-    const result = await attempt({ ...runner, command: file }, { spawnFn, proc, plan });
+    const result = await attempt({ ...runner, command: file }, { spawnFn, proc, plan, env: childEnv });
     if (result.missing) {
       continue;
     }
@@ -242,4 +263,4 @@ async function main({ version, args, spawnFn = spawn, proc = process, stderr = p
   return proc.exit(NOT_FOUND);
 }
 
-module.exports = { main, runners, attempt, findExecutable, exitCodeFor, HINT, NOT_FOUND, NOT_RUNNABLE, FORWARD, WAIT, signalPlan, PYTHON };
+module.exports = { main, runners, attempt, findExecutable, locate, exitCodeFor, HINT, NOT_FOUND, NOT_RUNNABLE, FORWARD, WAIT, signalPlan, PYTHON };

@@ -9,9 +9,10 @@ from .inspect_commands import _validate_scan_flags, scan_candidate
 from .models import (
     approve,
     cut_source,
-    empty_output,
+    forget_clip,
     reject,
     set_segment,
+    shown_title,
     signature,
     withdraw_decision,
 )
@@ -223,7 +224,7 @@ def _approved_row(c):
     """The minimum record to check an approval: id, what was seen, and the range."""
     return {
         "id": c["id"],
-        "title": c.get("title"),
+        "title": shown_title(c),
         "contact_sheet": (c.get("preview") or {}).get("contact_sheet_path"),
         "segment": {
             "start_s": c["segment"]["start_s"],
@@ -423,7 +424,7 @@ def _forget_clip_of_another_file(c, cut_before):
     The clip stays on disk under its own revision; the next `fetch` cuts the new file as the next revision.
     """
     if c["output"].get("sha256") and cut_source(c) != cut_before:
-        c["output"] = empty_output()
+        forget_clip(c)
         c["segment"]["revision"] += 1
 
 

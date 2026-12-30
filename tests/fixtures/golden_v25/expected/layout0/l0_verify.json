@@ -37,7 +37,7 @@
    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   },
   "work/layout0/proj/brolls/candidates/61dd9e68d8fe00a4.json": {
-   "bytes": 2963,
+   "bytes": 2861,
    "lines": [
     "{",
     "  \"schema_version\": 1,",
@@ -161,15 +161,14 @@
     "  \"delivery\": {",
     "    \"path\": \"entrega/01-abertura-o-que-precisa-aparecer-na-tela-neste-trecho/01-abertura-o-que-precisa-aparecer-na-tela-neste-trecho.mp4\",",
     "    \"method\": \"copy\",",
-    "    \"sha256\": \"<SHA:work/layout0/proj/brolls/clips/61dd9e68d8fe00a4-r1.mp4>\",",
-    "    \"sheet_sha256\": \"<SHA:work/layout0/proj/brolls/previews/61dd9e68d8fe00a4-r1-39854a0c-sheet.jpg>\"",
+    "    \"sha256\": \"<SHA:work/layout0/proj/brolls/clips/61dd9e68d8fe00a4-r1.mp4>\"",
     "  }",
     "}"
    ],
-   "sha256": "a63327eb0d79d342f2cb96e690c04c4065017b581d8ecc59a9c7d24e0291eb34"
+   "sha256": "5045a6be6e2036ca4765a7987a94de2ed4d0647ec3cd958fa7632aaff2ad1e9a"
   },
   "work/layout0/proj/brolls/manifest.json": {
-   "bytes": 3539,
+   "bytes": 3433,
    "lines": [
     "{",
     "  \"schema_version\": 1,",
@@ -296,15 +295,14 @@
     "      \"delivery\": {",
     "        \"path\": \"entrega/01-abertura-o-que-precisa-aparecer-na-tela-neste-trecho/01-abertura-o-que-precisa-aparecer-na-tela-neste-trecho.mp4\",",
     "        \"method\": \"copy\",",
-    "        \"sha256\": \"<SHA:work/layout0/proj/brolls/clips/61dd9e68d8fe00a4-r1.mp4>\",",
-    "        \"sheet_sha256\": \"<SHA:work/layout0/proj/brolls/previews/61dd9e68d8fe00a4-r1-39854a0c-sheet.jpg>\"",
+    "        \"sha256\": \"<SHA:work/layout0/proj/brolls/clips/61dd9e68d8fe00a4-r1.mp4>\"",
     "      }",
     "    }",
     "  ],",
     "  \"project_id\": \"<UUID:3>\"",
     "}"
    ],
-   "sha256": "163b2462bd7009a210634759be04e8d1f7220e43ccef224af3602b78d56af98c"
+   "sha256": "ce192dba8f0b393140c5a06e85778616cadaaca26d9fe3e5e185e3e7ae3c9afa"
   },
   "work/layout0/proj/entrega/01-abertura-o-que-precisa-aparecer-na-tela-neste-trecho/ORIGEM.md": {
    "bytes": 1150,

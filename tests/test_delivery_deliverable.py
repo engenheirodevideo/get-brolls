@@ -46,6 +46,25 @@ class DeliverableTests(unittest.TestCase):
         self.assertIn("verify", skipped[0]["reason"])
         self.assertIn("rejected", skipped[1]["reason"])
 
+    def test_a_photo_that_is_not_the_approved_one_is_left_out(self):
+        """The photo is copied whole: when its sha256 is not the one on record for the source, it is another photo."""
+        photo, shown = {"media": {"kind": "image"}}, {"local_sha256": "1" * 64}
+        other = {**item("photo", "c01", sha256="2" * 64, verified=True), **photo, **shown}
+        delivered = [
+            {**item("same", "c01", sha256="1" * 64, verified=True), **photo, **shown},
+            # A photo from before the sha256 of the source was kept, and a video, which is a cut of its source.
+            {**item("old", "c01", sha256="2" * 64, verified=True), **photo},
+            {**item("video", "c01", sha256="2" * 64, verified=True), **shown},
+        ]
+        with mock.patch.object(delivery.logs, "event") as event:
+            collected, skipped = delivery.deliverable(self.project, [other, *delivered])
+        self.assertEqual(["same", "old", "video"], [c["id"] for c in collected])
+        self.assertEqual(["photo"], [s["id"] for s in skipped])
+        self.assertIn("is not the one that was approved", skipped[0]["reason"])
+        self.assertIn("`photo.mp4`", skipped[0]["reason"])
+        self.assertIn("`fetch --candidate photo`", skipped[0]["reason"])
+        self.assertEqual(["other_file"], [call.kwargs["reason"] for call in event.call_args_list])
+
     def test_retired_beat_is_dropped_and_listed(self):
         write_roteiro_brief(self.project, [{"id": "c01", "target": "x"}, {"id": "c02", "target": "y", "retired": True}])
         retired = []

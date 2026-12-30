@@ -1,19 +1,23 @@
 """The next step is chosen from the shots that wait for it, and its command runs as written on that shot."""
 
 import json
+import os
 import tempfile
 import unittest
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
 from _cli import run_cli, run_suggested
 from _media import skip_unless_ffmpeg, synth_video
 from _paths import suggested_argv
+from _posix import POSIX_OS
 from _symlink import needs_symlink
 from test_brief import VALID, write_brief
 
-from getbrolls import cli, fetch_commands, social, status_report
+from getbrolls import cli, delivery_state, fetch_commands, previewing, shot_source, social, status_report
 from getbrolls.candidate_commands import mark_rejected
 from getbrolls.cli import build_parser
 from getbrolls.delivery import build_delivery
@@ -352,10 +356,12 @@ class ABeatWithNoShot(ShotsCase):
 
     def finished(self, name, beat):
         c = self.beat(name, beat, "preview", "approved", "permitted", "verified")
-        file = self.root / "entrega" / "01-one" / "01-one.mp4"
+        folder = f"01-{beat}-real-footage-of-the-total-eclipse"
+        file = self.root / "entrega" / folder / f"{folder}.mp4"
         file.parent.mkdir(parents=True)
         file.write_bytes((self.root / "brolls" / c["output"]["path"]).read_bytes())
-        c["delivery"] = {"path": "entrega/01-one/01-one.mp4", "method": "copy", "sha256": c["output"]["sha256"]}
+        path = file.relative_to(self.root).as_posix()
+        c["delivery"] = {"path": path, "method": "copy", "sha256": c["output"]["sha256"]}
 
     def test_its_candidate_is_shown_before_all_is_done(self):
         self.beat("draft", "opening")
@@ -385,7 +391,9 @@ class AnOriginalThatChanged(ShotsCase):
 
     def version(self, name, *stages):
         c = self.shot(name, *stages)
-        c.update(local_path=str(self.root / "orig.mp4"), local_sha256=name * 8)
+        original = self.root / "orig.mp4"
+        original.write_text(name, encoding="utf-8")
+        c.update(local_path=str(original), local_sha256=digest(original))
         if "approved" in stages:
             approve(c, "reviewer")
         return c
@@ -399,7 +407,7 @@ class AnOriginalThatChanged(ShotsCase):
         new = self.ledger.get("local:new")
         new["output"] = dict(self.ledger.get("local:done")["output"])
         self.ledger.data["items"].remove(self.ledger.get("local:done"))
-        with patch.object(status_report, "_undelivered", return_value=[]):
+        with patch.object(delivery_state, "undelivered", return_value=[]):
             do = self.do()
             self.assertEqual(("approved-stopped", True), (do["step"], do["blocking_human"]))
             self.assertIn("changed on your computer after you approved it", do["for_human"])
@@ -413,7 +421,353 @@ class AnOriginalThatChanged(ShotsCase):
         self.assertEqual("deliver", self.do()["step"])
         clip = self.ledger.root / "clips/old-r1.mp4"
         clip.unlink()
+        self.assert_step("preview", "local:new", self.do())
+        mark_rejected(self.ledger.get("local:new"), "no")
         self.assertEqual("approved-stopped", self.do()["step"])
+
+    def test_only_the_version_that_the_file_has_now_is_offered(self):
+        """A draft of a version that is gone: its preview would be refused every time, so the person is asked."""
+        first = self.version("first", "preview", "approved", "permitted")
+        self.version("second")
+        self.assert_step("preview", "local:second", self.do())
+        self.version("third", "preview", "approved", "permitted", "verified")
+        with patch.object(delivery_state, "undelivered", return_value=[]):
+            self.assertEqual(("approved-stopped", None), (self.do()["step"], self.do()["command"]))
+            (self.root / "orig.mp4").write_text("second", encoding="utf-8")
+            self.assert_step("preview", "local:second", self.do())
+            (self.root / "orig.mp4").write_text("third", encoding="utf-8")
+            mark_rejected(first, "no")
+            self.assertEqual("done", self.do()["step"])
+
+    def test_an_older_draft_does_not_hold_the_new_version_of_its_file(self):
+        self.past_the_brief()
+        self.version("first")
+        self.assert_step("preview", "local:first", self.do())
+        self.version("second")
+        self.assert_step("preview", "local:second", self.do())
+        (self.root / "orig.mp4").write_text("first", encoding="utf-8")
+        self.assert_step("preview", "local:first", self.do())
+
+
+class TheFileThatThePreviewNeeds(ShotsCase):
+    """`preview` is the step only while it can work: it refuses a file that is gone or has another content."""
+
+    def setUp(self):
+        super().setUp()
+        self.past_the_brief()
+
+    def draft(self, name, file="mine.mp4", shot=None):
+        c, path = self.shot(name, kind="video", duration_s=9.0), self.root / file
+        path.write_text(name, encoding="utf-8")
+        c.update(local_path=str(path), local_sha256=digest(path), shot=shot)
+        return c, path
+
+    def assert_asked(self, *texts):
+        do = self.do()
+        self.assertEqual(("draft-stopped", None, True), (do["step"], do["command"], do["blocking_human"]), do)
+        for text in texts:
+            self.assertIn(text, do["for_human"])
+        self.assertNotIn("you approved", do["for_human"])
+        return do
+
+    def test_a_draft_whose_file_is_gone_is_a_question(self):
+        _c, file = self.draft("mine")
+        file.unlink()
+        self.assert_asked("I cannot show you a shot yet", "`mine.mp4` is no longer where it was", "Where is the file")
+        file.write_text("mine", encoding="utf-8")
+        self.assert_step("preview", "local:mine", self.do())
+
+    def test_a_file_with_a_content_that_nobody_recorded_is_a_question(self):
+        """Two drafts of one file: neither of them can be shown, and the command would be refused every time."""
+        _c, file = self.draft("first")
+        self.draft("second")
+        file.write_text("third", encoding="utf-8")
+        for size in (shot_source.READ_AT_MOST, 1):
+            with patch.object(shot_source, "READ_AT_MOST", size):
+                self.assert_asked("2 shots", "changed on your computer after I recorded it", "record the new version")
+        self.draft("third")
+        self.assert_step("preview", "local:third", self.do())
+
+    def test_an_older_draft_that_nobody_saw_is_not_taken_as_rejected(self):
+        """The new version is out: the first one still waits for an answer, and the project has a candidate."""
+        first, _file = self.draft("first")
+        second, _file = self.draft("second")
+        second["source_url"] = "https://blocked.example/a"
+        do = self.do(blocked_domains=["blocked.example"])
+        self.assertEqual("draft-stopped", do["step"], do)
+        mark_rejected(second, "no")
+        self.assert_asked("another version now, which is already another shot here", "put that file back")
+        mark_rejected(first, "no")
+        self.assertEqual("search", self.do()["step"])
+
+    def test_the_version_of_another_beat_does_not_stand_for_the_draft(self):
+        """One file was recorded for two beats, and it has the version of the second one, which is finished."""
+        write_brief(self.root, VALID)
+        self.draft("first", shot="opening")
+        done, _file = self.draft("second", shot="crowd-reaction")
+        finished = self.shot("done", "preview", "approved", "permitted", "verified", kind="video", duration_s=9.0)
+        finished.update({key: done[key] for key in ("local_path", "local_sha256", "shot")})
+        approve(finished, "reviewer")
+        self.ledger.data["items"].remove(done)
+        with patch.object(delivery_state, "undelivered", return_value=[]):
+            self.assert_asked("“Title of first” (beat opening)", "another version now", "tell me to take it out")
+
+    def test_the_other_drafts_go_on_first(self):
+        _c, file = self.draft("gone", "gone.mp4")
+        self.draft("mine")
+        file.unlink()
+        self.assert_step("preview", "local:mine", self.do())
+
+    def test_a_decision_goes_before_the_question(self):
+        _c, file = self.draft("gone")
+        file.unlink()
+        self.shot("ready", "preview")
+        self.assert_step("approve", "local:ready", self.do())
+
+    def test_a_download_that_changed_is_a_question_and_one_that_is_gone_is_not(self):
+        c = self.shot("far", provider="youtube", url="https://y.example/1", kind="video", duration_s=9.0)
+        c["media"]["inspected"] = True
+        copy = self.root / "far.mp4"
+        copy.write_text("far", encoding="utf-8")
+        c.update(local_path=str(copy), local_sha256=digest(copy))
+        self.assert_step("preview", "youtube:far", self.do())
+        copy.write_text("edited", encoding="utf-8")
+        self.assert_asked("the file that I had downloaded for it, `far.mp4`, was changed", "download it again")
+        copy.unlink()
+        self.assert_step("preview", "youtube:far", self.do())
+
+    def test_only_the_draft_of_a_beat_with_no_shot_is_asked_about_at_the_end(self):
+        write_brief(self.root, VALID)
+        self.shot("done", "preview", "approved", "permitted", "verified")["shot"] = "opening"
+        for name, beat in (("extra", "opening"), ("two", "crowd-reaction")):
+            _c, file = self.draft(name, f"{name}.mp4", beat)
+            file.unlink()
+        with patch.object(delivery_state, "undelivered", return_value=[]):
+            said = self.assert_asked("`two.mp4` is no longer where it was")["for_human"]
+            self.assertNotIn("extra.mp4", said)
+            mark_rejected(self.ledger.get("local:two"), "no")
+            self.assertEqual("brief-search", self.do()["step"])
+
+    def test_the_draft_that_would_be_named_is_read_whatever_its_size(self):
+        """Also the one of a beat with no shot, when the drafts of another beat come before it."""
+        write_brief(self.root, VALID)
+        self.shot("done", "preview", "approved", "permitted", "verified")["shot"] = "opening"
+        self.draft("extra", "extra.mp4", "opening")
+        _c, file = self.draft("two", "two.mp4", "crowd-reaction")
+        file.write_text("edited", encoding="utf-8")
+        with (
+            patch.object(delivery_state, "undelivered", return_value=[]),
+            patch.object(shot_source, "READ_AT_MOST", 1),
+        ):
+            self.assert_asked("`two.mp4` changed on your computer")
+
+
+class TheFileThatFetchNeeds(ShotsCase):
+    """`fetch` is the step only while it can work: a file that is gone or edited becomes a question to the person."""
+
+    def original(self, name="mine", stages=("preview", "approved", "permitted"), kind="video"):
+        c = self.shot(name, *stages, kind=kind)
+        file = self.root / f"{name}.jpg"
+        file.write_text(name, encoding="utf-8")
+        c.update(local_path=str(file), local_sha256=digest(file))
+        approve(c, "reviewer")
+        return c, file
+
+    def assert_stopped(self, *texts):
+        do = self.do()
+        self.assertEqual(("approved-stopped", None, True), (do["step"], do["command"], do["blocking_human"]), do)
+        for text in texts:
+            self.assertIn(text, do["for_human"])
+        return do
+
+    def test_a_file_that_was_moved_is_asked_for_until_it_is_back(self):
+        for kind in ("video", "image"):
+            with self.subTest(kind=kind):
+                self.setUp()
+                _c, file = self.original(kind=kind)
+                self.assert_step("fetch", "local:mine", self.do())
+                away = file.rename(self.root / "elsewhere.jpg")
+                do = self.assert_stopped("`mine.jpg` is no longer where it was", "Where is the file now?")
+                self.assertIn("`resolve --file` with the new path", do["why"])
+                self.assertIn("add --title with the old name", do["why"])
+                away.rename(file)
+                self.assert_step("fetch", "local:mine", self.do())
+
+    def test_a_file_that_was_edited_is_not_collected_as_the_approved_one(self):
+        _c, file = self.original()
+        file.write_text("edited", encoding="utf-8")
+        self.assert_stopped("`mine.jpg` changed on your computer", "Shall I record the new version")
+
+    def later(self, *items):
+        """The shots were recorded after anything touched their files, on a system whose times show it."""
+        patcher = patch.object(shot_source, "_TIMES_SHOW_A_MOVE", True)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        for c in items:
+            c["collected_at"] = (datetime.now(UTC) + timedelta(hours=1)).isoformat()
+
+    def test_a_large_file_that_was_edited_is_found_when_it_is_the_next_one(self):
+        c, file = self.original()
+        file.write_text("edited", encoding="utf-8")
+        with patch.object(shot_source, "READ_AT_MOST", 1):
+            self.assert_stopped("`mine.jpg` changed on your computer")
+            self.later(c)  # nothing touched it since: it is not read
+            with patch.object(shot_source, "_digest", side_effect=AssertionError("read again")):
+                self.assert_step("fetch", "local:mine", self.do())
+            with patch.object(shot_source, "_TIMES_SHOW_A_MOVE", False):
+                self.assert_stopped("`mine.jpg` changed on your computer")
+
+    def test_a_large_file_that_was_edited_is_found_at_each_step_that_would_name_its_shot(self):
+        """Also after a shot that RULES.md blocks, which no command names."""
+        for stages in ((), ("permitted",), ("permitted", "collected"), ("permitted", "verified")):
+            for blocked in (False, True):
+                with self.subTest(stages=stages, blocked=blocked):
+                    self.setUp()
+                    names = ("blocked", "mine") if blocked else ("mine",)
+                    for name in names:
+                        c, file = self.original(name, ("preview", "approved", *stages))
+                        if c["output"].get("path"):
+                            (self.ledger.root / c["output"]["path"]).unlink()
+                        if name == "blocked":
+                            c["source_url"] = "https://blocked.example/a"
+                            approve(c, "reviewer")
+                    file.write_text("edited", encoding="utf-8")
+                    with patch.object(shot_source, "READ_AT_MOST", 1):
+                        do = self.do(blocked_domains=["blocked.example"])
+                    self.assertEqual(("approved-stopped", None), (do["step"], do["command"]), do)
+                    self.assertIn("`mine.jpg` changed on your computer", do["for_human"])
+
+    def test_the_files_that_wait_their_turn_cost_a_limited_read(self):
+        shots = [self.original(f"n{number}") for number in range(6)]
+        with (
+            patch.object(shot_source, "READ_AT_MOST", 6),
+            patch.object(shot_source, "_digest", wraps=shot_source._digest) as read,
+        ):
+            self.assert_step("fetch", "local:n0", self.do())
+            self.assertEqual(3, read.call_count)
+            for _c, file in shots:
+                file.write_text("edited", encoding="utf-8")
+            read.reset_mock()
+            self.assert_stopped("changed on your computer")
+            self.assertEqual(6, read.call_count)
+            shots[4][1].write_text("n4", encoding="utf-8")
+            self.assert_step("fetch", "local:n4", self.do())
+        self.later(*(c for c, _file in shots))
+        with patch.object(shot_source, "_digest", wraps=shot_source._digest) as read:
+            self.assert_step("fetch", "local:n4", self.do())
+            self.assertEqual(5, read.call_count)
+
+    def test_a_file_that_is_only_in_the_cloud_is_not_downloaded_by_status(self):
+        info = SimpleNamespace(st_flags=0x40000000, st_size=1, st_mtime=0, st_ctime=0)
+        for certain in (False, True):
+            self.assertEqual((None, True), shot_source._Files()._read("absent.mp4", info, None, certain))
+
+    def test_the_new_version_is_shown_before_the_question(self):
+        _c, file = self.original()
+        file.write_text("edited", encoding="utf-8")
+        newer = self.shot("newer", kind="video")
+        newer.update(local_path=str(file), local_sha256=digest(file))
+        do = self.do()
+        self.assert_step("preview", "local:newer", do)
+        self.assertIn("then you choose which of the two stays", do["for_human"])
+        set_segment(newer, 1.0, 3.0)
+        newer["preview"]["contact_sheet_path"] = "previews/newer.jpg"
+        self.assert_step("approve", "local:newer", self.do())
+
+    SERVERS = (
+        r"\\server\folder\mine.jpg", "//server/folder/mine.jpg", r"\/server\folder\mine.jpg",
+        r"\\?\UNC\server\folder\mine.jpg", r"\\.\UNC\server\folder\mine.jpg",
+        r"\??\UNC\server\folder\mine.jpg", "/??/UNC/server/folder/mine.jpg",
+    )  # fmt: skip
+
+    def test_on_windows_only_a_path_with_a_drive_letter_is_read(self):
+        def on_disk(path):
+            return shot_source._on_this_computer(path, windows=True)
+
+        for path in ("C:\\video\\mine.jpg", "d:/video/mine.jpg"):
+            self.assertTrue(on_disk(path), path)
+        for path in (*self.SERVERS, "mine.jpg", r"\video\mine.jpg", "C:mine.jpg", r"C:\\server\mine.jpg", "GLOBALROOT"):
+            self.assertFalse(on_disk(path), path)
+
+    def test_a_path_that_is_no_common_file_never_holds_status(self):
+        """The manifest may come from somebody else: a FIFO or a folder is no file, and no server is called."""
+        c, file = self.original()
+        file.unlink()
+        for make in (*([POSIX_OS.mkfifo] if hasattr(os, "mkfifo") else []), Path.mkdir):
+            make(file)
+            self.assert_stopped("`mine.jpg` is no longer where it was")
+            with self.assertRaisesRegex(FileNotFoundError, "no longer there"):
+                previewing.original_digest(c)
+            file.rename(self.root / f"away-{make.__name__}")
+        with patch.object(shot_source, "Path", side_effect=AssertionError("status called another computer")):
+            for value in self.SERVERS:
+                c["local_path"] = value
+                self.assertEqual({}, shot_source.read_sources(self.ledger, lambda _c: "fetch").lost, value)
+        for value in (7, ["mine.jpg"], ""):
+            c["local_path"] = value
+            self.assertEqual({}, shot_source.read_sources(self.ledger, lambda _c: "fetch").lost)
+
+    def test_the_earlier_version_put_back_is_the_one_to_collect(self):
+        """The bytes on disk decide, not the last record: the person kept the version that they had approved first."""
+        _c, file = self.original()
+        first = file.read_text(encoding="utf-8")
+        newer, _file = self.original("newer")
+        newer["local_path"] = str(file)
+        approve(newer, "reviewer")
+        self.assertEqual(first, file.read_text(encoding="utf-8"))
+        self.assert_step("fetch", "local:mine", self.do())
+
+    def test_a_photo_that_is_not_the_approved_one_is_not_sent_to_fetch_without_its_original(self):
+        c, file = self.original(stages=("preview", "approved", "permitted", "verified"), kind="image")
+        self.assert_step("fetch", "local:mine", self.do())
+        file.unlink()
+        self.assert_stopped("`mine.jpg` is no longer where it was")
+        self.assertTrue(c["output"]["path"])
+
+    def test_a_missing_clip_still_comes_back_from_the_delivery(self):
+        c, file = self.original(stages=("preview", "approved", "permitted", "verified"))
+        clip = self.ledger.root / c["output"]["path"]
+        delivered = self.root / "entrega/01-one/01-one.mp4"
+        delivered.parent.mkdir(parents=True)
+        clip.rename(delivered)
+        c["delivery"] = {"path": "entrega/01-one/01-one.mp4", "method": "copy", "sha256": c["output"]["sha256"]}
+        file.unlink()
+        self.assert_step("fetch", "local:mine", self.do())
+        delivered.unlink()
+        self.assert_stopped("`mine.jpg` is no longer where it was")
+
+    def test_a_clip_that_verify_refused_is_not_checked_again_without_its_original(self):
+        c, file = self.original(stages=("preview", "approved", "permitted", "collected"))
+        (self.ledger.root / c["output"]["path"]).write_bytes(b"edited")
+        file.unlink()
+        self.assert_stopped("`mine.jpg` is no longer where it was")
+
+    def test_the_other_shots_go_on_first(self):
+        _c, file = self.original()
+        file.unlink()
+        self.shot("other", "preview", "approved", "permitted")
+        self.assert_step("fetch", "local:other", self.do())
+
+    def test_a_downloaded_file_that_is_gone_is_downloaded_again(self):
+        """A moved project has no working copy at the recorded path: `preview` brings it, and the approval holds."""
+        for kind, span in (("video", (1.0, 3.0)), ("image", (None, None))):
+            with self.subTest(kind=kind):
+                self.setUp()
+                c = self.shot("far", "preview", "approved", provider="youtube", url="https://y.example/1", kind=kind)
+                c.update(local_path=str(self.root / "gone.mp4"), local_sha256="0" * 64)
+                approve(c, "reviewer")
+                c["rights"].update(status="permitted", evidence=[EVIDENCE])
+                status = self.status()
+                do = status["summary"]["do"]
+                parsed = self.assert_step("preview", "youtube:far", do)
+                self.assertEqual(span, (parsed.start, parsed.end))
+                self.assertFalse(do["blocking_human"])
+                self.assertEqual(do["why"], status["summary"]["next"])
+                self.assertIn("I will download it again", do["for_human"])
+                self.assertNotIn("GB_PREVIEW_MAX_SECONDS", do["why"])
+                with patch.dict(os.environ, {"GB_PREVIEW_MAX_SECONDS": "1"}):
+                    why = self.do()["why"]
+                self.assertEqual(kind == "video", "run it with GB_PREVIEW_MAX_SECONDS=2" in why)
 
 
 class WhatIsInTheDelivery(ShotsCase):
@@ -422,7 +776,7 @@ class WhatIsInTheDelivery(ShotsCase):
     def delivered(self, content=None, **record):
         """An approved and checked shot whose delivery record is as an earlier version wrote it: path and method."""
         c = self.shot("one", "preview", "approved", "permitted", "verified")
-        c["delivery"] = {"path": "entrega/01-one/01-one.mp4", "method": "copy", **record}
+        c["delivery"] = {"path": "entrega/00-sem-beat/00-sem-beat.mp4", "method": "copy", **record}
         file = self.root / c["delivery"]["path"]
         file.parent.mkdir(parents=True)
         file.write_bytes((self.ledger.root / c["output"]["path"]).read_bytes() if content is None else content)
@@ -462,7 +816,7 @@ class WhatIsInTheDelivery(ShotsCase):
                 self.setUp()
                 c, _ = self.delivered()
                 c["delivery"]["path"] = path
-                self.assertEqual([c], status_report._undelivered(self.ledger))
+                self.assertEqual([c], delivery_state.undelivered(self.ledger))
 
     def test_a_clip_of_a_rejected_shot_still_in_the_folder_is_not_done(self):
         for others in (True, False):
@@ -471,8 +825,9 @@ class WhatIsInTheDelivery(ShotsCase):
                 c, file = self.delivered()
                 if others:
                     kept = self.shot("kept", "preview", "approved", "permitted", "verified")
-                    kept["delivery"] = {"path": "entrega/02-kept/02-kept.mp4", "method": "copy"}
-                    (self.root / "entrega/02-kept").mkdir()
+                    kept["shot"], place = "kept", "entrega/01-kept-title-of-kept"
+                    kept["delivery"] = {"path": f"{place}/01-kept-title-of-kept.mp4", "method": "copy"}
+                    (self.root / place).mkdir()
                     clip = self.ledger.root / kept["output"]["path"]
                     (self.root / kept["delivery"]["path"]).write_bytes(clip.read_bytes())
                     self.assertEqual("done", self.do()["step"])
@@ -487,12 +842,20 @@ class WhatIsInTheDelivery(ShotsCase):
     def test_a_clip_of_a_beat_that_left_the_script_is_not_done_either(self):
         c, _ = self.delivered()
         c["shot"] = "gone"
-        self.assertEqual(1, status_report._outdated(self.ledger, frozenset({"gone"})))
-        self.assertEqual(0, status_report._outdated(self.ledger, frozenset({"other"})))
+        for left, outdated in (("gone", 1), ("other", 0)):
+            self.assertEqual(outdated, delivery_state.read(self.ledger, frozenset({left}), None)["outdated"])
 
-    def test_the_edit_of_the_person_in_a_rejected_shot_asks_for_nothing(self):
-        c, _ = self.delivered(content=b"cut again by hand")
+    def test_the_edit_of_the_person_in_a_rejected_shot_is_named_until_it_leaves(self):
+        c, file = self.delivered(content=b"cut again by hand")
         mark_rejected(c, "no")
+        for _ in range(2):
+            do = self.do()
+            self.assertEqual(("deliver", True), (do["step"], do["blocking_human"]))
+            self.assertIn(file.name, do["for_human"])
+            with self.assertRaises(ValueError):
+                build_delivery(self.root, ledger=self.ledger)
+        file.unlink()
+        build_delivery(self.root, ledger=self.ledger)
         self.assertEqual("search", self.do()["step"])
 
     def test_the_readme_written_by_the_same_run_does_not_count_the_clip_that_left(self):

@@ -1,0 +1,28 @@
+name: Pins
+# Once a week, apart from every change: an advisory comes out without anyone touching the repository. It has no
+# push and no pull request trigger, so no merge waits for it.
+on:
+  schedule:
+    - cron: '41 5 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pins:
+    # Dependabot raises most of the pinned versions. It leaves out the pair of yt-dlp, the lint tools and the Playwright
+    # CLI, and does not see the build tools and the uv of the workflows: this job fails when one of all these has a
+    # published advisory, or when yt-dlp is too old. It only reads; the versions are raised by hand.
+    if: ${{ github.repository == 'engenheirodevideo/get-brolls' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Look for advisories on the pinned versions
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python scripts/check_pins.py

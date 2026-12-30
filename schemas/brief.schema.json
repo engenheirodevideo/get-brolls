@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "getbrolls Brief v1",
-  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.6/schemas/brief.schema.json",
+  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.7/schemas/brief.schema.json",
   "description": "For documentation: the real validation is written by hand, in scripts/getbrolls/brief.py.",
   "type": "object",
   "additionalProperties": false,

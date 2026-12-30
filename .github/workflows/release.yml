@@ -10,18 +10,14 @@ concurrency:
   group: release-${{ github.ref_name }}
   cancel-in-progress: false
 jobs:
-  release:
-    # Checks the tag and creates (or reuses) the release as a draft. Nothing becomes public here:
-    # the assets job publishes only after it checks the attached files.
+  preflight:
+    # Checks the tag and the code. This job installs tools and runs the suite, so it can only read: the jobs that write
+    # to the release, sign or publish have no code of the project in them.
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
-      contents: write
+      contents: read
       actions: read
-    outputs:
-      release_id: ${{ steps.draft.outputs.release_id }}
-      # `true` only for an exact vN.N.N tag: the pypi and npm jobs do not run (nor ask for approval) for any other.
-      stable: ${{ steps.kind.outputs.stable }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -59,6 +55,38 @@ jobs:
           VERSION="${TAG#v}"
           printf 'TAG=%s\n' "$TAG" >> "$GITHUB_ENV"
           printf 'VERSION=%s\n' "$VERSION" >> "$GITHUB_ENV"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Install FFmpeg (the contact-sheet tests need it)
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Run preflight (version, frontmatter, tracked entries, skill mirror, anchors, suite)
+        run: bash scripts/preflight.sh --version "$VERSION"
+
+  release:
+    # Creates (or reuses) the release as a draft. Nothing becomes public here: the assets job publishes only after it
+    # checks the attached files.
+    needs: preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      release_id: ${{ steps.draft.outputs.release_id }}
+      # `true` only for an exact vN.N.N tag: the pypi and npm jobs do not run (nor ask for approval) for any other.
+      stable: ${{ steps.kind.outputs.stable }}
+    steps:
+      - name: Resolve tag and version
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          case "$TAG" in
+            v*) ;;
+            *) printf 'Tag "%s" does not start with "v".\n' "$TAG" >&2; exit 1 ;;
+          esac
+          VERSION="${TAG#v}"
+          printf 'TAG=%s\n' "$TAG" >> "$GITHUB_ENV"
+          printf 'VERSION=%s\n' "$VERSION" >> "$GITHUB_ENV"
       - name: Classify the tag
         id: kind
         run: |
@@ -70,13 +98,6 @@ jobs:
             printf 'stable=false\n' >> "$GITHUB_OUTPUT"
             printf 'The tag %s is not vN.N.N: the release does not go to PyPI or npm.\n' "$TAG"
           fi
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.13'
-      - name: Install FFmpeg (the contact-sheet tests need it)
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg
-      - name: Run preflight (version, frontmatter, tracked entries, skill mirror, anchors, suite)
-        run: bash scripts/preflight.sh --version "$VERSION"
       - name: Create or reuse the draft release
         id: draft
         env:
@@ -86,7 +107,7 @@ jobs:
           # Publishing uses a lightweight tag. A swap for an annotated tag is refused too.
           SHA="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq .object.sha)"
           test "$SHA" = "$GITHUB_SHA"
-          if STATE="$(gh release view "$TAG" --json isDraft --jq .isDraft 2>"$RUNNER_TEMP/gh-view.err")"; then
+          if STATE="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>"$RUNNER_TEMP/gh-view.err")"; then
             :
           elif grep -q 'release not found' "$RUNNER_TEMP/gh-view.err"; then
             STATE=missing
@@ -104,6 +125,7 @@ jobs:
               esac
               # The guarded expansion does not fail with an empty array under `set -u` (bash 3.2).
               gh release create "$TAG" \
+                --repo "$GITHUB_REPOSITORY" \
                 --draft \
                 --title "GET B-ROLLS $VERSION" \
                 --notes "GET B-ROLLS $VERSION. After you install or update, run \`getbrolls setup\`. README: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/blob/$TAG/README.md" \
@@ -112,27 +134,23 @@ jobs:
               ;;
             *) printf 'Unexpected state of release %s: %s\n' "$TAG" "$STATE" >&2; exit 1 ;;
           esac
-          RELEASE_ID="$(gh release view "$TAG" --json databaseId --jq .databaseId)"
+          RELEASE_ID="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json databaseId --jq .databaseId)"
           [[ "$RELEASE_ID" =~ ^[1-9][0-9]*$ ]]
           printf 'release_id=%s\n' "$RELEASE_ID" >> "$GITHUB_OUTPUT"
 
-  assets:
-    # Builds sdist + wheel from a clean checkout (to a folder outside the root), tests exactly these
-    # files, attests their provenance, attaches them to the draft, checks what was attached
-    # (names and SHA-256) and only then publishes. Do not edit the release by hand during the job.
+  build:
+    # Builds sdist + wheel from a clean checkout (to a folder outside the root) and tests exactly these files. This job
+    # installs tools and runs the tests, so it cannot sign or publish: the next jobs take its files, check them against
+    # the SHA-256 values that it recorded and run nothing of the project.
     needs: release
-    env:
-      RELEASE_ID: ${{ needs.release.outputs.release_id }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
-      contents: write
-      id-token: write
-      attestations: write
+      contents: read
     outputs:
-      # The SHA-256 values of the tested and attested files: the pypi job publishes only what matches them.
-      sdist_sha256: ${{ steps.hashes.outputs.sdist_sha256 }}
-      wheel_sha256: ${{ steps.hashes.outputs.wheel_sha256 }}
+      # Recorded right after the build, before any test runs.
+      sdist_sha256: ${{ steps.built.outputs.sdist_sha256 }}
+      wheel_sha256: ${{ steps.built.outputs.wheel_sha256 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -158,6 +176,145 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - name: Install uv
         run: python -m pip install "uv==0.13.11"
+      - name: Build sdist and wheel outside the checkout
+        run: |
+          set -euo pipefail
+          python -m uv build --build-constraints packaging/build-constraints.txt --require-hashes -o "$RUNNER_TEMP/dist" .
+          test ! -e dist
+          ls -l "$RUNNER_TEMP/dist"
+      - name: Check the built files and record their SHA-256
+        id: built
+        run: |
+          set -euo pipefail
+          SDIST_NAME="getbrolls-$VERSION.tar.gz"
+          WHEEL_NAME="getbrolls-$VERSION-py3-none-any.whl"
+          # The build leaves a `.gitignore` in the output folder; apart from it, only the two files.
+          EXPECTED="$(printf '%s\n' "$SDIST_NAME" "$WHEEL_NAME" | LC_ALL=C sort | tr '\n' ' ')"
+          FOUND="$(find "$RUNNER_TEMP/dist" -mindepth 1 -maxdepth 1 ! -name .gitignore -exec basename {} \; | LC_ALL=C sort | tr '\n' ' ')"
+          if [ "$FOUND" != "$EXPECTED" ]; then
+            printf 'The build folder has: %s; expected exactly: %s\n' "$FOUND" "$EXPECTED" >&2
+            exit 1
+          fi
+          test -s "$RUNNER_TEMP/dist/$SDIST_NAME"
+          test -s "$RUNNER_TEMP/dist/$WHEEL_NAME"
+          (cd "$RUNNER_TEMP/dist" && sha256sum "$SDIST_NAME" "$WHEEL_NAME") > "$RUNNER_TEMP/dist.sha256"
+          cat "$RUNNER_TEMP/dist.sha256"
+          printf 'SDIST_NAME=%s\nWHEEL_NAME=%s\n' "$SDIST_NAME" "$WHEEL_NAME" >> "$GITHUB_ENV"
+          SDIST_SHA256="$(awk -v name="$SDIST_NAME" '$2 == name { print $1 }' "$RUNNER_TEMP/dist.sha256")"
+          WHEEL_SHA256="$(awk -v name="$WHEEL_NAME" '$2 == name { print $1 }' "$RUNNER_TEMP/dist.sha256")"
+          printf 'sdist_sha256=%s\nwheel_sha256=%s\n' "$SDIST_SHA256" "$WHEEL_SHA256" >> "$GITHUB_OUTPUT"
+      - name: Point the runtime outside the checkout
+        run: echo "GB_RUNTIME_DIR=$RUNNER_TEMP/gb-runtime" >> "$GITHUB_ENV"
+      - name: Install runtime
+        run: bash scripts/install.sh
+      - name: Wheel smoke (the built files, installed as they are)
+        env:
+          GB_REQUIRE_WHEEL_TESTS: '1'
+          GB_TEST_WHEEL_DIST: ${{ runner.temp }}/dist
+        run: python -m unittest discover -s tests -p test_wheel_install.py -v
+      - name: Confirm that the tests did not change the files
+        run: |
+          set -euo pipefail
+          EXPECTED="$(printf '%s\n' "$SDIST_NAME" "$WHEEL_NAME" | LC_ALL=C sort | tr '\n' ' ')"
+          FOUND="$(find "$RUNNER_TEMP/dist" -mindepth 1 -maxdepth 1 ! -name .gitignore -exec basename {} \; | LC_ALL=C sort | tr '\n' ' ')"
+          if [ "$FOUND" != "$EXPECTED" ]; then
+            printf 'The build folder changed after the smoke test: %s; expected: %s\n' "$FOUND" "$EXPECTED" >&2
+            exit 1
+          fi
+          (cd "$RUNNER_TEMP/dist" && sha256sum -c "$RUNNER_TEMP/dist.sha256")
+      - name: Leave the tested files for the next jobs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-dist
+          path: ${{ runner.temp }}/dist/getbrolls-*
+          if-no-files-found: error
+          # A second run of this job uploads the same name again.
+          overwrite: true
+          # The approval of an environment, and "Re-run failed jobs", can come up to 30 days later.
+          retention-days: 30
+
+  attest:
+    # Signs the provenance of the tested files, and nothing else. Nothing is attached or published without it.
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    env:
+      EXPECTED_SDIST_SHA256: ${{ needs.build.outputs.sdist_sha256 }}
+      EXPECTED_WHEEL_SHA256: ${{ needs.build.outputs.wheel_sha256 }}
+    steps:
+      - name: Take the files that the build job tested
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-dist
+          path: ${{ runner.temp }}/dist
+      - name: Check the tested files
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED_SDIST_SHA256" =~ ^[0-9a-f]{64}$ ]] || { printf 'The SHA-256 in EXPECTED_SDIST_SHA256 is not valid.\n' >&2; exit 1; }
+          [[ "$EXPECTED_WHEEL_SHA256" =~ ^[0-9a-f]{64}$ ]] || { printf 'The SHA-256 in EXPECTED_WHEEL_SHA256 is not valid.\n' >&2; exit 1; }
+          TAG="${GITHUB_REF_NAME}"
+          VERSION="${TAG#v}"
+          SDIST_NAME="getbrolls-$VERSION.tar.gz"
+          WHEEL_NAME="getbrolls-$VERSION-py3-none-any.whl"
+          EXPECTED="$(printf '%s\n' "$SDIST_NAME" "$WHEEL_NAME" | LC_ALL=C sort | tr '\n' ' ')"
+          FOUND="$(find "$RUNNER_TEMP/dist" -mindepth 1 -maxdepth 1 -exec basename {} \; | LC_ALL=C sort | tr '\n' ' ')"
+          if [ "$FOUND" != "$EXPECTED" ]; then
+            printf 'The build job left: %s; expected exactly: %s\n' "$FOUND" "$EXPECTED" >&2
+            exit 1
+          fi
+          printf '%s  %s\n%s  %s\n' "$EXPECTED_SDIST_SHA256" "$SDIST_NAME" "$EXPECTED_WHEEL_SHA256" "$WHEEL_NAME" > "$RUNNER_TEMP/dist.sha256"
+          (cd "$RUNNER_TEMP/dist" && sha256sum -c "$RUNNER_TEMP/dist.sha256")
+          printf 'TAG=%s\nSDIST_NAME=%s\nWHEEL_NAME=%s\n' "$TAG" "$SDIST_NAME" "$WHEEL_NAME" >> "$GITHUB_ENV"
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          # The two checked files, by the recorded sha256.
+          subject-checksums: ${{ runner.temp }}/dist.sha256
+
+  assets:
+    # Attaches the tested and attested files to the draft, checks what was attached (names and SHA-256) and only then
+    # publishes the release. Do not edit the release by hand during the job.
+    needs: [release, build, attest]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    outputs:
+      # The SHA-256 values of the files in the release: the pypi job publishes only what matches them.
+      sdist_sha256: ${{ steps.hashes.outputs.sdist_sha256 }}
+      wheel_sha256: ${{ steps.hashes.outputs.wheel_sha256 }}
+    env:
+      RELEASE_ID: ${{ needs.release.outputs.release_id }}
+      EXPECTED_SDIST_SHA256: ${{ needs.build.outputs.sdist_sha256 }}
+      EXPECTED_WHEEL_SHA256: ${{ needs.build.outputs.wheel_sha256 }}
+    steps:
+      - name: Take the files that the build job tested
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-dist
+          path: ${{ runner.temp }}/dist
+      - name: Check the tested files
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED_SDIST_SHA256" =~ ^[0-9a-f]{64}$ ]] || { printf 'The SHA-256 in EXPECTED_SDIST_SHA256 is not valid.\n' >&2; exit 1; }
+          [[ "$EXPECTED_WHEEL_SHA256" =~ ^[0-9a-f]{64}$ ]] || { printf 'The SHA-256 in EXPECTED_WHEEL_SHA256 is not valid.\n' >&2; exit 1; }
+          TAG="${GITHUB_REF_NAME}"
+          VERSION="${TAG#v}"
+          SDIST_NAME="getbrolls-$VERSION.tar.gz"
+          WHEEL_NAME="getbrolls-$VERSION-py3-none-any.whl"
+          EXPECTED="$(printf '%s\n' "$SDIST_NAME" "$WHEEL_NAME" | LC_ALL=C sort | tr '\n' ' ')"
+          FOUND="$(find "$RUNNER_TEMP/dist" -mindepth 1 -maxdepth 1 -exec basename {} \; | LC_ALL=C sort | tr '\n' ' ')"
+          if [ "$FOUND" != "$EXPECTED" ]; then
+            printf 'The build job left: %s; expected exactly: %s\n' "$FOUND" "$EXPECTED" >&2
+            exit 1
+          fi
+          printf '%s  %s\n%s  %s\n' "$EXPECTED_SDIST_SHA256" "$SDIST_NAME" "$EXPECTED_WHEEL_SHA256" "$WHEEL_NAME" > "$RUNNER_TEMP/dist.sha256"
+          (cd "$RUNNER_TEMP/dist" && sha256sum -c "$RUNNER_TEMP/dist.sha256")
+          printf 'TAG=%s\nSDIST_NAME=%s\nWHEEL_NAME=%s\n' "$TAG" "$SDIST_NAME" "$WHEEL_NAME" >> "$GITHUB_ENV"
       - name: Read the release state
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -193,53 +350,6 @@ jobs:
           source "$RUNNER_TEMP/release-state.sh"
           read_release
           printf 'RELEASE_STATE=%s\n' "$CURRENT_STATE" >> "$GITHUB_ENV"
-      - name: Build sdist and wheel outside the checkout
-        run: |
-          set -euo pipefail
-          python -m uv build --build-constraints packaging/build-constraints.txt --require-hashes -o "$RUNNER_TEMP/dist" .
-          test ! -e dist
-          ls -l "$RUNNER_TEMP/dist"
-      - name: Check the built files and record their SHA-256
-        run: |
-          set -euo pipefail
-          SDIST_NAME="getbrolls-$VERSION.tar.gz"
-          WHEEL_NAME="getbrolls-$VERSION-py3-none-any.whl"
-          # The build leaves a `.gitignore` in the output folder; apart from it, only the two files.
-          EXPECTED="$(printf '%s\n' "$SDIST_NAME" "$WHEEL_NAME" | LC_ALL=C sort | tr '\n' ' ')"
-          FOUND="$(find "$RUNNER_TEMP/dist" -mindepth 1 -maxdepth 1 ! -name .gitignore -exec basename {} \; | LC_ALL=C sort | tr '\n' ' ')"
-          if [ "$FOUND" != "$EXPECTED" ]; then
-            printf 'The build folder has: %s; expected exactly: %s\n' "$FOUND" "$EXPECTED" >&2
-            exit 1
-          fi
-          test -s "$RUNNER_TEMP/dist/$SDIST_NAME"
-          test -s "$RUNNER_TEMP/dist/$WHEEL_NAME"
-          (cd "$RUNNER_TEMP/dist" && sha256sum "$SDIST_NAME" "$WHEEL_NAME") > "$RUNNER_TEMP/dist.sha256"
-          cat "$RUNNER_TEMP/dist.sha256"
-          printf 'SDIST_NAME=%s\nWHEEL_NAME=%s\n' "$SDIST_NAME" "$WHEEL_NAME" >> "$GITHUB_ENV"
-      - name: Point the runtime outside the checkout
-        run: echo "GB_RUNTIME_DIR=$RUNNER_TEMP/gb-runtime" >> "$GITHUB_ENV"
-      - name: Install runtime
-        run: bash scripts/install.sh
-      - name: Wheel smoke (the built files, installed as they are)
-        env:
-          GB_REQUIRE_WHEEL_TESTS: '1'
-          GB_TEST_WHEEL_DIST: ${{ runner.temp }}/dist
-        run: python -m unittest discover -s tests -p test_wheel_install.py -v
-      - name: Confirm the tested files before attesting them
-        run: |
-          set -euo pipefail
-          EXPECTED="$(printf '%s\n' "$SDIST_NAME" "$WHEEL_NAME" | LC_ALL=C sort | tr '\n' ' ')"
-          FOUND="$(find "$RUNNER_TEMP/dist" -mindepth 1 -maxdepth 1 ! -name .gitignore -exec basename {} \; | LC_ALL=C sort | tr '\n' ' ')"
-          if [ "$FOUND" != "$EXPECTED" ]; then
-            printf 'The build folder changed after the smoke test: %s; expected: %s\n' "$FOUND" "$EXPECTED" >&2
-            exit 1
-          fi
-          (cd "$RUNNER_TEMP/dist" && sha256sum -c "$RUNNER_TEMP/dist.sha256")
-      - name: Attest build provenance
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
-        with:
-          # The two checked files, by the recorded sha256: a glob of the folder would catch the build's `.gitignore`.
-          subject-checksums: ${{ runner.temp }}/dist.sha256
       - name: Upload the files to the draft release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -273,7 +383,7 @@ jobs:
           CHECK="$(mktemp -d "$RUNNER_TEMP/release-assets.XXXXXX")"
           EXPECTED="$(printf '%s\n' "$SDIST_NAME" "$WHEEL_NAME" | LC_ALL=C sort | tr '\n' ' ')"
           FOUND=""
-          if gh release download "$TAG" --dir "$CHECK"; then
+          if gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir "$CHECK"; then
             FOUND="$(find "$CHECK" -mindepth 1 -maxdepth 1 -exec basename {} \; | LC_ALL=C sort | tr '\n' ' ')"
           fi
           if [ "$FOUND" != "$EXPECTED" ] || ! (cd "$CHECK" && test -s "$SDIST_NAME" && test -s "$WHEEL_NAME" && sha256sum -c "$RUNNER_TEMP/dist.sha256"); then
@@ -290,7 +400,7 @@ jobs:
         id: hashes
         run: |
           set -euo pipefail
-          # The values recorded before the smoke test, the same ones that the previous step checked in the release.
+          # The values that the build job recorded, the same ones that the previous step checked in the release.
           SDIST_SHA256="$(awk -v name="$SDIST_NAME" '$2 == name { print $1 }' "$RUNNER_TEMP/dist.sha256")"
           WHEEL_SHA256="$(awk -v name="$WHEEL_NAME" '$2 == name { print $1 }' "$RUNNER_TEMP/dist.sha256")"
           [[ "$SDIST_SHA256" =~ ^[0-9a-f]{64}$ ]] || { printf 'The SHA-256 in SDIST_SHA256 is not valid.\n' >&2; exit 1; }
@@ -320,7 +430,7 @@ jobs:
           fi
 
   pypi:
-    # Publishes to PyPI, through trusted publishing, the same files that the assets job tested, attested and
+    # Publishes to PyPI, through trusted publishing, the same files that the earlier jobs tested, attested and
     # attached to the release: downloads them from the release, checks the SHA-256 against what the assets job
     # recorded and sends only what the index does not have yet. Nothing is rebuilt here. Only an exact vN.N.N
     # tag publishes.
@@ -475,26 +585,25 @@ jobs:
           printf 'PyPI does not serve getbrolls %s with the tested SHA-256 values.\n' "$VERSION" >&2
           exit 1
 
-  npm:
-    # Publishes the npx launcher to npm, through trusted publishing, once PyPI serves the version that it runs.
-    # npm records which commit and which workflow the package came from, and the repository stores no npm token.
-    # Only an exact vN.N.N tag publishes.
-    needs: [release, assets, pypi]
+  launcher:
+    # Tests and packs the npx launcher. This job runs code of the project, so it cannot publish: the npm job sends
+    # exactly the file that comes out of here.
+    needs: release
     if: ${{ needs.release.outputs.stable == 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    environment: npm
+    timeout-minutes: 10
     permissions:
       contents: read
-      id-token: write
+    outputs:
+      sha256: ${{ steps.pack.outputs.sha256 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          # Trusted publishing needs npm 11.5.1 or newer; this Node brings 11.21.3. Exact version: a second run packs
-          # the launcher again and compares the bytes with the published ones.
+          # Exact version, the one of the npm job: a second run of the whole workflow packs the launcher again, and the
+          # npm job compares the bytes with the published ones.
           node-version: '24.24.0'
           package-manager-cache: false
       - name: Resolve tag and version
@@ -504,6 +613,7 @@ jobs:
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { printf 'Tag "%s" is not vN.N.N.\n' "$TAG" >&2; exit 1; }
           printf 'TAG=%s\nVERSION=%s\n' "$TAG" "${TAG#v}" >> "$GITHUB_ENV"
       - name: Test and pack the launcher
+        id: pack
         run: |
           set -euo pipefail
           FOUND="$(jq -r '.name + "@" + .version' packaging/npm/package.json)"
@@ -516,6 +626,55 @@ jobs:
           npm pack ./packaging/npm --ignore-scripts --pack-destination "$RUNNER_TEMP/npm-dist"
           TARBALL="$RUNNER_TEMP/npm-dist/getbrolls-$VERSION.tgz"
           test -s "$TARBALL"
+          printf 'sha256=%s\n' "$(sha256sum "$TARBALL" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+      - name: Leave the tested package for the npm job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-launcher
+          path: ${{ runner.temp }}/npm-dist/getbrolls-*.tgz
+          if-no-files-found: error
+          # A second run of this job uploads the same name again.
+          overwrite: true
+          # The approval of an environment, and "Re-run failed jobs", can come up to 30 days later.
+          retention-days: 30
+
+  npm:
+    # Publishes the npx launcher to npm, through trusted publishing, once PyPI serves the version that it runs.
+    # npm records which commit and which workflow the package came from, and the repository stores no npm token.
+    # Nothing is tested or packed here. Only an exact vN.N.N tag publishes.
+    needs: [release, assets, pypi, launcher]
+    if: ${{ needs.release.outputs.stable == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      EXPECTED_SHA256: ${{ needs.launcher.outputs.sha256 }}
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          # Trusted publishing needs npm 11.5.1 or newer; this Node brings 11.21.3.
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - name: Resolve tag and version
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { printf 'Tag "%s" is not vN.N.N.\n' "$TAG" >&2; exit 1; }
+          printf 'TAG=%s\nVERSION=%s\n' "$TAG" "${TAG#v}" >> "$GITHUB_ENV"
+      - name: Take the package that the launcher job tested
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-launcher
+          path: ${{ runner.temp }}/npm-dist
+      - name: Check the tested package
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED_SHA256" =~ ^[0-9a-f]{64}$ ]] || { printf 'The SHA-256 in EXPECTED_SHA256 is not valid.\n' >&2; exit 1; }
+          TARBALL="$RUNNER_TEMP/npm-dist/getbrolls-$VERSION.tgz"
+          printf '%s  %s\n' "$EXPECTED_SHA256" "$TARBALL" | sha256sum -c -
           # The same form that the registry uses in `dist.integrity`.
           INTEGRITY="sha512-$(openssl dgst -sha512 -binary "$TARBALL" | openssl base64 -A)"
           printf 'TARBALL=%s\nINTEGRITY=%s\n' "$TARBALL" "$INTEGRITY" >> "$GITHUB_ENV"

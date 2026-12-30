@@ -6,24 +6,24 @@
 
 import html
 from datetime import date
-from pathlib import Path
+from urllib.parse import quote
 
 from . import layout, logs
-from .models import shown_review, signature
+from .models import is_media_path, shown_review, shown_title, signature
 from .redaction import one_line, visible
 from .review import decided_at, review_epoch
+from .storyboard import TrustedHtml, render_page
 
 
 def safe_preview_url(value):
+    """The URL of an image or a clip for the page: a public `https://` one, or a file of the project, encoded."""
     from .http import public_url
 
     if not isinstance(value, str):
         return None
     if value.startswith("https://"):
         return public_url(value)
-    if value.startswith(("previews/", "clips/")) and ".." not in Path(value).parts:
-        return value
-    return None
+    return quote(value) if is_media_path(value) else None
 
 
 # Three buttons: "another source" became an option inside "Ask for changes". The exported value
@@ -69,7 +69,7 @@ def segment_label(c):
         return f"{timecode(c['segment']['start_s'])}–{timecode(c['segment']['end_s'])}"
     if is_still(c):
         return "Still image"
-    return "whole video"
+    return "Whole video"
 
 
 def source_domain(url):
@@ -90,6 +90,16 @@ def no_image_text(c, source):
     return text + (" See the original at the link." if source else "")
 
 
+def starts_a_line(text):
+    """`text` with a capital first letter, for a line of its own; in the middle of a sentence it stays as it is.
+
+    A first word that is a name or an address (`iPhone`, `https://…`) keeps its letters.
+    """
+    text = str(text or "")
+    first = text.split(maxsplit=1)[0].rstrip(".,;:!?") if text.strip() else ""
+    return text[:1].upper() + text[1:] if first.isalpha() and first.islower() else text
+
+
 def source_card(c, source, sheet, poster, esc):
     """The collected source as a card: thumbnail (sheet when it exists), identity and link."""
     # The card shows the poster; the full contact sheet follows inline below it.
@@ -97,7 +107,7 @@ def source_card(c, source, sheet, poster, esc):
     image = (
         f'<img class="source-thumbnail" src="{esc(thumb)}" alt="" loading="lazy">'
         if thumb
-        # The detail panel is where the long sentence fits: the gallery only says "no preview yet",
+        # The detail panel is where the long sentence fits: the gallery only says "No preview yet",
         # and here the person learns what to do about it.
         else f'<span class="source-thumbnail placeholder">{no_image_text(c, source)}</span>'
     )
@@ -108,11 +118,11 @@ def source_card(c, source, sheet, poster, esc):
     }.get(c["rights"]["status"], c["rights"]["status"])
     # The id is a hash: it comes after the title, out of the prime spot of the card.
     details = [
-        f"<strong>{esc(c['title'])}</strong>",
+        f"<strong>{esc(shown_title(c))}</strong>",
         f'<code title="Internal id of this shot">{esc(c["id"])}</code>',
     ]
     if c["segment"]["start_s"] is not None:
-        details.append(f"<p>{esc(cut_label(c))}</p>")
+        details.append(f"<p>{esc(starts_a_line(cut_label(c)))}</p>")
         duration = c.get("media", {}).get("duration_s")
         if duration:
             left = max(0.0, min(100.0, 100 * c["segment"]["start_s"] / duration))
@@ -125,11 +135,14 @@ def source_card(c, source, sheet, poster, esc):
         details.append(f"<p>Creator: {esc(c['creator']['name'])}</p>")
     if c.get("captured_at"):
         details.append(f"<p>Captured on: {esc(c['captured_at'])}</p>")
-    details.append(f"<p>Why this one: {esc(c.get('match', {}).get('reason') or 'not recorded yet')}</p>")
+    reason = c.get("match", {}).get("reason") or "not recorded yet"
+    details.append(f"<p>Why this one: {esc(starts_a_line(reason))}</p>")
     credit = c["rights"].get("attribution")
     if credit and credit != c.get("creator", {}).get("name"):
         details.append(f"<p>Credit: {esc(credit)}</p>")
-    details.append(f"<p>Can you use it? {esc(usage)}. You check the source's license before you publish.</p>")
+    details.append(
+        f"<p>Can you use it? {esc(starts_a_line(usage))}. You check the source's license before you publish.</p>"
+    )
     info = '<div class="source-link-info">'
     if source:
         info += f'<span class="source-domain">{esc(source_domain(source))}</span>'
@@ -219,8 +232,8 @@ def _credit_path(ledger, c):
     In layout 0 it is the recorded path, which starts next to credits.md. In layout 1 the clips are outside
     `brolls/`, so it is the real path from the project folder, the same one that `ORIGEM.md` gives.
     """
-    path, project = safe_preview_url(c["output"]["path"]), ledger.root.parent
-    if not path:
+    path, project = c["output"]["path"], ledger.root.parent
+    if not is_media_path(path):
         return None
     try:
         with logs.handled():
@@ -245,7 +258,7 @@ def _render_credit_lines(c, out):
         f"- File: {one_line(out)}",
         # Plugin source: the title of the file at the source (for example, the file name in
         # the local folder) goes in too; a built-in source still has no such line.
-        *([f"- Title at the source: {inert(c.get('title') or 'not provided', plugin)}"] if plugin else []),
+        *([f"- Title at the source: {inert(shown_title(c) or 'not provided', plugin)}"] if plugin else []),
         f"- Source: {one_line(source_label(c, plugin))}",
         f"- Creator: {inert(c['creator'].get('name') or 'not provided', plugin)}",
         f"- License: {inert(c['rights'].get('license_name') or 'see the evidence', plugin)}",
@@ -290,7 +303,7 @@ def _render_item_content(c, esc):
             + "</p>"
         )
     # The decision comes last: `review.js` pins it to the bottom of the screen, always at hand.
-    return (
+    return TrustedHtml(
         script_bubble(c.get("narration"), esc)
         + f'<section class="review-source"><h2>Source</h2>{content}</section>'
         + REVIEW_PANEL
@@ -305,7 +318,7 @@ def _render_item_record(c, source, p, context):
         "id": c["id"],
         "signature": signature(c),
         "state": "pending",
-        "title": visible(c["title"]),
+        "title": visible(shown_title(c)),
         "segment": c["segment"],
         "asset_type": c.get("asset_type", "video"),
         "captured_at": visible(c.get("captured_at")),
@@ -340,7 +353,7 @@ def _render_item(ledger, c, esc):
     content = _render_item_content(c, esc)
     record = _render_item_record(c, source, p, context)
     story_item = {
-        "title": c["title"],
+        "title": shown_title(c),
         "content": content,
         "presenter": p,
         "person": _person_in_scene(c),
@@ -401,7 +414,6 @@ def render(ledger):
         credits_lines += credit_lines
     from .ledger import atomic_write
     from .review import enhance
-    from .storyboard import render_page
 
     page = enhance(render_page(story_items), ledger, records)
     atomic_write(ledger.root / "review.html", _with_file_notice(page, ledger))

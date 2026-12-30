@@ -105,3 +105,34 @@ def workflow_steps(path: Path) -> dict[str, list[Step]]:
     """Steps of each job of the workflow, in file order."""
     text = path.read_text(encoding="utf-8")
     return {job: [_parse_step(chunk) for chunk in _step_chunks(body)] for job, body in _job_bodies(text).items()}
+
+
+def job_text(path: Path, job: str) -> str:
+    """The text of one job, without its name."""
+    return "\n".join(_job_bodies(path.read_text(encoding="utf-8"))[job]) + "\n"
+
+
+def job_map(path: Path, job: str, key: str) -> dict[str, str]:
+    """A map of the job itself (`permissions`, `outputs`, `env`), without comments; empty when the job has none."""
+    found = re.search(rf"(?m)^    {key}:\n((?:      .*\n)+)", job_text(path, job))
+    lines = found.group(1).splitlines() if found else []
+    pairs = (_KEY.match(line.strip()) for line in lines if not line.strip().startswith("#"))
+    return {pair.group(1): _scalar(pair.group(2)) for pair in pairs if pair}
+
+
+def carry_artifact(step: Step, runner_temp: Path, store: Path) -> None:
+    """What `upload-artifact` and `download-artifact` do between two jobs, with `store` as the artifacts of the run."""
+    path = Path(step.with_["path"].replace("${{ runner.temp }}", str(runner_temp)))
+    folder = store / step.with_["name"]
+    if step.uses.startswith("actions/upload-artifact@"):
+        folder.mkdir(parents=True, exist_ok=True)
+        for old in folder.iterdir():
+            old.unlink()
+        files = sorted(path.parent.glob(path.name))
+        assert files, f"no file matches {path}"
+        for file in files:
+            (folder / file.name).write_bytes(file.read_bytes())
+    elif step.uses.startswith("actions/download-artifact@"):
+        path.mkdir(parents=True, exist_ok=True)
+        for file in folder.iterdir():
+            (path / file.name).write_bytes(file.read_bytes())

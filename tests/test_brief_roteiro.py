@@ -17,7 +17,8 @@ import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disabl
 from _paths import CLI_ARGV, ROOT
 
 from getbrolls import brief, delivery, roteiro
-from getbrolls.commands import _beat_search_names, brief_report, brief_state, record_empty_searches, status_report
+from getbrolls.commands import _beat_search_names, brief_report, brief_state, status_report
+from getbrolls.empty_searches import record_empty_searches
 from getbrolls.ledger import Ledger
 from getbrolls.models import candidate, now, set_segment
 from getbrolls.rules import load_rules
@@ -350,6 +351,8 @@ class RetiredBeatLadderTests(unittest.TestCase):
             ledger = Ledger(self.project)
             resolved = brief.resolve_beat(data["defaults"], beat, 1)
             record_empty_searches(ledger, "c02", [(s, q) for s in sources for q in brief.search_queries(resolved)])
+        # The new brief gives the clips another place, and that is a step of its own.
+        delivery.build_delivery(str(self.project))
 
     def step(self):
         report = status_report(Ledger(self.project, recover=False), load_rules(str(self.project)))

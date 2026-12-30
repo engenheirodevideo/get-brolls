@@ -90,6 +90,19 @@ class DeliveryTests(unittest.TestCase):
         self.assertEqual(1, len(delivery.build_delivery(self.root)["items"]))
         self.assertEqual(1, len(self.media()))
 
+    def test_status_does_not_count_as_delivered_the_clip_that_deliver_leaves_out(self):
+        stages = ("permitted", "delivered", "verified")
+        delivery.build_delivery(self.root)
+        self.assertEqual([1, 1, 1], [run_cli("status", project=self.root)["counts"][stage] for stage in stages])
+        _changed(self.root, lambda c: c.update(narration="another line"))
+        delivery.build_delivery(self.root)
+        self.assertEqual([], self.media())
+        report = run_cli("status", project=self.root)
+        # The permit is still on record; no clip of this shot is in the delivery.
+        self.assertEqual([1, 0, 0], [report["counts"][stage] for stage in stages])
+        self.assertEqual([[], []], [report["stages"][stage] for stage in stages[1:]])
+        self.assertIn("0 items delivered, 0 items verified", report["summary"]["line"])
+
     def test_a_pending_clip_with_two_different_copies_is_only_left_out(self):
         """The conflict of the folders is not the problem of a shot that nobody approved."""
         _changed(self.root, lambda c: c["approval"].update(status="pending"))

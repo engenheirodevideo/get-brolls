@@ -28,7 +28,7 @@ from _paths import (  # noqa: F401  (import effect: puts scripts/ on sys.path)  
     suggested_argv,
 )
 
-from getbrolls import cli, http, providers
+from getbrolls import cli, http, media, providers
 from getbrolls.commands import _flow_state
 from getbrolls.guidance import next_action
 from getbrolls.ledger import Ledger
@@ -371,7 +371,69 @@ class ApprovedPhotoBytesTests(RemoteImageFlowBase):
         cached.write_bytes(self.png)
         with self.assertRaises(Exception) as caught:
             self.gb("fetch", "--candidate", cid)
-        self.assertIn("The local original changed", str(caught.exception))
+        self.assertIn("changed after it was downloaded", str(caught.exception))
+        do = self.next_step()
+        self.assertEqual(("approved-stopped", True), (do["step"], do["blocking_human"]))
+        self.assertIn("Shall I put the changed file aside and download it again?", do["for_human"])
+        with self.assertRaisesRegex(OperationError, r"Move it out of `\.getbrolls-sources/`"):
+            self.gb("preview", "--candidate", cid)
+        cached.rename(self.project / "aside.jpg")
+        self.follow_to_the_clip(cid)
+
+    def next_step(self):
+        return self.gb("status")["summary"]["do"]
+
+    def follow_to_the_clip(self, cid):
+        """`status` names `preview`, which brings the approved photo again, and then `fetch`, which collects it."""
+        do = self.next_step()
+        self.assertEqual(("preview", False), (do["step"], do["blocking_human"]), do)
+        cli.main(suggested_argv(do["command"]))
+        do = self.next_step()
+        self.assertEqual("fetch", do["step"], do)
+        cli.main(suggested_argv(do["command"]))
+        fetched = Ledger(self.project).get(cid)
+        self.assertEqual(self.jpeg, (self.project / "brolls" / fetched["output"]["path"]).read_bytes())
+        self.assertEqual("deliver", self.next_step()["step"])
+
+    def test_a_project_that_moved_downloads_the_approved_photo_again(self):
+        cid, _cached = self.previewed_and_permitted()
+        moved = self.project.with_name(self.project.name + " moved")
+        self.project.rename(moved)
+        self.addCleanup(shutil.rmtree, moved, True)
+        self.project = moved
+        self.follow_to_the_clip(cid)
+
+    def test_a_moved_project_whose_photo_is_not_the_approved_one_gets_it_back(self):
+        """The record of an earlier version may hold the clip of another photo: only its source has the approved one."""
+        cid, cached = self.previewed_and_permitted()
+        self.gb("fetch", "--candidate", cid)
+        ledger = Ledger(self.project)
+        c = ledger.get(cid)
+        clip = self.project / "brolls" / c["output"]["path"]
+        clip.chmod(0o644)
+        clip.write_bytes(self.png)
+        c["output"]["sha256"] = hashlib.sha256(self.png).hexdigest()
+        ledger.save("fixture", c)
+        self.assertEqual("fetch", self.next_step()["step"])
+        cached.unlink()
+        self.follow_to_the_clip(cid)
+
+    def test_a_working_copy_that_changes_while_it_is_copied_is_refused(self):
+        cid, cached = self.previewed_and_permitted()
+        before = Ledger(self.project).get(cid)
+        copy = media.copy_image
+
+        def changed_first(src, dst):
+            cached.write_bytes(self.png)
+            return copy(src, dst)
+
+        with (
+            patch.object(media, "copy_image", changed_first),
+            self.assertRaisesRegex(OperationError, "changed after it was downloaded"),
+        ):
+            self.gb("fetch", "--candidate", cid)
+        self.assertEqual(before, Ledger(self.project).get(cid))
+        self.assertEqual([], [path.name for path in (self.project / "brolls" / "clips").iterdir()])
 
     def test_a_photo_cached_as_mp4_by_2_5_0_is_collected_as_jpg(self):
         item = self.found("nasa")
@@ -389,6 +451,51 @@ class ApprovedPhotoBytesTests(RemoteImageFlowBase):
         fetched = self.gb("fetch", "--candidate", item["id"])
         self.assertTrue(fetched["output"]["path"].endswith(".jpg"), fetched["output"])
         self.assertEqual(self.jpeg, (self.project / "brolls" / fetched["output"]["path"]).read_bytes())
+
+
+class PhotoSizeTests(RemoteImageFlowBase):
+    """A photo that comes smaller than the source says never passes without a word."""
+
+    def setUp(self):
+        super().setUp()
+        self.info = _commons_info()
+        answer = {"query": {"pages": {"11901243": {"pageid": 11901243, "title": "File:FullMoon2010.jpg"}}}}
+        answer["query"]["pages"]["11901243"]["imageinfo"] = [self.info]
+        api = patch.object(providers, "get_json", return_value=answer)
+        api.start()
+        self.addCleanup(api.stop)
+
+    def smaller(self, shown):
+        return [w["message"] for w in shown.get("warnings", []) if w["code"] == "SMALLER_VERSION"]
+
+    def size(self, cid):
+        found = Ledger(self.project).get(cid)["media"]
+        return found["width"], found["height"]
+
+    def test_the_preview_and_the_fetch_say_that_the_photo_came_smaller(self):
+        self.info.update(width=3000, height=2250)
+        for reference in (False, True):
+            with self.subTest(reference=reference):
+                self.project = self.project.parent / f"{self.project.name}-{reference}"
+                self.addCleanup(shutil.rmtree, self.project, True)
+                cid = self.found("commons")["id"]
+                first = self.gb("preview", "--candidate", cid, *(["--reference-only"] if reference else []))
+                self.approve_and_permit(cid, "commons")
+                second = self.gb("fetch", "--candidate", cid)
+                told, quiet = (second, first) if reference else (first, second)
+                self.assertEqual([], self.smaller(quiet))
+                self.assertRegex(self.smaller(told)[0], "in 64x48, smaller than the 3000x2250 recorded for it")
+                self.assertEqual((64, 48), self.size(cid))
+
+    def test_a_photo_in_its_own_size_or_lying_on_its_side_has_no_warning(self):
+        for number, (width, height) in enumerate(((64, 48), (48, 64), (32, 24), (None, None))):
+            with self.subTest(width=width, height=height):
+                self.project = self.project.parent / f"{self.project.name}-{number}"
+                self.addCleanup(shutil.rmtree, self.project, True)
+                self.info.update(width=width, height=height)
+                cid = self.found("commons")["id"]
+                self.assertEqual([], self.smaller(self.gb("preview", "--candidate", cid)))
+                self.assertEqual((64, 48), self.size(cid))
 
 
 class RemoteImageGuidanceTests(RemoteImageFlowBase):

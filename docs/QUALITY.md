@@ -6,7 +6,7 @@ updated: 2026-12-28
 tags: [get-brolls, quality, qa, evidence]
 ---
 
-# Quality and evidence: GET B-ROLLS 2.6.6
+# Quality and evidence: GET B-ROLLS 2.6.7
 
 This document says how the quality of the current version is checked: the automatic gates, the guarantees they cover, what they leave out and where the real runs are kept. A live result is a dated record, not a promise of future availability or an editorial approval.
 
@@ -14,7 +14,7 @@ This document says how the quality of the current version is checked: the automa
 
 The current version is measured by automatic gates, without an API key and, apart from the tests named under [Real runs](#real-runs), offline:
 
-- **The whole suite on Python 3.11 and 3.14.** `python3 -m unittest discover -s tests`, with `GB_HOME` in a temporary folder. Both versions must pass. CI runs the same suite on macOS, Windows and Linux, with Python 3.11, 3.13 and 3.14, following the matrix in `.github/workflows/test.yml`.
+- **The whole suite on Python 3.11 and 3.14.** `python3 -m unittest discover -s tests`, with `GB_HOME` in a temporary folder. Both versions must pass before a push: `scripts/check.sh` runs `python3` and `python3.11` at the same time. CI runs the same suite on macOS, Windows and Linux, with Python 3.11, 3.13 and 3.14, following the matrix in `.github/workflows/test.yml`.
 - **No test that never runs.** A test that does not apply to a system is skipped there. Each job of CI writes down which tests ran, and the job `every test runs` fails and names a test that every one of them skipped.
 - **Lint and types at zero errors.** `ruff check`, `ruff format --check`, `pyright`, `pylint scripts plugins/examples` and `pylint tests` (rules in `tests/pylintrc`). `bash scripts/check.sh` runs all the checks.
 - **Mirror and anchors.** `scripts/gen_skill_mirror.py --check` confirms that `skills/get-brolls/SKILL.md` mirrors the root `SKILL.md`, and `scripts/check_anchors.py` confirms that every anchor and relative link in the documents resolves.

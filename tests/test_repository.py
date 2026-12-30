@@ -88,7 +88,7 @@ TRACKED_TOP_LEVEL = frozenset(
         "skills",
         "tests",
     }
-)
+) | {f"README.{language}.md" for language in ("es", "ja", "ko", "ru", "vi", "zh-CN")}
 
 
 def github_slug(heading):

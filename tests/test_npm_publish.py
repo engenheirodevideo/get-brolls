@@ -1,4 +1,5 @@
-"""The `npm` job of `.github/workflows/release.yml`: the file contract and the `run:` blocks with fake commands.
+"""The `launcher` and `npm` jobs of `.github/workflows/release.yml`: the file contract and the `run:` blocks with fake
+commands.
 
 The fake `npm` packs fixed bytes and "publishes" them into a JSON file, which the fake `curl` serves as the registry.
 The shell steps run as they are, in the same `bash -eo pipefail` as the runner.
@@ -17,16 +18,19 @@ import unittest
 from pathlib import Path
 
 from _paths import ROOT
-from _workflow import Step, workflow_steps
+from _workflow import Step, carry_artifact, job_map, job_text, workflow_steps
 
 WORKFLOW = ROOT / ".github" / "workflows" / "release.yml"
 VERSION = json.loads((ROOT / "packaging" / "npm" / "package.json").read_text(encoding="utf-8"))["version"]
 TAG = f"v{VERSION}"
 SHA = "a" * 40
 SLSA = "https://slsa.dev/provenance/v1"
-RESOLVE, PACK, PLAN, RECHECK, PUBLISH, VERIFY = (
+RESOLVE, PACK, LEAVE, TAKE, CHECK, PLAN, RECHECK, PUBLISH, VERIFY = (
     "Resolve tag and version",
     "Test and pack the launcher",
+    "Leave the tested package for the npm job",
+    "Take the package that the launcher job tested",
+    "Check the tested package",
     "Work out whether npm still needs the version",
     "Recheck the tag right before the upload",
     "Publish to npm",
@@ -78,13 +82,12 @@ registry = Path(os.environ["FAKE_REGISTRY"])
 """
 
 
-def _steps() -> list[Step]:
-    return workflow_steps(WORKFLOW)["npm"]
+def _steps(job: str = "npm") -> list[Step]:
+    return workflow_steps(WORKFLOW)[job]
 
 
 def _job_text() -> str:
-    after = WORKFLOW.read_text(encoding="utf-8").split("\n  npm:\n", 1)[1]
-    return re.split(r"\n  [A-Za-z0-9_-]+:\n", after)[0]
+    return job_text(WORKFLOW, "npm")
 
 
 def _integrity(data: bytes) -> str:
@@ -95,8 +98,9 @@ class NpmJobContractTests(unittest.TestCase):
     def test_it_runs_only_for_a_stable_tag_and_after_pypi_serves_the_version(self):
         """The launcher runs the PyPI package of the same version: it must never go out before that package."""
         job = _job_text()
-        self.assertIn("needs: [release, assets, pypi]", job)
-        self.assertIn("if: ${{ needs.release.outputs.stable == 'true' }}", job)
+        self.assertIn("needs: [release, assets, pypi, launcher]", job)
+        for text in (job, job_text(WORKFLOW, "launcher")):
+            self.assertIn("if: ${{ needs.release.outputs.stable == 'true' }}", text)
 
     def test_trusted_publishing_with_the_minimum_permissions_and_no_token(self):
         job = _job_text()
@@ -115,12 +119,27 @@ class NpmJobContractTests(unittest.TestCase):
         for name in (RECHECK, PUBLISH):
             self.assertEqual("steps.plan.outputs.upload == 'true'", steps[name].keys["if"], name)
         self.assertEqual("plan", steps[PLAN].keys["id"])
-        self.assertEqual([RESOLVE, PACK, PLAN, RECHECK, PUBLISH, VERIFY], [s.name for s in _steps() if s.name])
+        self.assertEqual([RESOLVE, PACK, LEAVE], [s.name for s in _steps("launcher") if s.name])
+        names = [RESOLVE, TAKE, CHECK, PLAN, RECHECK, PUBLISH, VERIFY]
+        self.assertEqual(names, [s.name for s in _steps() if s.name])
+
+    def test_the_package_that_goes_out_is_the_one_that_the_other_job_tested(self):
+        """The tests run without the permission to publish, and the job that publishes packs nothing."""
+        self.assertNotRegex(_job_text(), r"npm pack|--test|actions/checkout@")
+        self.assertEqual({"contents": "read"}, job_map(WORKFLOW, "launcher", "permissions"))
+        self.assertEqual("${{ steps.pack.outputs.sha256 }}", job_map(WORKFLOW, "launcher", "outputs")["sha256"])
+        self.assertEqual("${{ needs.launcher.outputs.sha256 }}", job_map(WORKFLOW, "npm", "env")["EXPECTED_SHA256"])
+        # The approval of the environment can take days: the package has to be there after it.
+        (leave,) = (step for step in _steps("launcher") if step.name == LEAVE)
+        self.assertGreaterEqual(int(leave.with_["retention-days"]), 30)
 
     def test_node_brings_an_npm_with_trusted_publishing(self):
-        (setup,) = (step for step in _steps() if step.uses.startswith("actions/setup-node@"))
-        self.assertRegex(setup.with_["node-version"], r"^2[4-9]\.\d+\.\d+$")
-        self.assertEqual("false", setup.with_["package-manager-cache"])
+        found = [
+            s.with_ for job in ("launcher", "npm") for s in _steps(job) if s.uses.startswith("actions/setup-node@")
+        ]
+        self.assertRegex(found[0]["node-version"], r"^2[4-9]\.\d+\.\d+$")
+        self.assertEqual("false", found[0]["package-manager-cache"])
+        self.assertEqual([found[0]] * 2, found)
 
     def test_the_repository_of_the_package_is_the_one_that_npm_compares(self):
         package = json.loads((ROOT / "packaging" / "npm" / "package.json").read_text(encoding="utf-8"))
@@ -145,26 +164,43 @@ class NpmJobSimulationTests(unittest.TestCase):
             "GITHUB_REF_NAME": TAG,
             "GITHUB_SHA": SHA,
             "GITHUB_REPOSITORY": "example/getbrolls",
-            "GITHUB_ENV": str(self.tmp / "env"),
-            "GITHUB_OUTPUT": str(self.tmp / "output"),
-            "RUNNER_TEMP": str(self.tmp),
             "NPM_POLL_SECONDS": "0",
             "FAKE_REGISTRY": str(self.registry),
             "FAKE_TARBALL": TARBALL.decode(),
             "FAKE_TAG_SHA": SHA,
         }
+        if not shutil.which("sha256sum") and shutil.which("shasum"):
+            shim = self.tmp / "bin" / "sha256sum"
+            shim.write_text('#!/bin/sh\nexec shasum -a 256 "$@"\n', encoding="utf-8")
+            shim.chmod(0o755)
         self.failed = ""
         self.output = ""
+        self.outputs: dict[str, str] = {}
 
     def published(self) -> str:
         record = Path(str(self.registry) + ".published")
         return record.read_text(encoding="utf-8") if record.exists() else ""
 
-    def run_job(self) -> bool:
-        for name in ("env", "output"):
-            (self.tmp / name).write_text("", encoding="utf-8")
-        for step in (step for step in _steps() if step.run):
-            if "if" in step.keys and "upload=true" not in (self.tmp / "output").read_text(encoding="utf-8"):
+    def run_job(self, after_pack=lambda _folder: None) -> bool:
+        """The two jobs, each with its own folder; `after_pack` gets the artifact between them."""
+        if not self.run_steps("launcher"):
+            return False
+        after_pack(self.tmp / "artifacts" / "release-launcher")
+        return self.run_steps("npm")
+
+    def run_steps(self, job: str) -> bool:
+        """The steps of one job, in order, up to the first one that fails."""
+        temp = Path(tempfile.mkdtemp(prefix=f"runner-{job}-", dir=self.tmp))
+        files = {"GITHUB_ENV": temp / "env", "GITHUB_OUTPUT": temp / "output"}
+        env = {**self.env, "RUNNER_TEMP": str(temp), **{name: str(path) for name, path in files.items()}}
+        if job == "npm":
+            env["EXPECTED_SHA256"] = self.outputs["sha256"]
+        for path in files.values():
+            path.write_text("", encoding="utf-8")
+        for step in _steps(job):
+            if "-artifact@" in step.uses:
+                carry_artifact(step, temp, self.tmp / "artifacts")
+            if not step.run or ("if" in step.keys and "upload=true" not in files["GITHUB_OUTPUT"].read_text("utf-8")):
                 continue
             done = subprocess.run(
                 [shutil.which("bash") or "/bin/bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", step.run],
@@ -172,7 +208,7 @@ class NpmJobSimulationTests(unittest.TestCase):
                 text=True,
                 encoding="utf-8",
                 cwd=ROOT,
-                env=self.env,
+                env=env,
                 timeout=120,
                 check=False,
             )
@@ -180,9 +216,11 @@ class NpmJobSimulationTests(unittest.TestCase):
             if done.returncode:
                 self.failed = step.name
                 return False
-            for line in (self.tmp / "env").read_text(encoding="utf-8").splitlines():
+            for line in files["GITHUB_ENV"].read_text(encoding="utf-8").splitlines():
                 key, _, value = line.partition("=")
-                self.env[key] = value
+                env[key] = value
+        written = files["GITHUB_OUTPUT"].read_text(encoding="utf-8").splitlines()
+        self.outputs = dict(line.split("=", 1) for line in written)
         return True
 
     def serve(self, data: bytes, *, provenance: bool = True) -> None:
@@ -203,6 +241,13 @@ class NpmJobSimulationTests(unittest.TestCase):
         self.assertTrue(self.run_job(), self.output)
         self.assertEqual("", self.published())
         self.assertIn("nothing to upload", self.output)
+
+    def test_a_package_that_is_not_the_tested_one_is_not_published(self):
+        def replace(folder: Path) -> None:
+            (folder / f"getbrolls-{VERSION}.tgz").write_bytes(b"another package\n")
+
+        self.assertFalse(self.run_job(replace))
+        self.assertEqual((CHECK, ""), (self.failed, self.published()))
 
     def test_other_content_under_the_same_version_stops_the_job(self):
         self.serve(b"another package\n")

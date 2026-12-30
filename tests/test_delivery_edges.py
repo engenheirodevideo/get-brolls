@@ -9,13 +9,14 @@ from pathlib import Path
 from unittest.mock import patch
 
 import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
+from _delivery_modes import SYMLINK, delivery_mode
 from _paths import ROOT  # noqa: F401  (import effect: puts scripts/ on sys.path)  # pylint: disable=unused-import
-from _portable import unlink_frozen
+from _portable import link_target, unlink_frozen
 from _symlink import needs_symlink
 from test_delivery_safety import fetched, project
 
 from getbrolls import delivery, delivery_sweep
-from getbrolls.ledger import Ledger
+from getbrolls.ledger import Ledger, digest
 
 
 def media_of(tmp):
@@ -125,23 +126,38 @@ class UserSymlinkInAPlannedSlotTests(TempCase):
         self.assertTrue(any("it looks like your edit" in c for c in planned["conflicts"]), planned.get("conflicts"))
         self.assertTrue(media.is_symlink())
 
-    def test_a_link_to_an_older_clip_inside_brolls_is_still_replaced(self):
+    def test_the_link_that_deliver_made_gives_way_to_the_new_cut(self):
+        """Also when the earlier cut is no longer there, and the link leads nowhere."""
+        for gone in (False, True):
+            with self.subTest(gone=gone), delivery_mode(SYMLINK):
+                self.setUp()
+                ledger = project(self.tmp, [fetched("a", "Stage", shot="opening")])
+                delivery.build_delivery(self.tmp)
+                media, older = media_of(self.tmp), ledger.root / "clips" / "x.mp4"
+                self.assertEqual(older, link_target(media))
+                newer = older.with_name("x-r2.mp4")
+                newer.write_bytes(b"the new cut")
+                ledger = Ledger(self.tmp)
+                ledger.data["items"][0]["output"].update(path="clips/x-r2.mp4", sha256=digest(newer))
+                ledger.save_many("test", ledger.data["items"])
+                if gone:
+                    unlink_frozen(older)
+                delivery.build_delivery(self.tmp)
+                self.assertEqual(newer, link_target(media))
+                self.assertEqual(gone, not older.exists())
+
+    def test_a_link_to_another_clip_or_to_no_clip_is_the_persons_in_a_delivery_of_hardlinks(self):
         media, _, ledger = self.user_link()
         older = ledger.root / "clips" / "old.mp4"
         older.write_bytes(b"old revision")
-        media.unlink()
-        media.symlink_to(older)
-        delivery.build_delivery(self.tmp)
-        self.assertEqual(b"content of clips/x.mp4", media.read_bytes())
-        self.assertEqual(b"old revision", older.read_bytes())
-
-    def test_a_dangling_link_into_the_clip_folder_is_replaced(self):
-        media, _, ledger = self.user_link()
-        media.unlink()
-        media.symlink_to(ledger.root / "clips" / "gone.mp4")
-        delivery.build_delivery(self.tmp)
-        self.assertFalse(media.is_symlink())
-        self.assertEqual(b"content of clips/x.mp4", media.read_bytes())
+        for target in (older, ledger.root / "clips" / "gone.mp4"):
+            with self.subTest(target=target.name):
+                media.unlink()
+                media.symlink_to(target)
+                with self.assertRaises(ValueError) as caught:
+                    delivery.build_delivery(self.tmp)
+                self.assertIn(media.name, str(caught.exception))
+                self.assertEqual(target, link_target(media))
 
     def test_a_link_to_a_file_that_is_not_there_now_is_still_the_persons(self):
         """The media of the person may be on a disk that is not connected: in the plan and out of it, the link stays."""

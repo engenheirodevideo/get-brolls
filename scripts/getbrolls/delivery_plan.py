@@ -6,19 +6,20 @@ besides reading BRIEF.md and RULES.md. `delivery` checks and places the files.
 
 import logging
 import os
+from pathlib import PurePath
 
 from . import delivery_slot, labels, logs
 from ._paths import strict_exists
 from .delivery_files import beat_dir_name, slug
+from .delivery_record import SHEET
 from .delivery_render import inert, plugin_label
-from .models import approval_in_force
+from .models import approval_in_force, shown_title
 
 log = logs.get("delivery")
 
 # Where the collected clips that no beat claimed go.
 NO_BEAT = "00-sem-beat"
 ORIGIN = "ORIGEM.md"
-SHEET = "contact-sheet"
 
 
 def brief_beats(project, rules=None):
@@ -47,9 +48,19 @@ def brief_beats(project, rules=None):
 
 
 RETIRED_REASON = "beat retired by the script"
+# `deliverable`: a photo that is not the one that was approved. `fetch` moves it aside and collects the approved one.
+OTHER_FILE_REASON = (
+    "the collected photo `{name}` is not the one that was approved: the source gave another file for it. Run "
+    "`fetch --candidate {id}` to collect the approved photo."
+)
 
 
-def _drop_retired(project, collected, retired=None, log_event="deliver_skipped"):
+def _log_skip(log_event, c, reason):
+    if log_event:
+        logs.event(log, logging.INFO, log_event, candidate=c["id"], reason=reason)
+
+
+def _drop_retired(project, collected, retired=None, log_event: str | None = "deliver_skipped"):
     """`collected` without the clips of retired beats; each one goes to `retired`, if it is a list.
 
     `log_event` names the log event of each clip left out (the export uses its own).
@@ -66,7 +77,7 @@ def _drop_retired(project, collected, retired=None, log_event="deliver_skipped")
             continue
         if retired is not None:
             retired.append({"id": c["id"], "shot": c["shot"], "reason": RETIRED_REASON})
-        logs.event(log, logging.INFO, log_event, candidate=c["id"], reason="retired_beat")
+        _log_skip(log_event, c, "retired_beat")
     return kept
 
 
@@ -82,7 +93,17 @@ def _undecided(c):
     ), "not_approved"
 
 
-def deliverable(project, items, retired=None, log_event="deliver_skipped"):
+def of_another_file(c):
+    """Is the collected photo another one than the photo that was approved? It is copied whole, so the bytes tell.
+
+    A source may give another file for the same address, and up to 2.6.5 the photo collected before stayed in the
+    record. The clip of a video is a cut, and never has the bytes of its source.
+    """
+    collected, shown = c["output"].get("sha256"), c.get("local_sha256")
+    return (c.get("media") or {}).get("kind") == "image" and bool(collected and shown) and collected != shown
+
+
+def deliverable(project, items, retired=None, log_event: str | None = "deliver_skipped"):
     """(deliverable clips in manifest order, skipped ones with the reason): the predicate of `deliver`.
 
     A clip whose `shot` is a retired beat (`"retired": true`, written by the script
@@ -91,11 +112,11 @@ def deliverable(project, items, retired=None, log_event="deliver_skipped"):
 
     Left out: a clip without `output.path`, a clip that no approval in force covers (rejected, or its range,
     narration or source changed after the decision: the file stays collected), a clip with the key `output.verified`
-    present with a falsy value (`False`, `0`, `None`: a sha256 check that
-    failed or never ran). `reject` already clears `output`; the check here is an extra defense. An item without the key
-    `verified` (old manifest) is still delivered as usual, by the same rule that
-    `STAGE_TESTS["verified"]` uses in `summaries.py`. `log_event` names the log
-    event of each skip (`deliver_skipped` in `deliver`, `export_skipped` in the export).
+    present with a falsy value (`False`, `0`, `None`: a sha256 check that failed or never ran), a photo that is not the
+    one that was approved. `reject` already clears `output`; the check here is an extra defense. An item without the key
+    `verified` (old manifest) is still delivered as usual, by the same rule that `STAGE_TESTS["verified"]` uses in
+    `summaries.py`. `log_event` names the log event of each skip (`deliver_skipped` in `deliver`, `export_skipped` in
+    the export; `None` for `status`, which skips nothing and only asks).
     """
     collected, skipped = [], []
     for c in items:
@@ -105,7 +126,7 @@ def deliverable(project, items, retired=None, log_event="deliver_skipped"):
         reason, why = _undecided(c)
         if reason:
             skipped.append({"id": c["id"], "reason": reason})
-            logs.event(log, logging.INFO, log_event, candidate=c["id"], reason=why)
+            _log_skip(log_event, c, why)
             continue
         if "verified" in output and not output["verified"]:
             skipped.append(
@@ -118,7 +139,13 @@ def deliverable(project, items, retired=None, log_event="deliver_skipped"):
                     ),
                 }
             )
-            logs.event(log, logging.INFO, log_event, candidate=c["id"], reason="unverified")
+            _log_skip(log_event, c, "unverified")
+            continue
+        if of_another_file(c):
+            name = output["path"].rpartition("/")[2]
+            reason = OTHER_FILE_REASON.format(name=name, id=delivery_slot.id_arg(c))
+            skipped.append({"id": c["id"], "reason": reason})
+            _log_skip(log_event, c, "other_file")
             continue
         collected.append(c)
     return _drop_retired(project, collected, retired, log_event), skipped
@@ -143,13 +170,14 @@ def _plan_beat_group(position, beat_id, beat, collected):
         return None
     target = beat.get("target") or members[0].get("title") or beat_id
     # The README table takes the target already inert, by the rules of who wrote it: the brief, or the source of the
-    # title (the folder still comes from the original text, through `slug`).
+    # title. It shows the title as people see it; the folder still comes from the recorded one, so that an earlier
+    # delivery keeps its names.
     from_title = not beat.get("target") and members[0].get("title")
     return {
         "beat": beat_id,
         "narration": beat.get("narration"),
         "target": target,
-        "target_label": inert(target, plugin_label(members[0]) if from_title else None),
+        "target_label": inert(shown_title(members[0]), plugin_label(members[0])) if from_title else inert(target, None),
         # The target is human text (from the brief, or the candidate's title when the beat
         # has no target): "AC/DC live" has a slash and is not a path. The folder comes from the
         # slug; the real text stays in `target` and in ORIGEM.md.
@@ -158,12 +186,12 @@ def _plan_beat_group(position, beat_id, beat, collected):
     }
 
 
-def plan(project, items, retired=None, rules=None):
+def plan(project, items, retired=None, rules=None, log_event: str | None = "deliver_skipped"):
     """One group per beat, in brief order; without a brief, in manifest order.
 
     `deliverable` decides who goes in (the same predicate as the export).
     """
-    collected, skipped = deliverable(project, items, retired)
+    collected, skipped = deliverable(project, items, retired, log_event)
     order, meta = _plan_group_order(project, collected, rules)
     groups = []
     for position, beat_id in enumerate(order, start=1):
@@ -182,6 +210,20 @@ def plan(project, items, retired=None, rules=None):
             }
         )
     return groups, skipped
+
+
+def places(groups):
+    """`{id: <beat folder>/<file>}`: where the plan puts the clip of each item."""
+    return {
+        c["id"]: f"{group['dir']}/{names(group['dir'], index, media_suffix(c), '')['media']}"
+        for group in groups
+        for index, c in enumerate(group["items"], start=1)
+    }
+
+
+def media_suffix(c):
+    """The extension of the clip of this item in `entrega/`."""
+    return PurePath(c["output"]["path"]).suffix or ".mp4"
 
 
 def names(group_dir, index, source_suffix, sheet_suffix):

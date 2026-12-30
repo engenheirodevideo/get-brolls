@@ -2,6 +2,7 @@ import base64
 import re
 import tempfile
 import unittest
+from html import escape
 from pathlib import Path
 
 import _isolation  # noqa: F401  (import effect: sets GB_HOME)  # pylint: disable=unused-import
@@ -9,8 +10,8 @@ from _paths import ROOT
 
 from getbrolls.ledger import Ledger
 from getbrolls.models import candidate, set_segment
-from getbrolls.rendering import REVIEW_PANEL, render
-from getbrolls.storyboard import render_page
+from getbrolls.rendering import REVIEW_PANEL, contact_sheet_figure, render, source_card
+from getbrolls.storyboard import TrustedHtml, render_page
 
 
 class StoryboardTest(unittest.TestCase):
@@ -26,7 +27,7 @@ class StoryboardTest(unittest.TestCase):
             [
                 {
                     "title": "Shot <1>",
-                    "content": "<p>Verified source</p>",
+                    "content": TrustedHtml("<p>Verified source</p>"),
                     "narration": "Line & context",
                     "time": "2–8 s",
                 }
@@ -95,7 +96,7 @@ class ContactSheetRenderingTest(unittest.TestCase):
     def test_source_thumbnail_is_never_called_a_preview(self):
         page = self.render_item(poster_url="https://i.ytimg.com/vi/abc/hq.jpg")
         self.assertIn("Source image · no moving preview", page)
-        self.assertIn('<span class="preview-badge">image only</span>', page)
+        self.assertIn('<span class="preview-badge">Image only</span>', page)
         self.assertNotIn("Shot from the video", page)
         self.assertNotIn('alt="Preview', page)
         self.assertIn('alt="Source thumbnail: Rocket lifting off"', page)
@@ -140,9 +141,9 @@ class StoryboardV2Test(unittest.TestCase):
         self.assertIn('<a class="source-link-card" href="https://www.youtube.com/watch?v=two"', page)
         self.assertIn('<span class="source-domain">youtube.com</span>', page)
         self.assertIn("<strong>Rocket &lt;lifting off&gt;</strong>", page)
-        self.assertIn("<p>cut 0:59.0–1:05.0 of 2:02.0</p>", page)
+        self.assertIn("<p>Cut 0:59.0–1:05.0 of 2:02.0</p>", page)
         self.assertIn("Why this one:", page)
-        self.assertIn("Can you use it? not checked yet", page)
+        self.assertIn("Can you use it? Not checked yet. You check", page)
         self.assertIn('<span class="cut-position"', page)
         self.assertIn("Open the original source ↗", page)
         self.assertIn('<span class="script-label">Script line</span>', page)
@@ -164,6 +165,40 @@ class StoryboardV2Test(unittest.TestCase):
         # The old toolbar and the "Review shot" panel are gone.
         self.assertNotIn('<section class="review-toolbar">', page)
         self.assertNotIn("Review shot", page)
+
+    def card(self, reason=None, status="unknown"):
+        c = candidate("youtube", "one", "Rocket", source_url="https://www.youtube.com/watch?v=one")
+        set_segment(c, 59, 65)
+        c["match"]["reason"], c["rights"]["status"] = reason, status
+        return source_card(c, c["source_url"], None, None, escape), c
+
+    def test_every_answer_of_the_card_starts_with_a_capital_letter(self):
+        for status, answer in (
+            ("unknown", "Not checked yet"),
+            ("permitted", "You noted that you can use it"),
+            ("restricted", "Restricted use"),
+            ("expired", "Expired"),
+        ):
+            with self.subTest(status=status):
+                self.assertIn(f"<p>Can you use it? {answer}. You check", self.card(status=status)[0])
+        for reason, answer in (
+            (None, "Not recorded yet"),
+            ("the rocket leaves the ground", "The rocket leaves the ground"),
+            ("é o lançamento", "É o lançamento"),
+            ("Already right", "Already right"),
+            # A name or an address keeps the letters that make it what it is.
+            ("iPhone launch", "iPhone launch"),
+            ("https://example.org/a", "https://example.org/a"),
+            ("4 frames", "4 frames"),
+        ):
+            with self.subTest(reason=reason):
+                self.assertIn(f"<p>Why this one: {answer}</p>", self.card(reason)[0])
+
+    def test_the_cut_keeps_its_small_letter_in_the_middle_of_a_line(self):
+        page, c = self.card()
+        self.assertIn("<p>Cut 0:59.0–1:05.0</p>", page)
+        c["preview"]["frame_times_s"] = [59.0, 62.0]
+        self.assertIn("(2) · cut 0:59.0–1:05.0 · open full size", contact_sheet_figure(c, "previews/a.jpg", escape))
 
     def test_brand_logo_is_not_cropped(self):
         page = self.render_two()
@@ -366,7 +401,7 @@ class ReviewFlowTest(unittest.TestCase):
             self.assertIn(f'data-decision="{state}" data-key="{key}" aria-keyshortcuts="{key}"', page)
 
     def test_the_selector_says_the_position(self):
-        page = render_page([{"title": "One", "content": ""}, {"title": "Two", "content": ""}])
+        page = render_page([{"title": name, "content": TrustedHtml("")} for name in ("One", "Two")])
         self.assertIn('<option value="0">1 of 2 · One</option>', page)
         self.assertIn('<option value="1">2 of 2 · Two</option>', page)
 
@@ -430,10 +465,10 @@ class GalleryThumbnailFallbackTest(unittest.TestCase):
     """Without an image, the thumbnail says only that; the long sentence stays in the detail."""
 
     def test_the_gallery_fallback_is_short_and_the_panel_keeps_the_long_one(self):
-        page = render_page([{"title": "No image", "content": "<p>x</p>", "no_preview": True}])
-        self.assertIn('<div class="thumbs"><span class="placeholder">no preview yet</span></div>', page)
-        # There is no image to say "image only" about.
-        self.assertNotIn("image only", page)
+        page = render_page([{"title": "No image", "content": TrustedHtml("<p>x</p>"), "no_preview": True}])
+        self.assertIn('<div class="thumbs"><span class="placeholder">No preview yet</span></div>', page)
+        # There is no image to say "Image only" about.
+        self.assertNotIn("Image only", page)
         # The gallery card does not repeat the long explanation.
         gallery = page.split('<div class="gallery">')[1].split("<template")[0]
         self.assertNotIn("No moving preview", gallery)
@@ -467,14 +502,14 @@ class LabelTests(unittest.TestCase):
 
     def test_a_video_still_has_its_caption_and_its_range(self):
         page = self.page(poster_path="previews/a.jpg")
-        self.assertIn("<figcaption><span>Shot from the video</span><span>whole video</span></figcaption>", page)
+        self.assertIn("<figcaption><span>Shot from the video</span><span>Whole video</span></figcaption>", page)
 
     def test_without_a_link_and_an_image_nobody_is_sent_to_a_link(self):
         page = self.page()
         self.assertIn('<span class="source-thumbnail placeholder">No preview yet.</span>', page)
         self.assertIn("<figcaption><span>No preview yet</span>", page)
         self.assertNotIn("See the original at the link", page)
-        self.assertNotIn("image only", page)
+        self.assertNotIn("Image only", page)
         self.assertNotIn("Only the source's image is available here", page)
 
     def test_a_photo_with_only_a_link_never_talks_about_a_moving_preview(self):

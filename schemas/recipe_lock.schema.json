@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "getbrolls recipe lock v1",
-  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.6/schemas/recipe_lock.schema.json",
+  "$id": "https://raw.githubusercontent.com/engenheirodevideo/get-brolls/v2.6.7/schemas/recipe_lock.schema.json",
   "description": "The recipe.lock.json file at the root of a project created by init --recipe: which recipe version (canonical ref, with the owner) was applied, the sha256 of its getbrolls-recipe.json and, for each item, its type, name, level (tier: client when the client folder already has the same file, project when it was copied to assets/<type>/, without a license), path relative to the level and sha256. kind and tier are open enums: an unknown value is skipped with ENUM_UNKNOWN. status and export give the warning RECIPE_LOCK_DRIFT when the item found today has another sha256 or is gone; size and mtime_ns (optional) are only a cache. The version of the file lives in schema (getbrolls.recipe_lock/<N>).",
   "type": "object",
   "required": ["schema", "recipe", "recipe_sha256", "items", "style"],

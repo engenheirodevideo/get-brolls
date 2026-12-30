@@ -66,14 +66,14 @@
     }
    ],
    "journal": {
-    "events": 9,
+    "events": 10,
     "last": {
      "at": "<TS>",
      "id": "youtube:aaaaaaaaaaa",
      "operation": "resolve",
      "revision": 0,
      "state": "candidate",
-     "transaction": "<UUID:10>:0"
+     "transaction": "<UUID:11>:0"
     },
     "recovered_write": false
    },

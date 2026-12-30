@@ -450,6 +450,17 @@ class TypeFromTheNameTests(ImportCase):
         self.assertEqual("pending", shown_review(item)["state"])
         self.assertIn("the comment is kept", said)
 
+    def test_the_size_and_length_of_the_old_clip_go_away_whatever_the_decision_was(self):
+        """`fetch` measures no photo, so the export would take the numbers of the clip of the video."""
+        for number, status in enumerate(("approved", "rejected")):
+            with self.subTest(status=status):
+                self.project = self.root / f"project-{number}"
+                old = self.recorded(output_media={"duration_s": 0.04, "width": 400, "height": 300, "fps": 25.0})
+                self.recorded(**{**old, "approval": {**old["approval"], "status": status}})
+                item, _ = self.again()
+                self.assertEqual("image", item["asset_type"])
+                self.assertNotIn("output_media", item)
+
     def test_any_other_difference_is_still_refused_and_changes_nothing(self):
         frame = self.picture("frame.jpg")
         for number, (name, start, extra) in enumerate(

@@ -264,6 +264,7 @@ def probe_direct(ledger, source, url=None, stage="inspect"):
     already on disk, with the duration that `resolve` read: it never downloads.
     """
     from .acquisition import cache_direct_media, route_name
+    from .models import shown_title
 
     known = (source.get("media") or {}).get("duration_s")
     # A plugin route goes through `cache_direct_media`, which refuses the `fetch` route and says
@@ -277,7 +278,7 @@ def probe_direct(ledger, source, url=None, stage="inspect"):
             "downloaded_bytes": 0,
             "local_copy": None,
             "url": url or source.get("source_url") or source.get("media_url"),
-            "title": source.get("title"),
+            "title": shown_title(source),
             "duration_s": published,
             "chapters": [],
             "subtitle_langs": [],
@@ -300,7 +301,7 @@ def probe_direct(ledger, source, url=None, stage="inspect"):
         # Plugin route: name of the route that brought the local copy (the warning uses another sentence).
         "local_copy": route_name(source),
         "url": url or source.get("source_url") or source.get("media_url"),
-        "title": source.get("title"),
+        "title": shown_title(source),
         "duration_s": float(duration) if duration else None,
         "chapters": [],
         "subtitle_langs": [],

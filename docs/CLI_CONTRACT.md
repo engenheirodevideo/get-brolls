@@ -229,6 +229,7 @@ Any other error comes out as **one JSON line on stderr**. The fields:
 | `log` | Path of the `diagnostics.jsonl` that kept the event, or `null`. |
 | `app_log` | Path of the `getbrolls.log` that receives the lines of the command: the project's or, for a command that changes the installation (with `--project` or not), the installation's (`$GB_HOME/logs/getbrolls.log`). A command that does not write a log points to the project's or, without a project, to the installation's. `null` when the file does not exist, cannot be checked or is a link. |
 | `suggested_route` | Only when `resolve` (or `inspect --url`, the preview and the `fetch` of the open route) has no route for the URL: the next step for automation, described right below the table. Absent in the other errors. |
+| `skipped` | Only when `import-review` recorded nothing from the file: the same list of `{id, reason, detail}` that its result has when only some shots are skipped, with every shot (the message has a limit). Absent in the other errors. |
 | `hint` | Only when there is something to do besides fixing the problem and running the command again: with `recovery_pending`, with `state_committed` (run `review`; never in `roteiro`; in `verify`, run `status`; in a `deliver` that failed and named files in conflict, resolve those files and run `deliver` again) or with `recovered` without `state_committed` (the resumed write belonged to another command; this one failed without writing the project state). |
 
 `suggested_route` is an object with four fields, and `error_code` is still the usual one (`INVALID_DATA`, exit `1`):
@@ -391,15 +392,15 @@ that text; a warning with a code can come in the same list, after the texts (in 
 | `CLIENT_NAME_KEPT` | `client --action add` found a `client.json` in the folder and kept it, so the `--name` given was not used. |
 | `CLIENT_NOT_REGISTERED` | `migrate`: the client of the script or of `--client` is not in `clients.json`. |
 | `CLIENT_UNREGISTERED` | `project.json` names a client that is not registered; its components are left out. |
-| `CLIP_KEPT_ASIDE` | `fetch` found a file that has the name of the clip and is not the recorded clip (`verify` had found it changed, or the shot was rejected and approved again): it was not used and not overwritten, and the message gives its new name (`<name>-changed.<ext>`, in the same folder). |
+| `CLIP_KEPT_ASIDE` | `fetch` found a file that has the name of the clip and is not the recorded clip (`verify` had found it changed, the shot was rejected and approved again, or the source had given another photo than the approved one): it was not used and not overwritten, and the message gives its new name (`<name>-changed.<ext>`, in the same folder). |
 | `CLIP_LEFTOVER_COPY` | The same clip exists in `broll/` and in `brolls/clips/`; the recorded sha256 decided, and the copy that differs is named. |
 | `CREATOR_MISSING` | `preview` or `permit` of footage from a source (or of a file imported with `--source-url`) that names no creator: the credits and `ORIGEM.md` will say "not provided". The message shows how to give the name. |
 | `DELIVERY_COPY_READ_ONLY` | An independent copy in `entrega/` could not be made editable. |
 | `DELIVERY_FREEZE_FAILED` | The delivered file could not be made read-only. |
-| `DELIVERY_KEPT_ASIDE` | An `ORIGEM.md` or the `README.md` of `entrega/` was changed after `deliver` wrote it. It is kept in the same folder as `ORIGEM-changed.md` or `README-changed.md` (then `-changed-2`…), and a new one is written. |
+| `DELIVERY_KEPT_ASIDE` | An `ORIGEM.md` or the `README.md` of `entrega/` was changed after `deliver` wrote it. It is kept in the same folder as `ORIGEM-changed.md` or `README-changed.md` (then `-changed-2`…), and a new one is written. In `deliver --dry-run`, what the real run will do. |
 | `DELIVERY_LINK_FAILED` | The files are intact, but `entrega/` could not be rebuilt. |
 | `DELIVERY_SWEEP_RMDIR_FAILED` | An empty folder in `entrega/` could not be deleted. |
-| `DELIVERY_SWEEP_UNLINK_FAILED` | A file in `entrega/` that is no longer in the plan could not be deleted (on Windows, a file open in an editor). It stays, with the other files of its clip, until the next `deliver`. |
+| `DELIVERY_SWEEP_UNLINK_FAILED` | A text or an unfinished copy in `entrega/` that is no longer in the plan could not be deleted (on Windows, a file open in an editor). It stays until the next `deliver`. A clip or a contact sheet that could not be deleted is a conflict: it stays with the other files of its clip, and the command fails and names it. |
 | `DEPRECATED` | Something that still works but goes away in a future version (see [Deprecation](#deprecation)). |
 | `EMPTY_STORYBOARD` | `review` generated a Storyboard with no items. |
 | `ENUM_UNKNOWN` | An open enum field (component type, level) has a value that this version does not know: that item is not used (but `recipe --action show` checks its bytes like those of the others), and everything else goes on. |
@@ -434,6 +435,7 @@ that text; a warning with a code can come in the same list, after the texts (in 
 | `REFERENCE_POSTER_MISSING` | The reference has no poster image. |
 | `RULES_LAYER_IGNORED` | A layer of `RULES.md` was ignored. |
 | `RULES_UNAVAILABLE` | `queue` (`add`, `mark`, `resume`, `status`) went on without `RULES.md` for the pacing; `queue next` refuses (see "Queue"). |
+| `SMALLER_VERSION` | `inspect`, `preview` or `fetch`: the file that came is smaller than the best one of the source. The largest version is over the download limit and the next one was used (NASA), or the photo came smaller than the size recorded for it; the message gives both sizes. |
 | `SOURCE_CACHE_STALE` | The source cache of a candidate has a different sha and was not reused. |
 | `SOURCE_INDEX_UNREADABLE` | The index of private sources was unreadable and was treated as empty. |
 | `EMBEDDED_PLAYER_DECOY_POSSIBLE` | `resolve` of a page with an embedded player: the player script shows a sign of anti-download protection, which serves an alternative video to whoever downloads. The candidate was recorded, and the preview must be compared with the video on the page before you approve. |
@@ -740,7 +742,7 @@ the process environment, deprecated). In the `.env`, only the `GB_*` name is acc
 | `GB_FONT_FILE` | TrueType font for the labels of the contact sheet. |
 | `GB_PACE_MIN_S`, `GB_PACE_MAX_S`, `GB_MAX_PER_HOUR`, `GB_MAX_PER_DAY`, `GB_YTDLP_SLEEP` | Pacing of the social queue and pauses of yt-dlp. |
 | `GB_LOCK_WAIT_S` | Seconds that a command waits for a project that another command is using, before `LOCKED` (0 to 3600; default 0, refuses at once). |
-| `GB_DELIVERY_COPY` | `1` makes `deliver` copy instead of creating a hardlink. |
+| `GB_DELIVERY_COPY` | `1` makes `deliver` copy the clips instead of creating hardlinks. The contact sheets are always copies. |
 | `GB_LOG_LEVEL` | Level of the `getbrolls.log` of the project and of the installation (`DEBUG`, `INFO`, `WARNING`, `ERROR` or `off`). |
 | `GB_LOG_STDERR` | `1` mirrors `getbrolls.log` to stderr. |
 | `GB_OUTPUT` | `json` forces machine output (today the output is already always JSON); another value changes nothing, but the command warns with `ENV_VALUE_IGNORED`. |

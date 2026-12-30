@@ -4,7 +4,7 @@
    "{\"at\": \"<TS>\", \"operation\": \"resolve\", \"status\": \"success\", \"state_committed\": true, \"recovered\": false, \"warnings\": [{\"code\": \"YTDLP_WARNING\", \"message\": \"no metadata came from this page: yt-dlp did not finish the extraction; check that the post is available and follow the guide for this platform.; stderr: <STDERR_TAIL>\"}], \"duration_ms\": \"<MS>\"}"
   ],
   "work/proj/brolls/events.jsonl": [
-   "{\"transaction\": \"<UUID:10>:0\", \"at\": \"<TS>\", \"operation\": \"resolve\", \"id\": \"youtube:aaaaaaaaaaa\", \"revision\": 0, \"state\": \"candidate\"}"
+   "{\"transaction\": \"<UUID:11>:0\", \"at\": \"<TS>\", \"operation\": \"resolve\", \"id\": \"youtube:aaaaaaaaaaa\", \"revision\": 0, \"state\": \"candidate\"}"
   ],
   "work/proj/brolls/getbrolls.log": [
    "level=INFO logger=getbrolls.cli event=command_start command=resolve read_only=False options=url,project",
